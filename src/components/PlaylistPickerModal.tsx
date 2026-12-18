@@ -1,0 +1,228 @@
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { X, Plus, Check, ListMusic } from "lucide-react";
+import { usePlayerStore, type Track } from "../store/player";
+
+interface Props {
+  track: Track;
+  onClose: () => void;
+}
+
+export function PlaylistPickerModal({ track, onClose }: Props) {
+  const {
+    playlists,
+    createPlaylist,
+    addTrackToPlaylist,
+    removeTrackFromPlaylist,
+  } = usePlayerStore();
+  const [name, setName] = useState("");
+
+  function handleCreateAndAdd(e: React.SyntheticEvent) {
+    e.preventDefault();
+    const clean = name.trim();
+    if (!clean) return;
+    const id = createPlaylist(clean);
+    addTrackToPlaylist(id, track);
+    setName("");
+  }
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 60,
+        background: "rgba(0,0,0,0.65)",
+        display: "grid",
+        placeItems: "center",
+        padding: "16px",
+      }}
+    >
+      <motion.div
+        onClick={(e) => e.stopPropagation()}
+        initial={{ opacity: 0, scale: 0.94, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        className="glass-panel"
+        style={{
+          width: "100%",
+          maxWidth: "420px",
+          borderRadius: "22px",
+          padding: "20px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>
+            Add to Playlist
+          </div>
+          <button
+            onClick={onClose}
+            style={{
+              background: "rgba(255,255,255,0.1)",
+              border: "none",
+              color: "white",
+              padding: "6px",
+              borderRadius: "8px",
+              cursor: "pointer",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Track preview */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            padding: "10px",
+            borderRadius: "12px",
+            background: "rgba(0,0,0,0.32)",
+          }}
+        >
+          <img
+            src={track.coverUrl}
+            alt=""
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 8,
+              objectFit: "cover",
+              flexShrink: 0,
+            }}
+          />
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontWeight: 600,
+                fontSize: "0.9rem",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {track.title}
+            </div>
+            <div style={{ fontSize: "0.78rem", opacity: 0.7 }}>
+              {track.artist}
+            </div>
+          </div>
+        </div>
+
+        {/* Create new playlist */}
+        <form
+          onSubmit={handleCreateAndAdd}
+          style={{ display: "flex", gap: "8px" }}
+        >
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="New playlist name..."
+            style={{
+              flex: 1,
+              padding: "10px 12px",
+              borderRadius: "12px",
+              border: "1px solid rgba(255,255,255,0.2)",
+              background: "rgba(0,0,0,0.4)",
+              color: "white",
+              fontSize: "0.88rem",
+              outline: "none",
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "0 14px",
+              borderRadius: "12px",
+              border: "none",
+              background: "#ffffff",
+              color: "#0a0a0f",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            <Plus size={15} /> Create
+          </button>
+        </form>
+
+        {/* Existing playlists list */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "8px",
+            maxHeight: "240px",
+            overflowY: "auto",
+          }}
+        >
+          {playlists.length === 0 ? (
+            <div style={{ fontSize: "0.84rem", opacity: 0.65 }}>
+              No playlists yet. Create one above to add this song.
+            </div>
+          ) : (
+            playlists.map((pl) => {
+              const inPl = pl.tracks.some((t) => t.id === track.id);
+              return (
+                <button
+                  key={pl.id}
+                  onClick={() =>
+                    inPl
+                      ? removeTrackFromPlaylist(pl.id, track.id)
+                      : addTrackToPlaylist(pl.id, track)
+                  }
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "10px 12px",
+                    borderRadius: "12px",
+                    border: inPl
+                      ? "1px solid rgba(110,231,183,0.7)"
+                      : "1px solid rgba(255,255,255,0.12)",
+                    background: inPl
+                      ? "rgba(110,231,183,0.16)"
+                      : "rgba(255,255,255,0.06)",
+                    color: "white",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      fontSize: "0.88rem",
+                    }}
+                  >
+                    <ListMusic size={15} />
+                    {pl.name} ({pl.tracks.length})
+                  </span>
+                  {inPl ? (
+                    <Check size={16} color="#6ee7b7" />
+                  ) : (
+                    <Plus size={16} />
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </motion.div>
+    </div>
+  );
+}

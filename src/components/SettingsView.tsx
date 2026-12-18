@@ -1,0 +1,529 @@
+import {
+  Sliders,
+  Sparkles,
+  Mic2,
+  ListMusic,
+  Activity,
+  Volume2,
+  Radio,
+  GlassWater,
+  LayoutGrid,
+  Gauge,
+  RefreshCw,
+  Moon,
+  FastForward,
+} from "lucide-react";
+import { usePlayerStore } from "../store/player";
+import { audioEngine } from "../audio/audioEngine";
+
+export function SettingsView() {
+  const {
+    showSpectrum,
+    showLyrics,
+    showQueuePreview,
+    iosLiquidGlass,
+    glassClarity,
+    compactMode,
+    enableBeat,
+    fluidSensitivity,
+    normalizeAudio,
+    autoplayRadio,
+    crossfadeSeconds,
+    playbackRate,
+    sleepFadeSeconds,
+    preloadNext,
+    toggleShowSpectrum,
+    toggleShowLyrics,
+    toggleShowQueuePreview,
+    toggleIosLiquidGlass,
+    setGlassClarity,
+    toggleCompactMode,
+    toggleBeat,
+    setFluidSensitivity,
+    toggleNormalizeAudio,
+    toggleAutoplayRadio,
+    setCrossfadeSeconds,
+    setPlaybackRate,
+    setSleepFadeSeconds,
+    togglePreloadNext,
+  } = usePlayerStore();
+
+  function reloadPage() {
+    window.location.reload();
+  }
+
+  return (
+    <div
+      style={{
+        maxWidth: "920px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "22px",
+      }}
+    >
+      <div>
+        <h1
+          style={{
+            fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)",
+            marginBottom: "6px",
+          }}
+        >
+          Settings & Personalization
+        </h1>
+        <p style={{ opacity: 0.78, fontSize: "0.9rem" }}>
+          Adjust iOS Liquid Glass transparency globally across every bar, card,
+          and button, plus audio & fullscreen behavior.
+        </p>
+      </div>
+
+      {/* iOS Liquid Glass Transparency Engine */}
+      <section
+        className="liquid-glass-ios"
+        style={{
+          padding: "20px",
+          borderRadius: "20px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "16px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            fontWeight: 700,
+          }}
+        >
+          <GlassWater size={18} />
+          iOS Liquid Glass Transparency
+        </div>
+
+        <div
+          style={{
+            padding: "14px 16px",
+            borderRadius: "16px",
+            background: "rgba(0,0,0,0.22)",
+            border: "1px solid rgba(255,255,255,0.12)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              fontSize: "0.86rem",
+              fontWeight: 700,
+            }}
+          >
+            <span>Glass Clarity / Transparency</span>
+            <span style={{ color: "#9ae6ff" }}>
+              {glassClarity}% Clear{" "}
+              {glassClarity >= 75
+                ? "(Ultra Clear iOS)"
+                : glassClarity >= 45
+                ? "(Balanced Glass)"
+                : "(Frosted)"}
+            </span>
+          </div>
+
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={glassClarity}
+            onChange={(e) => setGlassClarity(Number(e.target.value))}
+            style={{ width: "100%" }}
+          />
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: "0.74rem",
+              opacity: 0.7,
+            }}
+          >
+            <span>Frosted / Less Clear</span>
+            <span>Crystal Clear / Lens-like</span>
+          </div>
+
+          {/* Live Glass Preview */}
+          <div
+            style={{
+              display: "flex",
+              gap: "10px",
+              marginTop: "6px",
+              flexWrap: "wrap",
+              alignItems: "center",
+            }}
+          >
+            <div
+              className="liquid-glass-ios"
+              style={{
+                padding: "8px 16px",
+                borderRadius: "999px",
+                fontSize: "0.8rem",
+                fontWeight: 700,
+              }}
+            >
+              Live Glass Preview
+            </div>
+            <button
+              className="btn-glass"
+              style={{
+                padding: "8px 14px",
+                borderRadius: "999px",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+              }}
+            >
+              Button Glass
+            </button>
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+            gap: "10px",
+          }}
+        >
+          <SettingToggle
+            icon={<GlassWater size={16} />}
+            label="iOS Liquid Glass Surfaces"
+            sub="Specular borders, saturate boost, clear lens look"
+            active={iosLiquidGlass}
+            onClick={toggleIosLiquidGlass}
+          />
+          <SettingToggle
+            icon={<LayoutGrid size={16} />}
+            label="Compact Mode"
+            sub="Tighter spacing and smaller Now Playing layout"
+            active={compactMode}
+            onClick={toggleCompactMode}
+          />
+          <SettingToggle
+            icon={<FastForward size={16} />}
+            label="Preload Next Track"
+            sub="Warm up next queued stream for smoother switching"
+            active={preloadNext}
+            onClick={togglePreloadNext}
+          />
+        </div>
+      </section>
+
+      {/* Visual & Fullscreen Layout */}
+      <section
+        className="glass-panel"
+        style={{
+          padding: "18px",
+          borderRadius: "18px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            fontWeight: 700,
+          }}
+        >
+          <Sparkles size={18} />
+          Visuals & Fullscreen Layout
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+            gap: "10px",
+          }}
+        >
+          <SettingToggle
+            icon={<Sliders size={16} />}
+            label="16-Band Spectrum Bars"
+            sub="Desktop only (hidden automatically on phone)"
+            active={showSpectrum}
+            onClick={toggleShowSpectrum}
+          />
+          <SettingToggle
+            icon={<Mic2 size={16} />}
+            label="Lyrics Column in Fullscreen"
+            sub="Auto-scrolls with singing; hides column when off"
+            active={showLyrics}
+            onClick={toggleShowLyrics}
+          />
+          <SettingToggle
+            icon={<ListMusic size={16} />}
+            label="Fullscreen Mini Queue Strip"
+            sub="Bottom quick track pills inside Now Playing"
+            active={showQueuePreview}
+            onClick={toggleShowQueuePreview}
+          />
+        </div>
+      </section>
+
+      {/* Fluid Beat & Audio Engine */}
+      <section
+        className="glass-panel"
+        style={{
+          padding: "18px",
+          borderRadius: "18px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "14px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            fontWeight: 700,
+          }}
+        >
+          <Activity size={18} />
+          Fluid Reactivity, Sleep Fade & Audio Engine
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+            gap: "10px",
+          }}
+        >
+          <SettingToggle
+            icon={<Activity size={16} />}
+            label="Fluid Beat Reactivity"
+            sub="Pulse background with bass & kick drums"
+            active={enableBeat}
+            onClick={toggleBeat}
+          />
+          <SettingToggle
+            icon={<Volume2 size={16} />}
+            label="Loudness Normalization"
+            sub="Compressor evens track loudness and prevents clipping"
+            active={normalizeAudio}
+            onClick={toggleNormalizeAudio}
+          />
+          <SettingToggle
+            icon={<Radio size={16} />}
+            label="Autoplay Radio Mix"
+            sub="Continue with similar tracks when queue ends"
+            active={autoplayRadio}
+            onClick={toggleAutoplayRadio}
+          />
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "20px",
+            alignItems: "center",
+            marginTop: "4px",
+          }}
+        >
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              fontSize: "0.84rem",
+            }}
+          >
+            <span>Fluid Sensitivity ({fluidSensitivity.toFixed(2)}x)</span>
+            <input
+              type="range"
+              min={0.5}
+              max={2}
+              step={0.05}
+              value={fluidSensitivity}
+              onChange={(e) => setFluidSensitivity(Number(e.target.value))}
+              style={{ width: "120px" }}
+            />
+          </label>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              fontSize: "0.84rem",
+            }}
+          >
+            <span>Crossfade ({crossfadeSeconds}s)</span>
+            <input
+              type="range"
+              min={0}
+              max={10}
+              step={1}
+              value={crossfadeSeconds}
+              onChange={(e) => setCrossfadeSeconds(Number(e.target.value))}
+              style={{ width: "110px" }}
+            />
+          </label>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "0.84rem",
+            }}
+          >
+            <Moon size={15} />
+            <span>Sleep Fade-Out ({sleepFadeSeconds}s)</span>
+            <input
+              type="range"
+              min={0}
+              max={15}
+              step={1}
+              value={sleepFadeSeconds}
+              onChange={(e) => setSleepFadeSeconds(Number(e.target.value))}
+              style={{ width: "100px" }}
+            />
+          </label>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "0.84rem",
+            }}
+          >
+            <Gauge size={15} />
+            <span>Speed</span>
+            <select
+              value={playbackRate}
+              onChange={(e) => {
+                const r = Number(e.target.value);
+                setPlaybackRate(r);
+                audioEngine.setPlaybackRate(r);
+              }}
+              style={{
+                padding: "6px 10px",
+                borderRadius: "10px",
+                background: "rgba(0,0,0,0.45)",
+                color: "white",
+                border: "1px solid rgba(255,255,255,0.2)",
+              }}
+            >
+              <option value={0.75}>0.75x</option>
+              <option value={1}>1.0x</option>
+              <option value={1.25}>1.25x</option>
+              <option value={1.5}>1.5x</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section
+        className="glass-panel"
+        style={{
+          padding: "18px",
+          borderRadius: "18px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "12px",
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <div style={{ fontWeight: 600 }}>Apply & Refresh UI</div>
+          <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
+            Reloads the page while keeping your playlists and favorites.
+          </div>
+        </div>
+        <button
+          onClick={reloadPage}
+          className="btn-glass"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: "10px 16px",
+            borderRadius: "12px",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          <RefreshCw size={15} /> Reload App
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function SettingToggle({
+  icon,
+  label,
+  sub,
+  active,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  sub: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={active ? "btn-glass btn-glass-active" : "btn-glass"}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "10px",
+        padding: "12px 14px",
+        borderRadius: "14px",
+        cursor: "pointer",
+        textAlign: "left",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "10px",
+          minWidth: 0,
+        }}
+      >
+        <div style={{ opacity: 0.88, flexShrink: 0 }}>{icon}</div>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: "0.88rem", fontWeight: 700 }}>{label}</div>
+          <div style={{ fontSize: "0.72rem", opacity: 0.72, marginTop: "2px" }}>
+            {sub}
+          </div>
+        </div>
+      </div>
+      <span
+        style={{
+          fontSize: "0.72rem",
+          fontWeight: 700,
+          padding: "4px 8px",
+          borderRadius: "999px",
+          background: active ? "#6ee7b7" : "rgba(255,255,255,0.14)",
+          color: active ? "#06110d" : "rgba(255,255,255,0.78)",
+          flexShrink: 0,
+        }}
+      >
+        {active ? "ON" : "OFF"}
+      </span>
+    </button>
+  );
+}

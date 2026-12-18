@@ -1,0 +1,458 @@
+import { Reorder } from "framer-motion";
+import {
+  X,
+  GripVertical,
+  Trash2,
+  Moon,
+  Sliders,
+  ListMusic,
+  Play,
+  Radio,
+  Sparkles,
+} from "lucide-react";
+import { EQ_PRESETS, usePlayerStore } from "../store/player";
+import { audioEngine } from "../audio/audioEngine";
+import { pushToast } from "../utils/toast";
+
+const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+
+interface QueueEQDrawerProps {
+  tab: "queue" | "eq" | "fx";
+  onTabChange: (tab: "queue" | "eq" | "fx") => void;
+  onClose: () => void;
+}
+
+export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps) {
+  const {
+    tracks,
+    currentIndex,
+    shuffle,
+    repeat,
+    autoplayRadio,
+    iosLiquidGlass,
+    eqBands,
+    eqPreset,
+    reverbMix,
+    stereoPan,
+    sleepEndsAt,
+    reorderQueue,
+    removeFromQueue,
+    clearQueue,
+    toggleAutoplayRadio,
+    setEQBand,
+    applyEQPreset,
+    setReverbMix,
+    setStereoPan,
+    startSleepTimer,
+    clearSleepTimer,
+    setCurrentIndex,
+    setIsPlaying,
+  } = usePlayerStore();
+
+  const remainingMinutes = sleepEndsAt
+    ? Math.max(0, Math.ceil((sleepEndsAt - Date.now()) / 60000))
+    : null;
+
+  return (
+    <aside
+      className={iosLiquidGlass ? "liquid-glass-ios" : "glass-panel"}
+      style={{
+        width: "min(360px, 92vw)",
+        maxHeight: "calc(100dvh - 32px)",
+        borderRadius: "22px",
+        padding: "18px 14px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "12px",
+        boxShadow: "0 24px 70px rgba(0,0,0,0.65)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        <button
+          onClick={() => onTabChange("queue")}
+          className={`btn-glass ${tab === "queue" ? "btn-glass-active" : ""}`}
+          style={tabBtn}
+        >
+          <ListMusic size={14} /> Queue
+        </button>
+        <button
+          onClick={() => onTabChange("eq")}
+          className={`btn-glass ${tab === "eq" ? "btn-glass-active" : ""}`}
+          style={tabBtn}
+        >
+          <Sliders size={14} /> EQ
+        </button>
+        <button
+          onClick={() => onTabChange("fx")}
+          className={`btn-glass ${tab === "fx" ? "btn-glass-active" : ""}`}
+          style={tabBtn}
+        >
+          <Sparkles size={14} /> FX
+        </button>
+        <button onClick={onClose} className="btn-glass" style={closeBtn} title="Close">
+          <X size={15} />
+        </button>
+      </div>
+
+      {tab === "queue" ? (
+        <>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              padding: "8px 10px",
+              borderRadius: "12px",
+              background: "rgba(0,0,0,0.32)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              fontSize: "0.76rem",
+            }}
+          >
+            <button
+              onClick={toggleAutoplayRadio}
+              className={`btn-glass ${autoplayRadio ? "btn-glass-active" : ""}`}
+              style={{
+                ...miniPillBtn,
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
+              <Radio size={13} /> Autoplay: {autoplayRadio ? "ON" : "OFF"}
+            </button>
+
+            {tracks.length > 0 && (
+              <button
+                onClick={() => {
+                  clearQueue();
+                  pushToast("Queue cleared", "info");
+                }}
+                style={{
+                  ...miniPillBtn,
+                  background: "rgba(255, 80, 100, 0.24)",
+                  borderColor: "rgba(255, 80, 100, 0.45)",
+                  color: "#ff8a9b",
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div
+            style={{
+              padding: "10px 12px",
+              borderRadius: "12px",
+              background: "rgba(0,0,0,0.32)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              fontSize: "0.78rem",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+              <Moon size={14} /> Sleep Timer{" "}
+              {remainingMinutes !== null ? `(${remainingMinutes}m left)` : ""}
+            </div>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+              {[15, 30, 60].map((m) => (
+                <button
+                  key={m}
+                  onClick={() => {
+                    startSleepTimer(m);
+                    pushToast(`Sleep timer set for ${m}m`, "info");
+                  }}
+                  style={miniPillBtn}
+                >
+                  {m}m
+                </button>
+              ))}
+              {sleepEndsAt && (
+                <button
+                  onClick={clearSleepTimer}
+                  style={{ ...miniPillBtn, background: "rgba(255,80,100,0.3)" }}
+                >
+                  Off
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div style={{ fontSize: "0.75rem", opacity: 0.68, paddingLeft: "4px" }}>
+            Drag ⋮⋮ to reorder ({shuffle ? "Shuffle ON" : "In Order"} · Repeat: {repeat})
+          </div>
+
+          <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px", minHeight: 0 }}>
+            {tracks.length === 0 ? (
+              <div style={{ fontSize: "0.8rem", opacity: 0.65, padding: "8px 4px" }}>
+                Queue is empty.
+              </div>
+            ) : (
+              tracks.map((track, index) => {
+                const active = index === currentIndex;
+                return (
+                  <Reorder.Group
+                    key={track.id}
+                    axis="y"
+                    values={tracks}
+                    onReorder={(next) => {
+                      const oldIdx = tracks.findIndex((t) => t.id === track.id);
+                      const newIdx = next.findIndex((t) => t.id === track.id);
+                      if (oldIdx !== -1 && newIdx !== -1 && oldIdx !== newIdx) {
+                        reorderQueue(oldIdx, newIdx);
+                      }
+                    }}
+                    style={{ listStyle: "none" }}
+                  >
+                    <Reorder.Item
+                      value={track}
+                      whileDrag={{ scale: 1.03, zIndex: 10 }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "8px",
+                        borderRadius: "12px",
+                        background: active
+                          ? "rgba(255,255,255,0.18)"
+                          : "rgba(0,0,0,0.28)",
+                        border: active
+                          ? "1px solid rgba(255,255,255,0.45)"
+                          : "1px solid rgba(255,255,255,0.06)",
+                        cursor: "grab",
+                      }}
+                    >
+                      <GripVertical size={15} style={{ opacity: 0.5, flexShrink: 0 }} />
+                      <img
+                        src={track.coverUrl}
+                        alt=""
+                        style={{
+                          width: "38px",
+                          height: "38px",
+                          borderRadius: "8px",
+                          objectFit: "cover",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div
+                        onClick={() => {
+                          void audioEngine.unlock();
+                          setCurrentIndex(index);
+                          setIsPlaying(true);
+                        }}
+                        style={{ flex: 1, minWidth: 0, cursor: "pointer" }}
+                      >
+                        <div
+                          style={{
+                            fontSize: "0.82rem",
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {track.title}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "0.72rem",
+                            opacity: 0.68,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {track.artist}
+                        </div>
+                      </div>
+                      {active && <Play size={13} fill="white" style={{ opacity: 0.85 }} />}
+                      <button
+                        onClick={() => removeFromQueue(index)}
+                        className="btn-glass"
+                        style={tinyIconBtn}
+                        title="Remove"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </Reorder.Item>
+                  </Reorder.Group>
+                );
+              })
+            )}
+          </div>
+        </>
+      ) : tab === "eq" ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px", flex: 1, minHeight: 0 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+            {Object.keys(EQ_PRESETS).map((name) => (
+              <button
+                key={name}
+                onClick={() => applyEQPreset(name)}
+                className={`btn-glass ${eqPreset === name ? "btn-glass-active" : ""}`}
+                style={miniPillBtn}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+
+          <div
+            style={{
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "6px",
+              padding: "12px 6px",
+              borderRadius: "14px",
+              background: "rgba(0,0,0,0.3)",
+            }}
+          >
+            {EQ_LABELS.map((label, i) => (
+              <div
+                key={label}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "6px",
+                  flex: 1,
+                }}
+              >
+                <span style={{ fontSize: "0.65rem", opacity: 0.72 }}>
+                  {eqBands[i] > 0 ? `+${eqBands[i]}` : eqBands[i]}
+                </span>
+                <input
+                  type="range"
+                  min={-12}
+                  max={12}
+                  step={0.5}
+                  value={eqBands[i]}
+                  onChange={(e) => setEQBand(i, Number(e.target.value))}
+                  style={{
+                    writingMode: "vertical-lr",
+                    direction: "rtl",
+                    width: "22px",
+                    height: "120px",
+                  }}
+                />
+                <span style={{ fontSize: "0.65rem", opacity: 0.75 }}>{label}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize: "0.75rem", opacity: 0.68, textAlign: "center" }}>
+            Active: {eqPreset} (Web Audio 10-band BiquadFilter)
+          </div>
+        </div>
+      ) : (
+        /* Phase 13 FX: 3D Spatial Reverb & Stereo Pan */
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px", padding: "6px 2px" }}>
+          <div
+            style={{
+              padding: "14px",
+              borderRadius: "14px",
+              background: "rgba(0,0,0,0.3)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", fontWeight: 700 }}>
+              <span>Concert Hall Reverb (3D Space)</span>
+              <span>{Math.round(reverbMix * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={0.8}
+              step={0.02}
+              value={reverbMix}
+              onChange={(e) => setReverbMix(Number(e.target.value))}
+              style={{ width: "100%" }}
+            />
+            <div style={{ fontSize: "0.74rem", opacity: 0.68 }}>
+              Adds a realistic stereo impulse response hall around the track.
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: "14px",
+              borderRadius: "14px",
+              background: "rgba(0,0,0,0.3)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "10px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", fontWeight: 700 }}>
+              <span>Stereo Pan / Balance</span>
+              <span>
+                {stereoPan === 0
+                  ? "Center"
+                  : stereoPan < 0
+                  ? `L ${Math.round(Math.abs(stereoPan) * 100)}%`
+                  : `R ${Math.round(stereoPan * 100)}%`}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={-1}
+              max={1}
+              step={0.05}
+              value={stereoPan}
+              onChange={(e) => setStereoPan(Number(e.target.value))}
+              style={{ width: "100%" }}
+            />
+            <button
+              onClick={() => {
+                setReverbMix(0.14);
+                setStereoPan(0);
+                pushToast("Spatial FX reset to studio default", "info");
+              }}
+              style={miniPillBtn}
+            >
+              Reset Studio Default
+            </button>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+const tabBtn: React.CSSProperties = {
+  flex: 1,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "5px",
+  padding: "7px 6px",
+  borderRadius: "10px",
+  fontSize: "0.76rem",
+  fontWeight: 700,
+};
+
+const closeBtn: React.CSSProperties = {
+  width: 30,
+  height: 30,
+  borderRadius: 9,
+  padding: 0,
+  flexShrink: 0,
+};
+
+const tinyIconBtn: React.CSSProperties = {
+  width: 26,
+  height: 26,
+  borderRadius: 8,
+  padding: 0,
+  flexShrink: 0,
+};
+
+const miniPillBtn: React.CSSProperties = {
+  padding: "5px 10px",
+  borderRadius: "999px",
+  fontSize: "0.72rem",
+  fontWeight: 600,
+};

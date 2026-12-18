@@ -1,0 +1,109 @@
+import { Heart, Play, Trash2, ListPlus } from "lucide-react";
+import { usePlayerStore, type Track } from "../store/player";
+import { audioEngine } from "../audio/audioEngine";
+
+export function LikedView() {
+  const { tracks, playlists, favorites, playTrackNow, addToQueue, toggleFavorite } =
+    usePlayerStore();
+
+  const allKnown: Track[] = [];
+  const seen = new Set<string>();
+  for (const t of [...tracks, ...playlists.flatMap((p) => p.tracks)]) {
+    if (!seen.has(t.id)) {
+      seen.add(t.id);
+      allKnown.push(t);
+    }
+  }
+  const likedTracks = allKnown.filter((t) => favorites.includes(t.id));
+
+  return (
+    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "20px" }}>
+      <div>
+        <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)", marginBottom: "6px", display: "flex", alignItems: "center", gap: "10px" }}>
+          <Heart size={28} fill="#ff4d8d" color="#ff4d8d" />
+          Liked Music
+        </h1>
+        <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
+          {likedTracks.length} favorited track{likedTracks.length === 1 ? "" : "s"}.
+        </p>
+      </div>
+
+      {likedTracks.length === 0 ? (
+        <div className="glass-panel" style={{ padding: "28px", borderRadius: "18px", opacity: 0.75 }}>
+          Click the ❤ icon on any track or in the player bar to save your liked music here.
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {likedTracks.map((track, idx) => (
+            <div
+              key={track.id}
+              className="glass-panel"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                padding: "10px 14px",
+                borderRadius: "14px",
+              }}
+            >
+              <img
+                src={track.coverUrl}
+                alt=""
+                style={{ width: 46, height: 46, borderRadius: 10, objectFit: "cover", flexShrink: 0 }}
+              />
+              <div
+                onClick={() => {
+                  void audioEngine.unlock();
+                  usePlayerStore.getState().replaceQueueAndPlay(likedTracks, idx);
+                }}
+                style={{ flex: 1, minWidth: 0, cursor: "pointer" }}
+              >
+                <div style={{ fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {track.title}
+                </div>
+                <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>{track.artist}</div>
+              </div>
+              <button
+                onClick={() => {
+                  void audioEngine.unlock();
+                  playTrackNow(track);
+                }}
+                style={iconBtn}
+                title="Play now"
+              >
+                <Play size={15} />
+              </button>
+              <button
+                onClick={() => addToQueue(track)}
+                style={iconBtn}
+                title="Add to queue"
+              >
+                <ListPlus size={15} />
+              </button>
+              <button
+                onClick={() => toggleFavorite(track.id)}
+                style={iconBtn}
+                title="Remove from liked"
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const iconBtn: React.CSSProperties = {
+  background: "rgba(255,255,255,0.1)",
+  border: "1px solid rgba(255,255,255,0.18)",
+  color: "white",
+  width: 32,
+  height: 32,
+  borderRadius: 9,
+  display: "grid",
+  placeItems: "center",
+  cursor: "pointer",
+  flexShrink: 0,
+};
