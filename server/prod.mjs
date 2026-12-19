@@ -66,6 +66,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 const port = Number(process.env.PORT || 4173);
-server.listen(port, "0.0.0.0", () => {
-  console.log(`Aura Music production server running at http://localhost:${port}`);
+const host = process.env.HOST || "0.0.0.0";
+server.listen(port, host, () => {
+  console.log(`Aura Music production server running at http://${host}:${port}`);
 });

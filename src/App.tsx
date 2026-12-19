@@ -1,4 +1,4 @@
-mport { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Home,
@@ -37,6 +37,7 @@ import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
+import { PwaManager } from "./components/PwaManager";
 import { usePlayerStore, type Track } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
@@ -1702,6 +1703,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
+      <PwaManager />
       <ToastHost />
     </>
   );

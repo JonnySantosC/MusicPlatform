@@ -112,7 +112,7 @@ export function LibraryView() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
           <Volume2 size={18} />
-          Audio Engine, Fade-Out & Backup
+          "Audio Engine, Dual-Deck Crossfade & Backup"
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "center" }}>
@@ -133,7 +133,7 @@ export function LibraryView() {
           </button>
 
           <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.84rem" }}>
-            End-of-Track Fade: {crossfadeSeconds.toFixed(0)}s
+            End-of-Track Fade: Crossfade: {crossfadeSeconds.toFixed(0)}s
             <input
               type="range"
               min={0}

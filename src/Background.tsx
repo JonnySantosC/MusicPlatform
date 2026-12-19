@@ -1,4 +1,4 @@
-mport { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { FluidBackground } from "./aura-background";
 import { Dynamic3DBackground } from "./components/Dynamic3DBackground";
 import { usePalette } from "./usePalette";

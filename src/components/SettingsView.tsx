@@ -392,14 +392,14 @@ export function SettingsView() {
               fontSize: "0.84rem",
             }}
           >
-            <span>End-of-Track Fade-Out ({crossfadeSeconds}s)</span>
+            <span>Dual-Deck Crossfade ({crossfadeSeconds}s)</span>
             <input
               type="range"
               min={0}
               max={10}
               step={1}
               value={crossfadeSeconds}
-              aria-label="End-of-track fade-out seconds"
+              aria-label="Dual-deck crossfade seconds"
               onChange={(e) => setCrossfadeSeconds(Number(e.target.value))}
               style={{ width: "110px" }}
             />

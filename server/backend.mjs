@@ -552,6 +552,11 @@ export function createAuraApiMiddleware() {
     try {
       await rootsReady;
       const url = new URL(req.url || "", "http://localhost");
+      // 0. Health check (for Tauri desktop readiness probe)
+if (url.pathname === "/api/health") {
+  sendJson(res, 200, { ok: true, service: "aura-music-api" });
+  return;
+}
 
       // 1. Search
       if (url.pathname === "/api/search") {
