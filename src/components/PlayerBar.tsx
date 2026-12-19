@@ -31,9 +31,14 @@ function formatTime(sec: number) {
 interface PlayerBarProps {
   onExpand: () => void;
   onToggleDrawer: (tab: "queue" | "eq" | "fx") => void;
+  hideMorph?: boolean;
 }
 
-export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
+export function PlayerBar({
+  onExpand,
+  onToggleDrawer,
+  hideMorph = false,
+}: PlayerBarProps) {
   const {
     tracks,
     currentIndex,
@@ -67,7 +72,6 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
   return (
     <>
       <motion.footer
-        layout
         className="liquid-glass-ios"
         style={{
           position: "fixed",
@@ -81,7 +85,6 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
         }}
       >
         <div className="player-bar-grid">
-          {/* Left: Cover + Info + Favorite + Add to Playlist */}
           <div
             style={{
               display: "flex",
@@ -92,22 +95,22 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
           >
             {track ? (
               <>
-                <motion.img
-                  layoutId="album-cover-morph"
-                  src={track.coverUrl}
-                  alt={track.title}
-                  onClick={onExpand}
-                  transition={{ type: "spring", stiffness: 320, damping: 30 }}
-                  style={{
-                    width: "clamp(44px, 3.8vw, 62px)",
-                    height: "clamp(44px, 3.8vw, 62px)",
-                    borderRadius: "clamp(10px, 1vw, 14px)",
-                    objectFit: "cover",
-                    flexShrink: 0,
-                    cursor: "pointer",
-                    boxShadow: "0 6px 20px rgba(0,0,0,0.55)",
-                  }}
-                />
+             <motion.img
+  layoutId={hideMorph ? undefined : "album-cover-morph"}
+  src={track.coverUrl}
+  alt={track.title}
+  onClick={onExpand}
+  transition={{ type: "spring", stiffness: 320, damping: 30 }}
+  style={{
+    width: "clamp(44px, 3.8vw, 62px)",
+    height: "clamp(44px, 3.8vw, 62px)",
+    borderRadius: "clamp(10px, 1vw, 14px)",
+    objectFit: "cover",
+    flexShrink: 0,
+    cursor: "pointer",
+    boxShadow: "0 6px 20px rgba(0,0,0,0.55)",
+  }}
+/>
                 <div style={{ minWidth: 0 }}>
                   <div
                     style={{
@@ -151,21 +154,21 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                   </div>
                 </div>
                 <button
-                  onClick={() => toggleFavorite(track.id)}
+                  onClick={() => toggleFavorite(track)}
                   className={`btn-glass ${isFav ? "btn-glass-active" : ""}`}
+                  aria-label="Favorite"
                   style={{
                     ...iconBtnStyle,
                     color: isFav ? "#ff6b9d" : "#ffffff",
                   }}
-                  title="Favorite"
                 >
                   <Heart size={16} fill={isFav ? "#ff6b9d" : "none"} />
                 </button>
                 <button
                   onClick={() => setPickerOpen(true)}
                   className="btn-glass"
+                  aria-label="Add to playlist"
                   style={iconBtnStyle}
-                  title="Add to playlist"
                 >
                   <Plus size={16} />
                 </button>
@@ -177,7 +180,6 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
             )}
           </div>
 
-          {/* Center: Shuffle + Transport + Repeat + Seek */}
           <div
             className="player-bar-center"
             style={{
@@ -201,6 +203,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                 onClick={toggleShuffle}
                 className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
                 style={iconBtnStyle}
+                aria-label="Toggle shuffle"
                 title={`Shuffle: ${shuffle ? "ON" : "OFF"}`}
               >
                 <Shuffle size={15} />
@@ -210,7 +213,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                 onClick={prevTrack}
                 className="btn-glass"
                 style={iconBtnStyle}
-                title="Previous"
+                aria-label="Previous track"
               >
                 <SkipBack size={17} />
               </button>
@@ -222,6 +225,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                   void audioEngine.unlock();
                   setIsPlaying(!isPlaying);
                 }}
+                aria-label={isPlaying ? "Pause" : "Play"}
                 style={{
                   width: "clamp(36px, 2.9vw, 44px)",
                   height: "clamp(36px, 2.9vw, 44px)",
@@ -234,7 +238,6 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                   cursor: "pointer",
                   boxShadow: "0 0 22px rgba(255,255,255,0.45)",
                 }}
-                title={isPlaying ? "Pause" : "Play"}
               >
                 {isPlaying ? (
                   <Pause size={18} fill="#0a0a0f" />
@@ -247,7 +250,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                 onClick={nextTrack}
                 className="btn-glass"
                 style={iconBtnStyle}
-                title="Next"
+                aria-label="Next track"
               >
                 <SkipForward size={17} />
               </button>
@@ -258,6 +261,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                   repeat !== "off" ? "btn-glass-active" : ""
                 }`}
                 style={iconBtnStyle}
+                aria-label="Cycle repeat mode"
                 title={`Repeat: ${
                   repeat === "off"
                     ? "OFF"
@@ -284,17 +288,19 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
               <input
                 type="range"
                 min={0}
-                max={duration || 1}
+                max={duration > 0 ? duration : 1}
                 step={0.1}
                 value={Math.min(displayProgress, duration || 1)}
-                disabled={!track}
+                disabled={!track || duration <= 0}
+                aria-label="Seek"
                 onPointerDown={() => setDragTime(progress)}
-                onChange={(e) => {
-                  const next = Number(e.target.value);
-                  setDragTime(next);
+                onChange={(e) => setDragTime(Number(e.target.value))}
+                onPointerUp={(e) => {
+                  const next = Number((e.target as HTMLInputElement).value);
+                  setDragTime(null);
                   audioEngine.seek(next);
                 }}
-                onPointerUp={(e) => {
+                onKeyUp={(e) => {
                   const next = Number((e.target as HTMLInputElement).value);
                   setDragTime(null);
                   audioEngine.seek(next);
@@ -305,7 +311,6 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
             </div>
           </div>
 
-          {/* Right: FX + Queue + Beat + Volume + Expand */}
           <div
             style={{
               display: "flex",
@@ -318,6 +323,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
               onClick={() => onToggleDrawer("fx")}
               className="btn-glass"
               style={iconBtnStyle}
+              aria-label="Spatial and reverb effects"
               title="Spatial / Reverb FX"
             >
               <SlidersHorizontal size={16} />
@@ -326,6 +332,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
               onClick={() => onToggleDrawer("queue")}
               className="btn-glass"
               style={iconBtnStyle}
+              aria-label="Queue"
               title="Queue (Q)"
             >
               <ListMusic size={16} />
@@ -333,6 +340,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
             <button
               onClick={toggleBeat}
               className={`btn-glass ${enableBeat ? "btn-glass-active" : ""}`}
+              aria-pressed={enableBeat}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -354,6 +362,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
                 max={1}
                 step={0.01}
                 value={volume}
+                aria-label="Volume"
                 onChange={(e) => setVolume(Number(e.target.value))}
                 style={{ width: "clamp(54px, 4.8vw, 92px)" }}
               />
@@ -362,6 +371,7 @@ export function PlayerBar({ onExpand, onToggleDrawer }: PlayerBarProps) {
               onClick={onExpand}
               className="btn-glass"
               style={iconBtnStyle}
+              aria-label="Fullscreen now playing"
               title="Fullscreen Now Playing (F)"
             >
               <Maximize2 size={16} />

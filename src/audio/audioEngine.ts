@@ -32,11 +32,13 @@ class AudioEngine {
   private spectrumSmooth = new Array(16).fill(0);
   private watchdogTimer: number | null = null;
   private retryCount = 0;
+  private consecutiveFailures = 0;
 
   constructor() {
     this.audio = new Audio();
     this.audio.crossOrigin = "anonymous";
     this.audio.preload = "auto";
+    this.audio.volume = 1;
 
     this.setupMediaSession();
 
@@ -62,6 +64,7 @@ class AudioEngine {
     this.audio.addEventListener("playing", () => {
       this.clearWatchdog();
       this.retryCount = 0;
+      this.consecutiveFailures = 0;
       usePlayerStore.getState().setBuffering(false, "");
     });
 
@@ -69,7 +72,7 @@ class AudioEngine {
       const s = usePlayerStore.getState();
       if (s.isPlaying) {
         s.setBuffering(true, "Buffering...");
-        this.armWatchdog(15000);
+        this.armWatchdogForCurrent();
       }
     });
 
@@ -77,7 +80,7 @@ class AudioEngine {
       const s = usePlayerStore.getState();
       if (s.isPlaying) {
         s.setBuffering(true, "Stream stalled, recovering...");
-        this.armWatchdog(12000);
+        this.armWatchdogForCurrent();
       }
     });
 
@@ -116,6 +119,18 @@ class AudioEngine {
           this.ctx.currentTime,
           0.06
         );
+      } else if (
+        this.crossfadingOut &&
+        (dur <= 0 || cur < dur - (fadeSec || 0) - 0.5)
+      ) {
+        this.crossfadingOut = false;
+        if (this.gainNode && this.ctx) {
+          this.gainNode.gain.setTargetAtTime(
+            state.volume,
+            this.ctx.currentTime,
+            0.05
+          );
+        }
       }
 
       if ("mediaSession" in navigator && Number.isFinite(dur) && dur > 0) {
@@ -134,7 +149,12 @@ class AudioEngine {
         if (state.sleepEndsAt && now < state.sleepEndsAt) {
           const remainingMs = state.sleepEndsAt - now;
           const fadeMs = (state.sleepFadeSeconds || 0) * 1000;
-          if (fadeMs > 0 && remainingMs <= fadeMs && this.gainNode && this.ctx) {
+          if (
+            fadeMs > 0 &&
+            remainingMs <= fadeMs &&
+            this.gainNode &&
+            this.ctx
+          ) {
             const ratio = Math.max(0.001, remainingMs / fadeMs);
             this.gainNode.gain.setTargetAtTime(
               state.volume * ratio,
@@ -147,6 +167,7 @@ class AudioEngine {
           state.clearSleepTimer();
           state.setIsPlaying(false);
           this.audio.pause();
+          this.crossfadingOut = false;
           this.setVolume(state.volume);
           publishAudioLevel(0, 0, 0);
           pushToast("Sleep timer ended — playback paused", "info");
@@ -170,7 +191,7 @@ class AudioEngine {
             ? `${lastTrack.title} ${lastTrack.artist}`
             : "chill music mix";
           fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
-            .then((r) => r.json())
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
             .then((data) => {
               if (data.results?.length) {
                 usePlayerStore.getState().replaceQueueAndPlay(data.results, 0);
@@ -207,6 +228,17 @@ class AudioEngine {
     }, ms);
   }
 
+  private armWatchdogForCurrent() {
+    const s = usePlayerStore.getState();
+    const track = s.tracks[s.currentIndex];
+    const started = (this.audio.currentTime || 0) > 0;
+    if (started) {
+      this.armWatchdog(20000);
+    } else {
+      this.armWatchdog(track?.source === "local" ? 9000 : 35000);
+    }
+  }
+
   private handlePlaybackFailure(reason: string) {
     this.clearWatchdog();
     const state = usePlayerStore.getState();
@@ -221,6 +253,7 @@ class AudioEngine {
           this.audio.pause();
           this.audio.src = url;
           this.audio.load();
+          this.armWatchdogForCurrent();
           void this.audio.play().catch(() => this.skipAfterFailure());
         } catch {
           this.skipAfterFailure();
@@ -235,6 +268,17 @@ class AudioEngine {
     const state = usePlayerStore.getState();
     this.retryCount = 0;
     state.setBuffering(false, "");
+    this.consecutiveFailures += 1;
+
+    if (this.consecutiveFailures >= 3) {
+      this.consecutiveFailures = 0;
+      state.setIsPlaying(false);
+      this.audio.pause();
+      pushToast("Stopped after 3 failed tracks. Try another source.", "warn");
+      publishAudioLevel(0, 0, 0);
+      return;
+    }
+
     if (state.tracks.length > 1) {
       pushToast("Skipping unavailable track...", "warn");
       state.nextTrack();
@@ -300,6 +344,7 @@ class AudioEngine {
         .webkitAudioContext;
     this.ctx = new AudioCtx();
     this.source = this.ctx.createMediaElementSource(this.audio);
+    this.audio.volume = 1;
 
     this.eqFilters = EQ_FREQUENCIES.map((freq, i) => {
       const f = this.ctx!.createBiquadFilter();
@@ -522,14 +567,29 @@ class AudioEngine {
       this.clearWatchdog();
       this.audio.pause();
 
-      fetch("/api/stream/cleanup").catch(() => {});
-
       this.audio.src = track.audioUrl;
       if (this.gainNode && this.ctx) {
         this.gainNode.gain.cancelScheduledValues(this.ctx.currentTime);
         this.gainNode.gain.setValueAtTime(state.volume, this.ctx.currentTime);
       }
       state.recordPlay(track);
+
+      if (state.preloadNext) {
+        const nextIdx = state.shuffle ? -1 : state.currentIndex + 1;
+        let nextTrack =
+          nextIdx >= 0 && nextIdx < state.tracks.length
+            ? state.tracks[nextIdx]
+            : null;
+        if (!nextTrack && state.repeat === "all" && state.tracks.length > 0) {
+          nextTrack = state.tracks[0];
+        }
+        if (nextTrack && nextTrack.audioUrl && nextTrack.audioUrl !== track.audioUrl) {
+          fetch(nextTrack.audioUrl, { method: "GET" })
+            .then((r) => r.body?.cancel())
+            .catch(() => {});
+        }
+      }
+
       if (state.isPlaying) {
         state.setBuffering(true, "Loading stream...");
       }
@@ -560,7 +620,7 @@ class AudioEngine {
     this.applyNormalization(state.normalizeAudio);
 
     if (state.isPlaying) {
-      this.armWatchdog(track.source === "local" ? 8000 : 18000);
+      this.armWatchdog(track.source === "local" ? 9000 : 35000);
       try {
         await this.audio.play();
       } catch (err: unknown) {
@@ -573,6 +633,8 @@ class AudioEngine {
     } else {
       this.clearWatchdog();
       this.audio.pause();
+      this.crossfadingOut = false;
+      this.setVolume(state.volume);
       state.setBuffering(false, "");
       publishAudioLevel(0, 0, 0);
     }
@@ -586,6 +648,7 @@ class AudioEngine {
     state.setProgress(clamped);
     this.pendingSeek = clamped;
     this.isSeeking = true;
+    this.crossfadingOut = false;
     try {
       if (this.audio.readyState >= 1) this.audio.currentTime = clamped;
     } catch {}
@@ -599,12 +662,13 @@ class AudioEngine {
         } catch {}
         this.pendingSeek = null;
       }
-    }, 350);
+      this.setVolume(usePlayerStore.getState().volume);
+    }, 250);
   }
 
   public setVolume(v: number) {
     const clamped = Math.max(0, Math.min(1, v));
-    this.audio.volume = clamped;
+    this.audio.volume = 1;
     if (this.gainNode && this.ctx && !this.crossfadingOut) {
       this.gainNode.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.01);
     }
@@ -630,7 +694,9 @@ class AudioEngine {
       this.rafId = null;
     }
     this.audio.pause();
-    this.ctx?.close();
+    try {
+      this.ctx?.close();
+    } catch {}
   }
 }
 
@@ -642,6 +708,10 @@ declare global {
 
 export const audioEngine =
   window.__auraAudioEngine ?? (window.__auraAudioEngine = new AudioEngine());
+
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", () => audioEngine.destroy());
+}
 
 let prevStore = usePlayerStore.getState();
 usePlayerStore.subscribe((state) => {
@@ -657,12 +727,16 @@ usePlayerStore.subscribe((state) => {
   if (state.normalizeAudio !== prevStore.normalizeAudio) {
     audioEngine.applyNormalization(state.normalizeAudio);
   }
+  const restartRequested = state.restartEpoch !== prevStore.restartEpoch;
   const trackChanged =
     state.currentIndex !== prevStore.currentIndex ||
     state.tracks !== prevStore.tracks;
   const playChanged = state.isPlaying !== prevStore.isPlaying;
   prevStore = state;
-  if (trackChanged || playChanged) {
+  if (restartRequested) {
+    audioEngine.seek(0);
+    if (state.isPlaying) void audioEngine.syncPlayback();
+  } else if (trackChanged || playChanged) {
     void audioEngine.syncPlayback();
   }
 });

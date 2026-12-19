@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Reorder } from "framer-motion";
 import {
   X,
@@ -10,6 +11,7 @@ import {
   Radio,
   Sparkles,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { EQ_PRESETS, usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
@@ -22,7 +24,11 @@ interface QueueEQDrawerProps {
   onClose: () => void;
 }
 
-export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps) {
+export function QueueEQDrawer({
+  tab,
+  onTabChange,
+  onClose,
+}: QueueEQDrawerProps) {
   const {
     tracks,
     currentIndex,
@@ -35,7 +41,7 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
     reverbMix,
     stereoPan,
     sleepEndsAt,
-    reorderQueue,
+    setQueueOrder,
     removeFromQueue,
     clearQueue,
     toggleAutoplayRadio,
@@ -47,14 +53,51 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
     clearSleepTimer,
     setCurrentIndex,
     setIsPlaying,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      currentIndex: s.currentIndex,
+      shuffle: s.shuffle,
+      repeat: s.repeat,
+      autoplayRadio: s.autoplayRadio,
+      iosLiquidGlass: s.iosLiquidGlass,
+      eqBands: s.eqBands,
+      eqPreset: s.eqPreset,
+      reverbMix: s.reverbMix,
+      stereoPan: s.stereoPan,
+      sleepEndsAt: s.sleepEndsAt,
+      setQueueOrder: s.setQueueOrder,
+      removeFromQueue: s.removeFromQueue,
+      clearQueue: s.clearQueue,
+      toggleAutoplayRadio: s.toggleAutoplayRadio,
+      setEQBand: s.setEQBand,
+      applyEQPreset: s.applyEQPreset,
+      setReverbMix: s.setReverbMix,
+      setStereoPan: s.setStereoPan,
+      startSleepTimer: s.startSleepTimer,
+      clearSleepTimer: s.clearSleepTimer,
+      setCurrentIndex: s.setCurrentIndex,
+      setIsPlaying: s.setIsPlaying,
+    }))
+  );
+
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!sleepEndsAt) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [sleepEndsAt]);
 
   const remainingMinutes = sleepEndsAt
-    ? Math.max(0, Math.ceil((sleepEndsAt - Date.now()) / 60000))
+    ? Math.max(0, Math.ceil((sleepEndsAt - nowTick) / 60000))
     : null;
 
   return (
     <aside
+      role="dialog"
+      aria-modal="false"
+      aria-label="Queue, Equalizer and Effects"
       className={iosLiquidGlass ? "liquid-glass-ios" : "glass-panel"}
       style={{
         width: "min(360px, 92vw)",
@@ -89,7 +132,13 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
         >
           <Sparkles size={14} /> FX
         </button>
-        <button onClick={onClose} className="btn-glass" style={closeBtn} title="Close">
+        <button
+          onClick={onClose}
+          className="btn-glass"
+          style={closeBtn}
+          aria-label="Close drawer"
+          title="Close"
+        >
           <X size={15} />
         </button>
       </div>
@@ -149,7 +198,14 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
               fontSize: "0.78rem",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                marginBottom: "8px",
+              }}
+            >
               <Moon size={14} /> Sleep Timer{" "}
               {remainingMinutes !== null ? `(${remainingMinutes}m left)` : ""}
             </div>
@@ -177,33 +233,51 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
             </div>
           </div>
 
-          <div style={{ fontSize: "0.75rem", opacity: 0.68, paddingLeft: "4px" }}>
-            Drag ⋮⋮ to reorder ({shuffle ? "Shuffle ON" : "In Order"} · Repeat: {repeat})
+          <div
+            style={{
+              fontSize: "0.75rem",
+              opacity: 0.68,
+              paddingLeft: "4px",
+            }}
+          >
+            Drag ⋮⋮ to reorder ({shuffle ? "Shuffle ON" : "In Order"} · Repeat:{" "}
+            {repeat})
           </div>
 
-          <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px", minHeight: 0 }}>
+          <div
+            style={{
+              flex: 1,
+              overflowY: "auto",
+              minHeight: 0,
+            }}
+          >
             {tracks.length === 0 ? (
-              <div style={{ fontSize: "0.8rem", opacity: 0.65, padding: "8px 4px" }}>
+              <div
+                style={{
+                  fontSize: "0.8rem",
+                  opacity: 0.65,
+                  padding: "8px 4px",
+                }}
+              >
                 Queue is empty.
               </div>
             ) : (
-              tracks.map((track, index) => {
-                const active = index === currentIndex;
-                return (
-                  <Reorder.Group
-                    key={track.id}
-                    axis="y"
-                    values={tracks}
-                    onReorder={(next) => {
-                      const oldIdx = tracks.findIndex((t) => t.id === track.id);
-                      const newIdx = next.findIndex((t) => t.id === track.id);
-                      if (oldIdx !== -1 && newIdx !== -1 && oldIdx !== newIdx) {
-                        reorderQueue(oldIdx, newIdx);
-                      }
-                    }}
-                    style={{ listStyle: "none" }}
-                  >
+              <Reorder.Group
+                axis="y"
+                values={tracks}
+                onReorder={(next) => setQueueOrder(next as typeof tracks)}
+                style={{
+                  listStyle: "none",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "8px",
+                }}
+              >
+                {tracks.map((track, index) => {
+                  const active = index === currentIndex;
+                  return (
                     <Reorder.Item
+                      key={track.id}
                       value={track}
                       whileDrag={{ scale: 1.03, zIndex: 10 }}
                       style={{
@@ -221,7 +295,10 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
                         cursor: "grab",
                       }}
                     >
-                      <GripVertical size={15} style={{ opacity: 0.5, flexShrink: 0 }} />
+                      <GripVertical
+                        size={15}
+                        style={{ opacity: 0.5, flexShrink: 0 }}
+                      />
                       <img
                         src={track.coverUrl}
                         alt=""
@@ -264,24 +341,35 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
                           {track.artist}
                         </div>
                       </div>
-                      {active && <Play size={13} fill="white" style={{ opacity: 0.85 }} />}
+                      {active && (
+                        <Play size={13} fill="white" style={{ opacity: 0.85 }} />
+                      )}
                       <button
                         onClick={() => removeFromQueue(index)}
                         className="btn-glass"
                         style={tinyIconBtn}
+                        aria-label="Remove from queue"
                         title="Remove"
                       >
                         <Trash2 size={13} />
                       </button>
                     </Reorder.Item>
-                  </Reorder.Group>
-                );
-              })
+                  );
+                })}
+              </Reorder.Group>
             )}
           </div>
         </>
       ) : tab === "eq" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px", flex: 1, minHeight: 0 }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "14px",
+            flex: 1,
+            minHeight: 0,
+          }}
+        >
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
             {Object.keys(EQ_PRESETS).map((name) => (
               <button
@@ -327,6 +415,7 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
                   max={12}
                   step={0.5}
                   value={eqBands[i]}
+                  aria-label={`EQ ${label} Hz`}
                   onChange={(e) => setEQBand(i, Number(e.target.value))}
                   style={{
                     writingMode: "vertical-lr",
@@ -335,17 +424,31 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
                     height: "120px",
                   }}
                 />
-                <span style={{ fontSize: "0.65rem", opacity: 0.75 }}>{label}</span>
+                <span style={{ fontSize: "0.65rem", opacity: 0.75 }}>
+                  {label}
+                </span>
               </div>
             ))}
           </div>
-          <div style={{ fontSize: "0.75rem", opacity: 0.68, textAlign: "center" }}>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              opacity: 0.68,
+              textAlign: "center",
+            }}
+          >
             Active: {eqPreset} (Web Audio 10-band BiquadFilter)
           </div>
         </div>
       ) : (
-        /* Phase 13 FX: 3D Spatial Reverb & Stereo Pan */
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px", padding: "6px 2px" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "16px",
+            padding: "6px 2px",
+          }}
+        >
           <div
             style={{
               padding: "14px",
@@ -357,7 +460,14 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
               gap: "10px",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", fontWeight: 700 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: "0.84rem",
+                fontWeight: 700,
+              }}
+            >
               <span>Concert Hall Reverb (3D Space)</span>
               <span>{Math.round(reverbMix * 100)}%</span>
             </div>
@@ -367,6 +477,7 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
               max={0.8}
               step={0.02}
               value={reverbMix}
+              aria-label="Reverb mix"
               onChange={(e) => setReverbMix(Number(e.target.value))}
               style={{ width: "100%" }}
             />
@@ -386,7 +497,14 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
               gap: "10px",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", fontWeight: 700 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: "0.84rem",
+                fontWeight: 700,
+              }}
+            >
               <span>Stereo Pan / Balance</span>
               <span>
                 {stereoPan === 0
@@ -402,6 +520,7 @@ export function QueueEQDrawer({ tab, onTabChange, onClose }: QueueEQDrawerProps)
               max={1}
               step={0.05}
               value={stereoPan}
+              aria-label="Stereo pan"
               onChange={(e) => setStereoPan(Number(e.target.value))}
               style={{ width: "100%" }}
             />

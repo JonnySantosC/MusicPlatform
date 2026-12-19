@@ -73,3 +73,16 @@ export default defineConfig([
 ])
 
 ```
+# Aura Music
+
+Private online/offline music player with 3D beat-reactive visuals, synced lyrics, playlists, local FLAC/MP3 scanning, and explicit offline downloads.
+
+## Requirements
+- Node.js 20+
+- `yt-dlp` in `bin/yt-dlp.exe` (Windows) or `bin/yt-dlp` / PATH (macOS/Linux)
+- Optional `ffmpeg` in `bin/` or PATH for highest-quality remuxed `.m4a`
+
+## Development
+```bash
+npm install
+npm run dev

@@ -8,12 +8,15 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
-.audio-cache
-.offline-cache
+dist
+dist-ssr
 .stream-cache
-.env
-.dist
-.dist-ssr
+.offline-cache
+.audio-cache
+.local-roots.json
+bin/*.exe
+bin/yt-dlp
+bin/ffmpeg
 *.local
 
 # Editor directories and files

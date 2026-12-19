@@ -133,7 +133,7 @@ export function TrackContextMenu({
         label={isFav ? "Remove Favorite" : "Favorite"}
         color={isFav ? "#ff4d8d" : undefined}
         onClick={() => {
-          toggleFavorite(track.id);
+          toggleFavorite(track);
           onClose();
         }}
       />

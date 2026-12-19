@@ -1,10 +1,13 @@
-﻿import { useEffect, useState } from "react";
+mport { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Home,
   Search,
   Library,
   Play,
+  Pause,
+  SkipBack,
+  SkipForward,
   Heart,
   Radio,
   Loader2,
@@ -21,6 +24,7 @@ import {
   Keyboard,
   X,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { Background } from "./Background";
 import { PlayerBar } from "./components/PlayerBar";
 import { NowPlayingModal } from "./components/NowPlayingModal";
@@ -62,6 +66,7 @@ export default function App() {
     fluidSensitivity,
     compactMode,
     miniPlayerMode,
+    glassClarity,
     favorites,
     playlists,
     recentlyPlayed,
@@ -77,14 +82,44 @@ export default function App() {
     toggleMiniPlayerMode,
     nextTrack,
     prevTrack,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      currentIndex: s.currentIndex,
+      isPlaying: s.isPlaying,
+      enableBeat: s.enableBeat,
+      fluidSensitivity: s.fluidSensitivity,
+      compactMode: s.compactMode,
+      miniPlayerMode: s.miniPlayerMode,
+      glassClarity: s.glassClarity,
+      favorites: s.favorites,
+      playlists: s.playlists,
+      recentlyPlayed: s.recentlyPlayed,
+      setIsPlaying: s.setIsPlaying,
+      setCurrentIndex: s.setCurrentIndex,
+      replaceQueueAndPlay: s.replaceQueueAndPlay,
+      toggleFavorite: s.toggleFavorite,
+      createPlaylist: s.createPlaylist,
+      createPlaylistWithTracks: s.createPlaylistWithTracks,
+      playPlaylist: s.playPlaylist,
+      removeTrackFromPlaylist: s.removeTrackFromPlaylist,
+      deletePlaylist: s.deletePlaylist,
+      toggleMiniPlayerMode: s.toggleMiniPlayerMode,
+      nextTrack: s.nextTrack,
+      prevTrack: s.prevTrack,
+    }))
+  );
 
   const [expanded, setExpanded] = useState(false);
   const [activeNav, setActiveNav] = useState<NavId>("home");
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
+    null
+  );
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistTitle, setNewPlaylistTitle] = useState("");
-  const [drawerTab, setDrawerTab] = useState<"queue" | "eq" | "fx" | null>(null);
+  const [drawerTab, setDrawerTab] = useState<"queue" | "eq" | "fx" | null>(
+    null
+  );
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? window.innerWidth < 900 : false
   );
@@ -98,9 +133,20 @@ export default function App() {
     y: number;
   } | null>(null);
 
-  const currentTrack = tracks[currentIndex] ?? tracks[0] ?? null;
+  const currentTrack = tracks[currentIndex] ?? null;
   const activePlaylist =
     playlists.find((p) => p.id === selectedPlaylistId) ?? null;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const clarity = Math.max(0, Math.min(100, glassClarity));
+    const alpha = 0.46 - (clarity / 100) * 0.41;
+    const blur = 14 + (clarity / 100) * 26;
+    const sat = 170 + (clarity / 100) * 48;
+    root.style.setProperty("--glass-alpha", alpha.toFixed(3));
+    root.style.setProperty("--glass-blur", `${blur.toFixed(1)}px`);
+    root.style.setProperty("--glass-sat", `${sat.toFixed(0)}%`);
+  }, [glassClarity]);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 900);
@@ -110,14 +156,34 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (document.activeElement?.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      const el = document.activeElement as HTMLElement | null;
+      const tag = (el?.tagName || "").toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        el?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const s = usePlayerStore.getState();
       if (e.key === "?") {
         e.preventDefault();
         setShortcutsOpen((v) => !v);
-      } else if (e.code === "Space") {
+        return;
+      }
+      if (
+        e.code === "Space" &&
+        (tag === "button" ||
+          tag === "a" ||
+          el?.getAttribute("role") === "button")
+      ) {
+        return;
+      }
+
+      if (e.code === "Space") {
         e.preventDefault();
         void audioEngine.unlock();
         s.setIsPlaying(!s.isPlaying);
@@ -171,12 +237,15 @@ export default function App() {
     setRadioLoading(true);
     try {
       const res = await fetch(`/api/radio?seed=${encodeURIComponent(seed)}`);
-      const data = await res.json();
-      if (res.ok && data.results?.length) {
-        void audioEngine.unlock();
-        replaceQueueAndPlay(data.results as Track[], 0);
-        pushToast("Radio mix loaded", "success");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.results?.length) {
+        throw new Error(data?.error || "radio failed");
       }
+      void audioEngine.unlock();
+      replaceQueueAndPlay(data.results as Track[], 0);
+      pushToast("Radio mix loaded", "success");
+    } catch {
+      pushToast("Could not start radio mix. Try again.", "warn");
     } finally {
       setRadioLoading(false);
     }
@@ -189,7 +258,9 @@ export default function App() {
     }
     const label =
       radioSeed.trim() ||
-      (currentTrack ? `Mix: ${currentTrack.title}` : `Radio Mix ${new Date().toLocaleTimeString()}`);
+      (currentTrack
+        ? `Mix: ${currentTrack.title}`
+        : `Radio Mix ${new Date().toLocaleTimeString()}`);
     const id = createPlaylistWithTracks(label, tracks);
     setSelectedPlaylistId(id);
     setActiveNav("playlist");
@@ -218,7 +289,6 @@ export default function App() {
         isMobileLayout={isMobile}
       />
 
-      {/* Mini-Player Widget Mode (Phase 13) */}
       {miniPlayerMode ? (
         <div
           style={{
@@ -240,17 +310,36 @@ export default function App() {
               display: "flex",
               flexDirection: "column",
               gap: "16px",
-              boxShadow: "0 30px 90px rgba(0,0,0,0.72)",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ fontSize: "0.74rem", textTransform: "uppercase", letterSpacing: "0.08em", opacity: 0.72 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "0.74rem",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                  opacity: 0.78,
+                }}
+              >
                 Aura Mini Player
               </div>
               <button
                 onClick={toggleMiniPlayerMode}
                 className="btn-glass"
-                style={{ padding: "6px 12px", borderRadius: "999px", display: "flex", alignItems: "center", gap: "6px", fontSize: "0.76rem" }}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: "999px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  fontSize: "0.76rem",
+                }}
               >
                 <Maximize2 size={14} /> Full App
               </button>
@@ -258,7 +347,13 @@ export default function App() {
 
             {currentTrack ? (
               <>
-                <div style={{ display: "flex", gap: "14px", alignItems: "center" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "14px",
+                    alignItems: "center",
+                  }}
+                >
                   <img
                     src={currentTrack.coverUrl}
                     alt={currentTrack.title}
@@ -271,24 +366,55 @@ export default function App() {
                     }}
                   />
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontWeight: 800, fontSize: "1.05rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <div
+                      style={{
+                        fontWeight: 800,
+                        fontSize: "1.05rem",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
                       {currentTrack.title}
                     </div>
-                    <div style={{ opacity: 0.76, fontSize: "0.85rem", marginTop: "2px" }}>
+                    <div
+                      style={{
+                        opacity: 0.78,
+                        fontSize: "0.85rem",
+                        marginTop: "2px",
+                      }}
+                    >
                       {currentTrack.artist}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "14px" }}>
-                  <button onClick={prevTrack} className="btn-glass" style={{ width: 38, height: 38, borderRadius: "50%" }}>
-                    <SkipBackIcon />
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "14px",
+                  }}
+                >
+                  <button
+                    onClick={prevTrack}
+                    className="btn-glass"
+                    aria-label="Previous track"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: "50%",
+                    }}
+                  >
+                    <SkipBack size={17} />
                   </button>
                   <button
                     onClick={() => {
                       void audioEngine.unlock();
                       setIsPlaying(!isPlaying);
                     }}
+                    aria-label={isPlaying ? "Pause" : "Play"}
                     style={{
                       width: 52,
                       height: 52,
@@ -301,15 +427,28 @@ export default function App() {
                       cursor: "pointer",
                     }}
                   >
-                    {isPlaying ? "❚❚" : "▶"}
+                    {isPlaying ? (
+                      <Pause size={20} fill="#0a0a0f" />
+                    ) : (
+                      <Play size={20} fill="#0a0a0f" />
+                    )}
                   </button>
-                  <button onClick={nextTrack} className="btn-glass" style={{ width: 38, height: 38, borderRadius: "50%" }}>
-                    <SkipForwardIcon />
+                  <button
+                    onClick={nextTrack}
+                    className="btn-glass"
+                    aria-label="Next track"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: "50%",
+                    }}
+                  >
+                    <SkipForward size={17} />
                   </button>
                 </div>
               </>
             ) : (
-              <div style={{ opacity: 0.75, fontSize: "0.9rem" }}>
+              <div style={{ opacity: 0.78, fontSize: "0.9rem" }}>
                 No track playing. Exit mini player to pick a song.
               </div>
             )}
@@ -328,9 +467,8 @@ export default function App() {
             width: "100%",
           }}
         >
-          {/* Sidebar */}
           <aside
-            className={compactMode ? "glass-panel" : "liquid-glass-ios"}
+            className="liquid-glass-ios"
             style={{
               width: isMobile ? "auto" : "clamp(215px, 15vw, 305px)",
               margin: isMobile
@@ -373,18 +511,18 @@ export default function App() {
                 <button
                   key={id}
                   onClick={() => setActiveNav(id as NavId)}
-                  className={active ? "btn-glass btn-glass-active" : "btn-glass"}
+                  className={
+                    active ? "btn-glass btn-glass-active" : "btn-glass"
+                  }
                   style={{
                     display: "flex",
                     alignItems: "center",
+                    justifyContent: "flex-start",
                     gap: isMobile ? "6px" : "11px",
                     padding: isMobile
                       ? "8px 10px"
                       : "clamp(7px, 0.75vw, 11px) 12px",
                     borderRadius: "12px",
-                    background: active ? undefined : "transparent",
-                    border: active ? undefined : "1px solid transparent",
-                    boxShadow: "none",
                     color: "white",
                     fontSize: isMobile
                       ? "0.8rem"
@@ -392,7 +530,6 @@ export default function App() {
                     fontWeight: active ? 700 : 500,
                     cursor: "pointer",
                     textAlign: "left",
-                    justifyContent: "flex-start",
                   }}
                 >
                   <Icon
@@ -404,9 +541,14 @@ export default function App() {
               );
             })}
 
-            {/* Mini Player & Shortcuts Quick Controls */}
             {!isMobile && (
-              <div style={{ display: "flex", gap: "6px", marginTop: "8px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "6px",
+                  marginTop: "8px",
+                }}
+              >
                 <button
                   onClick={toggleMiniPlayerMode}
                   className="btn-glass"
@@ -444,13 +586,12 @@ export default function App() {
               </div>
             )}
 
-            {/* Sidebar Playlists */}
             {!isMobile && activeNav !== "settings" && (
               <div
                 style={{
                   marginTop: "12px",
                   paddingTop: "10px",
-                  borderTop: "1px solid rgba(255,255,255,0.12)",
+                  borderTop: "1px solid rgba(255,255,255,0.14)",
                   display: "flex",
                   flexDirection: "column",
                   gap: "4px",
@@ -471,7 +612,7 @@ export default function App() {
                       fontSize: "0.72rem",
                       letterSpacing: "0.1em",
                       textTransform: "uppercase",
-                      opacity: 0.65,
+                      opacity: 0.68,
                       fontWeight: 700,
                     }}
                   >
@@ -480,6 +621,7 @@ export default function App() {
                   <button
                     onClick={() => setCreatingPlaylist((v) => !v)}
                     className="btn-glass"
+                    aria-label="Create playlist"
                     style={{
                       width: "24px",
                       height: "24px",
@@ -547,7 +689,7 @@ export default function App() {
                     <div
                       style={{
                         fontSize: "0.74rem",
-                        opacity: 0.58,
+                        opacity: 0.62,
                         padding: "4px 8px",
                       }}
                     >
@@ -556,7 +698,8 @@ export default function App() {
                   ) : (
                     playlists.map((pl) => {
                       const active =
-                        activeNav === "playlist" && selectedPlaylistId === pl.id;
+                        activeNav === "playlist" &&
+                        selectedPlaylistId === pl.id;
                       const cover = pl.tracks[0]?.coverUrl;
                       return (
                         <button
@@ -565,16 +708,16 @@ export default function App() {
                             setSelectedPlaylistId(pl.id);
                             setActiveNav("playlist");
                           }}
+                          className={
+                            active ? "btn-glass btn-glass-active" : "btn-glass"
+                          }
                           style={{
                             display: "flex",
                             alignItems: "center",
+                            justifyContent: "flex-start",
                             gap: "9px",
                             padding: "6px 8px",
                             borderRadius: "10px",
-                            border: "none",
-                            background: active
-                              ? "rgba(255,255,255,0.16)"
-                              : "transparent",
                             color: "white",
                             cursor: "pointer",
                             textAlign: "left",
@@ -620,7 +763,12 @@ export default function App() {
                             >
                               {pl.name}
                             </div>
-                            <div style={{ fontSize: "0.68rem", opacity: 0.62 }}>
+                            <div
+                              style={{
+                                fontSize: "0.68rem",
+                                opacity: 0.65,
+                              }}
+                            >
                               {pl.tracks.length} tracks
                             </div>
                           </div>
@@ -633,7 +781,6 @@ export default function App() {
             )}
           </aside>
 
-          {/* Main Content */}
           <main
             style={{
               flex: 1,
@@ -668,7 +815,7 @@ export default function App() {
                 }}
               >
                 <header
-                  className="glass-panel"
+                  className="liquid-glass-ios"
                   style={{
                     padding: "clamp(16px, 2vw, 28px)",
                     borderRadius: "20px",
@@ -708,7 +855,7 @@ export default function App() {
                     <div
                       style={{
                         fontSize: "0.74rem",
-                        opacity: 0.68,
+                        opacity: 0.72,
                         textTransform: "uppercase",
                         letterSpacing: "0.08em",
                       }}
@@ -723,7 +870,7 @@ export default function App() {
                     >
                       {activePlaylist.name}
                     </h1>
-                    <div style={{ fontSize: "0.85rem", opacity: 0.74 }}>
+                    <div style={{ fontSize: "0.85rem", opacity: 0.76 }}>
                       {activePlaylist.tracks.length} tracks
                     </div>
                   </div>
@@ -757,6 +904,7 @@ export default function App() {
                         pushToast("Playlist deleted", "info");
                       }}
                       className="btn-glass"
+                      aria-label="Delete playlist"
                       style={{
                         width: 38,
                         height: 38,
@@ -771,7 +919,7 @@ export default function App() {
                 </header>
 
                 {activePlaylist.tracks.length === 0 ? (
-                  <div style={{ opacity: 0.72, fontSize: "0.92rem" }}>
+                  <div style={{ opacity: 0.76, fontSize: "0.92rem" }}>
                     This playlist is empty. Search or right-click any track and
                     choose <b>Add to Playlist</b>.
                   </div>
@@ -821,7 +969,7 @@ export default function App() {
                           >
                             {t.title}
                           </div>
-                          <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
+                          <div style={{ fontSize: "0.8rem", opacity: 0.74 }}>
                             {t.artist}
                           </div>
                         </div>
@@ -831,6 +979,7 @@ export default function App() {
                             removeTrackFromPlaylist(activePlaylist.id, t.id);
                           }}
                           className="btn-glass"
+                          aria-label="Remove from playlist"
                           style={{
                             width: 32,
                             height: 32,
@@ -860,7 +1009,7 @@ export default function App() {
                   </h1>
                   <p
                     style={{
-                      opacity: 0.78,
+                      opacity: 0.8,
                       fontSize: "clamp(0.84rem, 0.9vw, 1.05rem)",
                     }}
                   >
@@ -869,7 +1018,6 @@ export default function App() {
                   </p>
                 </header>
 
-                {/* Quick Mixes */}
                 <section style={{ marginBottom: "clamp(16px, 2vh, 26px)" }}>
                   <div
                     style={{
@@ -878,13 +1026,19 @@ export default function App() {
                       gap: "6px",
                       marginBottom: "10px",
                       fontSize: "0.86rem",
-                      opacity: 0.88,
+                      opacity: 0.9,
                       fontWeight: 600,
                     }}
                   >
                     <Sparkles size={15} /> Quick Mixes
                   </div>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                    }}
+                  >
                     {QUICK_MIXES.map((m) => (
                       <button
                         key={m.label}
@@ -909,9 +1063,8 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* Radio Bar */}
                 <section
-                  className="glass-panel"
+                  className="liquid-glass-ios"
                   style={{
                     borderRadius: "clamp(14px, 1.3vw, 20px)",
                     padding: "clamp(12px, 1.2vw, 18px)",
@@ -922,7 +1075,7 @@ export default function App() {
                     flexWrap: "wrap",
                   }}
                 >
-                  <Radio size={18} style={{ opacity: 0.88 }} />
+                  <Radio size={18} style={{ opacity: 0.9 }} />
                   <input
                     value={radioSeed}
                     onChange={(e) => setRadioSeed(e.target.value)}
@@ -932,8 +1085,8 @@ export default function App() {
                       minWidth: "200px",
                       padding: "10px 12px",
                       borderRadius: "12px",
-                      border: "1px solid rgba(255,255,255,0.16)",
-                      background: "rgba(0,0,0,0.38)",
+                      border: "1px solid rgba(255,255,255,0.2)",
+                      background: "rgba(0,0,0,0.26)",
                       color: "white",
                       fontSize: "0.86rem",
                     }}
@@ -980,9 +1133,12 @@ export default function App() {
                   </button>
                 </section>
 
-                {/* Recently Played */}
                 {recentlyPlayed.length > 0 && (
-                  <section style={{ marginBottom: "clamp(18px, 2.2vh, 30px)" }}>
+                  <section
+                    style={{
+                      marginBottom: "clamp(18px, 2.2vh, 30px)",
+                    }}
+                  >
                     <h3
                       style={{
                         marginBottom: "10px",
@@ -990,7 +1146,7 @@ export default function App() {
                         alignItems: "center",
                         gap: "6px",
                         fontSize: "clamp(0.95rem, 1vw, 1.15rem)",
-                        opacity: 0.92,
+                        opacity: 0.94,
                       }}
                     >
                       <Clock size={15} /> Recently Played
@@ -1018,7 +1174,7 @@ export default function App() {
                               y: e.clientY,
                             });
                           }}
-                          className="glass-panel"
+                          className="liquid-glass-ios"
                           style={{
                             flexShrink: 0,
                             width: "136px",
@@ -1056,7 +1212,7 @@ export default function App() {
                           <div
                             style={{
                               fontSize: "0.72rem",
-                              opacity: 0.7,
+                              opacity: 0.72,
                               whiteSpace: "nowrap",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
@@ -1070,11 +1226,10 @@ export default function App() {
                   </section>
                 )}
 
-                {/* Featured Now Playing Card */}
                 {currentTrack ? (
                   <motion.section
                     layout
-                    className="glass-panel"
+                    className="liquid-glass-ios"
                     style={{
                       borderRadius: "clamp(16px, 1.5vw, 24px)",
                       padding: "clamp(16px, 1.6vw, 26px)",
@@ -1085,15 +1240,9 @@ export default function App() {
                       marginBottom: "clamp(20px, 2.4vh, 34px)",
                     }}
                   >
-                    <motion.img
-                      layoutId="album-cover-morph"
+                    <img
                       src={currentTrack.coverUrl}
                       alt={currentTrack.title}
-                      transition={{
-                        type: "spring",
-                        stiffness: 300,
-                        damping: 28,
-                      }}
                       onClick={() => setExpanded(true)}
                       style={{
                         width: "clamp(100px, 9vw, 168px)",
@@ -1109,7 +1258,7 @@ export default function App() {
                       <div
                         style={{
                           fontSize: "0.78rem",
-                          opacity: 0.68,
+                          opacity: 0.72,
                           marginBottom: "4px",
                           letterSpacing: "0.06em",
                         }}
@@ -1129,7 +1278,7 @@ export default function App() {
                       </h2>
                       <p
                         style={{
-                          opacity: 0.78,
+                          opacity: 0.8,
                           marginBottom: "14px",
                           fontSize: "clamp(0.85rem, 0.95vw, 1.12rem)",
                         }}
@@ -1167,7 +1316,7 @@ export default function App() {
                         </button>
 
                         <button
-                          onClick={() => toggleFavorite(currentTrack.id)}
+                          onClick={() => toggleFavorite(currentTrack)}
                           className={`btn-glass ${
                             favorites.includes(currentTrack.id)
                               ? "btn-glass-active"
@@ -1202,7 +1351,7 @@ export default function App() {
                   </motion.section>
                 ) : (
                   <section
-                    className="glass-panel"
+                    className="liquid-glass-ios"
                     style={{
                       padding: "clamp(20px, 2vw, 32px)",
                       borderRadius: "clamp(16px, 1.5vw, 24px)",
@@ -1215,7 +1364,7 @@ export default function App() {
                     </h2>
                     <p
                       style={{
-                        opacity: 0.75,
+                        opacity: 0.78,
                         fontSize: "0.9rem",
                         marginBottom: "16px",
                       }}
@@ -1261,14 +1410,13 @@ export default function App() {
                   </section>
                 )}
 
-                {/* Queue / Tracks Grid */}
                 {tracks.length > 0 && (
                   <section>
                     <h3
                       style={{
                         marginBottom: "14px",
                         fontSize: "clamp(0.95rem, 1vw, 1.2rem)",
-                        opacity: 0.92,
+                        opacity: 0.94,
                       }}
                     >
                       Your Queue / Tracks ({tracks.length})
@@ -1310,15 +1458,12 @@ export default function App() {
                                 y: e.clientY,
                               });
                             }}
-                            className="glass-panel"
+                            className="liquid-glass-ios"
                             style={{
                               padding: "clamp(10px, 1vw, 16px)",
                               borderRadius: "clamp(14px, 1.2vw, 20px)",
                               border: active
-                                ? "1px solid rgba(255,255,255,0.55)"
-                                : "1px solid rgba(255,255,255,0.1)",
-                              background: active
-                                ? "rgba(255,255,255,0.14)"
+                                ? "1px solid rgba(255,255,255,0.65)"
                                 : undefined,
                               color: "white",
                               cursor: "pointer",
@@ -1371,7 +1516,7 @@ export default function App() {
                               </div>
                               <div
                                 style={{
-                                  opacity: 0.75,
+                                  opacity: 0.78,
                                   fontSize:
                                     "clamp(0.72rem, 0.75vw, 0.85rem)",
                                   whiteSpace: "nowrap",
@@ -1394,17 +1539,16 @@ export default function App() {
         </div>
       )}
 
-      {/* Bottom Player Bar (hidden during Mini-Player Mode) */}
       {!miniPlayerMode && (
         <PlayerBar
           onExpand={() => setExpanded(true)}
+          hideMorph={expanded}
           onToggleDrawer={(tab) =>
             setDrawerTab((prev) => (prev === tab ? null : tab))
           }
         />
       )}
 
-      {/* Fullscreen Now Playing */}
       <AnimatePresence>
         {expanded && currentTrack && !miniPlayerMode && (
           <NowPlayingModal
@@ -1417,7 +1561,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Floating Queue / EQ / FX Overlay */}
       <AnimatePresence>
         {drawerTab && (
           <motion.div
@@ -1426,6 +1569,9 @@ export default function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 34 }}
             transition={{ type: "spring", stiffness: 300, damping: 28 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDrawerTab(null);
+            }}
           >
             <QueueEQDrawer
               tab={drawerTab}
@@ -1459,7 +1605,6 @@ export default function App() {
         />
       )}
 
-      {/* Keyboard Shortcuts Cheat Sheet Modal (?) */}
       <AnimatePresence>
         {shortcutsOpen && (
           <motion.div
@@ -1467,6 +1612,9 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setShortcutsOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Keyboard shortcuts"
             style={{
               position: "fixed",
               inset: 0,
@@ -1505,6 +1653,7 @@ export default function App() {
                 <button
                   onClick={() => setShortcutsOpen(false)}
                   className="btn-glass"
+                  aria-label="Close shortcuts"
                   style={{ width: 30, height: 30, borderRadius: 8 }}
                 >
                   <X size={15} />
@@ -1531,7 +1680,7 @@ export default function App() {
                     alignItems: "center",
                     padding: "7px 10px",
                     borderRadius: "10px",
-                    background: "rgba(0,0,0,0.3)",
+                    background: "rgba(0,0,0,0.24)",
                     fontSize: "0.84rem",
                   }}
                 >
@@ -1545,7 +1694,7 @@ export default function App() {
                   >
                     {key}
                   </code>
-                  <span style={{ opacity: 0.85 }}>{desc}</span>
+                  <span style={{ opacity: 0.86 }}>{desc}</span>
                 </div>
               ))}
             </motion.div>
@@ -1553,24 +1702,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Global Liquid Glass Toasts */}
       <ToastHost />
     </>
-  );
-}
-
-function SkipBackIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
-      <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-    </svg>
-  );
-}
-
-function SkipForwardIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
-      <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-    </svg>
   );
 }

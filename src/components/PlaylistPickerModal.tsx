@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { X, Plus, Check, ListMusic } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
@@ -17,6 +17,14 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
   } = usePlayerStore();
   const [name, setName] = useState("");
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   function handleCreateAndAdd(e: React.SyntheticEvent) {
     e.preventDefault();
     const clean = name.trim();
@@ -29,11 +37,14 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
   return (
     <div
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add to playlist"
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 60,
-        background: "rgba(0,0,0,0.65)",
+        zIndex: 90,
+        background: "rgba(0,0,0,0.55)",
         display: "grid",
         placeItems: "center",
         padding: "16px",
@@ -43,7 +54,7 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, scale: 0.94, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="glass-panel"
+        className="liquid-glass-ios"
         style={{
           width: "100%",
           maxWidth: "420px",
@@ -66,22 +77,18 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
+            className="btn-glass"
             style={{
-              background: "rgba(255,255,255,0.1)",
-              border: "none",
-              color: "white",
-              padding: "6px",
-              borderRadius: "8px",
-              cursor: "pointer",
-              display: "grid",
-              placeItems: "center",
+              width: 30,
+              height: 30,
+              borderRadius: 8,
             }}
           >
             <X size={16} />
           </button>
         </div>
 
-        {/* Track preview */}
         <div
           style={{
             display: "flex",
@@ -121,7 +128,6 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
           </div>
         </div>
 
-        {/* Create new playlist */}
         <form
           onSubmit={handleCreateAndAdd}
           style={{ display: "flex", gap: "8px" }}
@@ -160,7 +166,6 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
           </button>
         </form>
 
-        {/* Existing playlists list */}
         <div
           style={{
             display: "flex",

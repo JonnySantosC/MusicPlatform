@@ -304,17 +304,19 @@ input[type="range"]:hover::-webkit-slider-thumb {
 .compact-mode .now-playing-center {
   gap: clamp(12px, 2vw, 36px);
 }
-
 .drawer-overlay {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
+  left: 0;
   z-index: 80;
   display: flex;
   align-items: flex-start;
+  justify-content: flex-end;
   padding: 14px;
-  pointer-events: none;
+  pointer-events: auto;
+  background: transparent;
 }
 .drawer-overlay > * {
   pointer-events: auto;

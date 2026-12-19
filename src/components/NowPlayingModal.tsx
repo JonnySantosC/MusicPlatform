@@ -66,6 +66,8 @@ export function NowPlayingModal({
     tracks,
     currentIndex,
     isPlaying,
+    buffering,
+    bufferingText,
     progress,
     duration,
     volume,
@@ -98,14 +100,15 @@ export function NowPlayingModal({
   const [plainLyrics, setPlainLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [coverTilt, setCoverTilt] = useState({ rx: 0, ry: 0 });
 
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const activeLineRef = useRef<HTMLDivElement | null>(null);
   const swipeStartY = useRef<number | null>(null);
+  const coverRef = useRef<HTMLImageElement | null>(null);
 
   const track = tracks[currentIndex];
 
+  // All hooks BEFORE any early return
   useEffect(() => {
     if (!track) return;
     let cancelled = false;
@@ -120,7 +123,7 @@ export function NowPlayingModal({
     });
 
     fetch(`/api/lyrics?${params.toString()}`)
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("lyrics"))))
       .then((data) => {
         if (cancelled) return;
         if (data.syncedLyrics) {
@@ -137,34 +140,39 @@ export function NowPlayingModal({
     return () => {
       cancelled = true;
     };
-  }, [track?.id, track?.title, track?.artist, track?.duration]);
+  }, [track?.id, track?.title, track?.artist, track?.duration, duration]);
 
-  if (!track) return null;
-
-  const isFav = favorites.includes(track.id);
   const displayProgress = dragTime ?? progress;
 
   let activeLyricIdx = -1;
-  for (let i = 0; i < lyrics.length; i++) {
-    if (displayProgress >= lyrics[i].time) activeLyricIdx = i;
-    else break;
+  if (track && lyrics.length > 0) {
+    for (let i = 0; i < lyrics.length; i++) {
+      if (displayProgress >= lyrics[i].time) activeLyricIdx = i;
+      else break;
+    }
+    if (activeLyricIdx < 0) activeLyricIdx = 0;
   }
-  if (activeLyricIdx < 0 && lyrics.length > 0) activeLyricIdx = 0;
 
   useEffect(() => {
     const container = lyricsScrollRef.current;
     const activeEl = activeLineRef.current;
-    if (!container || !activeEl || !showLyrics) return;
+    if (!container || !activeEl || !showLyrics || !track) return;
     const targetTop =
       activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2;
     container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
-  }, [activeLyricIdx, lyrics.length, showLyrics]);
+  }, [activeLyricIdx, lyrics.length, showLyrics, track?.id]);
 
+  if (!track) return null;
+
+  const isFav = favorites.includes(track.id);
   const showSpectrumNow = showSpectrum && !isMobile;
 
   return (
     <>
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Now Playing"
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 24 }}
@@ -183,7 +191,6 @@ export function NowPlayingModal({
           }
         }}
       >
-        {/* Top Bar */}
         <div
           style={{
             display: "flex",
@@ -201,6 +208,7 @@ export function NowPlayingModal({
           <button
             onClick={onClose}
             className="btn-glass"
+            aria-label="Collapse player"
             style={{
               display: "flex",
               alignItems: "center",
@@ -242,6 +250,7 @@ export function NowPlayingModal({
               onClick={() => onToggleDrawer("queue")}
               className="btn-glass"
               style={topBarPill}
+              aria-label="Toggle queue"
               title="Queue (Q)"
             >
               <ListMusic size={15} /> Queue
@@ -250,6 +259,7 @@ export function NowPlayingModal({
               onClick={() => onToggleDrawer("fx")}
               className="btn-glass"
               style={topBarPill}
+              aria-label="Toggle equalizer and effects"
               title="EQ & Spatial FX"
             >
               <SlidersHorizontal size={15} /> FX / EQ
@@ -274,6 +284,7 @@ export function NowPlayingModal({
                 value={fluidSensitivity}
                 onChange={(e) => setFluidSensitivity(Number(e.target.value))}
                 style={{ width: "62px" }}
+                aria-label="Fluid beat sensitivity"
               />
             </label>
 
@@ -288,6 +299,7 @@ export function NowPlayingModal({
                 borderRadius: "999px",
                 fontSize: "clamp(0.74rem, 0.8vw, 0.92rem)",
               }}
+              aria-pressed={enableBeat}
             >
               <Activity size={15} />
               Beat: {enableBeat ? "ON" : "OFF"}
@@ -295,19 +307,25 @@ export function NowPlayingModal({
           </div>
         </div>
 
-        {/* Center */}
         <div className={`now-playing-center ${!showLyrics ? "no-lyrics" : ""}`}>
           <div
             style={{ perspective: "1000px", justifySelf: "center" }}
             onPointerMove={(e) => {
+              const el = coverRef.current;
+              if (!el) return;
               const rect = e.currentTarget.getBoundingClientRect();
               const nx = (e.clientX - rect.left) / rect.width - 0.5;
               const ny = (e.clientY - rect.top) / rect.height - 0.5;
-              setCoverTilt({ rx: -ny * 14, ry: nx * 16 });
+              el.style.transform = `rotateX(${(-ny * 14).toFixed(2)}deg) rotateY(${(nx * 16).toFixed(2)}deg)`;
             }}
-            onPointerLeave={() => setCoverTilt({ rx: 0, ry: 0 })}
+            onPointerLeave={() => {
+              if (coverRef.current) {
+                coverRef.current.style.transform = "rotateX(0deg) rotateY(0deg)";
+              }
+            }}
           >
             <motion.img
+              ref={coverRef}
               layoutId="album-cover-morph"
               src={track.coverUrl}
               alt={track.title}
@@ -324,7 +342,7 @@ export function NowPlayingModal({
                 borderRadius: "clamp(18px, 1.8vw, 32px)",
                 objectFit: "cover",
                 boxShadow: "0 28px 90px rgba(0,0,0,0.75)",
-                transform: `rotateX(${coverTilt.rx.toFixed(2)}deg) rotateY(${coverTilt.ry.toFixed(2)}deg)`,
+                transform: "rotateX(0deg) rotateY(0deg)",
               }}
             />
           </div>
@@ -352,21 +370,25 @@ export function NowPlayingModal({
               }}
             >
               {track.artist}
+              {buffering && isPlaying ? ` · ${bufferingText || "Buffering..."}` : ""}
             </p>
 
             <input
               type="range"
               min={0}
-              max={duration || 1}
+              max={duration > 0 ? duration : 1}
               step={0.1}
               value={Math.min(displayProgress, duration || 1)}
+              disabled={duration <= 0}
+              aria-label="Seek"
               onPointerDown={() => setDragTime(progress)}
-              onChange={(e) => {
-                const next = Number(e.target.value);
-                setDragTime(next);
+              onChange={(e) => setDragTime(Number(e.target.value))}
+              onPointerUp={(e) => {
+                const next = Number((e.target as HTMLInputElement).value);
+                setDragTime(null);
                 audioEngine.seek(next);
               }}
-              onPointerUp={(e) => {
+              onKeyUp={(e) => {
                 const next = Number((e.target as HTMLInputElement).value);
                 setDragTime(null);
                 audioEngine.seek(next);
@@ -393,7 +415,6 @@ export function NowPlayingModal({
               </div>
             )}
 
-            {/* Controls */}
             <div
               className="now-playing-controls"
               style={{
@@ -407,6 +428,7 @@ export function NowPlayingModal({
                 onClick={toggleShuffle}
                 className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
                 style={smallActionBtn}
+                aria-label="Toggle shuffle"
                 title={`Shuffle: ${shuffle ? "ON" : "OFF"}`}
               >
                 <Shuffle size={16} />
@@ -416,6 +438,7 @@ export function NowPlayingModal({
                 onClick={prevTrack}
                 className="btn-glass"
                 style={bigIconBtn}
+                aria-label="Previous track"
               >
                 <SkipBack size={22} />
               </button>
@@ -427,6 +450,7 @@ export function NowPlayingModal({
                   void audioEngine.unlock();
                   setIsPlaying(!isPlaying);
                 }}
+                aria-label={isPlaying ? "Pause" : "Play"}
                 style={{
                   width: "clamp(52px, 4.2vw, 74px)",
                   height: "clamp(52px, 4.2vw, 74px)",
@@ -451,6 +475,7 @@ export function NowPlayingModal({
                 onClick={nextTrack}
                 className="btn-glass"
                 style={bigIconBtn}
+                aria-label="Next track"
               >
                 <SkipForward size={22} />
               </button>
@@ -459,18 +484,20 @@ export function NowPlayingModal({
                 onClick={cycleRepeat}
                 className={`btn-glass ${repeat !== "off" ? "btn-glass-active" : ""}`}
                 style={smallActionBtn}
+                aria-label="Cycle repeat mode"
                 title={`Repeat: ${repeat === "off" ? "OFF" : repeat === "all" ? "ALL" : "ONE"}`}
               >
                 {repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
               </button>
 
               <button
-                onClick={() => toggleFavorite(track.id)}
+                onClick={() => toggleFavorite(track)}
                 className={`btn-glass ${isFav ? "btn-glass-active" : ""}`}
                 style={{
                   ...smallActionBtn,
                   color: isFav ? "#ff6b9d" : "#ffffff",
                 }}
+                aria-label="Favorite"
               >
                 <Heart size={16} fill={isFav ? "#ff6b9d" : "none"} />
               </button>
@@ -479,6 +506,7 @@ export function NowPlayingModal({
                 onClick={() => playNext(track)}
                 className="btn-glass"
                 style={smallActionBtn}
+                aria-label="Play next"
               >
                 <ListEnd size={16} />
               </button>
@@ -487,6 +515,7 @@ export function NowPlayingModal({
                 onClick={() => addToQueue(track)}
                 className="btn-glass"
                 style={smallActionBtn}
+                aria-label="Add to queue"
               >
                 <ListPlus size={16} />
               </button>
@@ -495,6 +524,7 @@ export function NowPlayingModal({
                 onClick={() => setPickerOpen(true)}
                 className="btn-glass"
                 style={smallActionBtn}
+                aria-label="Add to playlist"
               >
                 <Plus size={16} />
               </button>
@@ -514,6 +544,7 @@ export function NowPlayingModal({
                   max={1}
                   step={0.01}
                   value={volume}
+                  aria-label="Volume"
                   onChange={(e) => setVolume(Number(e.target.value))}
                   style={{ width: "clamp(68px, 5.5vw, 115px)" }}
                 />
@@ -552,6 +583,14 @@ export function NowPlayingModal({
                         key={`${l.time}-${i}`}
                         ref={active ? activeLineRef : undefined}
                         onClick={() => audioEngine.seek(l.time)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            audioEngine.seek(l.time);
+                          }
+                        }}
                         style={{
                           fontSize: active
                             ? "clamp(1.15rem, 1.65vw, 2.15rem)"

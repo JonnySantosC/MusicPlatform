@@ -1,4 +1,4 @@
-﻿import React, {
+mport React, {
   useCallback,
   useEffect,
   useMemo,
@@ -46,7 +46,7 @@ export interface FluidBackgroundProps {
 
 const FluidBackground: React.FC<FluidBackgroundProps> = ({
   colors,
-  loading = "Loadingâ€¦",
+  loading = "Loading…",
   isPlaying = false,
   coverUrl,
   isMobileLayout = false,

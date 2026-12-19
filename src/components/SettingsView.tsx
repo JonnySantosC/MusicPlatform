@@ -13,6 +13,7 @@ import {
   Moon,
   FastForward,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 
@@ -46,7 +47,38 @@ export function SettingsView() {
     setPlaybackRate,
     setSleepFadeSeconds,
     togglePreloadNext,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      showSpectrum: s.showSpectrum,
+      showLyrics: s.showLyrics,
+      showQueuePreview: s.showQueuePreview,
+      iosLiquidGlass: s.iosLiquidGlass,
+      glassClarity: s.glassClarity,
+      compactMode: s.compactMode,
+      enableBeat: s.enableBeat,
+      fluidSensitivity: s.fluidSensitivity,
+      normalizeAudio: s.normalizeAudio,
+      autoplayRadio: s.autoplayRadio,
+      crossfadeSeconds: s.crossfadeSeconds,
+      playbackRate: s.playbackRate,
+      sleepFadeSeconds: s.sleepFadeSeconds,
+      preloadNext: s.preloadNext,
+      toggleShowSpectrum: s.toggleShowSpectrum,
+      toggleShowLyrics: s.toggleShowLyrics,
+      toggleShowQueuePreview: s.toggleShowQueuePreview,
+      toggleIosLiquidGlass: s.toggleIosLiquidGlass,
+      setGlassClarity: s.setGlassClarity,
+      toggleCompactMode: s.toggleCompactMode,
+      toggleBeat: s.toggleBeat,
+      setFluidSensitivity: s.setFluidSensitivity,
+      toggleNormalizeAudio: s.toggleNormalizeAudio,
+      toggleAutoplayRadio: s.toggleAutoplayRadio,
+      setCrossfadeSeconds: s.setCrossfadeSeconds,
+      setPlaybackRate: s.setPlaybackRate,
+      setSleepFadeSeconds: s.setSleepFadeSeconds,
+      togglePreloadNext: s.togglePreloadNext,
+    }))
+  );
 
   function reloadPage() {
     window.location.reload();
@@ -76,7 +108,6 @@ export function SettingsView() {
         </p>
       </div>
 
-      {/* iOS Liquid Glass Transparency Engine */}
       <section
         className="liquid-glass-ios"
         style={{
@@ -136,6 +167,7 @@ export function SettingsView() {
             max={100}
             step={1}
             value={glassClarity}
+            aria-label="Glass clarity"
             onChange={(e) => setGlassClarity(Number(e.target.value))}
             style={{ width: "100%" }}
           />
@@ -152,7 +184,6 @@ export function SettingsView() {
             <span>Crystal Clear / Lens-like</span>
           </div>
 
-          {/* Live Glass Preview */}
           <div
             style={{
               display: "flex",
@@ -218,7 +249,6 @@ export function SettingsView() {
         </div>
       </section>
 
-      {/* Visual & Fullscreen Layout */}
       <section
         className="glass-panel"
         style={{
@@ -272,7 +302,6 @@ export function SettingsView() {
         </div>
       </section>
 
-      {/* Fluid Beat & Audio Engine */}
       <section
         className="glass-panel"
         style={{
@@ -349,6 +378,7 @@ export function SettingsView() {
               max={2}
               step={0.05}
               value={fluidSensitivity}
+              aria-label="Fluid sensitivity"
               onChange={(e) => setFluidSensitivity(Number(e.target.value))}
               style={{ width: "120px" }}
             />
@@ -362,13 +392,14 @@ export function SettingsView() {
               fontSize: "0.84rem",
             }}
           >
-            <span>Crossfade ({crossfadeSeconds}s)</span>
+            <span>End-of-Track Fade-Out ({crossfadeSeconds}s)</span>
             <input
               type="range"
               min={0}
               max={10}
               step={1}
               value={crossfadeSeconds}
+              aria-label="End-of-track fade-out seconds"
               onChange={(e) => setCrossfadeSeconds(Number(e.target.value))}
               style={{ width: "110px" }}
             />
@@ -390,6 +421,7 @@ export function SettingsView() {
               max={15}
               step={1}
               value={sleepFadeSeconds}
+              aria-label="Sleep fade-out seconds"
               onChange={(e) => setSleepFadeSeconds(Number(e.target.value))}
               style={{ width: "100px" }}
             />
@@ -407,6 +439,7 @@ export function SettingsView() {
             <span>Speed</span>
             <select
               value={playbackRate}
+              aria-label="Playback speed"
               onChange={(e) => {
                 const r = Number(e.target.value);
                 setPlaybackRate(r);
@@ -483,6 +516,7 @@ function SettingToggle({
   return (
     <button
       onClick={onClick}
+      aria-pressed={active}
       className={active ? "btn-glass btn-glass-active" : "btn-glass"}
       style={{
         display: "flex",

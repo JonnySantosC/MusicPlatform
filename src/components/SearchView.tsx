@@ -14,12 +14,19 @@ import {
   Globe,
   Plus,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pushToast } from "../utils/toast";
 
-type DurationFilter = "all" | "short" | "medium" | "long" | "downloaded";
+type DurationFilter =
+  | "all"
+  | "short"
+  | "medium"
+  | "long"
+  | "unknown"
+  | "downloaded";
 
 export function SearchView() {
   const [query, setQuery] = useState("");
@@ -32,13 +39,25 @@ export function SearchView() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
 
-  const playTrackNow = usePlayerStore((s) => s.playTrackNow);
-  const replaceQueueAndPlay = usePlayerStore((s) => s.replaceQueueAndPlay);
-  const playNext = usePlayerStore((s) => s.playNext);
-  const addToQueue = usePlayerStore((s) => s.addToQueue);
-  const toggleFavorite = usePlayerStore((s) => s.toggleFavorite);
-  const favorites = usePlayerStore((s) => s.favorites);
-  const offlineOnly = usePlayerStore((s) => s.offlineOnly);
+  const {
+    playTrackNow,
+    replaceQueueAndPlay,
+    playNext,
+    addToQueue,
+    toggleFavorite,
+    favorites,
+    offlineOnly,
+  } = usePlayerStore(
+    useShallow((s) => ({
+      playTrackNow: s.playTrackNow,
+      replaceQueueAndPlay: s.replaceQueueAndPlay,
+      playNext: s.playNext,
+      addToQueue: s.addToQueue,
+      toggleFavorite: s.toggleFavorite,
+      favorites: s.favorites,
+      offlineOnly: s.offlineOnly,
+    }))
+  );
 
   async function handleSearch(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -52,30 +71,24 @@ export function SearchView() {
           ? `/api/archive/search?q=${encodeURIComponent(q)}`
           : `/api/search?q=${encodeURIComponent(q)}`;
       const res = await fetch(endpoint);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Search failed");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.error || "Search failed");
+      }
       const list: Track[] = data.results || [];
       setResults(list);
 
       const flags: Record<string, boolean> = {};
-      await Promise.all(
-        list.map(async (t) => {
-          if (t.source !== "youtube") {
-            flags[t.id] = true;
-            return;
-          }
-          try {
-            const r = await fetch(`/api/cached/${t.id}`);
-            const d = await r.json();
-            flags[t.id] = Boolean(d.cached);
-          } catch {
-            flags[t.id] = false;
-          }
-        })
-      );
+      for (const t of list) {
+        flags[t.id] =
+          typeof t.cached === "boolean"
+            ? t.cached
+            : t.source !== "youtube";
+      }
       setCachedIds(flags);
-    } catch (err) {
-      setError(String(err));
+    } catch {
+      setError("Search failed. Try again.");
+      setResults([]);
     } finally {
       setLoading(false);
     }
@@ -84,18 +97,24 @@ export function SearchView() {
   async function handleDownloadToggle(track: Track) {
     if (track.source !== "youtube") return;
     if (cachedIds[track.id]) {
-      await fetch(`/api/offline/delete/${track.id}`);
-      setCachedIds((p) => ({ ...p, [track.id]: false }));
-      pushToast(`Removed "${track.title}" from offline`, "info");
+      try {
+        const r = await fetch(`/api/offline/delete/${track.id}`);
+        if (!r.ok) throw new Error("delete failed");
+        setCachedIds((p) => ({ ...p, [track.id]: false }));
+        pushToast(`Removed "${track.title}" from offline`, "info");
+      } catch {
+        pushToast("Could not remove offline track.", "warn");
+      }
       return;
     }
     setDownloadingId(track.id);
     try {
       const res = await fetch(`/api/offline/download/${track.id}`);
-      if (res.ok) {
-        setCachedIds((p) => ({ ...p, [track.id]: true }));
-        pushToast(`Downloaded "${track.title}" offline`, "success");
-      }
+      if (!res.ok) throw new Error("download failed");
+      setCachedIds((p) => ({ ...p, [track.id]: true }));
+      pushToast(`Downloaded "${track.title}" offline`, "success");
+    } catch {
+      pushToast("Download failed. Try again.", "warn");
     } finally {
       setDownloadingId(null);
     }
@@ -105,6 +124,7 @@ export function SearchView() {
     const isCached = Boolean(cachedIds[r.id]) || r.source !== "youtube";
     if (offlineOnly && !isCached) return false;
     const dur = r.duration || 0;
+    if (durationFilter === "unknown") return dur <= 0;
     if (durationFilter === "short") return dur > 0 && dur < 180;
     if (durationFilter === "medium") return dur >= 180 && dur <= 600;
     if (durationFilter === "long") return dur > 600;
@@ -206,7 +226,6 @@ export function SearchView() {
         </button>
       </form>
 
-      {/* Phase 13 Smart Filters */}
       {results.length > 0 && (
         <div
           style={{
@@ -221,6 +240,7 @@ export function SearchView() {
             { id: "short", label: "< 3 min" },
             { id: "medium", label: "3–10 min" },
             { id: "long", label: "> 10 min" },
+            { id: "unknown", label: "Unknown duration" },
             { id: "downloaded", label: "Downloaded Only" },
           ].map((f) => (
             <button
@@ -349,6 +369,7 @@ export function SearchView() {
                   }}
                   className="btn-glass"
                   style={actionIconBtn}
+                  aria-label="Play all results starting here"
                   title="Play all results starting here"
                 >
                   <ListMusic size={15} />
@@ -361,6 +382,7 @@ export function SearchView() {
                   }}
                   className="btn-glass"
                   style={actionIconBtn}
+                  aria-label="Play next"
                   title="Play next"
                 >
                   <ListEnd size={15} />
@@ -373,6 +395,7 @@ export function SearchView() {
                   }}
                   className="btn-glass"
                   style={actionIconBtn}
+                  aria-label="Add to queue"
                   title="Add to queue"
                 >
                   <ListPlus size={15} />
@@ -382,18 +405,20 @@ export function SearchView() {
                   onClick={() => setPickerTrack(track)}
                   className="btn-glass"
                   style={actionIconBtn}
+                  aria-label="Add to playlist"
                   title="Add to playlist"
                 >
                   <Plus size={15} />
                 </button>
 
                 <button
-                  onClick={() => toggleFavorite(track.id)}
+                  onClick={() => toggleFavorite(track)}
                   className={`btn-glass ${isFav ? "btn-glass-active" : ""}`}
                   style={{
                     ...actionIconBtn,
                     color: isFav ? "#ff6b9d" : "#ffffff",
                   }}
+                  aria-label="Favorite"
                   title="Favorite"
                 >
                   <Heart size={15} fill={isFav ? "#ff6b9d" : "none"} />
@@ -408,6 +433,9 @@ export function SearchView() {
                       ...actionIconBtn,
                       color: isCached ? "#6ee7b7" : "#ffffff",
                     }}
+                    aria-label={
+                      isCached ? "Remove offline download" : "Download offline"
+                    }
                     title={
                       isCached
                         ? "Remove offline download"
