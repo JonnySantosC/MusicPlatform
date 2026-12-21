@@ -58,8 +58,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
   >(null);
   const layersRef = useRef<FlowingLayer[]>([]);
   const isPlayingRef = useRef(isPlaying);
-  const beat = useRef(enableBeat);
-  beat.current = enableBeat;
+  const beatRef = useRef(enableBeat);
   const startTimeOffsetRef = useRef(0);
   const lastPausedTimeRef = useRef(0);
   const colorsRef = useRef<string[] | undefined>(colors);
@@ -67,7 +66,6 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
   const [canvasInstanceKey, setCanvasInstanceKey] = useState(0);
   const active = usePageActive();
   const activeRef = useRef(active);
-  activeRef.current = active;
 
   const normalizedColors = useMemo(
     () => (colors && colors.length > 0 ? colors : mobileDefaultColors),
@@ -90,6 +88,14 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
   useEffect(() => {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
+
+  useEffect(() => {
+    beatRef.current = enableBeat;
+  }, [enableBeat]);
+
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
 
   useEffect(() => {
     if (!isMobileLayout) {
@@ -238,7 +244,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
       const workerRenderer = new WebWorkerBackgroundRender(canvas);
-      workerRenderer.setBeat(beat.current);
+      workerRenderer.setBeat(beatRef.current);
       workerRenderer.start(colorsRef.current ?? []);
       workerRenderer.setPlaying(isPlayingRef.current);
       workerRenderer.setPaused(!activeRef.current);

@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { motion } from "framer-motion";
 import {
-  Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, X,
+  Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, X, Radio,
 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
+import { pushToast } from "../utils/toast";
 
 interface Props {
   track: Track;
@@ -38,7 +39,23 @@ export function TrackContextMenu({
   }, [onClose]);
 
   const left = Math.min(x, window.innerWidth - 240);
-  const top = Math.min(y, window.innerHeight - 280);
+  const top = Math.min(y, window.innerHeight - 320);
+
+  function handleStartRadio() {
+    const seed = `${track.title} ${track.artist}`.trim();
+    pushToast("Building your radio mix...", "info");
+    fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio failed"))))
+      .then((data) => {
+        if (data?.results?.length) {
+          usePlayerStore.getState().replaceQueueAndPlay(data.results as Track[], 0);
+          pushToast(`Radio mix from "${track.title}" started`, "success");
+        } else {
+          pushToast("No radio results found. Try another track.", "warn");
+        }
+      })
+      .catch(() => pushToast("Could not start radio mix. Try again.", "warn"));
+  }
 
   return (
     <motion.div
@@ -67,6 +84,7 @@ export function TrackContextMenu({
       <MenuItem icon={<Play size={14} />} label="Play Now" onClick={() => { void audioEngine.unlock(); playTrackNow(track); onClose(); }} />
       <MenuItem icon={<ListEnd size={14} />} label="Play Next" onClick={() => { playNext(track); onClose(); }} />
       <MenuItem icon={<ListPlus size={14} />} label="Add to Queue" onClick={() => { addToQueue(track); onClose(); }} />
+      <MenuItem icon={<Radio size={14} />} label="Start Radio from Track" onClick={() => { handleStartRadio(); onClose(); }} />
       <MenuItem icon={<Plus size={14} />} label="Add to Playlist..." onClick={() => { onAddToPlaylist(track); onClose(); }} />
       <MenuItem
         icon={<Heart size={14} fill={isFav ? "#ff4d8d" : "none"} />}

@@ -18,5 +18,23 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // Empty catch blocks are intentional all over the app (best-effort
+      // localStorage, media session, stream cleanup). They swallow and move on.
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      // Leading-underscore names mean "deliberately unused" (callback shapes).
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
+      // This new v7 rule flags standard fetch-on-mount / derived-state
+      // patterns that work correctly here. The app does not use React
+      // Compiler, so keep it off instead of refactoring working code.
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])

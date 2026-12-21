@@ -17,6 +17,11 @@ export interface Playlist {
   tracks: Track[];
 }
 
+export interface PlayHistoryEntry {
+  id: string;
+  at: number;
+}
+
 export const EQ_PRESETS: Record<string, number[]> = {
   Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   "Bass Boost": [7, 6, 4.5, 2, 0, 0, 0, 0, 0, 0],
@@ -29,6 +34,7 @@ export const EQ_PRESETS: Record<string, number[]> = {
 const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
 const PERSIST_KEY = "aura-music-store-v10";
 const LEGACY_KEY = "aura-music-store";
+const MAX_HISTORY = 500;
 
 function makePlaylistId() {
   return `pl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -53,11 +59,13 @@ interface PlayerState {
   crossfadeSeconds: number;
   autoplayRadio: boolean;
   shuffle: boolean;
+  smartShuffle: boolean;
   repeat: "off" | "all" | "one";
   favorites: string[];
   favoriteTracks: Track[];
   playlists: Playlist[];
   playCounts: Record<string, { count: number; title: string; artist: string }>;
+  playHistory: PlayHistoryEntry[];
   recentlyPlayed: Track[];
   eqBands: number[];
   eqPreset: string;
@@ -90,6 +98,7 @@ interface PlayerState {
   setCrossfadeSeconds: (sec: number) => void;
   toggleAutoplayRadio: () => void;
   toggleShuffle: () => void;
+  toggleSmartShuffle: () => void;
   cycleRepeat: () => void;
   nextTrack: () => void;
   prevTrack: () => void;
@@ -136,12 +145,12 @@ interface PlayerState {
 
 const PERSIST_KEYS: (keyof PlayerState)[] = [
   "tracks", "currentIndex", "volume", "enableBeat", "fluidSensitivity",
-  "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle", "repeat",
-  "favorites", "favoriteTracks", "playlists", "playCounts", "recentlyPlayed",
-  "eqBands", "eqPreset", "localFolder", "offlineOnly", "showSpectrum",
-  "showLyrics", "showQueuePreview", "iosLiquidGlass", "glassClarity",
-  "compactMode", "playbackRate", "reverbMix", "stereoPan", "preloadNext",
-  "sleepFadeSeconds",
+  "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle",
+  "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",
+  "playCounts", "playHistory", "recentlyPlayed", "eqBands", "eqPreset",
+  "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
+  "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
+  "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
 ];
 
 function pickPersistent(state: PlayerState) {
@@ -150,9 +159,24 @@ function pickPersistent(state: PlayerState) {
   return out as Partial<PlayerState>;
 }
 
+function sanitizeHistory(list: unknown): PlayHistoryEntry[] {
+  if (!Array.isArray(list)) return [];
+  const out: PlayHistoryEntry[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const id = (item as { id?: unknown }).id;
+    const at = (item as { at?: unknown }).at;
+    if (typeof id === "string" && typeof at === "number" && !REMOVED_DEMO_IDS.has(id)) {
+      out.push({ id, at });
+    }
+    if (out.length >= MAX_HISTORY) break;
+  }
+  return out;
+}
+
 function loadInitialPersisted(): Partial<PlayerState> {
   if (typeof window === "undefined") return {};
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = window.localStorage.getItem(PERSIST_KEY);
     if (!raw) raw = window.localStorage.getItem(LEGACY_KEY);
@@ -165,7 +189,7 @@ function loadInitialPersisted(): Partial<PlayerState> {
     const favorites: string[] = (data.favorites ?? []).filter(
       (id: string) => !REMOVED_DEMO_IDS.has(id)
     );
-    const playlists: Playlist[] = (data.playlists ?? []).map((p: any) => ({
+    const playlists: Playlist[] = (data.playlists ?? []).map((p: Playlist) => ({
       id: p.id || makePlaylistId(),
       name: p.name || "Playlist",
       tracks: filterDemoTracks(Array.isArray(p.tracks) ? p.tracks : []),
@@ -192,6 +216,7 @@ function loadInitialPersisted(): Partial<PlayerState> {
       favoriteTracks,
       playlists,
       playCounts: data.playCounts ?? {},
+      playHistory: sanitizeHistory(data.playHistory),
       recentlyPlayed: filterDemoTracks(data.recentlyPlayed ?? []),
       eqBands: Array.isArray(data.eqBands) && data.eqBands.length === 10
         ? data.eqBands
@@ -211,10 +236,51 @@ function loadInitialPersisted(): Partial<PlayerState> {
       crossfadeSeconds: data.crossfadeSeconds ?? 0,
       fluidSensitivity: data.fluidSensitivity ?? 1,
       autoplayRadio: data.autoplayRadio ?? true,
+      smartShuffle: data.smartShuffle ?? true,
     };
   } catch {
     return {};
   }
+}
+
+/**
+ * Smart Shuffle pick: weighted random that favors liked tracks and
+ * frequently played tracks (Spotify-style "preferred" shuffle), while
+ * still surprising you with the rest of the queue.
+ */
+function pickSmartShuffleIndex(state: {
+  tracks: Track[];
+  currentIndex: number;
+  favorites: string[];
+  playCounts: Record<string, { count: number }>;
+}): number {
+  const { tracks, currentIndex } = state;
+  if (tracks.length <= 1) return currentIndex;
+
+  const weights = tracks.map((t, i) => {
+    if (i === currentIndex) return 0;
+    const liked = state.favorites.includes(t.id) ? 3 : 1;
+    const plays = Math.min(10, state.playCounts[t.id]?.count ?? 0);
+    return liked * (1 + plays * 0.6);
+  });
+
+  const total = weights.reduce((a, b) => a + b, 0);
+  if (total <= 0) {
+    let n = currentIndex;
+    while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
+    return n;
+  }
+
+  let r = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) {
+    if (i === currentIndex) continue;
+    r -= weights[i];
+    if (r <= 0) return i;
+  }
+
+  let n = currentIndex;
+  while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
+  return n;
 }
 
 const persisted = loadInitialPersisted();
@@ -238,11 +304,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   crossfadeSeconds: persisted.crossfadeSeconds ?? 0,
   autoplayRadio: persisted.autoplayRadio ?? true,
   shuffle: persisted.shuffle ?? false,
+  smartShuffle: persisted.smartShuffle ?? true,
   repeat: persisted.repeat ?? "off",
   favorites: persisted.favorites ?? [],
   favoriteTracks: persisted.favoriteTracks ?? [],
   playlists: persisted.playlists ?? [],
   playCounts: persisted.playCounts ?? {},
+  playHistory: persisted.playHistory ?? [],
   recentlyPlayed: persisted.recentlyPlayed ?? [],
   eqBands: persisted.eqBands ?? [...EQ_PRESETS.Flat],
   eqPreset: persisted.eqPreset ?? "Flat",
@@ -281,21 +349,32 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setCrossfadeSeconds: (crossfadeSeconds) => set({ crossfadeSeconds }),
   toggleAutoplayRadio: () => set((s) => ({ autoplayRadio: !s.autoplayRadio })),
   toggleShuffle: () => set((s) => ({ shuffle: !s.shuffle })),
+  toggleSmartShuffle: () => set((s) => ({ smartShuffle: !s.smartShuffle })),
   cycleRepeat: () =>
     set((s) => ({
       repeat: s.repeat === "off" ? "all" : s.repeat === "all" ? "one" : "off",
     })),
 
   nextTrack: () => {
-    const { tracks, currentIndex, shuffle, repeat } = get();
+    const { tracks, currentIndex, shuffle, smartShuffle, repeat } = get();
     if (!tracks.length) return;
     if (repeat === "one") {
       set((s) => ({ progress: 0, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
     if (shuffle && tracks.length > 1) {
-      let n = currentIndex;
-      while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
+      const n = smartShuffle
+        ? pickSmartShuffleIndex({
+            tracks,
+            currentIndex,
+            favorites: get().favorites,
+            playCounts: get().playCounts,
+          })
+        : (() => {
+            let k = currentIndex;
+            while (k === currentIndex) k = Math.floor(Math.random() * tracks.length);
+            return k;
+          })();
       set({ currentIndex: n, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
       return;
     }
@@ -426,6 +505,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           artist: track.artist,
         },
       },
+      playHistory: [
+        { id: track.id, at: Date.now() },
+        ...s.playHistory.filter((h) => !(h.id === track.id && Date.now() - h.at < 60000)),
+      ].slice(0, MAX_HISTORY),
       recentlyPlayed: [track, ...s.recentlyPlayed.filter((t) => t.id !== track.id)].slice(0, 12),
     })),
 
@@ -537,6 +620,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (Array.isArray(patch.recentlyPlayed)) {
         patch.recentlyPlayed = filterDemoTracks(patch.recentlyPlayed);
       }
+      if (Array.isArray(patch.playHistory)) {
+        patch.playHistory = sanitizeHistory(patch.playHistory);
+      }
       if (Array.isArray(patch.playlists)) {
         patch.playlists = patch.playlists.map((p: Playlist) => ({
           ...p,
@@ -551,7 +637,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         patch.favoriteTracks = filterDemoTracks(patch.favoriteTracks);
       }
       if (patch.playCounts && typeof patch.playCounts === "object") {
-        for (const id of REMOVED_DEMO_IDS) delete (patch.playCounts as any)[id];
+        for (const id of REMOVED_DEMO_IDS) delete (patch.playCounts as Record<string, unknown>)[id];
       }
       if (Array.isArray(patch.eqBands) && patch.eqBands.length !== 10) {
         delete patch.eqBands;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   FolderOpen,
   Play,
@@ -10,14 +10,26 @@ import {
   Upload,
   CheckCircle2,
   ListPlus,
+  BarChart3,
+  Sparkles,
+  CalendarDays,
+  TrendingUp,
+  Heart,
 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
+import { pushToast } from "../utils/toast";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function LibraryView() {
   const {
     tracks,
     playCounts,
+    playHistory,
+    favoriteTracks,
+    playlists,
     localFolder,
     normalizeAudio,
     crossfadeSeconds,
@@ -29,16 +41,20 @@ export function LibraryView() {
     setCrossfadeSeconds,
     exportData,
     importData,
+    createPlaylistWithTracks,
   } = usePlayerStore();
 
   const [scanLoading, setScanLoading] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
-  const [lanUrl, setLanUrl] = useState("http://localhost:5173");
-
-  useEffect(() => {
-    setLanUrl(`http://${window.location.hostname}:5173`);
-  }, []);
+  const [mixLoading, setMixLoading] = useState(false);
+  // Snapshot once per mount — impure calls are only allowed in initializers.
+  const [statsNow] = useState(() => Date.now());
+  const [lanUrl] = useState(() =>
+    typeof window !== "undefined"
+      ? `http://${window.location.hostname}:5173`
+      : "http://localhost:5173"
+  );
 
   async function handleScanFolder() {
     const dir = localFolder.trim();
@@ -83,10 +99,77 @@ export function LibraryView() {
     e.target.value = "";
   }
 
+  /**
+   * "My Mix" — a Discover-Weekly-style playlist generated for free from
+   * your own listening data (most-played artists seed the radio endpoint).
+   */
+  async function handleGenerateMyMix() {
+    setMixLoading(true);
+    try {
+      const topArtists = Object.values(playCounts)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 3)
+        .map((info) => info.artist);
+      const favArtists = favoriteTracks.slice(0, 3).map((t) => t.artist);
+      const seed =
+        (topArtists.length > 0 ? topArtists : favArtists).slice(0, 3).join(" ") ||
+        "chill electronic music";
+
+      const res = await fetch(`/api/radio?seed=${encodeURIComponent(seed)}`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.results?.length) throw new Error("mix failed");
+
+      const name = `My Mix — ${new Date().toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      })}`;
+      createPlaylistWithTracks(name, data.results as Track[]);
+      pushToast(`"${name}" saved to your playlists`, "success");
+    } catch {
+      pushToast("Could not build your mix. Try again.", "warn");
+    } finally {
+      setMixLoading(false);
+    }
+  }
+
   const localTracks = tracks.filter((t) => t.source === "local");
+
+  // ---------- Listening Stats (Aura Wrapped) ----------
+  const totalPlays = Object.values(playCounts).reduce(
+    (acc, info) => acc + info.count,
+    0
+  );
+
   const topPlayed = Object.entries(playCounts)
     .sort((a, b) => b[1].count - a[1].count)
     .slice(0, 10);
+
+  const topArtistsMap = new Map<string, number>();
+  for (const info of Object.values(playCounts)) {
+    const artist = info.artist || "Unknown Artist";
+    topArtistsMap.set(artist, (topArtistsMap.get(artist) ?? 0) + info.count);
+  }
+  const topArtists = [...topArtistsMap.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  const playsLast7Days = playHistory.filter(
+    (h) => statsNow - h.at < 7 * DAY_MS
+  ).length;
+
+  const weekBars = Array.from({ length: 7 }, (_, i) => {
+    const dayStart = new Date(statsNow);
+    dayStart.setHours(0, 0, 0, 0);
+    const from = dayStart.getTime() - (6 - i) * DAY_MS;
+    const to = from + DAY_MS;
+    return {
+      label: DAY_LABELS[new Date(from).getDay()],
+      count: playHistory.filter((h) => h.at >= from && h.at < to).length,
+    };
+  });
+  const weekMax = Math.max(1, ...weekBars.map((d) => d.count));
+  const hasStats = totalPlays > 0;
+  const maxTopCount = topPlayed.length ? topPlayed[0][1].count : 1;
 
   return (
     <div style={{ maxWidth: "1000px", display: "flex", flexDirection: "column", gap: "24px" }}>
@@ -98,6 +181,215 @@ export function LibraryView() {
           Scan local lossless files, view listening stats, and backup your data. Liked Music, Playlists, and Downloads live in the sidebar.
         </p>
       </div>
+
+      {/* Listening Stats — Aura Wrapped */}
+      <section
+        className="glass-panel"
+        style={{ padding: "18px", borderRadius: "18px", display: "flex", flexDirection: "column", gap: "16px" }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
+            <BarChart3 size={18} />
+            Listening Stats
+          </div>
+          <button
+            onClick={handleGenerateMyMix}
+            disabled={mixLoading}
+            className="btn-glass"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "7px",
+              padding: "8px 14px",
+              borderRadius: "999px",
+              fontSize: "0.78rem",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+            title="Generates a fresh playlist seeded from your most-played artists"
+          >
+            {mixLoading ? (
+              <Loader2 size={14} className="spin" />
+            ) : (
+              <Sparkles size={14} />
+            )}
+            Generate My Mix
+          </button>
+        </div>
+
+        {hasStats ? (
+          <>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                gap: "10px",
+              }}
+            >
+              <StatTile icon={<TrendingUp size={16} />} label="Total Plays" value={String(totalPlays)} />
+              <StatTile icon={<CalendarDays size={16} />} label="Plays — Last 7 Days" value={String(playsLast7Days)} />
+              <StatTile icon={<Heart size={16} />} label="Liked Tracks" value={String(favoriteTracks.length)} />
+              <StatTile icon={<ListPlus size={16} />} label="Playlists" value={String(playlists.length)} />
+            </div>
+
+            <div>
+              <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.8, marginBottom: "8px" }}>
+                This Week&apos;s Activity
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "flex-end",
+                  gap: "8px",
+                  height: "86px",
+                  padding: "8px 10px 2px",
+                  borderRadius: "12px",
+                  background: "rgba(0,0,0,0.28)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                }}
+              >
+                {weekBars.map((day) => (
+                  <div
+                    key={day.label}
+                    style={{
+                      flex: 1,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: "4px",
+                      height: "100%",
+                      justifyContent: "flex-end",
+                    }}
+                    title={`${day.count} play${day.count === 1 ? "" : "s"}`}
+                  >
+                    <div
+                      style={{
+                        width: "68%",
+                        height: `${Math.max(4, (day.count / weekMax) * 100)}%`,
+                        borderRadius: "6px 6px 2px 2px",
+                        background:
+                          "linear-gradient(180deg, #8b5cf6 0%, #3b82f6 55%, #22d3ee 100%)",
+                        minHeight: 4,
+                        transition: "height 300ms ease",
+                      }}
+                    />
+                    <span style={{ fontSize: "0.62rem", opacity: 0.6 }}>{day.label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {topArtists.length > 0 && (
+              <div>
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.8, marginBottom: "8px" }}>
+                  Top Artists
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                    gap: "6px",
+                  }}
+                >
+                  {topArtists.map(([artist, count], i) => (
+                    <div
+                      key={artist}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                        padding: "8px 12px",
+                        borderRadius: "10px",
+                        background: "rgba(0,0,0,0.28)",
+                        fontSize: "0.8rem",
+                      }}
+                    >
+                      <span
+                        style={{
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {i + 1}. {artist}
+                      </span>
+                      <span style={{ opacity: 0.72, flexShrink: 0 }}>
+                        {count} play{count === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {topPlayed.length > 0 && (
+              <div>
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, opacity: 0.8, marginBottom: "8px" }}>
+                  Top Tracks
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                  {topPlayed.slice(0, 5).map(([id, info], idx) => (
+                    <div
+                      key={id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "7px 12px",
+                        borderRadius: "10px",
+                        background: "rgba(0,0,0,0.28)",
+                        fontSize: "0.82rem",
+                      }}
+                    >
+                      <span style={{ width: "18px", opacity: 0.6, flexShrink: 0 }}>
+                        {idx + 1}.
+                      </span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            marginBottom: "4px",
+                          }}
+                        >
+                          {info.title} — {info.artist}
+                        </div>
+                        <div
+                          style={{
+                            height: "5px",
+                            borderRadius: "999px",
+                            background: "rgba(255,255,255,0.1)",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${Math.max(6, (info.count / maxTopCount) * 100)}%`,
+                              height: "100%",
+                              borderRadius: "999px",
+                              background:
+                                "linear-gradient(90deg, #8b5cf6 0%, #3b82f6 60%, #22d3ee 100%)",
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <span style={{ opacity: 0.72, flexShrink: 0 }}>{info.count}x</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <div style={{ opacity: 0.72, fontSize: "0.86rem" }}>
+            Play some music and your stats, top artists, and weekly activity
+            will appear here — plus the Generate My Mix button builds a fresh
+            playlist from your taste.
+          </div>
+        )}
+      </section>
 
       {/* Audio Engine & Backup */}
       <section
@@ -112,7 +404,7 @@ export function LibraryView() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
           <Volume2 size={18} />
-          "Audio Engine, Dual-Deck Crossfade & Backup"
+          Audio Engine, Dual-Deck Crossfade &amp; Backup
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "center" }}>
@@ -133,7 +425,7 @@ export function LibraryView() {
           </button>
 
           <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.84rem" }}>
-            End-of-Track Fade: Crossfade: {crossfadeSeconds.toFixed(0)}s
+            Dual-Deck Crossfade: {crossfadeSeconds.toFixed(0)}s
             <input
               type="range"
               min={0}
@@ -273,7 +565,7 @@ export function LibraryView() {
         )}
       </section>
 
-      {/* Most Played */}
+      {/* Most Played (compact legacy list) */}
       {topPlayed.length > 0 && (
         <section className="glass-panel" style={{ padding: "18px", borderRadius: "18px" }}>
           <h2 style={{ fontSize: "1.05rem", marginBottom: "12px" }}>Most Played</h2>
@@ -313,6 +605,36 @@ export function LibraryView() {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+function StatTile({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div
+      style={{
+        padding: "12px 14px",
+        borderRadius: "14px",
+        background: "rgba(0,0,0,0.28)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "4px",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.7rem", opacity: 0.7, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+        {icon}
+        {label}
+      </div>
+      <div style={{ fontSize: "1.35rem", fontWeight: 800 }}>{value}</div>
     </div>
   );
 }

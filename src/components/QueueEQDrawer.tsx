@@ -10,6 +10,7 @@ import {
   Play,
   Radio,
   Sparkles,
+  Shuffle,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { EQ_PRESETS, usePlayerStore } from "../store/player";
@@ -33,6 +34,7 @@ export function QueueEQDrawer({
     tracks,
     currentIndex,
     shuffle,
+    smartShuffle,
     repeat,
     autoplayRadio,
     iosLiquidGlass,
@@ -45,6 +47,8 @@ export function QueueEQDrawer({
     removeFromQueue,
     clearQueue,
     toggleAutoplayRadio,
+    toggleShuffle,
+    toggleSmartShuffle,
     setEQBand,
     applyEQPreset,
     setReverbMix,
@@ -58,6 +62,7 @@ export function QueueEQDrawer({
       tracks: s.tracks,
       currentIndex: s.currentIndex,
       shuffle: s.shuffle,
+      smartShuffle: s.smartShuffle,
       repeat: s.repeat,
       autoplayRadio: s.autoplayRadio,
       iosLiquidGlass: s.iosLiquidGlass,
@@ -70,6 +75,8 @@ export function QueueEQDrawer({
       removeFromQueue: s.removeFromQueue,
       clearQueue: s.clearQueue,
       toggleAutoplayRadio: s.toggleAutoplayRadio,
+      toggleShuffle: s.toggleShuffle,
+      toggleSmartShuffle: s.toggleSmartShuffle,
       setEQBand: s.setEQBand,
       applyEQPreset: s.applyEQPreset,
       setReverbMix: s.setReverbMix,
@@ -170,6 +177,19 @@ export function QueueEQDrawer({
               <Radio size={13} /> Autoplay: {autoplayRadio ? "ON" : "OFF"}
             </button>
 
+            <button
+              onClick={toggleShuffle}
+              className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
+              style={{
+                ...miniPillBtn,
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
+              <Shuffle size={13} /> Shuffle: {shuffle ? "ON" : "OFF"}
+            </button>
+
             {tracks.length > 0 && (
               <button
                 onClick={() => {
@@ -188,6 +208,56 @@ export function QueueEQDrawer({
               </button>
             )}
           </div>
+
+          {shuffle && (
+            <button
+              onClick={toggleSmartShuffle}
+              className={`btn-glass ${smartShuffle ? "btn-glass-active" : ""}`}
+              style={{
+                padding: "8px 10px",
+                borderRadius: "12px",
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                fontSize: "0.76rem",
+                textAlign: "left",
+                width: "100%",
+              }}
+              title="When shuffle is on, Smart Shuffle favors your liked and most-played tracks"
+            >
+              <Sparkles size={14} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                Smart Shuffle: {smartShuffle ? "ON" : "OFF"}
+                <span
+                  style={{
+                    display: "block",
+                    fontSize: "0.66rem",
+                    fontWeight: 500,
+                    opacity: 0.65,
+                  }}
+                >
+                  {smartShuffle
+                    ? "Favors your liked + most-played tracks"
+                    : "Pure random shuffle"}
+                </span>
+              </span>
+              <span
+                style={{
+                  fontSize: "0.68rem",
+                  fontWeight: 700,
+                  padding: "3px 8px",
+                  borderRadius: "999px",
+                  background: smartShuffle
+                    ? "#6ee7b7"
+                    : "rgba(255,255,255,0.14)",
+                  color: smartShuffle ? "#06110d" : "rgba(255,255,255,0.78)",
+                  flexShrink: 0,
+                }}
+              >
+                {smartShuffle ? "ON" : "OFF"}
+              </span>
+            </button>
+          )}
 
           <div
             style={{

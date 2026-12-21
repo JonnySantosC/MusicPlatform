@@ -11,7 +11,7 @@ const FALLBACK: string[] = [
 type Swatch = { rgb: [number, number, number] } | null | undefined;
 
 function boostSaturation(rgb: [number, number, number], factor = 1.15): string {
-  let [r, g, b] = rgb.map((v) => v / 255);
+  const [r, g, b] = rgb.map((v) => v / 255);
 
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
@@ -46,13 +46,15 @@ function boostSaturation(rgb: [number, number, number], factor = 1.15): string {
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = lightness - c / 2;
 
-  let [r2, g2, b2] = [0, 0, 0];
-  if (h < 60) [r2, g2, b2] = [c, x, 0];
-  else if (h < 120) [r2, g2, b2] = [x, c, 0];
-  else if (h < 180) [r2, g2, b2] = [0, c, x];
-  else if (h < 240) [r2, g2, b2] = [0, x, c];
-  else if (h < 300) [r2, g2, b2] = [x, 0, c];
-  else [r2, g2, b2] = [c, 0, x];
+  let r2 = 0;
+  let g2 = 0;
+  let b2 = 0;
+  if (h < 60) { r2 = c; g2 = x; }
+  else if (h < 120) { r2 = x; g2 = c; }
+  else if (h < 180) { g2 = c; b2 = x; }
+  else if (h < 240) { g2 = x; b2 = c; }
+  else if (h < 300) { r2 = x; b2 = c; }
+  else { r2 = c; b2 = x; }
 
   return `rgb(${Math.round((r2 + m) * 255)}, ${Math.round((g2 + m) * 255)}, ${Math.round((b2 + m) * 255)})`;
 }

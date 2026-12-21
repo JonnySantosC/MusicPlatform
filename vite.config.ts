@@ -1,4 +1,3 @@
-// @ts-ignore - plain ESM backend module
 import { createAuraApiMiddleware } from "./server/backend.mjs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
