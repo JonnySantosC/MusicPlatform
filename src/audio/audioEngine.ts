@@ -34,6 +34,7 @@ class AudioEngine {
   private cooldown = 0;
   private lastTime = 0;
   private currentLoadedUrl = "";
+  private standbyLoadedUrl = "";
   private sleepCheckedAt = 0;
   private pendingSeek: number | null = null;
   private isSeeking = false;
@@ -43,7 +44,6 @@ class AudioEngine {
   private retryCount = 0;
   private consecutiveFailures = 0;
 
-  // Crossfade state
   private crossfadeActive = false;
   private crossfadeTimer: number | null = null;
   private crossfadeToken = 0;
@@ -61,25 +61,15 @@ class AudioEngine {
     el.volume = 1;
 
     const applyPendingSeek = () => {
-      if (
-        name === this.activeDeckName &&
-        this.pendingSeek !== null &&
-        el.readyState >= 1
-      ) {
-        try {
-          el.currentTime = this.pendingSeek;
-        } catch {
-          // ignore
-        }
+      if (name === this.activeDeckName && this.pendingSeek !== null && el.readyState >= 1) {
+        try { el.currentTime = this.pendingSeek; } catch {}
       }
     };
 
     el.addEventListener("loadedmetadata", () => {
       if (name === this.activeDeckName) {
         const dur = el.duration;
-        usePlayerStore
-          .getState()
-          .setDuration(Number.isFinite(dur) ? dur : 0);
+        usePlayerStore.getState().setDuration(Number.isFinite(dur) ? dur : 0);
       }
       applyPendingSeek();
     });
@@ -149,9 +139,7 @@ class AudioEngine {
               playbackRate: el.playbackRate,
               position: Math.min(cur, dur),
             });
-          } catch {
-            // ignore
-          }
+          } catch {}
         }
 
         const fadeSec = state.crossfadeSeconds;
@@ -159,6 +147,7 @@ class AudioEngine {
           fadeSec > 0 &&
           state.isPlaying &&
           !this.crossfadeActive &&
+          !this.isSeeking &&
           dur > fadeSec + 3 &&
           cur >= dur - fadeSec
         ) {
@@ -173,18 +162,9 @@ class AudioEngine {
           if (state.sleepEndsAt && now < state.sleepEndsAt) {
             const remainingMs = state.sleepEndsAt - now;
             const fadeMs = (state.sleepFadeSeconds || 0) * 1000;
-            if (
-              fadeMs > 0 &&
-              remainingMs <= fadeMs &&
-              this.masterGain &&
-              this.ctx
-            ) {
+            if (fadeMs > 0 && remainingMs <= fadeMs && this.masterGain && this.ctx) {
               const ratio = Math.max(0.001, remainingMs / fadeMs);
-              this.masterGain.gain.setTargetAtTime(
-                state.volume * ratio,
-                this.ctx.currentTime,
-                0.1
-              );
+              this.masterGain.gain.setTargetAtTime(state.volume * ratio, this.ctx.currentTime, 0.1);
             }
           }
           if (state.sleepEndsAt && now >= state.sleepEndsAt) {
@@ -214,9 +194,7 @@ class AudioEngine {
       if (isLast && state.repeat === "off") {
         if (state.autoplayRadio && state.tracks.length > 0) {
           const lastTrack = state.tracks[state.currentIndex];
-          const seed = lastTrack
-            ? `${lastTrack.title} ${lastTrack.artist}`
-            : "chill music mix";
+          const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
           fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
             .then((data) => {
@@ -299,11 +277,7 @@ class AudioEngine {
     this.crossfadeToken += 1;
     const standby = this.standbyDeck;
     standby.pause();
-    try {
-      standby.currentTime = 0;
-    } catch {
-      // ignore
-    }
+    try { standby.currentTime = 0; } catch {}
     if (this.ctx) {
       const now = this.ctx.currentTime;
       if (this.activeDeckGain) {
@@ -315,6 +289,10 @@ class AudioEngine {
         this.standbyDeckGain.gain.setValueAtTime(0, now);
       }
     }
+  }
+
+  public cancelCrossfadeIfActive() {
+    if (this.crossfadeActive) this.cancelCrossfade();
   }
 
   private maybeStartCrossfade(fadeSec: number) {
@@ -343,11 +321,7 @@ class AudioEngine {
     this.startCrossfade(nextTrack, nextIndex, fadeSec);
   }
 
-  private startCrossfade(
-    nextTrack: Track,
-    nextIndex: number,
-    fadeSec: number
-  ) {
+  private startCrossfade(nextTrack: Track, nextIndex: number, fadeSec: number) {
     if (!this.ctx || !this.standbyDeckGain || !this.activeDeckGain) return;
     const standby = this.standbyDeck;
     const token = ++this.crossfadeToken;
@@ -359,11 +333,26 @@ class AudioEngine {
     this.standbyDeckGain.gain.cancelScheduledValues(now);
     this.standbyDeckGain.gain.setValueAtTime(0, now);
 
-    standby.src = nextTrack.audioUrl;
-    standby.load();
+    const onError = () => {
+      standby.removeEventListener("error", onError);
+      if (token !== this.crossfadeToken) return;
+      this.cancelCrossfade();
+      this.handlePlaybackFailure("Crossfade stream failed");
+    };
+    standby.addEventListener("error", onError, { once: true });
+
+    const reusePreloaded =
+      this.standbyLoadedUrl === nextTrack.audioUrl && standby.readyState >= 2;
+
+    if (!reusePreloaded) {
+      standby.src = nextTrack.audioUrl;
+      standby.load();
+    }
+    this.standbyLoadedUrl = nextTrack.audioUrl;
 
     const playStandby = () => {
       if (token !== this.crossfadeToken || !this.ctx) return;
+
       const t0 = this.ctx.currentTime;
       this.activeDeckGain?.gain.linearRampToValueAtTime(0, t0 + fadeSec);
       this.standbyDeckGain?.gain.linearRampToValueAtTime(1, t0 + fadeSec);
@@ -372,24 +361,66 @@ class AudioEngine {
         .play()
         .then(() => {
           if (token !== this.crossfadeToken) return;
-          usePlayerStore.getState().recordPlay(nextTrack);
-          if ("mediaSession" in navigator) {
-            try {
-              const absCover = nextTrack.coverUrl.startsWith("http")
-                ? nextTrack.coverUrl
-                : new URL(nextTrack.coverUrl, window.location.origin).href;
-              navigator.mediaSession.metadata = new MediaMetadata({
-                title: nextTrack.title,
-                artist: nextTrack.artist,
-                album: "Aura Music",
-                artwork: [
-                  { src: absCover, sizes: "512x512", type: "image/jpeg" },
-                ],
-              });
-            } catch {}
-          }
+
+          this.crossfadeTimer = window.setTimeout(() => {
+            this.crossfadeTimer = null;
+            if (token !== this.crossfadeToken) return;
+
+            standby.removeEventListener("error", onError);
+
+            const oldDeck = this.activeDeck;
+            const newDeck = this.standbyDeck;
+
+            oldDeck.pause();
+            try { oldDeck.currentTime = 0; } catch {}
+
+            this.activeDeckName = this.activeDeckName === "A" ? "B" : "A";
+            this.crossfadeActive = false;
+            this.currentLoadedUrl = nextTrack.audioUrl;
+            this.standbyLoadedUrl = "";
+
+            if (this.ctx) {
+              const t1 = this.ctx.currentTime;
+              if (this.activeDeckGain) {
+                this.activeDeckGain.gain.cancelScheduledValues(t1);
+                this.activeDeckGain.gain.setValueAtTime(1, t1);
+              }
+              if (this.standbyDeckGain) {
+                this.standbyDeckGain.gain.cancelScheduledValues(t1);
+                this.standbyDeckGain.gain.setValueAtTime(0, t1);
+              }
+            }
+
+            const state = usePlayerStore.getState();
+            state.recordPlay(nextTrack);
+
+            if ("mediaSession" in navigator) {
+              try {
+                const absCover = nextTrack.coverUrl.startsWith("http")
+                  ? nextTrack.coverUrl
+                  : new URL(nextTrack.coverUrl, window.location.origin).href;
+                navigator.mediaSession.metadata = new MediaMetadata({
+                  title: nextTrack.title,
+                  artist: nextTrack.artist,
+                  album: "Aura Music",
+                  artwork: [{ src: absCover, sizes: "512x512", type: "image/jpeg" }],
+                });
+              } catch {}
+            }
+
+            usePlayerStore.setState({
+              currentIndex: nextIndex,
+              progress: newDeck.currentTime || 0,
+              duration: Number.isFinite(newDeck.duration)
+                ? newDeck.duration
+                : nextTrack.duration || 0,
+              buffering: false,
+              bufferingText: "",
+            });
+          }, Math.max(400, fadeSec * 1000));
         })
         .catch(() => {
+          standby.removeEventListener("error", onError);
           this.cancelCrossfade();
           this.handlePlaybackFailure("Crossfade failed");
         });
@@ -400,45 +431,6 @@ class AudioEngine {
     } else {
       standby.addEventListener("canplay", playStandby, { once: true });
     }
-
-    this.crossfadeTimer = window.setTimeout(() => {
-      this.crossfadeTimer = null;
-      if (token !== this.crossfadeToken) return;
-
-      const oldDeck = this.activeDeck;
-      const newDeck = this.standbyDeck;
-
-      oldDeck.pause();
-      try {
-        oldDeck.currentTime = 0;
-      } catch {}
-
-      this.activeDeckName = this.activeDeckName === "A" ? "B" : "A";
-      this.crossfadeActive = false;
-      this.currentLoadedUrl = nextTrack.audioUrl;
-
-      if (this.ctx) {
-        const t1 = this.ctx.currentTime;
-        if (this.activeDeckGain) {
-          this.activeDeckGain.gain.cancelScheduledValues(t1);
-          this.activeDeckGain.gain.setValueAtTime(1, t1);
-        }
-        if (this.standbyDeckGain) {
-          this.standbyDeckGain.gain.cancelScheduledValues(t1);
-          this.standbyDeckGain.gain.setValueAtTime(0, t1);
-        }
-      }
-
-      usePlayerStore.setState({
-        currentIndex: nextIndex,
-        progress: newDeck.currentTime || 0,
-        duration: Number.isFinite(newDeck.duration)
-          ? newDeck.duration
-          : nextTrack.duration || 0,
-        buffering: false,
-        bufferingText: "",
-      });
-    }, Math.max(400, fadeSec * 1000));
   }
 
   private handlePlaybackFailure(reason: string) {
@@ -528,12 +520,7 @@ class AudioEngine {
         this.seek(Math.max(0, this.activeDeck.currentTime - 10))
       );
       navigator.mediaSession.setActionHandler("seekforward", () =>
-        this.seek(
-          Math.min(
-            this.activeDeck.duration || 0,
-            this.activeDeck.currentTime + 10
-          )
-        )
+        this.seek(Math.min(this.activeDeck.duration || 0, this.activeDeck.currentTime + 10))
       );
       navigator.mediaSession.setActionHandler("seekto", (d) => {
         if (typeof d.seekTime === "number") this.seek(d.seekTime);
@@ -550,8 +537,7 @@ class AudioEngine {
     if (this.ctx) return;
     const AudioCtx =
       window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext;
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new AudioCtx();
 
     this.sourceA = this.ctx.createMediaElementSource(this.deckA);
@@ -613,9 +599,7 @@ class AudioEngine {
     this.pannerNode.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
 
-    this.freqData = new Uint8Array(
-      new ArrayBuffer(this.analyser.frequencyBinCount)
-    );
+    this.freqData = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
     this.timeData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
     this.applyNormalization(initial.normalizeAudio);
     this.lastTime = performance.now();
@@ -649,17 +633,11 @@ class AudioEngine {
       const binHz = sampleRate / this.analyser.fftSize;
 
       const startBin = Math.max(1, Math.floor(25 / binHz));
-      const endBin = Math.min(
-        this.freqData.length - 1,
-        Math.ceil(180 / binHz)
-      );
+      const endBin = Math.min(this.freqData.length - 1, Math.ceil(180 / binHz));
 
       let bassSum = 0;
       for (let i = startBin; i <= endBin; i++) bassSum += this.freqData[i];
-      const instantBass = Math.min(
-        1,
-        bassSum / Math.max(1, endBin - startBin + 1) / 255
-      );
+      const instantBass = Math.min(1, bassSum / Math.max(1, endBin - startBin + 1) / 255);
 
       let sumSq = 0;
       for (let i = 0; i < this.timeData.length; i++) {
@@ -668,13 +646,9 @@ class AudioEngine {
       }
       const rms = Math.sqrt(sumSq / this.timeData.length);
       const shapedLevel = Math.min(1, Math.pow(Math.min(1, rms * 3.1), 1.3));
-      const shapedBass = Math.min(
-        1,
-        Math.pow(Math.min(1, instantBass * 1.45), 1.15)
-      );
+      const shapedBass = Math.min(1, Math.pow(Math.min(1, instantBass * 1.45), 1.15));
 
-      const novelty =
-        (instantBass - this.baseline) / Math.max(0.045, this.baseline);
+      const novelty = (instantBass - this.baseline) / Math.max(0.045, this.baseline);
       this.cooldown = Math.max(0, this.cooldown - dt);
       let onset = 0;
       if (this.cooldown === 0 && instantBass > 0.16 && novelty > 0.22) {
@@ -688,29 +662,16 @@ class AudioEngine {
           : 1 - Math.exp(-dt / 0.32);
       this.baseline += (instantBass - this.baseline) * alpha;
 
-      const isPhone =
-        typeof window !== "undefined" && window.innerWidth < 900;
+      const isPhone = typeof window !== "undefined" && window.innerWidth < 900;
       const shouldComputeSpectrum = state.showSpectrum && !isPhone;
 
       if (shouldComputeSpectrum) {
         const minBin = Math.max(1, Math.floor(35 / binHz));
-        const maxBin = Math.min(
-          this.freqData.length - 1,
-          Math.floor(14000 / binHz)
-        );
+        const maxBin = Math.min(this.freqData.length - 1, Math.floor(14000 / binHz));
         const spanRatio = maxBin / minBin;
         for (let b = 0; b < 16; b++) {
-          const lo = Math.max(
-            minBin,
-            Math.floor(minBin * Math.pow(spanRatio, b / 16))
-          );
-          const hi = Math.min(
-            maxBin,
-            Math.max(
-              lo + 1,
-              Math.floor(minBin * Math.pow(spanRatio, (b + 1) / 16))
-            )
-          );
+          const lo = Math.max(minBin, Math.floor(minBin * Math.pow(spanRatio, b / 16)));
+          const hi = Math.min(maxBin, Math.max(lo + 1, Math.floor(minBin * Math.pow(spanRatio, (b + 1) / 16))));
           let s = 0;
           for (let i = lo; i <= hi; i++) s += this.freqData[i];
           const avg = s / Math.max(1, hi - lo + 1) / 255;
@@ -748,16 +709,8 @@ class AudioEngine {
   public setReverbMix(wet: number) {
     const clamped = Math.max(0, Math.min(1, wet));
     if (this.wetGain && this.dryGain && this.ctx) {
-      this.wetGain.gain.setTargetAtTime(
-        clamped * 0.62,
-        this.ctx.currentTime,
-        0.03
-      );
-      this.dryGain.gain.setTargetAtTime(
-        1 - clamped * 0.35,
-        this.ctx.currentTime,
-        0.03
-      );
+      this.wetGain.gain.setTargetAtTime(clamped * 0.62, this.ctx.currentTime, 0.03);
+      this.dryGain.gain.setTargetAtTime(1 - clamped * 0.35, this.ctx.currentTime, 0.03);
     }
   }
 
@@ -787,6 +740,7 @@ class AudioEngine {
     if (trackChanged) {
       this.cancelCrossfade();
       this.currentLoadedUrl = track.audioUrl;
+      this.standbyLoadedUrl = "";
       this.pendingSeek = null;
       this.retryCount = 0;
       this.clearWatchdog();
@@ -808,21 +762,16 @@ class AudioEngine {
       if (state.preloadNext) {
         const nextIdx = state.shuffle ? -1 : state.currentIndex + 1;
         let nextTrack =
-          nextIdx >= 0 && nextIdx < state.tracks.length
-            ? state.tracks[nextIdx]
-            : null;
+          nextIdx >= 0 && nextIdx < state.tracks.length ? state.tracks[nextIdx] : null;
         if (!nextTrack && state.repeat === "all" && state.tracks.length > 0) {
           nextTrack = state.tracks[0];
         }
-        if (
-          nextTrack &&
-          nextTrack.audioUrl &&
-          nextTrack.audioUrl !== track.audioUrl
-        ) {
+        if (nextTrack && nextTrack.audioUrl && nextTrack.audioUrl !== track.audioUrl) {
           const standby = this.standbyDeck;
           try {
             standby.src = nextTrack.audioUrl;
             standby.load();
+            this.standbyLoadedUrl = nextTrack.audioUrl;
           } catch {}
         }
       }
@@ -843,9 +792,7 @@ class AudioEngine {
           album: "Aura Music",
           artwork: [{ src: absCover, sizes: "512x512", type: "image/jpeg" }],
         });
-        navigator.mediaSession.playbackState = state.isPlaying
-          ? "playing"
-          : "paused";
+        navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
       } catch {}
     }
 
@@ -936,9 +883,7 @@ class AudioEngine {
       this.rafId = null;
     }
     this.pauseAllDecks();
-    try {
-      this.ctx?.close();
-    } catch {}
+    try { this.ctx?.close(); } catch {}
   }
 }
 
@@ -959,15 +904,16 @@ let prevStore = usePlayerStore.getState();
 usePlayerStore.subscribe((state) => {
   if (state.volume !== prevStore.volume) audioEngine.setVolume(state.volume);
   if (state.eqBands !== prevStore.eqBands) audioEngine.setEQ(state.eqBands);
-  if (state.reverbMix !== prevStore.reverbMix)
-    audioEngine.setReverbMix(state.reverbMix);
-  if (state.stereoPan !== prevStore.stereoPan)
-    audioEngine.setStereoPan(state.stereoPan);
+  if (state.reverbMix !== prevStore.reverbMix) audioEngine.setReverbMix(state.reverbMix);
+  if (state.stereoPan !== prevStore.stereoPan) audioEngine.setStereoPan(state.stereoPan);
   if (state.playbackRate !== prevStore.playbackRate) {
     audioEngine.setPlaybackRate(state.playbackRate);
   }
   if (state.normalizeAudio !== prevStore.normalizeAudio) {
     audioEngine.applyNormalization(state.normalizeAudio);
+  }
+  if (state.tracks !== prevStore.tracks) {
+    audioEngine.cancelCrossfadeIfActive();
   }
   const restartRequested = state.restartEpoch !== prevStore.restartEpoch;
   const trackChanged =

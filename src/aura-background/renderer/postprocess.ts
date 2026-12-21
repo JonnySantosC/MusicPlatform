@@ -32,7 +32,7 @@ export class Blur {
   private readonly vao: WebGLVertexArrayObject;
   private readonly targets: { texture: WebGLTexture; buffer: WebGLFramebuffer }[];
 
-  constructor(private readonly gl: WebGL2RenderingContext) {
+constructor(private readonly gl: WebGL2RenderingContext) {
     this.program = gl.createProgram()!;
     for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
       const shader = gl.createShader(kind)!;

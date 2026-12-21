@@ -4,13 +4,24 @@
   "version": "1.0.0",
   "identifier": "com.auramusic.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "node scripts/predev.mjs && npm run dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && node scripts/copy-release-assets.mjs",
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [],
+    "windows": [
+      {
+        "label": "main",
+        "title": "Aura Music",
+        "width": 1360,
+        "height": 840,
+        "minWidth": 900,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
     "security": {
       "csp": null
     }
@@ -19,6 +30,11 @@
     "active": true,
     "targets": "all",
     "externalBin": ["binaries/aura-server"],
+    "resources": {
+      "binaries/yt-dlp.exe": "yt-dlp.exe",
+      "binaries/ffmpeg.exe": "ffmpeg.exe",
+      "binaries/ffprobe.exe": "ffprobe.exe"
+    },
     "icon": [
       "icons/icon.png",
       "icons/icon.ico"

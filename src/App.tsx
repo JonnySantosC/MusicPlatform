@@ -68,6 +68,7 @@ export default function App() {
     compactMode,
     miniPlayerMode,
     glassClarity,
+    iosLiquidGlass,
     favorites,
     playlists,
     recentlyPlayed,
@@ -93,6 +94,7 @@ export default function App() {
       compactMode: s.compactMode,
       miniPlayerMode: s.miniPlayerMode,
       glassClarity: s.glassClarity,
+      iosLiquidGlass: s.iosLiquidGlass,
       favorites: s.favorites,
       playlists: s.playlists,
       recentlyPlayed: s.recentlyPlayed,
@@ -134,26 +136,125 @@ export default function App() {
     y: number;
   } | null>(null);
 
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isStandaloneOrTauri, setIsStandaloneOrTauri] = useState(false);
+
   const currentTrack = tracks[currentIndex] ?? null;
   const activePlaylist =
     playlists.find((p) => p.id === selectedPlaylistId) ?? null;
 
+  // Sync global glass & fluid vars + body classes
   useEffect(() => {
     const root = document.documentElement;
-    const clarity = Math.max(0, Math.min(100, glassClarity));
+    const clarity = Math.max(0, Math.min(100, glassClarity ?? 50));
     const alpha = 0.46 - (clarity / 100) * 0.41;
     const blur = 14 + (clarity / 100) * 26;
     const sat = 170 + (clarity / 100) * 48;
     root.style.setProperty("--glass-alpha", alpha.toFixed(3));
     root.style.setProperty("--glass-blur", `${blur.toFixed(1)}px`);
     root.style.setProperty("--glass-sat", `${sat.toFixed(0)}%`);
-  }, [glassClarity]);
+
+    document.body.classList.toggle("no-ios-glass", iosLiquidGlass === false);
+    document.body.classList.toggle("compact-mode", Boolean(compactMode));
+    document.body.classList.toggle("beat-off", enableBeat === false);
+    root.style.setProperty(
+      "--fluid-sensitivity",
+      String(fluidSensitivity ?? 1)
+    );
+  }, [glassClarity, iosLiquidGlass, compactMode, enableBeat, fluidSensitivity]);
+
+  // Broadcast settings changes for modals/drawers and keep localStorage synced
+  useEffect(() => {
+    const unsub = usePlayerStore.subscribe((state) => {
+      try {
+        const s = state as unknown as Record<string, unknown>;
+        if (typeof s.fluidSensitivity === "number") {
+          window.localStorage.setItem(
+            "aura:fluidSensitivity",
+            String(s.fluidSensitivity)
+          );
+        }
+        window.dispatchEvent(new CustomEvent("aura:settings-change"));
+      } catch {}
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 900);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  useEffect(() => {
+    const updateEnv = () => {
+      const docFullscreen = Boolean(document.fullscreenElement);
+      const tauri =
+        typeof window !== "undefined" &&
+        ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+      const standalone =
+        typeof window !== "undefined" &&
+        Boolean(
+          window.matchMedia &&
+            window.matchMedia("(display-mode: standalone)").matches
+        );
+      setIsFullscreen(docFullscreen || expanded);
+      setIsStandaloneOrTauri(tauri || standalone);
+    };
+
+    updateEnv();
+    document.addEventListener("fullscreenchange", updateEnv);
+    window.addEventListener("resize", updateEnv);
+    return () => {
+      document.removeEventListener("fullscreenchange", updateEnv);
+      window.removeEventListener("resize", updateEnv);
+    };
+  }, [expanded]);
+
+  useEffect(() => {
+    const shouldHide = isFullscreen || isStandaloneOrTauri || expanded;
+
+    document.body.classList.toggle("app-fullscreen", isFullscreen);
+    document.body.classList.toggle("app-tauri", isStandaloneOrTauri);
+    document.body.classList.toggle("app-hide-install", shouldHide);
+
+    const hideInstallButtons = () => {
+      const nodes = document.querySelectorAll<HTMLElement>(
+        "button, a, [role='button']"
+      );
+      nodes.forEach((el) => {
+        const text = (el.textContent || "").toLowerCase();
+        if (
+          text.includes("install aura music") ||
+          text.includes("install app")
+        ) {
+          if (shouldHide) {
+            el.style.setProperty("display", "none", "important");
+            el.setAttribute("data-aura-install-hidden", "true");
+          } else if (
+            el.getAttribute("data-aura-install-hidden") === "true"
+          ) {
+            el.style.removeProperty("display");
+            el.removeAttribute("data-aura-install-hidden");
+          }
+        }
+      });
+    };
+
+    hideInstallButtons();
+    const observer = new MutationObserver(hideInstallButtons);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    return () => observer.disconnect();
+  }, [isFullscreen, isStandaloneOrTauri, expanded]);
+
+  useEffect(() => {
+    document.body.classList.toggle("app-playing", isPlaying);
+  }, [isPlaying]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -303,7 +404,7 @@ export default function App() {
         >
           <motion.div
             layout
-            className="liquid-glass-ios"
+            className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
             style={{
               width: "min(420px, 94vw)",
               borderRadius: "26px",
@@ -469,7 +570,7 @@ export default function App() {
           }}
         >
           <aside
-            className="liquid-glass-ios"
+            className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
             style={{
               width: isMobile ? "auto" : "clamp(215px, 15vw, 305px)",
               margin: isMobile
@@ -816,7 +917,7 @@ export default function App() {
                 }}
               >
                 <header
-                  className="liquid-glass-ios"
+                  className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                   style={{
                     padding: "clamp(16px, 2vw, 28px)",
                     borderRadius: "20px",
@@ -939,7 +1040,7 @@ export default function App() {
                           void audioEngine.unlock();
                           playPlaylist(activePlaylist.id, idx);
                         }}
-                        className="glass-panel"
+                        className={iosLiquidGlass === false ? "glass-panel" : "glass-panel"}
                         style={{
                           display: "flex",
                           alignItems: "center",
@@ -1065,7 +1166,7 @@ export default function App() {
                 </section>
 
                 <section
-                  className="liquid-glass-ios"
+                  className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                   style={{
                     borderRadius: "clamp(14px, 1.3vw, 20px)",
                     padding: "clamp(12px, 1.2vw, 18px)",
@@ -1175,7 +1276,7 @@ export default function App() {
                               y: e.clientY,
                             });
                           }}
-                          className="liquid-glass-ios"
+                          className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                           style={{
                             flexShrink: 0,
                             width: "136px",
@@ -1230,7 +1331,7 @@ export default function App() {
                 {currentTrack ? (
                   <motion.section
                     layout
-                    className="liquid-glass-ios"
+                    className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                     style={{
                       borderRadius: "clamp(16px, 1.5vw, 24px)",
                       padding: "clamp(16px, 1.6vw, 26px)",
@@ -1352,7 +1453,7 @@ export default function App() {
                   </motion.section>
                 ) : (
                   <section
-                    className="liquid-glass-ios"
+                    className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                     style={{
                       padding: "clamp(20px, 2vw, 32px)",
                       borderRadius: "clamp(16px, 1.5vw, 24px)",
@@ -1459,7 +1560,7 @@ export default function App() {
                                 y: e.clientY,
                               });
                             }}
-                            className="liquid-glass-ios"
+                            className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                             style={{
                               padding: "clamp(10px, 1vw, 16px)",
                               borderRadius: "clamp(14px, 1.2vw, 20px)",
@@ -1566,9 +1667,9 @@ export default function App() {
         {drawerTab && (
           <motion.div
             className="drawer-overlay"
-            initial={{ opacity: 0, x: 34 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 34 }}
+            initial={{ x: 34 }}
+            animate={{ x: 0 }}
+            exit={{ x: 34 }}
             transition={{ type: "spring", stiffness: 300, damping: 28 }}
             onClick={(e) => {
               if (e.target === e.currentTarget) setDrawerTab(null);
@@ -1630,7 +1731,7 @@ export default function App() {
               onClick={(e) => e.stopPropagation()}
               initial={{ scale: 0.94, y: 14 }}
               animate={{ scale: 1, y: 0 }}
-              className="liquid-glass-ios"
+              className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
               style={{
                 width: "100%",
                 maxWidth: "460px",

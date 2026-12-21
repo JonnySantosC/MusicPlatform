@@ -1,72 +1,50 @@
 import http from "node:http";
-import fs from "node:fs";
-import fsp from "node:fs/promises";
-import path from "node:path";
 import { createAuraApiMiddleware } from "./backend.mjs";
 
-const DIST = path.resolve(process.cwd(), "dist");
-const api = createAuraApiMiddleware();
+const HOST = process.env.HOST || "127.0.0.1";
+const PORT = Number(process.env.PORT || 4173);
 
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-  ".mp3": "audio/mpeg",
-  ".webmanifest": "application/manifest+json",
-};
+const apiMiddleware = createAuraApiMiddleware();
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  const origin = req.headers.origin;
+
+  // Echo the exact origin (Tauri Windows uses http://tauri.localhost)
+  // so credentials / preflights are always accepted.
+  res.setHeader("Access-Control-Allow-Origin", origin || "*");
+  res.setHeader("Vary", "Origin");
+  res.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+  );
+  const reqHeaders = req.headers["access-control-request-headers"];
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    typeof reqHeaders === "string" && reqHeaders ? reqHeaders : "*"
+  );
+  res.setHeader("Access-Control-Expose-Headers", "*");
+
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  if (!req.originalUrl) req.originalUrl = req.url || "/";
+
   try {
-    const url = new URL(req.url || "/", "http://localhost");
-    if (url.pathname.startsWith("/api/")) {
-      return api(req, res, () => {
-        res.statusCode = 404;
-        res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ error: "API route not found" }));
-      });
-    }
-
-    let pathname = decodeURIComponent(url.pathname);
-    if (pathname === "/") pathname = "/index.html";
-    const safeRel = path.normalize(pathname).replace(/^(\.\.[/\\])+/, "");
-    let file = path.join(DIST, safeRel);
-    if (!file.startsWith(DIST)) {
-      res.statusCode = 403;
-      res.end("Forbidden");
-      return;
-    }
-
-    try {
-      const st = await fsp.stat(file);
-      if (st.isDirectory()) file = path.join(file, "index.html");
-    } catch {
-      file = path.join(DIST, "index.html");
-    }
-
-    const ext = path.extname(file).toLowerCase();
-    res.setHeader("Content-Type", MIME[ext] || "application/octet-stream");
-    const stream = fs.createReadStream(file);
-    stream.on("error", () => {
+    apiMiddleware(req, res, () => {
       res.statusCode = 404;
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.end("Not found");
     });
-    stream.pipe(res);
   } catch (err) {
-    console.error("[prod]", err);
     res.statusCode = 500;
-    res.end("Internal server error");
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.end(JSON.stringify({ error: String(err) }));
   }
 });
 
-const port = Number(process.env.PORT || 4173);
-const host = process.env.HOST || "0.0.0.0";
-server.listen(port, host, () => {
-  console.log(`Aura Music production server running at http://${host}:${port}`);
+server.listen(PORT, HOST, () => {
+  console.log(`[aura-server] listening on http://${HOST}:${PORT}`);
 });

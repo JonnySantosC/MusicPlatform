@@ -1,14 +1,7 @@
 import { useEffect } from "react";
 import { motion } from "framer-motion";
 import {
-  Play,
-  ListEnd,
-  ListPlus,
-  Plus,
-  Heart,
-  Download,
-  Trash2,
-  X,
+  Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, X,
 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
@@ -25,29 +18,16 @@ interface Props {
 }
 
 export function TrackContextMenu({
-  track,
-  x,
-  y,
-  onClose,
-  onAddToPlaylist,
-  onRemove,
-  isOfflineDownloaded,
-  onToggleOffline,
+  track, x, y, onClose, onAddToPlaylist, onRemove,
+  isOfflineDownloaded, onToggleOffline,
 }: Props) {
-  const {
-    favorites,
-    toggleFavorite,
-    playTrackNow,
-    playNext,
-    addToQueue,
-  } = usePlayerStore();
+  const { favorites, toggleFavorite, playTrackNow, playNext, addToQueue } =
+    usePlayerStore();
 
   const isFav = favorites.includes(track.id);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     const onDown = () => onClose();
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
@@ -67,98 +47,44 @@ export function TrackContextMenu({
       onPointerDown={(e) => e.stopPropagation()}
       className="glass-panel"
       style={{
-        position: "fixed",
-        left,
-        top,
-        zIndex: 80,
-        width: "216px",
-        borderRadius: "14px",
-        padding: "6px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "2px",
+        position: "fixed", left, top, zIndex: 80, width: "216px",
+        borderRadius: "14px", padding: "6px",
+        display: "flex", flexDirection: "column", gap: "2px",
         boxShadow: "0 14px 40px rgba(0,0,0,0.6)",
       }}
     >
       <div
         style={{
-          padding: "6px 8px",
-          fontSize: "0.74rem",
-          opacity: 0.7,
+          padding: "6px 8px", fontSize: "0.74rem", opacity: 0.7,
           borderBottom: "1px solid rgba(255,255,255,0.08)",
-          marginBottom: "4px",
-          whiteSpace: "nowrap",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
+          marginBottom: "4px", whiteSpace: "nowrap",
+          overflow: "hidden", textOverflow: "ellipsis",
         }}
       >
         {track.title}
       </div>
 
-      <MenuItem
-        icon={<Play size={14} />}
-        label="Play Now"
-        onClick={() => {
-          void audioEngine.unlock();
-          playTrackNow(track);
-          onClose();
-        }}
-      />
-      <MenuItem
-        icon={<ListEnd size={14} />}
-        label="Play Next"
-        onClick={() => {
-          playNext(track);
-          onClose();
-        }}
-      />
-      <MenuItem
-        icon={<ListPlus size={14} />}
-        label="Add to Queue"
-        onClick={() => {
-          addToQueue(track);
-          onClose();
-        }}
-      />
-      <MenuItem
-        icon={<Plus size={14} />}
-        label="Add to Playlist..."
-        onClick={() => {
-          onAddToPlaylist(track);
-          onClose();
-        }}
-      />
+      <MenuItem icon={<Play size={14} />} label="Play Now" onClick={() => { void audioEngine.unlock(); playTrackNow(track); onClose(); }} />
+      <MenuItem icon={<ListEnd size={14} />} label="Play Next" onClick={() => { playNext(track); onClose(); }} />
+      <MenuItem icon={<ListPlus size={14} />} label="Add to Queue" onClick={() => { addToQueue(track); onClose(); }} />
+      <MenuItem icon={<Plus size={14} />} label="Add to Playlist..." onClick={() => { onAddToPlaylist(track); onClose(); }} />
       <MenuItem
         icon={<Heart size={14} fill={isFav ? "#ff4d8d" : "none"} />}
         label={isFav ? "Remove Favorite" : "Favorite"}
         color={isFav ? "#ff4d8d" : undefined}
-        onClick={() => {
-          toggleFavorite(track);
-          onClose();
-        }}
+        onClick={() => { toggleFavorite(track); onClose(); }}
       />
 
       {onToggleOffline && track.source === "youtube" && (
         <MenuItem
           icon={<Download size={14} />}
           label={isOfflineDownloaded ? "Remove Offline" : "Download Offline"}
-          onClick={() => {
-            onToggleOffline();
-            onClose();
-          }}
+          onClick={() => { onToggleOffline(); onClose(); }}
         />
       )}
 
       {onRemove && (
-        <MenuItem
-          icon={<Trash2 size={14} />}
-          label="Remove from Queue"
-          color="#ff6b81"
-          onClick={() => {
-            onRemove();
-            onClose();
-          }}
-        />
+        <MenuItem icon={<Trash2 size={14} />} label="Remove from Queue" color="#ff6b81" onClick={() => { onRemove(); onClose(); }} />
       )}
 
       <MenuItem icon={<X size={14} />} label="Close" onClick={onClose} />
@@ -166,39 +92,20 @@ export function TrackContextMenu({
   );
 }
 
-function MenuItem({
-  icon,
-  label,
-  onClick,
-  color,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  color?: string;
+function MenuItem({ icon, label, onClick, color }: {
+  icon: React.ReactNode; label: string; onClick: () => void; color?: string;
 }) {
   return (
     <button
       onClick={onClick}
       style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "8px",
-        padding: "7px 9px",
-        borderRadius: "9px",
-        border: "none",
-        background: "transparent",
-        color: color ?? "white",
-        fontSize: "0.82rem",
-        cursor: "pointer",
-        textAlign: "left",
+        display: "flex", alignItems: "center", gap: "8px",
+        padding: "7px 9px", borderRadius: "9px", border: "none",
+        background: "transparent", color: color ?? "white",
+        fontSize: "0.82rem", cursor: "pointer", textAlign: "left",
       }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = "rgba(255,255,255,0.1)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = "transparent";
-      }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.1)"; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
     >
       {icon}
       {label}

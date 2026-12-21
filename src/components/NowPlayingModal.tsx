@@ -1,60 +1,162 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ChevronDown,
+  ListMusic,
+  Sliders,
+  Shuffle,
+  SkipBack,
   Play,
   Pause,
-  SkipBack,
   SkipForward,
-  Volume2,
-  Activity,
-  Disc3,
-  Heart,
-  ListPlus,
-  ListEnd,
-  Mic2,
-  Plus,
-  ListMusic,
-  SlidersHorizontal,
-  Shuffle,
   Repeat,
   Repeat1,
+  Heart,
+  Mic2,
+  Plus,
+  Volume2,
+  Download,
 } from "lucide-react";
-import { usePlayerStore } from "../store/player";
+import { useShallow } from "zustand/react/shallow";
+import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
+import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
-import { SpectrumVisualizer } from "./SpectrumVisualizer";
-
-function formatTime(sec: number) {
-  if (!Number.isFinite(sec) || sec < 0) return "0:00";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-interface LyricLine {
-  time: number;
-  text: string;
-}
-
-function parseSyncedLyrics(raw: string): LyricLine[] {
-  const lines: LyricLine[] = [];
-  for (const line of raw.split(/\r?\n/)) {
-    const m = /^\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\](.*)$/.exec(line.trim());
-    if (!m) continue;
-    const min = parseInt(m[1], 10);
-    const sec = parseInt(m[2], 10);
-    const frac = m[3] ? parseInt(m[3].padEnd(3, "0"), 10) / 1000 : 0;
-    const text = m[4].trim();
-    if (text) lines.push({ time: min * 60 + sec + frac, text });
-  }
-  return lines.sort((a, b) => a.time - b.time);
-}
 
 interface NowPlayingModalProps {
   onClose: () => void;
   isMobile: boolean;
   onToggleDrawer: (tab: "queue" | "eq" | "fx") => void;
+}
+
+type LyricLine = {
+  time: number | null;
+  text: string;
+};
+
+const FLUID_STORAGE_KEY = "aura:fluidSensitivity";
+
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+function parseLyrics(raw: string): LyricLine[] {
+  const lines = raw.split(/\r?\n/);
+  const out: LyricLine[] = [];
+  const tsRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
+  for (const rawLine of lines) {
+    const matches = [...rawLine.matchAll(tsRe)];
+    const text = rawLine.replace(tsRe, "").trim();
+    if (!text) continue;
+
+    if (matches.length > 0) {
+      for (const m of matches) {
+        const min = Number(m[1]);
+        const sec = Number(m[2]);
+        const fracStr = m[3] || "0";
+        const frac = Number(`0.${fracStr.padEnd(3, "0")}`);
+        out.push({ time: min * 60 + sec + frac, text });
+      }
+    } else {
+      out.push({ time: null, text });
+    }
+  }
+
+  out.sort((a, b) => {
+    if (a.time === null && b.time === null) return 0;
+    if (a.time === null) return 1;
+    if (b.time === null) return -1;
+    return a.time - b.time;
+  });
+
+  return out;
+}
+
+function asBoolString(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value > 0;
+  if (typeof value === "string") {
+    const v = value.trim().toLowerCase();
+    if (["on", "true", "1", "yes", "enabled", "show"].includes(v)) return true;
+    if (["off", "false", "0", "no", "disabled", "hidden", "none"].includes(v))
+      return false;
+  }
+  return null;
+}
+
+function findToggle(
+  state: Record<string, unknown>,
+  positiveKeys: string[],
+  negativeKeys: string[],
+  fallbackRegex?: RegExp,
+  excludeRegex?: RegExp
+): boolean | null {
+  for (const k of positiveKeys) {
+    if (k in state) {
+      const b = asBoolString(state[k]);
+      if (b !== null) return b;
+    }
+  }
+  for (const k of negativeKeys) {
+    if (k in state) {
+      const b = asBoolString(state[k]);
+      if (b !== null) return !b;
+    }
+  }
+  if (fallbackRegex) {
+    for (const [k, val] of Object.entries(state)) {
+      if (excludeRegex && excludeRegex.test(k)) continue;
+      if (!fallbackRegex.test(k)) continue;
+      if (typeof val === "function") continue;
+      const b = asBoolString(val);
+      if (b !== null) return b;
+    }
+  }
+  return null;
+}
+
+function readLocalToggle(
+  positiveKeys: string[],
+  negativeKeys: string[]
+): boolean | null {
+  if (typeof window === "undefined") return null;
+  try {
+    for (const k of positiveKeys) {
+      const raw = window.localStorage.getItem(k) ?? window.localStorage.getItem(`aura:${k}`);
+      if (raw !== null) {
+        const b = asBoolString(raw);
+        if (b !== null) return b;
+      }
+    }
+    for (const k of negativeKeys) {
+      const raw = window.localStorage.getItem(k) ?? window.localStorage.getItem(`aura:${k}`);
+      if (raw !== null) {
+        const b = asBoolString(raw);
+        if (b !== null) return !b;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function readStoredFluid(storeValue: number | undefined): number {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(FLUID_STORAGE_KEY);
+      if (raw !== null) {
+        const num = Number(raw);
+        if (Number.isFinite(num) && num > 0) return num;
+      }
+    } catch {}
+  }
+  if (typeof storeValue === "number" && Number.isFinite(storeValue) && storeValue > 0) {
+    return storeValue;
+  }
+  return 1.0;
 }
 
 export function NowPlayingModal({
@@ -66,160 +168,383 @@ export function NowPlayingModal({
     tracks,
     currentIndex,
     isPlaying,
-    buffering,
-    bufferingText,
     progress,
     duration,
     volume,
-    enableBeat,
-    fluidSensitivity,
     shuffle,
     repeat,
     favorites,
-    showSpectrum,
-    showLyrics,
-    showQueuePreview,
-    iosLiquidGlass,
-    compactMode,
-    playbackRate,
+    fluidSensitivity,
     setIsPlaying,
-    setVolume,
-    toggleBeat,
-    toggleShuffle,
-    cycleRepeat,
-    setFluidSensitivity,
+    setCurrentIndex,
     toggleFavorite,
-    playNext,
-    addToQueue,
     nextTrack,
     prevTrack,
-  } = usePlayerStore();
+    toggleShuffle,
+    cycleRepeat,
+    setVolume,
+  } = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      currentIndex: s.currentIndex,
+      isPlaying: s.isPlaying,
+      progress: s.progress,
+      duration: s.duration,
+      volume: s.volume,
+      shuffle: s.shuffle,
+      repeat: s.repeat,
+      favorites: s.favorites,
+      fluidSensitivity: s.fluidSensitivity,
+      setIsPlaying: s.setIsPlaying,
+      setCurrentIndex: s.setCurrentIndex,
+      toggleFavorite: s.toggleFavorite,
+      nextTrack: s.nextTrack,
+      prevTrack: s.prevTrack,
+      toggleShuffle: s.toggleShuffle,
+      cycleRepeat: s.cycleRepeat,
+      setVolume: s.setVolume,
+    }))
+  );
 
-  const [dragTime, setDragTime] = useState<number | null>(null);
-  const [lyrics, setLyrics] = useState<LyricLine[]>([]);
-  const [plainLyrics, setPlainLyrics] = useState<string | null>(null);
-  const [lyricsLoading, setLyricsLoading] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const entireStore = usePlayerStore() as unknown as Record<string, unknown>;
+  const [settingsTick, setSettingsTick] = useState(0);
 
-  const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
-  const activeLineRef = useRef<HTMLDivElement | null>(null);
-  const swipeStartY = useRef<number | null>(null);
-  const coverRef = useRef<HTMLImageElement | null>(null);
-
-  const track = tracks[currentIndex];
-
-  // All hooks BEFORE any early return
   useEffect(() => {
-    if (!track) return;
-    let cancelled = false;
-    setLyrics([]);
-    setPlainLyrics(null);
-    setLyricsLoading(true);
+    const onSettings = () => setSettingsTick((v) => v + 1);
+    window.addEventListener("aura:settings-change", onSettings);
+    window.addEventListener("storage", onSettings);
+    return () => {
+      window.removeEventListener("aura:settings-change", onSettings);
+      window.removeEventListener("storage", onSettings);
+    };
+  }, []);
 
-    const params = new URLSearchParams({
-      artist: track.artist || "",
-      title: track.title || "",
-      duration: String(Math.round(track.duration || duration || 0)),
+  // 16-Band Spectrum Bars toggle (separate from Fluid Beat Reactivity / enableBeat)
+  const spectrumBarsOn = useMemo(() => {
+    const pos = [
+      "showSpectrumBars",
+      "spectrumBars",
+      "showSpectrum",
+      "show16Bars",
+      "showBars",
+      "show16Bands",
+      "showBands",
+      "spectrumBands",
+      "visualizerBars",
+      "showVisualizer",
+      "enableVisualizer",
+      "enableSpectrum",
+      "enableSpectrumBars",
+      "showAnalyzer",
+      "analyzer",
+      "showFrequencyBars",
+      "showEqBars",
+      "barsVisible",
+    ];
+    const neg = [
+      "hideSpectrumBars",
+      "disableSpectrumBars",
+      "hideBars",
+      "disableBars",
+      "hideVisualizer",
+      "disableVisualizer",
+      "spectrumBarsOff",
+      "barsOff",
+    ];
+
+    const fromStore = findToggle(
+      entireStore,
+      pos,
+      neg,
+      /(spectrum|visual|viz|bar|band|analyzer|freq)/i,
+      /(beat|reactive|fluid|pulse)/i
+    );
+    if (fromStore !== null) return fromStore;
+
+    const fromLocal = readLocalToggle(pos, neg);
+    if (fromLocal !== null) return fromLocal;
+
+    return false;
+  }, [entireStore, settingsTick]);
+
+  // Lyrics Column in Fullscreen toggle
+  const lyricsColumnOn = useMemo(() => {
+    const pos = [
+      "showLyricsColumn",
+      "lyricsColumn",
+      "lyricsInFullscreen",
+      "fullscreenLyrics",
+      "showLyrics",
+    ];
+    const neg = ["hideLyrics", "disableLyrics", "lyricsOff"];
+
+    const fromStore = findToggle(entireStore, pos, neg);
+    if (fromStore !== null) return fromStore;
+
+    const fromLocal = readLocalToggle(pos, neg);
+    if (fromLocal !== null) return fromLocal;
+
+    return true;
+  }, [entireStore, settingsTick]);
+
+  // Fullscreen Mini Queue Strip toggle
+  const miniQueueStripOn = useMemo(() => {
+    const pos = [
+      "showMiniQueueStrip",
+      "miniQueueStrip",
+      "fullscreenMiniQueue",
+      "showMiniQueue",
+      "miniQueue",
+    ];
+    const neg = ["hideMiniQueue", "disableMiniQueue", "miniQueueOff"];
+
+    const fromStore = findToggle(entireStore, pos, neg);
+    if (fromStore !== null) return fromStore;
+
+    const fromLocal = readLocalToggle(pos, neg);
+    if (fromLocal !== null) return fromLocal;
+
+    return true;
+  }, [entireStore, settingsTick]);
+
+  const compactMode = Boolean(entireStore.compactMode);
+  const currentTrack: Track | null = tracks[currentIndex] ?? null;
+  const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
+
+  // Fluid sensitivity (multiplier scale, e.g. 2.20x)
+  const [localFluid, setLocalFluid] = useState<number>(() =>
+    readStoredFluid(fluidSensitivity)
+  );
+
+  useEffect(() => {
+    const nextVal = readStoredFluid(fluidSensitivity);
+    setLocalFluid(nextVal);
+  }, [fluidSensitivity]);
+
+  useEffect(() => {
+    const onFluid = () => setLocalFluid(readStoredFluid(usePlayerStore.getState().fluidSensitivity));
+    window.addEventListener("aura:fluid-change", onFluid);
+    window.addEventListener("storage", onFluid);
+    return () => {
+      window.removeEventListener("aura:fluid-change", onFluid);
+      window.removeEventListener("storage", onFluid);
+    };
+  }, []);
+
+  const [lyricsLines, setLyricsLines] = useState<LyricLine[]>([]);
+  const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
+  const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(
+    typeof document !== "undefined" ? Boolean(document.fullscreenElement) : false
+  );
+  const [isTauriOrStandalone, setIsTauriOrStandalone] = useState(false);
+  const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
+  const lastTrackIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const update = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+      const tauri =
+        typeof window !== "undefined" &&
+        ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
+      const standalone =
+        typeof window !== "undefined" &&
+        Boolean(
+          window.matchMedia &&
+            window.matchMedia("(display-mode: standalone)").matches
+        );
+      setIsTauriOrStandalone(tauri || standalone);
+    };
+    update();
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+
+  // Load lyrics (prefer syncedLyrics / timestamped LRC)
+  useEffect(() => {
+    let cancelled = false;
+    const trackId = currentTrack?.id ?? null;
+    if (lastTrackIdRef.current !== trackId) {
+      lastTrackIdRef.current = trackId;
+      setLyricsLines([]);
+      setActiveLyricIndex(-1);
+      if (lyricsScrollRef.current) lyricsScrollRef.current.scrollTop = 0;
+    }
+
+    if (!currentTrack) return;
+
+    const inlineLyrics = (currentTrack as unknown as { lyrics?: string })
+      ?.lyrics;
+    if (typeof inlineLyrics === "string" && inlineLyrics.trim()) {
+      const parsed = parseLyrics(inlineLyrics);
+      if (parsed.length) {
+        setLyricsLines(parsed);
+        setActiveLyricIndex(-1);
+        return;
+      }
+    }
+
+    const query = new URLSearchParams({
+      title: currentTrack.title || "",
+      artist: currentTrack.artist || "",
     });
 
-    fetch(`/api/lyrics?${params.toString()}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("lyrics"))))
+    fetch(`/api/lyrics?${query.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled) return;
-        if (data.syncedLyrics) {
-          setLyrics(parseSyncedLyrics(data.syncedLyrics));
-        } else if (data.plainLyrics) {
-          setPlainLyrics(data.plainLyrics);
+        if (cancelled || !data) return;
+        const raw =
+          data.syncedLyrics ||
+          data.lyrics ||
+          data.plainLyrics ||
+          data.text ||
+          "";
+        if (typeof raw === "string" && raw.trim()) {
+          const parsed = parseLyrics(raw);
+          if (parsed.length) {
+            setLyricsLines(parsed);
+            setActiveLyricIndex(-1);
+          }
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLyricsLoading(false);
-      });
+      .catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, [track?.id, track?.title, track?.artist, track?.duration, duration]);
+  }, [currentTrack?.id, currentTrack?.title, currentTrack?.artist]);
 
-  const displayProgress = dragTime ?? progress;
-
-  let activeLyricIdx = -1;
-  if (track && lyrics.length > 0) {
-    for (let i = 0; i < lyrics.length; i++) {
-      if (displayProgress >= lyrics[i].time) activeLyricIdx = i;
-      else break;
-    }
-    if (activeLyricIdx < 0) activeLyricIdx = 0;
-  }
-
+  // Sync lyrics to playback accurately
   useEffect(() => {
+    if (!lyricsLines.length) return;
+
     const container = lyricsScrollRef.current;
-    const activeEl = activeLineRef.current;
-    if (!container || !activeEl || !showLyrics || !track) return;
-    const targetTop =
-      activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2;
-    container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
-  }, [activeLyricIdx, lyrics.length, showLyrics, track?.id]);
+    const hasTimestamps = lyricsLines.some((l) => l.time !== null);
 
-  if (!track) return null;
+    // Reset right when a new song starts / progress is near 0
+    if (!isPlaying || duration <= 0 || progress <= 0.25) {
+      if (progress <= 0.25) {
+        setActiveLyricIndex(-1);
+        if (container) container.scrollTop = 0;
+      }
+      return;
+    }
 
-  const isFav = favorites.includes(track.id);
-  const showSpectrumNow = showSpectrum && !isMobile;
+    let idx = -1;
+
+    if (hasTimestamps) {
+      // Wait for real timestamp; slight offset so lyric highlights when singer starts
+      const t = progress + 0.15;
+      for (let i = 0; i < lyricsLines.length; i++) {
+        const lineTime = lyricsLines[i].time;
+        if (lineTime !== null && lineTime <= t) {
+          idx = i;
+        } else if (lineTime !== null && lineTime > t) {
+          break;
+        }
+      }
+      // If song hasn't reached first timestamp yet, do not scroll ahead
+      if (idx < 0) {
+        setActiveLyricIndex(-1);
+        if (container) container.scrollTop = 0;
+        return;
+      }
+    } else {
+      // Plain lyrics: add intro/outro padding so it doesn't move before singing begins
+      const intro = Math.min(Math.max(duration * 0.08, 6), 20, duration * 0.25);
+      const outro = Math.min(duration * 0.08, 12);
+      if (progress < intro) {
+        setActiveLyricIndex(0);
+        if (container) container.scrollTop = 0;
+        return;
+      }
+      const usable = Math.max(1, duration - intro - outro);
+      const ratio = Math.max(0, Math.min(1, (progress - intro) / usable));
+      idx = Math.min(
+        lyricsLines.length - 1,
+        Math.floor(ratio * lyricsLines.length)
+      );
+    }
+
+    setActiveLyricIndex(idx);
+
+    if (container && idx >= 0) {
+      const child = container.children[idx] as HTMLElement | undefined;
+      if (child) {
+        child.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+  }, [progress, duration, lyricsLines, isPlaying, currentTrack?.id]);
+
+  const bars = useMemo(
+    () => Array.from({ length: 16 }, (_, i) => 24 + ((i * 17) % 52)),
+    []
+  );
+
+  const handleFluidChange = (value: number) => {
+    const safe = Math.max(0.2, Math.min(3.5, value));
+    setLocalFluid(safe);
+    try {
+      window.localStorage.setItem(FLUID_STORAGE_KEY, String(safe));
+    } catch {}
+
+    usePlayerStore.setState({ fluidSensitivity: safe });
+    const st = usePlayerStore.getState() as unknown as {
+      setFluidSensitivity?: (v: number) => void;
+      setFluid?: (v: number) => void;
+    };
+    st.setFluidSensitivity?.(safe);
+    st.setFluid?.(safe);
+    window.dispatchEvent(new CustomEvent("aura:fluid-change", { detail: safe }));
+    window.dispatchEvent(new CustomEvent("aura:settings-change"));
+  };
+
+  const hideInstallButton = isFullscreen || isTauriOrStandalone;
+  const showLyrics = lyricsColumnOn && lyricsLines.length > 0;
+
+  const miniQueueItems = useMemo(() => {
+    if (!tracks.length) return [];
+    const start = Math.max(0, currentIndex - 1);
+    return tracks.slice(start, start + 6).map((t, i) => ({
+      track: t,
+      index: start + i,
+    }));
+  }, [tracks, currentIndex]);
 
   return (
     <>
       <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Now Playing"
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 24 }}
-        transition={{ type: "spring", stiffness: 280, damping: 28 }}
-        className={`now-playing-shell ${iosLiquidGlass ? "liquid-glass-ios" : ""} ${
-          compactMode ? "compact-mode" : ""
-        }`}
-        onPointerDown={(e) => {
-          if (isMobile) swipeStartY.current = e.clientY;
-        }}
-        onPointerUp={(e) => {
-          if (isMobile && swipeStartY.current !== null) {
-            const delta = e.clientY - swipeStartY.current;
-            swipeStartY.current = null;
-            if (delta > 90) onClose();
-          }
-        }}
+        className="now-playing-shell"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.22 }}
       >
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: "10px",
+            gap: "12px",
             width: "100%",
-            maxWidth: "min(96vw, 2300px)",
-            margin: "0 auto",
-            position: "relative",
             zIndex: 3,
-            flexWrap: "wrap",
+            position: "relative",
           }}
         >
           <button
             onClick={onClose}
             className="btn-glass"
-            aria-label="Collapse player"
             style={{
-              display: "flex",
+              display: "inline-flex",
               alignItems: "center",
               gap: "8px",
-              padding: "0.55rem 1rem",
+              padding: "8px 16px",
               borderRadius: "999px",
-              fontSize: "clamp(0.78rem, 0.85vw, 1rem)",
+              fontSize: "0.8rem",
+              fontWeight: 600,
             }}
           >
-            <ChevronDown size={17} />
-            Collapse Player
+            <ChevronDown size={15} /> Collapse Player
           </button>
 
           <div
@@ -227,15 +552,28 @@ export function NowPlayingModal({
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              fontSize: "clamp(0.75rem, 0.8vw, 0.95rem)",
-              opacity: 0.82,
-              letterSpacing: "0.08em",
+              fontSize: "0.78rem",
+              letterSpacing: "0.14em",
               textTransform: "uppercase",
+              opacity: 0.85,
+              fontWeight: 600,
             }}
           >
-            <Disc3 size={15} />
-            Now Playing
-            {playbackRate !== 1 && ` · ${playbackRate}x`}
+            <span
+              className={isPlaying ? "spin" : ""}
+              style={{
+                width: 16,
+                height: 16,
+                borderRadius: "50%",
+                border: "1.5px solid rgba(255,255,255,0.75)",
+                display: "grid",
+                placeItems: "center",
+                fontSize: 8,
+              }}
+            >
+              ◉
+            </span>
+            NOW PLAYING
           </div>
 
           <div
@@ -244,192 +582,325 @@ export function NowPlayingModal({
               alignItems: "center",
               gap: "8px",
               flexWrap: "wrap",
+              justifyContent: "flex-end",
             }}
           >
             <button
               onClick={() => onToggleDrawer("queue")}
               className="btn-glass"
-              style={topBarPill}
-              aria-label="Toggle queue"
-              title="Queue (Q)"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 14px",
+                borderRadius: "999px",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+              }}
             >
-              <ListMusic size={15} /> Queue
+              <ListMusic size={14} /> Queue
             </button>
+
             <button
               onClick={() => onToggleDrawer("fx")}
               className="btn-glass"
-              style={topBarPill}
-              aria-label="Toggle equalizer and effects"
-              title="EQ & Spatial FX"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 14px",
+                borderRadius: "999px",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+              }}
             >
-              <SlidersHorizontal size={15} /> FX / EQ
+              <Sliders size={14} /> FX / EQ
             </button>
 
             <label
               style={{
-                display: "flex",
+                display: "inline-flex",
                 alignItems: "center",
                 gap: "6px",
                 fontSize: "0.74rem",
                 opacity: 0.9,
+                padding: "0 4px",
               }}
-              title="3D Background Beat Sensitivity"
             >
               Fluid
               <input
                 type="range"
-                min={0.5}
-                max={2}
+                min={0.2}
+                max={3.5}
                 step={0.05}
-                value={fluidSensitivity}
-                onChange={(e) => setFluidSensitivity(Number(e.target.value))}
-                style={{ width: "62px" }}
-                aria-label="Fluid beat sensitivity"
+                value={localFluid}
+                onChange={(e) => handleFluidChange(Number(e.target.value))}
+                style={{ width: "72px" }}
               />
+              <span
+                style={{
+                  fontSize: "0.7rem",
+                  opacity: 0.8,
+                  minWidth: "34px",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {localFluid.toFixed(2)}x
+              </span>
             </label>
 
-            <button
-              onClick={toggleBeat}
-              className={`btn-glass ${enableBeat ? "btn-glass-active" : ""}`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "0.5rem 0.9rem",
-                borderRadius: "999px",
-                fontSize: "clamp(0.74rem, 0.8vw, 0.92rem)",
-              }}
-              aria-pressed={enableBeat}
-            >
-              <Activity size={15} />
-              Beat: {enableBeat ? "ON" : "OFF"}
-            </button>
+            {!hideInstallButton && (
+              <button
+                className="btn-glass btn-glass-active install-app-button"
+                onClick={() =>
+                  pushToast("Use your browser menu to install Aura Music", "info")
+                }
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "7px 14px",
+                  borderRadius: "999px",
+                  fontSize: "0.78rem",
+                  fontWeight: 700,
+                }}
+              >
+                <Download size={14} /> Install Aura Music App
+              </button>
+            )}
           </div>
         </div>
 
-        <div className={`now-playing-center ${!showLyrics ? "no-lyrics" : ""}`}>
+        <div
+          className={
+            showLyrics ? "now-playing-center" : "now-playing-center no-lyrics"
+          }
+          style={
+            compactMode
+              ? { gap: "clamp(12px, 2vw, 36px)", paddingTop: 4, paddingBottom: 4 }
+              : undefined
+          }
+        >
           <div
-            style={{ perspective: "1000px", justifySelf: "center" }}
-            onPointerMove={(e) => {
-              const el = coverRef.current;
-              if (!el) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const nx = (e.clientX - rect.left) / rect.width - 0.5;
-              const ny = (e.clientY - rect.top) / rect.height - 0.5;
-              el.style.transform = `rotateX(${(-ny * 14).toFixed(2)}deg) rotateY(${(nx * 16).toFixed(2)}deg)`;
-            }}
-            onPointerLeave={() => {
-              if (coverRef.current) {
-                coverRef.current.style.transform = "rotateX(0deg) rotateY(0deg)";
-              }
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              position: "relative",
             }}
           >
-            <motion.img
-              ref={coverRef}
-              layoutId="album-cover-morph"
-              src={track.coverUrl}
-              alt={track.title}
-              transition={{ type: "spring", stiffness: 260, damping: 26 }}
-              className="cover-3d"
+            <div
+              className="now-playing-disc-stage"
               style={{
-                width: compactMode
-                  ? "clamp(190px, 21vw, 400px)"
-                  : "clamp(220px, 25vw, 520px)",
-                height: compactMode
-                  ? "clamp(190px, 21vw, 400px)"
-                  : "clamp(220px, 25vw, 520px)",
-                maxHeight: compactMode ? "44vh" : "54vh",
-                borderRadius: "clamp(18px, 1.8vw, 32px)",
-                objectFit: "cover",
-                boxShadow: "0 28px 90px rgba(0,0,0,0.75)",
-                transform: "rotateX(0deg) rotateY(0deg)",
+                position: "relative",
+                width: isMobile
+                  ? "min(240px, 68vw)"
+                  : "clamp(220px, 22vw, 380px)",
+                aspectRatio: "1 / 1",
+                display: "grid",
+                placeItems: "center",
               }}
-            />
+            >
+              <div
+                className={`vinyl-disc ${isPlaying ? "playing" : ""}`}
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: "-8%",
+                  borderRadius: "50%",
+                  background:
+                    "repeating-radial-gradient(circle at center, #111 0px, #111 3px, #1e1e1e 4px, #111 6px, #0b0b0b 10px)",
+                  boxShadow:
+                    "0 0 0 2px rgba(255,255,255,0.14), 0 22px 60px rgba(0,0,0,0.65)",
+                  animation: isPlaying
+                    ? "spin-disc 14s linear infinite"
+                    : "none",
+                  animationPlayState: isPlaying ? "running" : "paused",
+                }}
+              >
+                {currentTrack?.coverUrl && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      inset: "32%",
+                      borderRadius: "50%",
+                      overflow: "hidden",
+                      border: "2px solid rgba(255,255,255,0.2)",
+                    }}
+                  >
+                    <img
+                      src={currentTrack.coverUrl}
+                      alt=""
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  </div>
+                )}
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: "48.5%",
+                    borderRadius: "50%",
+                    background: "#05060f",
+                    border: "2px solid rgba(255,255,255,0.35)",
+                  }}
+                />
+              </div>
+
+              <div
+                className={`cover-3d ${isPlaying ? "is-playing" : ""}`}
+                style={{
+                  position: "relative",
+                  zIndex: 2,
+                  width: "82%",
+                  aspectRatio: "1 / 1",
+                  borderRadius: isMobile ? "22px" : "28px",
+                  overflow: "hidden",
+                  boxShadow: "0 24px 64px rgba(0,0,0,0.65)",
+                  border: "1px solid rgba(255,255,255,0.25)",
+                  animation: isPlaying
+                    ? "disc-float 3.6s ease-in-out infinite, disc-glow 2.8s ease-in-out infinite"
+                    : "none",
+                }}
+              >
+                {currentTrack?.coverUrl ? (
+                  <img
+                    src={currentTrack.coverUrl}
+                    alt={currentTrack.title}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      display: "block",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      display: "grid",
+                      placeItems: "center",
+                      background: "rgba(255,255,255,0.08)",
+                    }}
+                  >
+                    <Mic2 size={48} />
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div style={{ width: "100%", maxWidth: "680px", minWidth: 0 }}>
-            <motion.h1
-              key={track.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              style={{
-                fontSize: compactMode
-                  ? "clamp(1.3rem, 2.1vw, 2.5rem)"
-                  : "clamp(1.5rem, 2.6vw, 3.2rem)",
-                marginBottom: "0.3rem",
-                lineHeight: 1.12,
-              }}
-            >
-              {track.title}
-            </motion.h1>
-            <p
-              style={{
-                fontSize: "clamp(0.95rem, 1.25vw, 1.45rem)",
-                opacity: 0.82,
-                marginBottom: "clamp(10px, 1.6vh, 22px)",
-              }}
-            >
-              {track.artist}
-              {buffering && isPlaying ? ` · ${bufferingText || "Buffering..."}` : ""}
-            </p>
-
-            <input
-              type="range"
-              min={0}
-              max={duration > 0 ? duration : 1}
-              step={0.1}
-              value={Math.min(displayProgress, duration || 1)}
-              disabled={duration <= 0}
-              aria-label="Seek"
-              onPointerDown={() => setDragTime(progress)}
-              onChange={(e) => setDragTime(Number(e.target.value))}
-              onPointerUp={(e) => {
-                const next = Number((e.target as HTMLInputElement).value);
-                setDragTime(null);
-                audioEngine.seek(next);
-              }}
-              onKeyUp={(e) => {
-                const next = Number((e.target as HTMLInputElement).value);
-                setDragTime(null);
-                audioEngine.seek(next);
-              }}
-              style={{ width: "100%" }}
-            />
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                fontSize: "clamp(0.75rem, 0.82vw, 0.95rem)",
-                opacity: 0.8,
-                marginTop: "0.25rem",
-                marginBottom: "clamp(10px, 1.6vh, 22px)",
-              }}
-            >
-              <span>{formatTime(displayProgress)}</span>
-              <span>{formatTime(duration)}</span>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: compactMode ? "12px" : "18px",
+              width: "100%",
+              maxWidth: "560px",
+              margin: "0 auto",
+            }}
+          >
+            <div>
+              <h1
+                style={{
+                  fontSize: "clamp(1.7rem, 2.8vw, 3rem)",
+                  fontWeight: 800,
+                  letterSpacing: "-0.02em",
+                  lineHeight: 1.1,
+                  marginBottom: "6px",
+                }}
+              >
+                {currentTrack?.title || "Nothing Playing"}
+              </h1>
+              <div
+                style={{
+                  fontSize: "clamp(0.95rem, 1.2vw, 1.2rem)",
+                  opacity: 0.8,
+                }}
+              >
+                {currentTrack?.artist || "Aura Music"}
+              </div>
             </div>
 
-            {showSpectrumNow && (
-              <div style={{ marginBottom: "clamp(12px, 1.8vh, 24px)" }}>
-                <SpectrumVisualizer height={64} isMobile={isMobile} />
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(1, duration || 1)}
+                step={0.1}
+                value={Math.min(progress || 0, duration || 0)}
+                onChange={(e) => audioEngine.seek(Number(e.target.value))}
+                aria-label="Seek track"
+                style={{ width: "100%" }}
+              />
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: "0.76rem",
+                  opacity: 0.78,
+                }}
+              >
+                <span>{formatTime(progress || 0)}</span>
+                <span>{formatTime(duration || 0)}</span>
+              </div>
+            </div>
+
+            {/* 16-Band Spectrum Bars: strictly controlled by its Settings toggle */}
+            {spectrumBarsOn && (
+              <div
+                className="liquid-glass-ios"
+                style={{
+                  height: "64px",
+                  borderRadius: "16px",
+                  padding: "8px 12px",
+                  display: "flex",
+                  alignItems: "flex-end",
+                  justifyContent: "space-between",
+                  gap: "4px",
+                }}
+              >
+                {bars.map((h, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      flex: 1,
+                      height: isPlaying ? `${h}%` : "22%",
+                      borderRadius: "999px 999px 4px 4px",
+                      background:
+                        "linear-gradient(180deg, #8b5cf6 0%, #3b82f6 55%, #22d3ee 100%)",
+                      transition: "height 180ms ease",
+                      animation: isPlaying
+                        ? `viz-bounce ${
+                            0.7 + (i % 5) * 0.14
+                          }s ease-in-out infinite alternate`
+                        : "none",
+                      opacity: isPlaying ? 0.95 : 0.55,
+                    }}
+                  />
+                ))}
               </div>
             )}
 
             <div
-              className="now-playing-controls"
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "clamp(8px, 1vw, 16px)",
+                justifyContent: "center",
+                gap: "12px",
                 flexWrap: "wrap",
               }}
             >
               <button
                 onClick={toggleShuffle}
                 className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
-                style={smallActionBtn}
                 aria-label="Toggle shuffle"
-                title={`Shuffle: ${shuffle ? "ON" : "OFF"}`}
+                title="Shuffle"
+                style={{ width: 38, height: 38, borderRadius: "50%" }}
               >
                 <Shuffle size={16} />
               </button>
@@ -437,300 +908,200 @@ export function NowPlayingModal({
               <button
                 onClick={prevTrack}
                 className="btn-glass"
-                style={bigIconBtn}
                 aria-label="Previous track"
+                title="Previous"
+                style={{ width: 42, height: 42, borderRadius: "50%" }}
               >
-                <SkipBack size={22} />
+                <SkipBack size={18} />
               </button>
 
-              <motion.button
-                whileTap={{ scale: 0.92 }}
-                whileHover={{ scale: 1.05 }}
+              <button
                 onClick={() => {
                   void audioEngine.unlock();
                   setIsPlaying(!isPlaying);
                 }}
                 aria-label={isPlaying ? "Pause" : "Play"}
                 style={{
-                  width: "clamp(52px, 4.2vw, 74px)",
-                  height: "clamp(52px, 4.2vw, 74px)",
+                  width: 64,
+                  height: 64,
                   borderRadius: "50%",
-                  border: "1px solid rgba(255,255,255,0.7)",
+                  border: "none",
                   background: "#ffffff",
                   color: "#0a0a0f",
                   display: "grid",
                   placeItems: "center",
                   cursor: "pointer",
-                  boxShadow: "0 0 32px rgba(255,255,255,0.5)",
+                  boxShadow: "0 10px 30px rgba(255,255,255,0.22)",
                 }}
               >
                 {isPlaying ? (
                   <Pause size={24} fill="#0a0a0f" />
                 ) : (
-                  <Play size={24} fill="#0a0a0f" style={{ marginLeft: "2px" }} />
+                  <Play size={24} fill="#0a0a0f" />
                 )}
-              </motion.button>
+              </button>
 
               <button
                 onClick={nextTrack}
                 className="btn-glass"
-                style={bigIconBtn}
                 aria-label="Next track"
+                title="Next"
+                style={{ width: 42, height: 42, borderRadius: "50%" }}
               >
-                <SkipForward size={22} />
+                <SkipForward size={18} />
               </button>
 
               <button
                 onClick={cycleRepeat}
-                className={`btn-glass ${repeat !== "off" ? "btn-glass-active" : ""}`}
-                style={smallActionBtn}
+                className={`btn-glass ${
+                  repeat !== "off" ? "btn-glass-active" : ""
+                }`}
                 aria-label="Cycle repeat mode"
-                title={`Repeat: ${repeat === "off" ? "OFF" : repeat === "all" ? "ALL" : "ONE"}`}
+                title={`Repeat: ${repeat}`}
+                style={{ width: 38, height: 38, borderRadius: "50%" }}
               >
-                {repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
+                {repeat === "one" ? (
+                  <Repeat1 size={16} />
+                ) : (
+                  <Repeat size={16} />
+                )}
               </button>
 
               <button
-                onClick={() => toggleFavorite(track)}
-                className={`btn-glass ${isFav ? "btn-glass-active" : ""}`}
-                style={{
-                  ...smallActionBtn,
-                  color: isFav ? "#ff6b9d" : "#ffffff",
-                }}
-                aria-label="Favorite"
+                onClick={() => currentTrack && toggleFavorite(currentTrack)}
+                className={`btn-glass ${isLiked ? "btn-glass-active" : ""}`}
+                aria-label="Toggle favorite"
+                title="Like"
+                style={{ width: 38, height: 38, borderRadius: "50%" }}
               >
-                <Heart size={16} fill={isFav ? "#ff6b9d" : "none"} />
+                <Heart size={16} fill={isLiked ? "#ff4d8d" : "none"} />
               </button>
 
               <button
-                onClick={() => playNext(track)}
+                onClick={() => onToggleDrawer("queue")}
                 className="btn-glass"
-                style={smallActionBtn}
-                aria-label="Play next"
+                aria-label="Open queue"
+                title="Queue"
+                style={{ width: 38, height: 38, borderRadius: "50%" }}
               >
-                <ListEnd size={16} />
+                <ListMusic size={16} />
               </button>
 
               <button
-                onClick={() => addToQueue(track)}
+                onClick={() => currentTrack && setPickerTrack(currentTrack)}
                 className="btn-glass"
-                style={smallActionBtn}
-                aria-label="Add to queue"
-              >
-                <ListPlus size={16} />
-              </button>
-
-              <button
-                onClick={() => setPickerOpen(true)}
-                className="btn-glass"
-                style={smallActionBtn}
                 aria-label="Add to playlist"
+                title="Add to playlist"
+                style={{ width: 38, height: 38, borderRadius: "50%" }}
               >
                 <Plus size={16} />
               </button>
+            </div>
 
-              <div
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "10px",
+                padding: "6px 14px",
+                borderRadius: "999px",
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.12)",
+                width: "fit-content",
+                margin: "0 auto",
+              }}
+            >
+              <Volume2 size={16} style={{ opacity: 0.85, flexShrink: 0 }} />
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.02}
+                value={volume ?? 0.8}
+                onChange={(e) => setVolume(Number(e.target.value))}
+                aria-label="Volume"
+                style={{ width: "150px" }}
+              />
+              <span
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  marginLeft: "auto",
+                  fontSize: "0.74rem",
+                  opacity: 0.75,
+                  width: "32px",
+                  textAlign: "right",
+                  fontVariantNumeric: "tabular-nums",
                 }}
               >
-                <Volume2 size={17} style={{ opacity: 0.85 }} />
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  aria-label="Volume"
-                  onChange={(e) => setVolume(Number(e.target.value))}
-                  style={{ width: "clamp(68px, 5.5vw, 115px)" }}
-                />
-              </div>
+                {Math.round((volume ?? 0.8) * 100)}%
+              </span>
             </div>
           </div>
 
           {showLyrics && (
             <div className="now-playing-lyrics">
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "clamp(0.74rem, 0.8vw, 0.92rem)",
-                  opacity: 0.72,
-                  fontWeight: 600,
-                  marginBottom: "6px",
-                  paddingLeft: "4px",
-                }}
-              >
-                <Mic2 size={15} />
-                Lyrics
-              </div>
-
               <div ref={lyricsScrollRef} className="lyrics-scroll">
-                {lyricsLoading ? (
-                  <div style={{ fontSize: "0.95rem", opacity: 0.65 }}>
-                    Loading synced lyrics...
-                  </div>
-                ) : lyrics.length > 0 ? (
-                  lyrics.map((l, i) => {
-                    const active = i === activeLyricIdx;
-                    return (
-                      <div
-                        key={`${l.time}-${i}`}
-                        ref={active ? activeLineRef : undefined}
-                        onClick={() => audioEngine.seek(l.time)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            audioEngine.seek(l.time);
-                          }
-                        }}
-                        style={{
-                          fontSize: active
-                            ? "clamp(1.15rem, 1.65vw, 2.15rem)"
-                            : "clamp(0.92rem, 1.15vw, 1.45rem)",
-                          fontWeight: active ? 800 : 600,
-                          color: active ? "#ffffff" : "rgba(255,255,255,0.48)",
-                          textShadow: active
-                            ? "0 2px 24px rgba(0,0,0,0.85)"
-                            : "0 1px 10px rgba(0,0,0,0.5)",
-                          transition:
-                            "color 260ms ease, font-size 260ms ease, opacity 260ms ease",
-                          lineHeight: 1.32,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {l.text}
-                      </div>
-                    );
-                  })
-                ) : plainLyrics ? (
-                  <div
-                    style={{
-                      fontSize: "clamp(0.95rem, 1.15vw, 1.35rem)",
-                      lineHeight: 1.55,
-                      whiteSpace: "pre-wrap",
-                      opacity: 0.86,
-                      fontWeight: 500,
-                    }}
-                  >
-                    {plainLyrics}
-                  </div>
-                ) : (
-                  <div style={{ fontSize: "0.9rem", opacity: 0.6 }}>
-                    No lyrics found for this track.
-                  </div>
-                )}
+                {lyricsLines.map((line, i) => {
+                  const active = i === activeLyricIndex;
+                  return (
+                    <div
+                      key={`${line.text}-${i}`}
+                      style={{
+                        fontSize: active
+                          ? "clamp(1.15rem, 1.6vw, 1.65rem)"
+                          : "clamp(0.95rem, 1.15vw, 1.22rem)",
+                        fontWeight: active ? 800 : 500,
+                        color: active
+                          ? "#ffffff"
+                          : "rgba(255,255,255,0.42)",
+                        lineHeight: 1.35,
+                        transition:
+                          "color 200ms ease, font-size 200ms ease, opacity 200ms ease",
+                      }}
+                    >
+                      {line.text}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
         </div>
 
-        {showQueuePreview && tracks.length > 0 && (
-          <div
-            style={{
-              display: "flex",
-              gap: "8px",
-              overflowX: "auto",
-              paddingTop: "4px",
-              width: "100%",
-              maxWidth: "min(96vw, 2300px)",
-              margin: "0 auto",
-              position: "relative",
-              zIndex: 3,
-            }}
-          >
-            {tracks.map((t, idx) => (
-              <button
-                key={t.id}
-                onClick={() => {
-                  void audioEngine.unlock();
-                  usePlayerStore.getState().setCurrentIndex(idx);
-                  usePlayerStore.getState().setIsPlaying(true);
-                }}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "5px 10px 5px 5px",
-                  borderRadius: "10px",
-                  border:
-                    idx === currentIndex
-                      ? "1px solid rgba(255,255,255,0.55)"
-                      : "1px solid rgba(255,255,255,0.12)",
-                  background:
-                    idx === currentIndex
-                      ? "rgba(255,255,255,0.2)"
-                      : "rgba(0,0,0,0.34)",
-                  color: "white",
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
-              >
-                <img
-                  src={t.coverUrl}
-                  alt=""
-                  style={{
-                    width: "28px",
-                    height: "28px",
-                    borderRadius: "7px",
-                    objectFit: "cover",
+        {/* Fullscreen Mini Queue Strip */}
+        {miniQueueStripOn && miniQueueItems.length > 0 && (
+          <div className="mini-queue-strip" aria-label="Mini queue strip">
+            {miniQueueItems.map(({ track, index }) => {
+              const active = index === currentIndex;
+              return (
+                <button
+                  key={`${track.id}-${index}`}
+                  className={`mini-queue-pill ${active ? "active" : ""}`}
+                  onClick={() => {
+                    void audioEngine.unlock();
+                    setCurrentIndex(index);
+                    setIsPlaying(true);
                   }}
-                />
-                <span
-                  style={{
-                    fontSize: "0.76rem",
-                    fontWeight: 600,
-                    maxWidth: "140px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
+                  title={`${track.title} — ${track.artist}`}
                 >
-                  {t.title}
-                </span>
-              </button>
-            ))}
+                  {track.coverUrl && (
+                    <img src={track.coverUrl} alt="" />
+                  )}
+                  <span>{track.title}</span>
+                </button>
+              );
+            })}
           </div>
         )}
+
+        <div style={{ height: "4px" }} />
       </motion.div>
 
-      {pickerOpen && (
+      {pickerTrack && (
         <PlaylistPickerModal
-          track={track}
-          onClose={() => setPickerOpen(false)}
+          track={pickerTrack}
+          onClose={() => setPickerTrack(null)}
         />
       )}
     </>
   );
 }
-
-const bigIconBtn: React.CSSProperties = {
-  width: "clamp(36px, 2.8vw, 46px)",
-  height: "clamp(36px, 2.8vw, 46px)",
-  borderRadius: "50%",
-  padding: 0,
-};
-
-const smallActionBtn: React.CSSProperties = {
-  width: "clamp(31px, 2.3vw, 39px)",
-  height: "clamp(31px, 2.3vw, 39px)",
-  borderRadius: "50%",
-  padding: 0,
-};
-
-const topBarPill: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "6px",
-  padding: "0.5rem 0.9rem",
-  borderRadius: "999px",
-  fontSize: "clamp(0.74rem, 0.8vw, 0.92rem)",
-  fontWeight: 600,
-};

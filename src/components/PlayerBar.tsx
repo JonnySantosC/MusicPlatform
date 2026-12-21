@@ -95,7 +95,7 @@ export function PlayerBar({
           >
             {track ? (
               <>
-             <motion.img
+      <motion.img
   layoutId={hideMorph ? undefined : "album-cover-morph"}
   src={track.coverUrl}
   alt={track.title}

@@ -5,16 +5,25 @@ interface Clock {
 
 /** One demand-driven loop, capped at 60 Hz without catching up missed frames. */
 export class Frames {
-  private id: number | null = null;
   private deadline = 0;
+  private id: number | null = null;
+  private readonly clock: Clock;
+  private readonly active: () => boolean;
+  private readonly draw: (time: number) => void;
 
   constructor(
-    private readonly clock: Clock,
-    private readonly active: () => boolean,
-    private readonly draw: (time: number) => void,
-  ) {}
+    clock: Clock,
+    active: () => boolean,
+    draw: (time: number) => void,
+  ) {
+    this.clock = clock;
+    this.active = active;
+    this.draw = draw;
+  }
 
-  get pending() { return this.id !== null; }
+  get pending() {
+    return this.id !== null;
+  }
 
   wake() {
     if (this.pending || !this.active()) return;

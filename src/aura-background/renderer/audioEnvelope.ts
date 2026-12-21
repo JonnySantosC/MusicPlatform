@@ -55,7 +55,7 @@ export class Envelope {
   private armed = true;
   private readonly result: AudioEnvelope = { level: 0, bass: 0, onset: 0 };
 
-  constructor(private readonly rate: number) {
+constructor(private readonly rate: number) {
     this.left = new Band(rate);
     this.right = new Band(rate);
     this.window = Math.round((rate * 0.02) / 128) * 128;

@@ -34,6 +34,10 @@ function makePlaylistId() {
   return `pl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function filterDemoTracks(list: Track[]): Track[] {
+  return list.filter((t) => t && !REMOVED_DEMO_IDS.has(t.id));
+}
+
 interface PlayerState {
   tracks: Track[];
   currentIndex: number;
@@ -131,35 +135,12 @@ interface PlayerState {
 }
 
 const PERSIST_KEYS: (keyof PlayerState)[] = [
-  "tracks",
-  "currentIndex",
-  "volume",
-  "enableBeat",
-  "fluidSensitivity",
-  "normalizeAudio",
-  "crossfadeSeconds",
-  "autoplayRadio",
-  "shuffle",
-  "repeat",
-  "favorites",
-  "favoriteTracks",
-  "playlists",
-  "playCounts",
-  "recentlyPlayed",
-  "eqBands",
-  "eqPreset",
-  "localFolder",
-  "offlineOnly",
-  "showSpectrum",
-  "showLyrics",
-  "showQueuePreview",
-  "iosLiquidGlass",
-  "glassClarity",
-  "compactMode",
-  "playbackRate",
-  "reverbMix",
-  "stereoPan",
-  "preloadNext",
+  "tracks", "currentIndex", "volume", "enableBeat", "fluidSensitivity",
+  "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle", "repeat",
+  "favorites", "favoriteTracks", "playlists", "playCounts", "recentlyPlayed",
+  "eqBands", "eqPreset", "localFolder", "offlineOnly", "showSpectrum",
+  "showLyrics", "showQueuePreview", "iosLiquidGlass", "glassClarity",
+  "compactMode", "playbackRate", "reverbMix", "stereoPan", "preloadNext",
   "sleepFadeSeconds",
 ];
 
@@ -180,24 +161,18 @@ function loadInitialPersisted(): Partial<PlayerState> {
     const data = parsed && parsed.state ? parsed.state : parsed;
     if (!data || typeof data !== "object") return {};
 
-    const tracks: Track[] = (data.tracks ?? []).filter(
-      (t: Track) => t && !REMOVED_DEMO_IDS.has(t.id)
-    );
+    const tracks = filterDemoTracks(data.tracks ?? []);
     const favorites: string[] = (data.favorites ?? []).filter(
       (id: string) => !REMOVED_DEMO_IDS.has(id)
     );
     const playlists: Playlist[] = (data.playlists ?? []).map((p: any) => ({
       id: p.id || makePlaylistId(),
       name: p.name || "Playlist",
-      tracks: (Array.isArray(p.tracks) ? p.tracks : []).filter(
-        (t: Track) => t && !REMOVED_DEMO_IDS.has(t.id)
-      ),
+      tracks: filterDemoTracks(Array.isArray(p.tracks) ? p.tracks : []),
     }));
 
     let favoriteTracks: Track[] = Array.isArray(data.favoriteTracks)
-      ? data.favoriteTracks.filter(
-          (t: Track) => t && !REMOVED_DEMO_IDS.has(t.id)
-        )
+      ? filterDemoTracks(data.favoriteTracks)
       : [];
 
     if (favoriteTracks.length === 0 && favorites.length > 0) {
@@ -217,8 +192,8 @@ function loadInitialPersisted(): Partial<PlayerState> {
       favoriteTracks,
       playlists,
       playCounts: data.playCounts ?? {},
-      recentlyPlayed: data.recentlyPlayed ?? [],
-      eqBands: Array.isArray(data.eqBands)
+      recentlyPlayed: filterDemoTracks(data.recentlyPlayed ?? []),
+      eqBands: Array.isArray(data.eqBands) && data.eqBands.length === 10
         ? data.eqBands
         : [...EQ_PRESETS.Flat],
       eqPreset: data.eqPreset ?? "Flat",
@@ -292,17 +267,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const tracks = get().tracks;
     if (!tracks.length) return;
     const safe = ((index % tracks.length) + tracks.length) % tracks.length;
-    set({
-      currentIndex: safe,
-      progress: 0,
-      isPlaying: true,
-      buffering: true,
-      bufferingText: "Loading track...",
-    });
+    set({ currentIndex: safe, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
   },
   setIsPlaying: (isPlaying) => set({ isPlaying }),
-  setBuffering: (buffering, text = "") =>
-    set({ buffering, bufferingText: text }),
+  setBuffering: (buffering, text = "") => set({ buffering, bufferingText: text }),
   setProgress: (progress) => set({ progress }),
   setDuration: (duration) => set({ duration }),
   setVolume: (volume) => set({ volume }),
@@ -328,37 +296,19 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (shuffle && tracks.length > 1) {
       let n = currentIndex;
       while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
-      set({
-        currentIndex: n,
-        progress: 0,
-        isPlaying: true,
-        buffering: true,
-        bufferingText: "Loading track...",
-      });
+      set({ currentIndex: n, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
       return;
     }
     const next = currentIndex + 1;
     if (next >= tracks.length) {
       if (repeat === "all") {
-        set({
-          currentIndex: 0,
-          progress: 0,
-          isPlaying: true,
-          buffering: true,
-          bufferingText: "Loading track...",
-        });
+        set({ currentIndex: 0, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
       } else {
         set({ isPlaying: false, progress: 0, buffering: false });
       }
       return;
     }
-    set({
-      currentIndex: next,
-      progress: 0,
-      isPlaying: true,
-      buffering: true,
-      bufferingText: "Loading track...",
-    });
+    set({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
   },
 
   prevTrack: () => {
@@ -368,15 +318,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set({ progress: 0, restartEpoch: get().restartEpoch + 1 });
       return;
     }
-    const prev =
-      ((currentIndex - 1) % tracks.length + tracks.length) % tracks.length;
-    set({
-      currentIndex: prev,
-      progress: 0,
-      isPlaying: true,
-      buffering: true,
-      bufferingText: "Loading track...",
-    });
+    const prev = ((currentIndex - 1) % tracks.length + tracks.length) % tracks.length;
+    set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
   },
 
   playTrackNow: (track) => {
@@ -392,38 +335,18 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           bufferingText: "Loading track...",
         }));
       } else {
-        set({
-          currentIndex: idx,
-          isPlaying: true,
-          progress: 0,
-          buffering: true,
-          bufferingText: "Loading track...",
-        });
+        set({ currentIndex: idx, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
       }
     } else {
       tracks.unshift(track);
-      set({
-        tracks,
-        currentIndex: 0,
-        isPlaying: true,
-        progress: 0,
-        buffering: true,
-        bufferingText: "Loading track...",
-      });
+      set({ tracks, currentIndex: 0, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
     }
   },
 
   replaceQueueAndPlay: (list, startIndex = 0) => {
     if (!list.length) return;
     const safeIndex = Math.min(Math.max(0, startIndex), list.length - 1);
-    set({
-      tracks: [...list],
-      currentIndex: safeIndex,
-      isPlaying: true,
-      progress: 0,
-      buffering: true,
-      bufferingText: "Loading track...",
-    });
+    set({ tracks: [...list], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
   },
 
   playNext: (track) => {
@@ -449,14 +372,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   reorderQueue: (fromIndex, toIndex) => {
     const tracks = [...get().tracks];
-    if (
-      fromIndex < 0 ||
-      toIndex < 0 ||
-      fromIndex >= tracks.length ||
-      toIndex >= tracks.length
-    ) {
-      return;
-    }
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= tracks.length || toIndex >= tracks.length) return;
     const curId = tracks[get().currentIndex]?.id;
     const [moved] = tracks.splice(fromIndex, 1);
     tracks.splice(toIndex, 0, moved);
@@ -467,22 +383,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setQueueOrder: (nextTracks) => {
     const curId = get().tracks[get().currentIndex]?.id;
     const idx = nextTracks.findIndex((t) => t.id === curId);
-    set({
-      tracks: [...nextTracks],
-      currentIndex: idx >= 0 ? idx : 0,
-    });
+    set({ tracks: [...nextTracks], currentIndex: idx >= 0 ? idx : 0 });
   },
 
   removeFromQueue: (index) => {
     const tracks = [...get().tracks];
     if (tracks.length <= 1) {
-      set({
-        tracks: [],
-        currentIndex: 0,
-        isPlaying: false,
-        progress: 0,
-        buffering: false,
-      });
+      set({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, buffering: false });
       return;
     }
     const curId = tracks[get().currentIndex]?.id;
@@ -491,15 +398,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set({ tracks, currentIndex: newIdx >= 0 ? newIdx : 0 });
   },
 
-  clearQueue: () =>
-    set({
-      tracks: [],
-      currentIndex: 0,
-      isPlaying: false,
-      progress: 0,
-      duration: 0,
-      buffering: false,
-    }),
+  clearQueue: () => set({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, duration: 0, buffering: false }),
 
   toggleFavorite: (track) =>
     set((s) => {
@@ -513,9 +412,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const alreadyStored = s.favoriteTracks.some((t) => t.id === track.id);
       return {
         favorites: [...s.favorites, track.id],
-        favoriteTracks: alreadyStored
-          ? s.favoriteTracks
-          : [track, ...s.favoriteTracks],
+        favoriteTracks: alreadyStored ? s.favoriteTracks : [track, ...s.favoriteTracks],
       };
     }),
 
@@ -529,10 +426,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           artist: track.artist,
         },
       },
-      recentlyPlayed: [
-        track,
-        ...s.recentlyPlayed.filter((t) => t.id !== track.id),
-      ].slice(0, 12),
+      recentlyPlayed: [track, ...s.recentlyPlayed.filter((t) => t.id !== track.id)].slice(0, 12),
     })),
 
   createPlaylist: (name) => {
@@ -543,9 +437,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   createPlaylistWithTracks: (name, list) => {
     const id = makePlaylistId();
-    set((s) => ({
-      playlists: [...s.playlists, { id, name, tracks: [...list] }],
-    }));
+    set((s) => ({ playlists: [...s.playlists, { id, name, tracks: [...list] }] }));
     return id;
   },
 
@@ -553,9 +445,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const clean = name.trim();
     if (!clean) return;
     set((s) => ({
-      playlists: s.playlists.map((p) =>
-        p.id === playlistId ? { ...p, name: clean } : p
-      ),
+      playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, name: clean } : p)),
     }));
   },
 
@@ -571,9 +461,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   removeTrackFromPlaylist: (playlistId, trackId) =>
     set((s) => ({
       playlists: s.playlists.map((p) =>
-        p.id === playlistId
-          ? { ...p, tracks: p.tracks.filter((t) => t.id !== trackId) }
-          : p
+        p.id === playlistId ? { ...p, tracks: p.tracks.filter((t) => t.id !== trackId) } : p
       ),
     })),
 
@@ -582,14 +470,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       playlists: s.playlists.map((p) => {
         if (p.id !== playlistId) return p;
         const copy = [...p.tracks];
-        if (
-          fromIndex < 0 ||
-          toIndex < 0 ||
-          fromIndex >= copy.length ||
-          toIndex >= copy.length
-        ) {
-          return p;
-        }
+        if (fromIndex < 0 || toIndex < 0 || fromIndex >= copy.length || toIndex >= copy.length) return p;
         const [moved] = copy.splice(fromIndex, 1);
         copy.splice(toIndex, 0, moved);
         return { ...p, tracks: copy };
@@ -597,22 +478,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     })),
 
   deletePlaylist: (playlistId) =>
-    set((s) => ({
-      playlists: s.playlists.filter((p) => p.id !== playlistId),
-    })),
+    set((s) => ({ playlists: s.playlists.filter((p) => p.id !== playlistId) })),
 
   playPlaylist: (playlistId, startIndex = 0) => {
     const pl = get().playlists.find((p) => p.id === playlistId);
     if (!pl || !pl.tracks.length) return;
     const safeIndex = Math.min(Math.max(0, startIndex), pl.tracks.length - 1);
-    set({
-      tracks: [...pl.tracks],
-      currentIndex: safeIndex,
-      isPlaying: true,
-      progress: 0,
-      buffering: true,
-      bufferingText: "Loading track...",
-    });
+    set({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
   },
 
   setEQBand: (bandIndex, value) =>
@@ -627,11 +499,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (preset) set({ eqBands: [...preset], eqPreset: name });
   },
 
-  startSleepTimer: (minutes) =>
-    set({ sleepEndsAt: Date.now() + minutes * 60000 }),
+  startSleepTimer: (minutes) => set({ sleepEndsAt: Date.now() + minutes * 60000 }),
   clearSleepTimer: () => set({ sleepEndsAt: null }),
-  setSleepFadeSeconds: (sec) =>
-    set({ sleepFadeSeconds: Math.max(0, Math.min(20, sec)) }),
+  setSleepFadeSeconds: (sec) => set({ sleepFadeSeconds: Math.max(0, Math.min(20, sec)) }),
   setLocalFolder: (localFolder) => set({ localFolder }),
 
   addLocalTracks: (newTracks) =>
@@ -642,24 +512,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const merged = [...s.tracks, ...additions];
       const curId = s.tracks[s.currentIndex]?.id;
       const newIdx = curId ? merged.findIndex((t) => t.id === curId) : s.currentIndex;
-      return {
-        tracks: merged,
-        currentIndex: newIdx >= 0 ? newIdx : 0,
-      };
+      return { tracks: merged, currentIndex: newIdx >= 0 ? newIdx : 0 };
     }),
 
   toggleOfflineOnly: () => set((s) => ({ offlineOnly: !s.offlineOnly })),
 
   exportData: () => {
     const s = get();
-    return JSON.stringify(
-      {
-        version: 10,
-        ...pickPersistent(s),
-      },
-      null,
-      2
-    );
+    return JSON.stringify({ version: 10, ...pickPersistent(s) }, null, 2);
   },
 
   importData: (json) => {
@@ -671,22 +531,30 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       for (const k of PERSIST_KEYS) {
         if (k in data) patch[k] = data[k];
       }
+      if (Array.isArray(patch.tracks)) {
+        patch.tracks = filterDemoTracks(patch.tracks);
+      }
+      if (Array.isArray(patch.recentlyPlayed)) {
+        patch.recentlyPlayed = filterDemoTracks(patch.recentlyPlayed);
+      }
       if (Array.isArray(patch.playlists)) {
         patch.playlists = patch.playlists.map((p: Playlist) => ({
           ...p,
           id: p.id || makePlaylistId(),
-          tracks: Array.isArray(p.tracks) ? p.tracks : [],
+          tracks: filterDemoTracks(Array.isArray(p.tracks) ? p.tracks : []),
         }));
       }
       if (Array.isArray(patch.favorites)) {
-        patch.favorites = patch.favorites.filter(
-          (id: string) => !REMOVED_DEMO_IDS.has(id)
-        );
+        patch.favorites = patch.favorites.filter((id: string) => !REMOVED_DEMO_IDS.has(id));
       }
       if (Array.isArray(patch.favoriteTracks)) {
-        patch.favoriteTracks = patch.favoriteTracks.filter(
-          (t: Track) => t && !REMOVED_DEMO_IDS.has(t.id)
-        );
+        patch.favoriteTracks = filterDemoTracks(patch.favoriteTracks);
+      }
+      if (patch.playCounts && typeof patch.playCounts === "object") {
+        for (const id of REMOVED_DEMO_IDS) delete (patch.playCounts as any)[id];
+      }
+      if (Array.isArray(patch.eqBands) && patch.eqBands.length !== 10) {
+        delete patch.eqBands;
       }
       set(patch);
       return true;
@@ -697,19 +565,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   toggleShowSpectrum: () => set((s) => ({ showSpectrum: !s.showSpectrum })),
   toggleShowLyrics: () => set((s) => ({ showLyrics: !s.showLyrics })),
-  toggleShowQueuePreview: () =>
-    set((s) => ({ showQueuePreview: !s.showQueuePreview })),
-  toggleIosLiquidGlass: () =>
-    set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
-  setGlassClarity: (v) =>
-    set({ glassClarity: Math.max(0, Math.min(100, v)) }),
+  toggleShowQueuePreview: () => set((s) => ({ showQueuePreview: !s.showQueuePreview })),
+  toggleIosLiquidGlass: () => set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
+  setGlassClarity: (v) => set({ glassClarity: Math.max(0, Math.min(100, v)) }),
   toggleCompactMode: () => set((s) => ({ compactMode: !s.compactMode })),
-  setPlaybackRate: (rate) =>
-    set({ playbackRate: Math.max(0.5, Math.min(2, rate)) }),
+  setPlaybackRate: (rate) => set({ playbackRate: Math.max(0.5, Math.min(2, rate)) }),
   setReverbMix: (mix) => set({ reverbMix: Math.max(0, Math.min(1, mix)) }),
   setStereoPan: (pan) => set({ stereoPan: Math.max(-1, Math.min(1, pan)) }),
-  toggleMiniPlayerMode: () =>
-    set((s) => ({ miniPlayerMode: !s.miniPlayerMode })),
+  toggleMiniPlayerMode: () => set((s) => ({ miniPlayerMode: !s.miniPlayerMode })),
   togglePreloadNext: () => set((s) => ({ preloadNext: !s.preloadNext })),
 }));
 

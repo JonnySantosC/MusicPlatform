@@ -10,7 +10,7 @@ export class Budget {
   private headroom = 0;
   private changed = 0;
 
-  constructor(private readonly gl: WebGL2RenderingContext) {
+ constructor(private readonly gl: WebGL2RenderingContext) {
     this.timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
   }
 

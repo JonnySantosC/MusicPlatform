@@ -1,0 +1,62 @@
+import { execSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const projectRoot = process.cwd();
+const sidecar = path.join(
+  projectRoot,
+  "src-tauri",
+  "binaries",
+  "aura-server-x86_64-pc-windows-msvc.exe"
+);
+
+function run(cmd) {
+  try {
+    execSync(cmd, { stdio: "ignore", windowsHide: true });
+  } catch {}
+}
+
+// 1. Fast kill of lingering Aura processes (ignore if not running)
+run('taskkill /F /IM "aura-music.exe" /T');
+run('taskkill /F /IM "aura-server-x86_64-pc-windows-msvc.exe" /T');
+
+// 2. Free port 5173 only if something is actually listening
+try {
+  const out = spawnSync("netstat", ["-ano"], {
+    encoding: "utf8",
+    windowsHide: true,
+  }).stdout;
+  const lines = (out || "").split(/\r?\n/);
+  const pids = new Set();
+  for (const line of lines) {
+    if (line.includes(":5173") && line.includes("LISTENING")) {
+      const parts = line.trim().split(/\s+/);
+      const pid = parts[parts.length - 1];
+      if (pid && pid !== "0" && Number(pid) !== process.pid) {
+        pids.add(pid);
+      }
+    }
+  }
+  for (const pid of pids) {
+    run(`taskkill /F /PID ${pid} /T`);
+  }
+} catch {}
+
+// 3. Ensure sidecar is writable/readable (fast, no PowerShell spawn)
+if (fs.existsSync(sidecar)) {
+  try {
+    fs.chmodSync(sidecar, 0o666);
+  } catch {}
+}
+
+// 4. Only clear Vite cache when explicitly requested (keeps startup fast)
+if (process.env.CLEAR_VITE === "1") {
+  const viteCache = path.join(projectRoot, "node_modules", ".vite");
+  if (fs.existsSync(viteCache)) {
+    try {
+      fs.rmSync(viteCache, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+console.log("[predev] Ready.");

@@ -107,7 +107,6 @@ export function QueueEQDrawer({
         display: "flex",
         flexDirection: "column",
         gap: "12px",
-        boxShadow: "0 24px 70px rgba(0,0,0,0.65)",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -153,8 +152,8 @@ export function QueueEQDrawer({
               gap: "8px",
               padding: "8px 10px",
               borderRadius: "12px",
-              background: "rgba(0,0,0,0.32)",
-              border: "1px solid rgba(255,255,255,0.08)",
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.10)",
               fontSize: "0.76rem",
             }}
           >
@@ -177,11 +176,12 @@ export function QueueEQDrawer({
                   clearQueue();
                   pushToast("Queue cleared", "info");
                 }}
+                className="btn-glass"
                 style={{
                   ...miniPillBtn,
-                  background: "rgba(255, 80, 100, 0.24)",
-                  borderColor: "rgba(255, 80, 100, 0.45)",
-                  color: "#ff8a9b",
+                  background: "rgba(255, 80, 100, 0.26)",
+                  borderColor: "rgba(255, 120, 140, 0.55)",
+                  color: "#ff9aab",
                 }}
               >
                 Clear
@@ -193,8 +193,8 @@ export function QueueEQDrawer({
             style={{
               padding: "10px 12px",
               borderRadius: "12px",
-              background: "rgba(0,0,0,0.32)",
-              border: "1px solid rgba(255,255,255,0.08)",
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.10)",
               fontSize: "0.78rem",
             }}
           >
@@ -217,6 +217,7 @@ export function QueueEQDrawer({
                     startSleepTimer(m);
                     pushToast(`Sleep timer set for ${m}m`, "info");
                   }}
+                  className="btn-glass"
                   style={miniPillBtn}
                 >
                   {m}m
@@ -225,7 +226,13 @@ export function QueueEQDrawer({
               {sleepEndsAt && (
                 <button
                   onClick={clearSleepTimer}
-                  style={{ ...miniPillBtn, background: "rgba(255,80,100,0.3)" }}
+                  className="btn-glass"
+                  style={{
+                    ...miniPillBtn,
+                    color: "#ff9aab",
+                    borderColor: "rgba(255, 120, 140, 0.55)",
+                    background: "rgba(255, 80, 100, 0.26)",
+                  }}
                 >
                   Off
                 </button>
@@ -288,10 +295,10 @@ export function QueueEQDrawer({
                         borderRadius: "12px",
                         background: active
                           ? "rgba(255,255,255,0.18)"
-                          : "rgba(0,0,0,0.28)",
+                          : "rgba(0,0,0,0.22)",
                         border: active
                           ? "1px solid rgba(255,255,255,0.45)"
-                          : "1px solid rgba(255,255,255,0.06)",
+                          : "1px solid rgba(255,255,255,0.08)",
                         cursor: "grab",
                       }}
                     >
@@ -375,7 +382,9 @@ export function QueueEQDrawer({
               <button
                 key={name}
                 onClick={() => applyEQPreset(name)}
-                className={`btn-glass ${eqPreset === name ? "btn-glass-active" : ""}`}
+                className={`btn-glass ${
+                  eqPreset === name ? "btn-glass-active" : ""
+                }`}
                 style={miniPillBtn}
               >
                 {name}
@@ -392,7 +401,8 @@ export function QueueEQDrawer({
               gap: "6px",
               padding: "12px 6px",
               borderRadius: "14px",
-              background: "rgba(0,0,0,0.3)",
+              background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(255,255,255,0.10)",
             }}
           >
             {EQ_LABELS.map((label, i) => (
@@ -453,8 +463,8 @@ export function QueueEQDrawer({
             style={{
               padding: "14px",
               borderRadius: "14px",
-              background: "rgba(0,0,0,0.3)",
-              border: "1px solid rgba(255,255,255,0.08)",
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.10)",
               display: "flex",
               flexDirection: "column",
               gap: "10px",
@@ -490,8 +500,8 @@ export function QueueEQDrawer({
             style={{
               padding: "14px",
               borderRadius: "14px",
-              background: "rgba(0,0,0,0.3)",
-              border: "1px solid rgba(255,255,255,0.08)",
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.10)",
               display: "flex",
               flexDirection: "column",
               gap: "10px",
@@ -530,7 +540,8 @@ export function QueueEQDrawer({
                 setStereoPan(0);
                 pushToast("Spatial FX reset to studio default", "info");
               }}
-              style={miniPillBtn}
+              className="btn-glass"
+              style={{ ...miniPillBtn, width: "100%" }}
             >
               Reset Studio Default
             </button>
@@ -574,4 +585,6 @@ const miniPillBtn: React.CSSProperties = {
   borderRadius: "999px",
   fontSize: "0.72rem",
   fontWeight: 600,
+  color: "#ffffff",
+  whiteSpace: "nowrap",
 };
