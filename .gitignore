@@ -11,3 +11,4 @@ bin/ffmpeg
 *.local
 .DS_Store
 src-tauri/target
+src-tauri/binaries/*.exe
