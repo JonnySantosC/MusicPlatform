@@ -175,8 +175,10 @@ export function NowPlayingModal({
     repeat,
     favorites,
     fluidSensitivity,
+    playbackRate,
     setIsPlaying,
     setCurrentIndex,
+    setPlaybackRate,
     toggleFavorite,
     nextTrack,
     prevTrack,
@@ -195,8 +197,10 @@ export function NowPlayingModal({
       repeat: s.repeat,
       favorites: s.favorites,
       fluidSensitivity: s.fluidSensitivity,
+      playbackRate: s.playbackRate,
       setIsPlaying: s.setIsPlaying,
       setCurrentIndex: s.setCurrentIndex,
+      setPlaybackRate: s.setPlaybackRate,
       toggleFavorite: s.toggleFavorite,
       nextTrack: s.nextTrack,
       prevTrack: s.prevTrack,
@@ -221,6 +225,11 @@ export function NowPlayingModal({
 
   // 16-Band Spectrum Bars toggle (separate from Fluid Beat Reactivity / enableBeat)
   const spectrumBarsOn = useMemo(() => {
+    // "settingsTick" is an invalidation signal: it is bumped by cross-tab
+    // "storage" events and "aura:settings-change" so this recomputes even
+    // when the store object itself did not change. Reference it explicitly.
+    void settingsTick;
+
     const pos = [
       "showSpectrumBars",
       "spectrumBars",
@@ -269,6 +278,9 @@ export function NowPlayingModal({
 
   // Lyrics Column in Fullscreen toggle
   const lyricsColumnOn = useMemo(() => {
+    // Invalidates on external settings events (see spectrumBarsOn note).
+    void settingsTick;
+
     const pos = [
       "showLyricsColumn",
       "lyricsColumn",
@@ -289,6 +301,9 @@ export function NowPlayingModal({
 
   // Fullscreen Mini Queue Strip toggle
   const miniQueueStripOn = useMemo(() => {
+    // Invalidates on external settings events (see spectrumBarsOn note).
+    void settingsTick;
+
     const pos = [
       "showMiniQueueStrip",
       "miniQueueStrip",
@@ -412,7 +427,60 @@ export function NowPlayingModal({
     return () => {
       cancelled = true;
     };
-  }, [currentTrack?.id, currentTrack?.title, currentTrack?.artist]);
+  }, [currentTrack]);
+
+  // Keep the screen awake while music is playing in the fullscreen player
+  // (mobile / PWA). Released automatically on pause or when modal closes.
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    type SentinelLike = { release: () => Promise<void>; released: boolean };
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: "screen") => Promise<SentinelLike> };
+    };
+    if (!nav.wakeLock) return;
+
+    let sentinel: SentinelLike | null = null;
+    let cancelled = false;
+
+    const request = () => {
+      try {
+        nav
+          .wakeLock!.request("screen")
+          .then((s) => {
+            if (cancelled) {
+              s.release().catch(() => {});
+              return;
+            }
+            sentinel = s;
+          })
+          .catch(() => {});
+      } catch {}
+    };
+
+    const onVisibility = () => {
+      if (
+        document.visibilityState === "visible" &&
+        (!sentinel || sentinel.released)
+      ) {
+        request();
+      }
+    };
+
+    request();
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (sentinel && !sentinel.released) {
+        try {
+          sentinel.release().catch(() => {});
+        } catch {}
+      }
+      sentinel = null;
+    };
+  }, [isPlaying]);
 
   // Sync lyrics to playback accurately
   useEffect(() => {
@@ -1035,6 +1103,39 @@ export function NowPlayingModal({
                 {Math.round((volume ?? 0.8) * 100)}%
               </span>
             </div>
+
+            {/* Playback speed (Apple Music / podcast style) */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "6px",
+                flexWrap: "wrap",
+              }}
+            >
+              {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                <button
+                  key={rate}
+                  onClick={() => setPlaybackRate(rate)}
+                  className={`btn-glass ${
+                    playbackRate === rate ? "btn-glass-active" : ""
+                  }`}
+                  aria-label={`Playback speed ${rate}x`}
+                  title="Playback speed"
+                  style={{
+                    padding: "4px 10px",
+                    borderRadius: "999px",
+                    fontSize: "0.7rem",
+                    fontWeight: 700,
+                    fontVariantNumeric: "tabular-nums",
+                    opacity: playbackRate === rate ? 1 : 0.72,
+                  }}
+                >
+                  {rate === 1 ? "1×" : `${rate}×`}
+                </button>
+              ))}
+            </div>
           </div>
 
           {showLyrics && (
@@ -1042,10 +1143,20 @@ export function NowPlayingModal({
               <div ref={lyricsScrollRef} className="lyrics-scroll">
                 {lyricsLines.map((line, i) => {
                   const active = i === activeLyricIndex;
+                  const seekable = line.time !== null;
                   return (
                     <div
                       key={`${line.text}-${i}`}
+                      onClick={() => {
+                        if (seekable) {
+                          audioEngine.seek(Math.max(0, (line.time ?? 0) - 0.15));
+                        }
+                      }}
+                      title={
+                        seekable ? `Jump to ${formatTime(line.time ?? 0)}` : undefined
+                      }
                       style={{
+                        cursor: seekable ? "pointer" : "default",
                         fontSize: active
                           ? "clamp(1.15rem, 1.6vw, 1.65rem)"
                           : "clamp(0.95rem, 1.15vw, 1.22rem)",

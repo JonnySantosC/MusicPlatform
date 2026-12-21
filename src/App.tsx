@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Home,
@@ -22,6 +22,7 @@ import {
   Maximize2,
   Save,
   Keyboard,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -33,12 +34,17 @@ import { LibraryView } from "./components/LibraryView";
 import { LikedView } from "./components/LikedView";
 import { DownloadedView } from "./components/DownloadedView";
 import { SettingsView } from "./components/SettingsView";
+import { StatsView } from "./components/StatsView";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
-import { usePlayerStore, type Track } from "./store/player";
+import {
+  usePlayerStore,
+  type Playlist,
+  type Track,
+} from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
 
@@ -56,7 +62,40 @@ type NavId =
   | "downloaded"
   | "library"
   | "playlist"
+  | "stats"
   | "settings";
+
+/**
+ * Deterministic "Made For You" daily mixes. The picks rotate every day
+ * (dayIndex seed) and the first two slots are personalized from your
+ * most-played artists, like Apple Music's auto-generated stations.
+ */
+function getDailyMixes(playCounts: Record<string, { artist: string; count: number }>, favoriteArtists: string[]): Array<{ label: string; seed: string }> {
+  const dayIndex = Math.floor(Date.now() / 86_400_000);
+
+  const artistPlays = new Map<string, number>();
+  for (const entry of Object.values(playCounts)) {
+    if (!entry?.artist) continue;
+    artistPlays.set(entry.artist, (artistPlays.get(entry.artist) ?? 0) + (entry.count || 1));
+  }
+  const topArtists = [...artistPlays.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([name]) => name)
+    .slice(0, 2);
+
+  const pool = topArtists.length >= 1 ? topArtists : favoriteArtists.slice(0, 2);
+  const artistMixes = pool.map((artist) => ({
+    label: `More ${artist}`,
+    seed: `${artist} mix`,
+  }));
+
+  const genres = QUICK_MIXES;
+  const genreMixes = [0, 1, 2].map(
+    (offset) => genres[(dayIndex + offset) % genres.length]
+  );
+
+  return [...artistMixes, ...genreMixes].slice(0, 4);
+}
 
 export default function App() {
   const {
@@ -70,8 +109,10 @@ export default function App() {
     glassClarity,
     iosLiquidGlass,
     favorites,
+    favoriteTracks,
     playlists,
     recentlyPlayed,
+    playCounts,
     setIsPlaying,
     setCurrentIndex,
     replaceQueueAndPlay,
@@ -79,6 +120,7 @@ export default function App() {
     createPlaylist,
     createPlaylistWithTracks,
     playPlaylist,
+    addTrackToPlaylist,
     removeTrackFromPlaylist,
     deletePlaylist,
     toggleMiniPlayerMode,
@@ -96,8 +138,10 @@ export default function App() {
       glassClarity: s.glassClarity,
       iosLiquidGlass: s.iosLiquidGlass,
       favorites: s.favorites,
+      favoriteTracks: s.favoriteTracks,
       playlists: s.playlists,
       recentlyPlayed: s.recentlyPlayed,
+      playCounts: s.playCounts,
       setIsPlaying: s.setIsPlaying,
       setCurrentIndex: s.setCurrentIndex,
       replaceQueueAndPlay: s.replaceQueueAndPlay,
@@ -105,6 +149,7 @@ export default function App() {
       createPlaylist: s.createPlaylist,
       createPlaylistWithTracks: s.createPlaylistWithTracks,
       playPlaylist: s.playPlaylist,
+      addTrackToPlaylist: s.addTrackToPlaylist,
       removeTrackFromPlaylist: s.removeTrackFromPlaylist,
       deletePlaylist: s.deletePlaylist,
       toggleMiniPlayerMode: s.toggleMiniPlayerMode,
@@ -129,6 +174,9 @@ export default function App() {
   const [radioLoading, setRadioLoading] = useState(false);
   const [radioSeed, setRadioSeed] = useState("");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [enhancingPlaylistId, setEnhancingPlaylistId] = useState<string | null>(
+    null
+  );
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     track: Track;
@@ -142,6 +190,16 @@ export default function App() {
   const currentTrack = tracks[currentIndex] ?? null;
   const activePlaylist =
     playlists.find((p) => p.id === selectedPlaylistId) ?? null;
+
+  // "Made For You" — personalized daily mixes, stable for the whole day.
+  const dailyMixes = useMemo(
+    () =>
+      getDailyMixes(
+        playCounts,
+        [...new Set(favoriteTracks.map((t) => t.artist).filter(Boolean))]
+      ),
+    [playCounts, favoriteTracks]
+  );
 
   // Sync global glass & fluid vars + body classes
   useEffect(() => {
@@ -319,6 +377,8 @@ export default function App() {
         s.toggleShuffle();
       } else if (e.key.toLowerCase() === "r") {
         s.cycleRepeat();
+      } else if (e.key.toLowerCase() === "s") {
+        setActiveNav("stats");
       } else if (e.key === "Escape") {
         setDrawerTab(null);
         setContextMenu(null);
@@ -379,6 +439,62 @@ export default function App() {
     setSelectedPlaylistId(id);
     setActiveNav("playlist");
     pushToast(`Playlist "${clean}" created`, "success");
+  }
+
+  /**
+   * "Enhance" (Spotify Premium style): pulls fresh recommendations from
+   * the radio endpoint based on the playlist's vibe and appends tracks
+   * that are not already in it.
+   */
+  async function handleEnhancePlaylist(playlist: Playlist) {
+    if (enhancingPlaylistId) return;
+    setEnhancingPlaylistId(playlist.id);
+    try {
+      const seed = playlist.tracks.length
+        ? playlist.tracks
+            .slice(-3)
+            .map((t) => `${t.title} ${t.artist}`)
+            .join(" ")
+        : "chill mix";
+      const res = await fetch(`/api/radio?seed=${encodeURIComponent(seed)}`);
+      const data = await res.json().catch(() => null);
+      const incoming: Track[] =
+        res.ok && Array.isArray(data?.results) ? data.results : [];
+
+      const existingIds = new Set(playlist.tracks.map((t) => t.id));
+      const existingKeys = new Set(
+        playlist.tracks.map((t) =>
+          `${t.title}|${t.artist}`.toLowerCase()
+        )
+      );
+      const additions = incoming
+        .filter(
+          (t) =>
+            t &&
+            t.title &&
+            !existingIds.has(t.id) &&
+            !existingKeys.has(`${t.title}|${t.artist}`.toLowerCase())
+        )
+        .slice(0, 6);
+
+      if (additions.length === 0) {
+        pushToast(
+          "No fresh recommendations found — add a few more songs first",
+          "warn"
+        );
+        return;
+      }
+
+      additions.forEach((t) => addTrackToPlaylist(playlist.id, t));
+      pushToast(
+        `Enhanced "${playlist.name}" with ${additions.length} new tracks`,
+        "success"
+      );
+    } catch {
+      pushToast("Could not enhance this playlist. Try again.", "warn");
+    } finally {
+      setEnhancingPlaylistId(null);
+    }
   }
 
   return (
@@ -606,6 +722,7 @@ export default function App() {
               { id: "liked", label: "Liked Music", icon: Heart },
               { id: "downloaded", label: "Downloaded", icon: Download },
               { id: "library", label: "Library", icon: Library },
+              { id: "stats", label: "Your Sound", icon: TrendingUp },
               { id: "settings", label: "Settings", icon: Settings },
             ].map(({ id, label, icon: Icon }) => {
               const active = activeNav === id;
@@ -907,6 +1024,8 @@ export default function App() {
               <LibraryView />
             ) : activeNav === "settings" ? (
               <SettingsView />
+            ) : activeNav === "stats" ? (
+              <StatsView />
             ) : activeNav === "playlist" && activePlaylist ? (
               <div
                 style={{
@@ -976,7 +1095,7 @@ export default function App() {
                       {activePlaylist.tracks.length} tracks
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: "8px" }}>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <button
                       onClick={() => {
                         void audioEngine.unlock();
@@ -997,6 +1116,34 @@ export default function App() {
                       }}
                     >
                       <Play size={16} fill="#0a0a0f" /> Play All
+                    </button>
+                    <button
+                      onClick={() => void handleEnhancePlaylist(activePlaylist)}
+                      disabled={enhancingPlaylistId !== null}
+                      className={`btn-glass ${
+                        enhancingPlaylistId === activePlaylist.id
+                          ? "btn-glass-active"
+                          : ""
+                      }`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "10px 16px",
+                        borderRadius: "999px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                      title="Auto-add fresh recommended tracks to this playlist"
+                    >
+                      {enhancingPlaylistId === activePlaylist.id ? (
+                        <Loader2 size={15} className="spin" />
+                      ) : (
+                        <Sparkles size={15} />
+                      )}
+                      {enhancingPlaylistId === activePlaylist.id
+                        ? "Enhancing..."
+                        : "Enhance"}
                     </button>
                     <button
                       onClick={() => {
@@ -1124,15 +1271,27 @@ export default function App() {
                   <div
                     style={{
                       display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
+                      alignItems: "baseline",
+                      gap: "10px",
                       marginBottom: "10px",
-                      fontSize: "0.86rem",
-                      opacity: 0.9,
-                      fontWeight: 600,
+                      flexWrap: "wrap",
                     }}
                   >
-                    <Sparkles size={15} /> Quick Mixes
+                    <span
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        fontSize: "0.86rem",
+                        opacity: 0.9,
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Sparkles size={15} /> Made For You
+                    </span>
+                    <span style={{ fontSize: "0.72rem", opacity: 0.6 }}>
+                      Daily mixes — new picks every day
+                    </span>
                   </div>
                   <div
                     style={{
@@ -1141,7 +1300,7 @@ export default function App() {
                       flexWrap: "wrap",
                     }}
                   >
-                    {QUICK_MIXES.map((m) => (
+                    {dailyMixes.map((m) => (
                       <button
                         key={m.label}
                         onClick={() => startRadio(m.seed)}
@@ -1156,10 +1315,20 @@ export default function App() {
                           cursor: "pointer",
                           fontSize: "0.82rem",
                           fontWeight: 600,
+                          maxWidth: "100%",
                         }}
                       >
                         <Radio size={14} />
-                        {m.label}
+                        <span
+                          style={{
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            maxWidth: "180px",
+                          }}
+                        >
+                          {m.label}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -1772,6 +1941,7 @@ export default function App() {
                 ["E", "Toggle Equalizer"],
                 ["X", "Toggle Shuffle"],
                 ["R", "Cycle Repeat (Off / All / One)"],
+                ["S", "Your Sound Stats"],
                 ["?", "Toggle Shortcuts Cheat Sheet"],
               ].map(([key, desc]) => (
                 <div

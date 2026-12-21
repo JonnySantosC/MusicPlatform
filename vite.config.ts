@@ -32,6 +32,22 @@ export default defineConfig({
   optimizeDeps: {
     include: ["react", "react-dom", "framer-motion", "lucide-react", "zustand"],
   },
+  build: {
+    // Split the bundle into parallel chunks so the main app chunk stays
+    // small. Vendor libs (react, framer-motion, zustand) change far less
+    // often than app code, so they also stay cached between releases.
+    rollupOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: "motion", test: /[\\/]node_modules[\\/](framer-motion|motion|popmotion|framesync)[\\/]/ },
+            { name: "vendor", test: /[\\/]node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     host: true,
     port: 5173,

@@ -6,7 +6,10 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // dist = build output, src-tauri = Rust/Tauri toolchain (target/ contains
+  // machine-generated codegen assets that are not our source and cannot be
+  // parsed by ESLint). gen/ holds Tauri's generated schemas.
+  globalIgnores(['dist', 'src-tauri', 'server']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
