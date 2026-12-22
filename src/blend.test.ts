@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blendMix, myTaste, readTasteCode, sharedArtists, tasteCode, tasteMatch, type Taste } from "./blend";
+import { blendMix, blendTarget, myTaste, readTasteCode, sharedArtists, tasteCode, tasteMatch, type Taste } from "./blend";
 import { flowMix } from "./picking";
 import { youtubeTrack } from "./store/library";
 
@@ -73,5 +73,32 @@ describe("tuning My Flow", () => {
   it("still plays something for a new listener", () => {
     expect(flowMix("familiar", [], [], fresh)).toHaveLength(3);
     expect(flowMix("discover", [], [], fresh)).toHaveLength(3);
+  });
+});
+
+describe("who a blend belongs to", () => {
+  const sam = (id?: string): Taste => ({ ...taste("Sam", [1], ["A"]), id });
+
+  it("keeps two people with one name apart", () => {
+    const lists = [{ id: "p1", name: "Blend with Sam" }];
+    const made = { aaaaaaaa: "p1" };
+    expect(blendTarget(lists, made, sam("aaaaaaaa"))).toEqual({ id: "p1", title: "Blend with Sam" });
+    expect(blendTarget(lists, made, sam("bbbbbbbb"))).toEqual({ id: null, title: "Blend with Sam (2)" });
+  });
+
+  it("never writes over a playlist it did not make", () => {
+    const lists = [{ id: "p9", name: "Blend with Sam" }];
+    expect(blendTarget(lists, {}, sam())).toEqual({ id: null, title: "Blend with Sam (2)" });
+  });
+
+  it("carries the person in the code", () => {
+    expect(readTasteCode(tasteCode(sam("0123456789abcdef")))?.id).toBe("0123456789abcdef");
+    expect(readTasteCode(tasteCode(sam()))?.id).toBeUndefined();
+  });
+
+  it("shares the newest likes first", () => {
+    const liked = [youtubeTrack("newest00001", "Newest", "A"), youtubeTrack("oldest00001", "Oldest", "A")];
+    const lib = { tracks: [], favorites: liked.map((t) => t.id), favoriteTracks: liked, playlists: [], recentlyPlayed: [], offlineTracks: {}, playCounts: {}, playHistory: [] };
+    expect(myTaste(lib, "me").songs.map((s) => s.title)).toEqual(["Newest", "Oldest"]);
   });
 });

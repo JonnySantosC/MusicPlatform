@@ -35,6 +35,8 @@ export interface Playlist {
   id: string;
   name: string;
   tracks: Track[];
+  /** The folder it is filed under, if any. */
+  folder?: string;
 }
 
 export interface EQPreset {
@@ -189,6 +191,8 @@ export interface PlayerState {
   createPlaylistWithTracks: (name: string, list: Track[]) => string;
   renamePlaylist: (playlistId: string, name: string) => void;
   addTrackToPlaylist: (playlistId: string, track: Track) => void;
+  /** An empty name takes the playlist out of its folder. */
+  setPlaylistFolder: (playlistId: string, folder: string) => void;
   removeTrackFromPlaylist: (playlistId: string, trackId: string) => void;
   reorderPlaylistTracks: (playlistId: string, fromIndex: number, toIndex: number) => void;
   deletePlaylist: (playlistId: string) => void;
@@ -219,7 +223,8 @@ export interface PlayerState {
   /** Saves the current bands. Returns why it could not, or null on success. */
   saveEQPreset: (name: string) => string | null;
   deleteEQPreset: (name: string) => void;
-  setLyricOffset: (trackId: string, seconds: number) => void;
+  /** "versionId" names the lyrics the adjustment was made on. */
+  setLyricOffset: (trackId: string, seconds: number, versionId?: string) => void;
   /** Which of the found lyrics to show for a song. */
   setLyricVersion: (trackId: string, versionId: string) => void;
   startSleepTimer: (minutes: number) => void;
@@ -823,6 +828,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }));
   },
 
+  setPlaylistFolder: (playlistId, folder) => {
+    const clean = folder.trim().slice(0, 40) || undefined;
+    set((s) => ({ playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, folder: clean } : p)) }));
+  },
+
   addTrackToPlaylist: (playlistId, track) =>
     set((s) => ({
       playlists: s.playlists.map((p) =>
@@ -958,13 +968,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       delete lyricOffsets[trackId];
       return { lyricVersions: { ...s.lyricVersions, [trackId]: versionId }, lyricOffsets };
     }),
-  setLyricOffset: (trackId, seconds) =>
+  setLyricOffset: (trackId, seconds, versionId) =>
     set((s) => {
       const lyricOffsets = { ...s.lyricOffsets };
       const value = Math.round(Math.max(-MAX_LYRIC_OFFSET, Math.min(MAX_LYRIC_OFFSET, seconds)) * 10) / 10;
       if (value) lyricOffsets[trackId] = value;
       else delete lyricOffsets[trackId];
-      return { lyricOffsets };
+      return { lyricOffsets, ...(versionId && { lyricVersions: { ...s.lyricVersions, [trackId]: versionId } }) };
     }),
 
   startSleepTimer: (minutes) =>

@@ -10,6 +10,7 @@ import { isBlocked } from "../store/blocking";
 import { arrange, shuffled, totalTime, type SongSort } from "../utils/list";
 import { useSelection } from "../useSelection";
 import { BulkBar } from "./BulkBar";
+import { FolderPicker } from "./FolderPicker";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
 import { cancelDownloadMany, downloadMany } from "../offline";
@@ -172,6 +173,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
             {tracks.length} song{tracks.length === 1 ? "" : "s"}
             {length ? ` · ${length}` : ""}
           </div>
+          <FolderPicker playlist={playlist} />
         </div>
         <div className="pill-row">
           <button className="pill pill-primary" onClick={() => play(view)} disabled={!view.length}>

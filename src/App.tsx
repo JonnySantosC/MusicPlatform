@@ -41,6 +41,8 @@ import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
 import { BlendModal } from "./components/BlendModal";
+import { GuessGame } from "./components/GuessGame";
+import { PlaylistFolders } from "./components/PlaylistFolders";
 import { CarMode } from "./components/CarMode";
 import { BottomNav } from "./components/BottomNav";
 import { startScrobbling } from "./scrobble";
@@ -242,7 +244,8 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         const ui = useUiStore.getState();
-        ui.setPaletteOpen(!ui.paletteOpen);
+        // It would open out of sight under Car mode and swallow the keys.
+        if (!ui.carOpen) ui.setPaletteOpen(!ui.paletteOpen);
         return;
       }
       const el = document.activeElement as HTMLElement | null;
@@ -271,6 +274,7 @@ export default function App() {
       const s = usePlayerStore.getState();
       if (e.key === "?") {
         e.preventDefault();
+        if (useUiStore.getState().carOpen) return;
         setShortcutsOpen((v) => !v);
         return;
       }
@@ -826,7 +830,9 @@ export default function App() {
                       No playlists yet. Click + above or save from any track.
                     </div>
                   ) : (
-                    playlists.map((pl) => {
+                    <PlaylistFolders
+                      playlists={playlists}
+                      item={(pl) => {
                       const active =
                         activeNav === "playlist" &&
                         selectedPlaylistId === pl.id;
@@ -901,7 +907,8 @@ export default function App() {
                           </div>
                         </button>
                       );
-                    })
+                    }}
+                    />
                   )}
                 </div>
               </div>
@@ -1452,6 +1459,7 @@ export default function App() {
       <JamPanel />
       <PromptModal />
       <BlendModal />
+      <GuessGame />
       <CarMode />
       <SongInfo />
 

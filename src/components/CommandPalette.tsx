@@ -2,9 +2,7 @@
 import { useLostEscape } from "../useLostEscape";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Clock, Download, EyeOff, Heart, Home, Keyboard, Library, ListMusic, Maximize2, Moon,
-  Music2, Play, Radio, Search, Settings, Shuffle, SkipBack, SkipForward, Sliders,
-  Sparkles, TrendingUp, User, Users, Wand2, Blend, Car,
+  Clock, Download, EyeOff, Heart, Home, Keyboard, Library, ListMusic, Maximize2, Moon, Music2, Play, Radio, Search, Settings, Shuffle, SkipBack, SkipForward, Sliders, Sparkles, TrendingUp, User, Users, Wand2, Blend, Car, Gamepad2,
 } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -52,6 +50,7 @@ function actions(showShortcuts: () => void): Item[] {
     item("Start or Show a Jam", <Users size={15} />, () => ui().setJamOpen(true)),
     item("Blend with Someone", <Blend size={15} />, () => ui().setBlend({ code: "" })),
     item("Car Mode", <Car size={15} />, () => ui().setCarOpen(true)),
+    item("Guess the Song", <Gamepad2 size={15} />, () => ui().setGameOpen(true)),
     item("Open Queue", <ListMusic size={15} />, () => ui().setDrawer("queue")),
     item("Open Equalizer", <Sliders size={15} />, () => ui().setDrawer("eq")),
     page("Home", <Home size={15} />, () => ui().go("home")),

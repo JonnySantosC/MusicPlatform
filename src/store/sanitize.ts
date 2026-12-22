@@ -100,6 +100,7 @@ function toPlaylists(v: unknown): Playlist[] {
       id: str(p.id) || makePlaylistId(),
       name: name(p.name, "Playlist"),
       tracks: toTracks(p.tracks),
+      ...(str(p.folder)?.trim() ? { folder: str(p.folder)!.trim().slice(0, 40) } : {}),
     }))
   );
 }

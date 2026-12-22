@@ -176,6 +176,9 @@ class ServerTest {
         assertNull(captionTrack(JSONObject("""{"subtitles":{"en":[{"ext":"json3","url":"http://127.0.0.1/x"}]}}""")))
         val events = (0 until 8).joinToString(",") { """{"tStartMs":${61500 + it * 1000},"segs":[{"utf8":"♪ line $it ♪"}]}""" }
         assertTrue(captionsToLrc(JSONObject("""{"events":[$events]}"""))!!.startsWith("[01:01.50] line 0"))
+        // A time that is not a number is left out rather than written as "NaN".
+        val odd = captionsToLrc(JSONObject("""{"events":[{"tStartMs":"soon","segs":[{"utf8":"skip me"}]},$events]}"""))!!
+        assertTrue(!odd.contains("NaN") && !odd.contains("skip me"))
 
         val served = get("/api/lyrics?artist=Band&title=Hola&duration=180").json()
         assertEquals("[00:01.00]hola", served.getString("syncedLyrics"))
@@ -273,6 +276,13 @@ class ServerTest {
         val refused = runCatching { SafeStreams().open("http://127.0.0.1:1/x", emptyMap()) }
         assertTrue(refused.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { SafeStreams().open("file:///etc/passwd", emptyMap()) }.isFailure)
+
+        // A name that answers with a public address first and this phone next.
+        var asked = 0
+        val changing = SafeStreams(resolve = { listOf(java.net.InetAddress.getByName(if (asked++ == 0) "93.184.216.34" else "127.0.0.1")) })
+        val rebound = runCatching { changing.open("https://rebind.example/x", emptyMap()) }
+        assertEquals("Blocked address", rebound.exceptionOrNull()?.message)
+        assertEquals(2, asked)
     }
 
     @Test

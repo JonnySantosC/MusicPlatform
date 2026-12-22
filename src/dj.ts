@@ -59,8 +59,11 @@ export async function startDj() {
     spokenFor = track.id;
     if (!first && ++sinceComment < EVERY) return;
     sinceComment = 0;
-    // This song may already count one play from just now.
-    const plays = Math.max(0, (state.playCounts[track.id]?.count ?? 0) - 1);
+    // A song counts its play once it is heard, which is sometimes already now
+    // (after a crossfade) and sometimes not yet.
+    const latest = state.playHistory[0];
+    const counted = latest?.id === track.id && Date.now() - latest.at < 15_000;
+    const plays = Math.max(0, (state.playCounts[track.id]?.count ?? 0) - (counted ? 1 : 0));
     say(djLine(track, { plays, liked: state.favorites.includes(track.id), first, now: Date.now() }));
     first = false;
   };

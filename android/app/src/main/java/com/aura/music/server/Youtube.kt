@@ -83,13 +83,16 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
         entries(JSONObject().put("entries", JSONArray().put(json)))
     }
 
-    fun playlist(id: String): Pair<String, List<JSONObject>> = slot(searchSlots) {
+    /** A playlist's name, its first 500 songs, and whether it goes on. */
+    fun playlist(id: String): Triple<String, List<JSONObject>, Boolean> = slot(searchSlots) {
         val json = JSONObject(downloader.run(listOf(
-            "--flat-playlist", "--dump-single-json", "--no-warnings", "--playlist-end", "500",
+            // One more than is taken, to know whether the list goes on.
+            "--flat-playlist", "--dump-single-json", "--no-warnings", "--playlist-end", "501",
             "https://www.youtube.com/playlist?list=$id",
         )))
         val songs = entries(json).filter { it.optString("title") !in listOf("[Private video]", "[Deleted video]") }
-        json.textOr("title", "Imported playlist") to songs
+        val more = (json.optJSONArray("entries")?.length() ?: 0) > 500
+        Triple(json.textOr("title", "Imported playlist"), songs.take(500), more)
     }
 
     fun track(entry: JSONObject, fallbackArtist: String): JSONObject {

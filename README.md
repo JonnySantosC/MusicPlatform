@@ -16,7 +16,8 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   towards discovery), Discover Weekly, a time-of-day mix,
   daily mixes, smart playlists, radio from any song, a spoken DJ, playlists from
   a written description.
-- **Your library:** playlists with drag reorder, find, sort, download all; find
+- **Your library:** playlists with drag reorder, find, sort, download all,
+  folders (pick one under a playlist's name); find
   and sort in Liked Music; pick several songs at once to play next, move to a
   playlist or remove; reshuffle what is up next; import from YouTube Music,
   Spotify CSV, M3U or a text list, export to CSV; pins; undo for removals.
@@ -30,7 +31,9 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   earlier "Classic" look and "Off".
 - **Listening:** crossfade, silent endings skipped, EQ with your own presets,
   reverb, speed, mono audio, Sing mode (turns the voice down on stereo songs),
-  synced lyrics with timing adjustment, translation and share cards, floating
+  synced lyrics with timing adjustment, pronunciation in Latin letters (Korean,
+  Chinese, Japanese kana, Russian, Greek; kanji stay as written), translation
+  and share cards, floating
   mini player, sleep timer, wake-up alarm, resume where you left off.
 - **Quick ways in:** paste a YouTube link into search to play it; on Android,
   Share from YouTube to Aura; right-click the installed app's icon for Search,
@@ -40,6 +43,8 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   Share to the Android app) and makes one mix from both tastes, with a taste
   match score. Nothing is uploaded.
 - **Car mode:** very large buttons, swipe to skip, screen stays on.
+- **Guess the Song:** ten seconds of your own music and four names to pick from,
+  with your best streak kept.
 - **About the music:** song credits, concerts, lossless files from the Internet
   Archive with a quality badge.
 - **Your Sound:** stats including time listened, history, a recap you can save as a picture, and optional

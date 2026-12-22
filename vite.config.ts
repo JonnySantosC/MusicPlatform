@@ -68,7 +68,8 @@ export default defineConfig(({ command }) => {
             groups: [
               { name: "react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
               { name: "motion", test: /[\\/]node_modules[\\/](framer-motion|motion|popmotion|framesync)[\\/]/ },
-              { name: "vendor", test: /[\\/]node_modules[\\/]/ },
+              // The Chinese readings are large and only fetched when asked for.
+              { name: "vendor", test: /[\\/]node_modules[\\/](?!pinyin-pro)/ },
             ],
           },
         },

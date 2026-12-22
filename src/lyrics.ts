@@ -72,6 +72,10 @@ export interface Lyrics {
   label: string;
   version: number;
   versions: number;
+  /** The version shown, so that an adjustment can be tied to it. */
+  versionId: string;
+  /** The listener's adjustment, in seconds, for the version shown. */
+  offset: number;
   nextVersion: () => void;
 }
 
@@ -87,7 +91,7 @@ export function useLyrics(track: Track | null): Lyrics {
   const playing = usePlayerStore((s) => (s.tracks[s.currentIndex]?.id === id ? Math.round(s.duration || 0) : 0));
   const duration = known || playing;
   const chosen = usePlayerStore((s) => s.lyricVersions[id]);
-  const synced = usePlayerStore((s) => s.lyricOffsets[id] !== undefined);
+  const stored = usePlayerStore((s) => s.lyricOffsets[id]);
   const [loaded, setLoaded] = useState<{ id: string; versions: Version[] }>({ id: "", versions: [] });
 
   useEffect(() => {
@@ -130,6 +134,9 @@ export function useLyrics(track: Track | null): Lyrics {
   const raw = current ? current.syncedLyrics || current.plainLyrics || "" : "";
   const lines = useMemo(() => (raw ? parseLyrics(raw) : NONE), [raw]);
   const timed = lines.some((l) => l.time !== null);
+  // An adjustment made for one version means nothing for another shown in its place.
+  const fits = !chosen || current?.id === chosen;
+  const synced = fits && stored !== undefined;
 
   return {
     lines,
@@ -138,6 +145,8 @@ export function useLyrics(track: Track | null): Lyrics {
     label: current?.label ?? "",
     version: index,
     versions: versions.length,
+    versionId: current?.id ?? "",
+    offset: fits ? (stored ?? 0) : 0,
     nextVersion: () => usePlayerStore.getState().setLyricVersion(id, versions[(index + 1) % versions.length].id),
   };
 }
@@ -145,6 +154,6 @@ export function useLyrics(track: Track | null): Lyrics {
 /** Re-renders only when the highlighted line changes, not on every tick. */
 export function useActiveLyric(lyrics: Lyrics, trackId: string): number {
   return usePlayerStore((s) =>
-    lyrics.trusted ? lyricIndexAt(lyrics.lines, s.progress, s.lyricOffsets[trackId] ?? 0) : -1
+    lyrics.trusted && s.tracks[s.currentIndex]?.id === trackId ? lyricIndexAt(lyrics.lines, s.progress, lyrics.offset) : -1
   );
 }

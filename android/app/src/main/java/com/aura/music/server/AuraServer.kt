@@ -30,6 +30,8 @@ private val PAGE_HEADERS = mapOf(
     "X-Content-Type-Options" to "nosniff",
     "X-Frame-Options" to "DENY",
     "Referrer-Policy" to "same-origin",
+    "Cross-Origin-Opener-Policy" to "same-origin",
+    "Permissions-Policy" to "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()",
 )
 
 class AuraServer(
@@ -102,8 +104,8 @@ class AuraServer(
             route == "import/playlist" -> {
                 val list = playlistId(query("url"))
                     ?: throw ApiError(400, "Paste a YouTube or YouTube Music playlist link (it contains list=...).")
-                val (name, songs) = youtube.playlist(list)
-                json(JSONObject().put("name", name).put("tracks", youtube.tracks(songs, "Unknown Artist")))
+                val (name, songs, more) = youtube.playlist(list)
+                json(JSONObject().put("name", name).put("tracks", youtube.tracks(songs, "Unknown Artist")).put("more", more))
             }
             route.startsWith("stream/cleanup") -> {
                 youtube.streamDir.listFiles()?.forEach { it.delete() }
@@ -373,6 +375,7 @@ class AuraServer(
 
     private fun bytes(data: ByteArray, mime: String): Response =
         newFixedLengthResponse(Response.Status.OK, mime, ByteArrayInputStream(data), data.size.toLong())
+            .apply { addHeader("X-Content-Type-Options", "nosniff") }
 
     private fun json(value: JSONObject): Response = bytes(value.toString().toByteArray(), "application/json; charset=utf-8")
 

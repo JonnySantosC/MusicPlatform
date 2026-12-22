@@ -1,12 +1,15 @@
 // Charts, albums, radio and podcasts, as server/discover.mjs on the computer.
 package com.aura.music.server
 
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import org.w3c.dom.Element
 import java.io.InputStream
-import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.Proxy
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -14,6 +17,7 @@ import java.util.TimeZone
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 
 class Upstream(
@@ -49,29 +53,47 @@ fun isPublic(address: InetAddress): Boolean {
 private fun secure(url: URL) = if (url.protocol == "http") URL("https", url.host, url.port, url.file) else url
 
 /** Never lets an outside address lead back into this phone or the home network. */
-class SafeStreams(private val allowed: (String) -> Boolean = { host -> InetAddress.getAllByName(host).all(::isPublic) }) : Streams {
+class SafeStreams(
+    private val resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
+    private val allowed: (InetAddress) -> Boolean = ::isPublic,
+) : Streams {
+    private fun checked(host: String): List<InetAddress> {
+        val found = resolve(host)
+        require(found.isNotEmpty() && found.all(allowed)) { "Blocked address" }
+        return found
+    }
+
+    // The connection is made to the very addresses that were checked, so a name
+    // cannot answer differently in between. No proxy: it would look names up itself.
+    private val client = OkHttpClient.Builder()
+        .dns(object : Dns {
+            override fun lookup(hostname: String) = checked(hostname)
+        })
+        .proxy(Proxy.NO_PROXY)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
     override fun open(url: String, headers: Map<String, String>): Upstream {
         var target = secure(URL(url))
         repeat(6) {
             require(target.protocol == "http" || target.protocol == "https") { "Unsupported address" }
-            require(allowed(target.host.removeSurrounding("[", "]"))) { "Blocked address" }
-            val connection = target.openConnection() as HttpURLConnection
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.setRequestProperty("User-Agent", UrlWeb.USER_AGENT)
-            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            val status = connection.responseCode
-            val next = if (status in 300..399) connection.getHeaderField("Location") else null
+            // A bare number address is never looked up, so it is checked here too.
+            checked(target.host.removeSurrounding("[", "]"))
+            val request = Request.Builder().url(target).header("User-Agent", UrlWeb.USER_AGENT)
+            headers.forEach { (name, value) -> request.header(name, value) }
+            val reply = client.newCall(request.build()).execute()
+            val next = if (reply.code in 300..399) reply.header("Location") else null
             if (next != null) {
-                connection.disconnect()
+                reply.close()
                 target = secure(URL(target, next))
             } else {
                 val found = listOf("content-type", "content-length", "content-range", "accept-ranges")
-                    .mapNotNull { name -> connection.getHeaderField(name)?.let { name to it } }
+                    .mapNotNull { name -> reply.header(name)?.let { name to it } }
                     .toMap()
-                val body = if (status < 400) connection.inputStream else connection.errorStream ?: "".byteInputStream()
-                return Upstream(status, found, body)
+                return Upstream(reply.code, found, reply.body?.byteStream() ?: "".byteInputStream())
             }
         }
         throw IllegalStateException("Too many redirects")

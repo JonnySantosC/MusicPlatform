@@ -25,3 +25,15 @@ export function arrange<T extends { title: string; artist: string; duration?: nu
     sort === "duration" ? (a.duration ?? 0) - (b.duration ?? 0) : a[sort].localeCompare(b[sort])
   );
 }
+
+/** Folders in name order, then the playlists in no folder, each list as it was. */
+export function groupByFolder<T extends { folder?: string }>(playlists: T[]): { folder: string | null; lists: T[] }[] {
+  const folders = new Map<string, T[]>();
+  const loose: T[] = [];
+  for (const playlist of playlists) {
+    if (!playlist.folder) loose.push(playlist);
+    else folders.set(playlist.folder, [...(folders.get(playlist.folder) ?? []), playlist]);
+  }
+  const grouped = [...folders].sort(([a], [b]) => a.localeCompare(b)).map(([folder, lists]) => ({ folder: folder as string | null, lists }));
+  return loose.length ? [...grouped, { folder: null, lists: loose }] : grouped;
+}

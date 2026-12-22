@@ -4,6 +4,7 @@ import { usePlayerStore, type Track } from "../store/player";
 import { pushToast } from "../utils/toast";
 import { MAX_IMPORT, parseSongList } from "../songList";
 import { matchSongs } from "../match";
+import { fetchWithin } from "../utils/apiFetch";
 
 /** Bring a YouTube / YouTube Music playlist over by pasting its link. */
 export function ImportPlaylist() {
@@ -46,7 +47,8 @@ export function ImportPlaylist() {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch(`/api/import/playlist?url=${encodeURIComponent(url)}`);
+      // A long playlist can take a minute and a half to read.
+      const res = await fetchWithin(150_000, `/api/import/playlist?url=${encodeURIComponent(url)}`);
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error || "Import failed.");
       const tracks: Track[] = data.tracks ?? [];
@@ -54,7 +56,9 @@ export function ImportPlaylist() {
       usePlayerStore.getState().createPlaylistWithTracks(data.name, tracks);
       setLink("");
       setMessage({
-        text: `Imported "${data.name}" with ${tracks.length} songs. Find it under Playlists.`,
+        text:
+          `Imported "${data.name}" with ${tracks.length} songs. Find it under Playlists.` +
+          (data.more ? ` The playlist is longer; only the first ${MAX_IMPORT} are taken.` : ""),
         error: false,
       });
       pushToast("Playlist imported", "success");

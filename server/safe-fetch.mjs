@@ -118,6 +118,21 @@ function request(url, { headers = {}, signal, lookup }) {
   });
 }
 
+/**
+ * The text of an answer, given up on as soon as it is larger than "max" bytes.
+ * A few kilobytes can unpack into gigabytes, so it is counted as it arrives.
+ */
+export async function readText(res, max) {
+  const parts = [];
+  let size = 0;
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > max) throw new Error("Answer too large");
+    parts.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(parts));
+}
+
 export async function safeFetch(address, { fetchImpl = request, lookup = dns.lookup, ...init } = {}) {
   let url = new URL(address);
   const pinned = guardedLookup(lookup);

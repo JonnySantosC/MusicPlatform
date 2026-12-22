@@ -62,6 +62,8 @@ class AudioEngine {
   private crossfadeStarted = false;
   private crossfadeSkipUrl = "";
   private firstLoad = true;
+  /** The queue was emptied since the song was loaded. */
+  private emptied = false;
 
   private crossfadeActive = false;
   private crossfadeTimer: number | null = null;
@@ -247,14 +249,27 @@ class AudioEngine {
         if (state.autoplayRadio && state.tracks.length > 0) {
           const lastTrack = state.tracks[state.currentIndex];
           const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
+          // Finding a station takes a while: anything chosen meanwhile wins.
+          const untouched = () => {
+            const now = usePlayerStore.getState();
+            return (
+              now.isPlaying &&
+              now.restartEpoch === state.restartEpoch &&
+              now.tracks[now.currentIndex]?.id === lastTrack?.id
+            );
+          };
           fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
             .then((data) => {
-              if (!usePlayerStore.getState().playMix(data.results ?? [])) {
-                state.setIsPlaying(false);
-              }
+              if (!untouched()) return;
+              const now = usePlayerStore.getState();
+              // Songs were queued while waiting: play those instead.
+              if (pickNextIndex(now) !== null) now.nextTrack();
+              else if (!now.playMix(data.results ?? [])) now.setIsPlaying(false);
             })
-            .catch(() => state.setIsPlaying(false));
+            .catch(() => {
+              if (untouched()) usePlayerStore.getState().setIsPlaying(false);
+            });
         } else {
           state.setIsPlaying(false);
         }
@@ -818,6 +833,7 @@ class AudioEngine {
     const state = usePlayerStore.getState();
     const track = state.tracks[state.currentIndex];
     if (!track) {
+      this.emptied = true;
       this.pauseAllDecks();
       this.cancelCrossfade();
       state.setBuffering(false, "");
@@ -829,9 +845,14 @@ class AudioEngine {
     if (state.isPlaying && this.ctx?.state === "suspended") void this.ctx.resume().catch(() => {});
     const token = ++this.playToken;
     const deck = this.activeDeck;
-    const trackChanged = this.currentLoadedUrl !== track.audioUrl;
+    // Picked again after the queue was emptied, it starts from the top. (Undo
+    // brings the queue back without asking to play, and carries on where it was.)
+    const trackChanged = this.currentLoadedUrl !== track.audioUrl || (this.emptied && state.buffering);
+    this.emptied = false;
 
     if (trackChanged) {
+      // The length on screen belongs to the song before until this one says its own.
+      usePlayerStore.setState({ duration: 0 });
       this.cancelCrossfade();
       this.currentLoadedUrl = track.audioUrl;
       this.standbyLoadedUrl = "";

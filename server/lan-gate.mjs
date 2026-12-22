@@ -9,7 +9,7 @@ const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const LENGTH = 10;
 const TRIES_PER_MINUTE = 20;
 /** Needed to add the page to a phone's home screen; they hold no data. */
-const OPEN = new Set(["/manifest.json", "/icon.svg"]);
+const OPEN = new Set(["/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"]);
 
 export function loadKey(file) {
   try {
@@ -28,9 +28,13 @@ export const isLoopbackAddress = (address) => ["127.0.0.1", "::1", "::ffff:127.0
 /** Returns a check that answers the request itself when it is not allowed in. */
 export function createLanGate(key) {
   const wrong = new Map();
-  const matches = (given) =>
-    typeof given === "string" && given.length === key.length &&
-    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+  // Compared as bytes: a guess with accents has more bytes than characters.
+  const secret = Buffer.from(key);
+  const matches = (given) => {
+    if (typeof given !== "string") return false;
+    const guess = Buffer.from(given);
+    return guess.length === secret.length && crypto.timingSafeEqual(guess, secret);
+  };
 
   const refuse = (res, status, message) => {
     res.statusCode = status;

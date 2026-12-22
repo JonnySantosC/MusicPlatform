@@ -1,11 +1,11 @@
 // Make one mix out of two people's taste by swapping a code.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Blend, Copy, ListMusic, Loader2, Share2 } from "lucide-react";
 import { useUiStore } from "../store/ui";
 import { usePlayerStore, type Track } from "../store/player";
 import { knownTracks } from "../store/library";
 import { isBlocked } from "../store/blocking";
-import { blendMix, MAX_CODE, myTaste, readTasteCode, sharedArtists, tasteCode, tasteMatch } from "../blend";
+import { blendMix, blendPerson, blendTarget, MAX_CODE, myTaste, readTasteCode, sharedArtists, tasteCode, tasteMatch } from "../blend";
 import { freshPicks } from "../picking";
 import { fetchRadio } from "../radio";
 import { audioEngine } from "../audio/audioEngine";
@@ -13,6 +13,28 @@ import { pushToast } from "../utils/toast";
 import { Modal } from "./Modal";
 
 const NAME_KEY = "aura-blend-name";
+const ID_KEY = "aura-blend-id";
+/** Person → the playlist made for them. */
+const MADE_KEY = "aura-blend-lists";
+
+function myId() {
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    const saved = window.localStorage.getItem(ID_KEY);
+    if (saved) return saved;
+    window.localStorage.setItem(ID_KEY, fresh);
+  } catch {}
+  return fresh;
+}
+
+function madeBefore(): Record<string, string> {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(MADE_KEY) ?? "{}");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
 
 export function BlendModal() {
   const blend = useUiStore((s) => s.blend);
@@ -37,6 +59,14 @@ function Sheet({ initial }: { initial: string }) {
   const [result, setResult] = useState<{ id: string; count: number; match: number; shared: string[] } | null>(null);
   const close = () => useUiStore.getState().setBlend(null);
   const phoneShare = window.AuraAndroid?.shareText;
+  // Closing the window calls the blend off.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   async function give() {
     const taste = myTaste(usePlayerStore.getState(), name);
@@ -44,7 +74,7 @@ function Sheet({ initial }: { initial: string }) {
       setStatus("Play or like a few songs first, so there is a taste to share.");
       return;
     }
-    const code = tasteCode(taste);
+    const code = tasteCode({ ...taste, id: myId() });
     setMine(code);
     const message = `Blend your music with mine in Aura:\n${code}`;
     if (phoneShare) {
@@ -75,6 +105,7 @@ function Sheet({ initial }: { initial: string }) {
     // A few songs neither of you has, from the music you have in common.
     const seeds = shared.length ? shared.slice(0, 2) : [other.artists[0], own.artists[0]].filter(Boolean);
     const found = await Promise.allSettled(seeds.map((a) => fetchRadio(`songs like ${a}`)));
+    if (!open.current) return;
     const heard = new Set<string>();
     for (const t of [...knownTracks(state).values(), ...other.songs]) {
       heard.add(t.id);
@@ -88,13 +119,20 @@ function Sheet({ initial }: { initial: string }) {
       setStatus("Nothing could be blended. Check your connection and try again.");
       return;
     }
-    const title = `Blend with ${other.name}`;
     const store = usePlayerStore.getState();
     // Blending again with the same person refreshes their playlist.
-    const existing = store.playlists.find((p) => p.name === title);
-    let id = existing?.id;
+    const made = madeBefore();
+    const target = blendTarget(store.playlists, made, other);
+    const title = target.title;
+    let id = target.id;
     if (id) store.setPlaylistTracks(id, tracks);
     else id = store.createPlaylistWithTracks(title, tracks);
+    const person = blendPerson(other);
+    if (person) {
+      try {
+        window.localStorage.setItem(MADE_KEY, JSON.stringify({ ...made, [person]: id }));
+      } catch {}
+    }
     store.playMix(tracks);
     setStatus("");
     setResult({ id, count: tracks.length, match: tasteMatch(own, other), shared });

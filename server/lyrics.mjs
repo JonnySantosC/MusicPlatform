@@ -145,12 +145,13 @@ export function choose(results, song, duration) {
       b.agree - a.agree || b.score - a.score || (a.gap ?? 0) - (b.gap ?? 0)
   );
 
+  const words = (found) => plain((found.plainLyrics || found.syncedLyrics || "").replace(/\[[^\]\n]*\]/g, " "));
   // Offer only versions that really differ: in words, or in when they start.
   const kept = [];
   for (const item of rated) {
     const same = kept.some((k) =>
       item.start === null
-        ? k.found.plainLyrics === item.found.plainLyrics || k.start !== null
+        ? words(k.found) === words(item.found)
         : close(k.start, item.start, 1.5) && close(k.found.duration, item.found.duration, 4)
     );
     if (!same) kept.push(item);

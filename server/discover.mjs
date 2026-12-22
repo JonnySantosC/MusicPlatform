@@ -2,7 +2,7 @@
 // radio (Radio Browser) and podcasts (their own RSS feeds). No keys needed.
 import { XMLParser } from "fast-xml-parser";
 import { createTtlCache } from "./limit.mjs";
-import { safeFetch } from "./safe-fetch.mjs";
+import { readText, safeFetch } from "./safe-fetch.mjs";
 
 const ITUNES = "https://itunes.apple.com";
 const RADIO = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info"];
@@ -132,8 +132,7 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
       if (!show?.feedUrl) throw new Error("Unknown podcast");
       const res = await external(show.feedUrl, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw new Error(`feed ${res.status}`);
-      const xml = await res.text();
-      if (xml.length > 15_000_000) throw new Error("Feed too large");
+      const xml = await readText(res, 15_000_000);
       return {
         ...parseFeed(xml),
         id: String(id),

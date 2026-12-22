@@ -79,6 +79,8 @@ interface UiState {
   promptOpen: boolean;
   /** The Blend window, with a code that was shared to the app. */
   blend: { code: string } | null;
+  /** "Guess the Song" is showing. */
+  gameOpen: boolean;
   carOpen: boolean;
   /** Song whose credits window is open. */
   infoTrack: Track | null;
@@ -108,6 +110,7 @@ interface UiState {
   setPromptOpen: (open: boolean) => void;
   showInfo: (track: Track | null) => void;
   setBlend: (blend: UiState["blend"]) => void;
+  setGameOpen: (open: boolean) => void;
   setCarOpen: (open: boolean) => void;
 }
 
@@ -154,8 +157,10 @@ export const useUiStore = create<UiState>((set, get) => {
   setPromptOpen: (promptOpen) => set({ promptOpen, menu: null }),
   showInfo: (infoTrack) => set({ infoTrack, menu: null }),
   blend: null,
+  gameOpen: false,
   carOpen: false,
   setBlend: (blend) => set({ blend, menu: null }),
+  setGameOpen: (gameOpen) => set({ gameOpen, menu: null }),
   setCarOpen: (carOpen) => set({ carOpen, menu: null }),
 
   setJam: (jam) => set({ jam }),

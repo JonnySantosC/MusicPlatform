@@ -113,3 +113,21 @@ describe("video captions", () => {
     expect(captionsToLrc({ events: events.slice(0, 4) })).toBeNull();
   });
 });
+
+describe("plain words next to timed ones", () => {
+  const song = songFrom("Adele", "Hello");
+  const found = (id, synced, plainText) => ({
+    id, trackName: "Hello", artistName: "Adele", duration: 295, syncedLyrics: synced, plainLyrics: plainText,
+  });
+  const timed = found(1, "[00:10.00] Hello, it's me\n[00:20.00] I was wondering", null);
+
+  it("are offered when the words differ", () => {
+    const got = choose([timed, found(2, null, "Completely other words\nfor this one")], song, 295);
+    expect(got.versions.map((v) => v.id)).toEqual(["1", "2"]);
+  });
+
+  it("are left out when they are the same words", () => {
+    const got = choose([timed, found(2, null, "Hello, it's me\nI was wondering")], song, 295);
+    expect(got.versions.map((v) => v.id)).toEqual(["1"]);
+  });
+});

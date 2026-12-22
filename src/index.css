@@ -1282,6 +1282,87 @@ a.pill {
 .notice a {
   color: #c4b5fd;
 }
+.quiz-clip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  font-size: 0.85rem;
+}
+.quiz-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.quiz-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-align: left;
+  font-weight: 700;
+}
+.quiz-choice span,
+.quiz-choice small {
+  max-width: 100%;
+}
+.quiz-choice small {
+  font-weight: 500;
+  opacity: 0.7;
+}
+.quiz-choice.right {
+  background: rgba(52, 211, 153, 0.35);
+  border-color: #34d399;
+}
+.quiz-choice.wrong {
+  background: rgba(255, 80, 100, 0.32);
+  border-color: #ff9aab;
+}
+.lyric-said {
+  font-size: 0.8em;
+  font-weight: 500;
+  font-style: italic;
+  opacity: 0.85;
+}
+.playlist-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.playlist-folder-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.playlist-folder-name small {
+  margin-left: auto;
+  opacity: 0.6;
+}
+.playlist-folder-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 12px;
+}
+.more-list .playlist-folder {
+  grid-column: 1 / -1;
+}
+.folder-picker {
+  margin-top: 8px;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
 .lyric-translation {
   font-size: 0.82em;
   font-weight: 500;

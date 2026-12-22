@@ -1,7 +1,7 @@
 import http from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { albumsFrom, chartFrom, createDiscover, parseFeed, seconds } from "../server/discover.mjs";
-import { isPublicAddress, safeFetch } from "../server/safe-fetch.mjs";
+import { isPublicAddress, readText, safeFetch } from "../server/safe-fetch.mjs";
 
 describe("the outside-address guard", () => {
   it("refuses this computer and the home network", () => {
@@ -91,5 +91,28 @@ describe("podcast and radio streaming", () => {
     expect(await res.text()).toBe("audio-bytes");
     expect(asked.at(-1)).toEqual(["https://cdn.example/1.mp3", "bytes=0-10"]);
     expect((await fetch(`${base}/play?guid=other`)).status).toBe(404);
+  });
+});
+
+describe("a feed that unpacks into something enormous", () => {
+  const stream = (chunks, pulled) =>
+    new Response(
+      new ReadableStream({
+        pull(controller) {
+          if (pulled.count >= chunks) return controller.close();
+          pulled.count += 1;
+          controller.enqueue(new Uint8Array(1000).fill(97));
+        },
+      })
+    );
+
+  it("is given up on while it is still arriving", async () => {
+    const pulled = { count: 0 };
+    await expect(readText(stream(100_000, pulled), 10_000)).rejects.toThrow("too large");
+    expect(pulled.count).toBeLessThan(20);
+  });
+
+  it("is read whole when it fits", async () => {
+    await expect(readText(stream(3, { count: 0 }), 10_000)).resolves.toBe("a".repeat(3000));
   });
 });

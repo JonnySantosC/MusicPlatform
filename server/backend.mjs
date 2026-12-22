@@ -127,6 +127,43 @@ function checkJsRuntime() {
   return runtimeChecked;
 }
 
+// While yt-dlp replaces itself, nothing else may start it.
+let updating = Promise.resolve();
+
+/** Waits until yt-dlp can be started: not being updated, and looked over. */
+async function downloaderReady() {
+  await updating;
+  await checkJsRuntime();
+}
+
+/** Lets the runs in progress finish, updates yt-dlp, then lets new ones start. */
+export function updateYtDlp(run = execFile) {
+  updating = (async () => {
+    while (activeChildren.size) await new Promise((r) => setTimeout(r, 500));
+    await new Promise((done) =>
+      run(resolveYtDlp(), ["--ignore-config", "-U"], { windowsHide: true, timeout: 120_000 }, () => done())
+    );
+  })();
+  return updating;
+}
+
+/** YouTube changes often: once a week, for as long as the server runs. */
+export function keepYtDlpFresh(stamp, run) {
+  const check = () => {
+    let last = 0;
+    try {
+      last = Number(fs.readFileSync(stamp, "utf8")) || 0;
+    } catch {}
+    if (Date.now() - last < 7 * 24 * 60 * 60 * 1000) return;
+    try {
+      fs.writeFileSync(stamp, String(Date.now()));
+    } catch {}
+    void updateYtDlp(run);
+  };
+  check();
+  setInterval(check, 6 * 60 * 60 * 1000).unref();
+}
+
 function spawnYtDlp(args) {
   const proc = spawn(resolveYtDlp(), ["--ignore-config", ...runtimeArgs, ...args], {
     stdio: ["ignore", "pipe", "pipe"],
@@ -231,7 +268,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
       ...common,
     ];
 
-    await checkJsRuntime();
+    await downloaderReady();
     return await new Promise((resolve, reject) => {
       const proc = spawnYtDlp(args);
       let stderr = "";
@@ -280,7 +317,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
 }
 
 async function runYtDlpJson(args, timeoutMs, maxBytes) {
-  await checkJsRuntime();
+  await downloaderReady();
   return new Promise((resolve, reject) => {
     const proc = spawnYtDlp(args);
     let stdout = "";
@@ -402,16 +439,18 @@ async function ytDlpPlaylist(listId) {
     const parsed = await runYtDlpJson(
       [
         "--flat-playlist", "--dump-single-json", "--no-warnings",
-        "--playlist-end", String(MAX_IMPORT_TRACKS),
+        // One more than is taken, to know whether the list goes on.
+        "--playlist-end", String(MAX_IMPORT_TRACKS + 1),
         `https://www.youtube.com/playlist?list=${listId}`,
       ],
       90000,
       20_000_000
     );
-    const entries = uniqueEntries(parsed.entries).filter(
+    const listed = parsed.entries ?? [];
+    const entries = uniqueEntries(listed.slice(0, MAX_IMPORT_TRACKS)).filter(
       (e) => !["[Private video]", "[Deleted video]"].includes(e.title)
     );
-    return { title: parsed.title || "Imported playlist", entries };
+    return { title: parsed.title || "Imported playlist", entries, more: listed.length > MAX_IMPORT_TRACKS };
   });
 }
 
@@ -776,9 +815,9 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
           return;
         }
         try {
-          const { title, entries } = await ytDlpPlaylist(listId);
+          const { title, entries, more } = await ytDlpPlaylist(listId);
           const tracks = await Promise.all(entries.map((e) => toTrack(e, "Unknown Artist")));
-          sendJson(res, 200, { name: title, tracks });
+          sendJson(res, 200, { name: title, tracks, more });
         } catch (err) {
           sendError(res, 502, "Could not read that playlist. Check that it is public.", err);
         }

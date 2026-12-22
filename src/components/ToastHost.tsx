@@ -16,7 +16,8 @@ export function ToastHost() {
         position: "fixed",
         bottom: "clamp(96px, 12vh, 136px)",
         right: "clamp(16px, 2vw, 32px)",
-        zIndex: 120,
+        // Above everything, Car mode included.
+        zIndex: 450,
         display: "flex",
         flexDirection: "column",
         gap: "8px",

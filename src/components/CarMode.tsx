@@ -29,7 +29,8 @@ function Screen() {
   );
   const swipe = useSongSwipe();
   const close = () => useUiStore.getState().setCarOpen(false);
-  useWakeLock(true);
+  // Nothing playing means nothing to look at: let the screen sleep.
+  useWakeLock(Boolean(track));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -39,7 +40,19 @@ function Screen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (!track) return null;
+  if (!track) {
+    return (
+      <div className="car-mode" role="dialog" aria-modal="true" aria-label="Car mode">
+        <button className="btn-glass car-exit" onClick={close}>
+          <X size={26} /> Exit car mode
+        </button>
+        <div className="car-words" style={{ margin: "auto", textAlign: "center" }}>
+          <h2>Nothing is playing</h2>
+          <p>Start a song and its controls appear here.</p>
+        </div>
+      </div>
+    );
+  }
   const state = usePlayerStore.getState;
 
   return (

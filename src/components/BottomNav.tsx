@@ -8,6 +8,7 @@ import { usePlayerStore } from "../store/player";
 import { useUiStore, type View } from "../store/ui";
 import { isAndroidApp } from "../android";
 import { Modal } from "./Modal";
+import { PlaylistFolders } from "./PlaylistFolders";
 
 const TABS: [View, string, typeof Home][] = [
   ["home", "Home", Home],
@@ -87,15 +88,18 @@ export function BottomNav() {
             <>
               <div className="eyebrow">Playlists</div>
               <div className="more-list">
-                {playlists.map((p) => (
-                  <button
-                    key={p.id}
-                    className={`btn-glass ${view === "playlist" && playlistId === p.id ? "btn-glass-active" : ""}`}
-                    onClick={choose(() => ui().openPlaylist(p.id))}
-                  >
-                    <ListMusic size={17} /> <span className="ellipsis">{p.name}</span>
-                  </button>
-                ))}
+                <PlaylistFolders
+                  playlists={playlists}
+                  item={(p) => (
+                    <button
+                      key={p.id}
+                      className={`btn-glass ${view === "playlist" && playlistId === p.id ? "btn-glass-active" : ""}`}
+                      onClick={choose(() => ui().openPlaylist(p.id))}
+                    >
+                      <ListMusic size={17} /> <span className="ellipsis">{p.name}</span>
+                    </button>
+                  )}
+                />
               </div>
             </>
           )}

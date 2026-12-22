@@ -1,6 +1,6 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
 import { useMemo, useState } from "react";
-import { Blend, Compass, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
+import { Blend, Compass, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -167,6 +167,19 @@ export function HomeShelves() {
             <Blend size={15} /> Start
           </button>
         </section>
+
+        {known.length >= 4 && (
+          <section className="glass-panel mix-card mix-card-evening" aria-label="Guess the Song">
+            <Gamepad2 size={26} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2>Guess the Song</h2>
+              <p>Ten seconds of your own music. Which one is it?</p>
+            </div>
+            <button className="pill pill-primary" onClick={() => useUiStore.getState().setGameOpen(true)}>
+              <Play size={15} fill="#0a0a0f" /> Play
+            </button>
+          </section>
+        )}
 
         {day.tracks.length >= 3 && (
           <section className={`glass-panel mix-card daylist mix-card-${day.part}`} aria-label="Daylist">

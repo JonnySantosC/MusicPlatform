@@ -88,7 +88,18 @@ async function stopServer() {
   fail(`Could not stop the server on port ${PORT} (process ${running.pid}).`);
 }
 
+/** After an update there may be new packages: fetch them without being asked. */
+function installMissing() {
+  const { dependencies = {} } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const missing = Object.keys(dependencies).filter((name) => !fs.existsSync(path.join(root, "node_modules", name, "package.json")));
+  if (!missing.length) return;
+  console.log(`[aura] Installing new packages (${missing.join(", ")})...`);
+  const res = spawnSync("npm install --no-fund --no-audit", { cwd: root, stdio: "inherit", shell: true });
+  if (res.status !== 0) fail('Could not install the new packages. Run "npm install" and try again.');
+}
+
 function build() {
+  installMissing();
   const tsc = path.join(root, "node_modules", "typescript", "bin", "tsc");
   const vite = path.join(root, "node_modules", "vite", "bin", "vite.js");
   if (!fs.existsSync(tsc) || !fs.existsSync(vite)) {

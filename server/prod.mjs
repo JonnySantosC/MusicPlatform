@@ -1,12 +1,14 @@
 // Production server: the API plus the built web app, on one address.
 import http from "node:http";
 import path from "node:path";
-import { createAuraApiMiddleware, killAllChildren } from "./backend.mjs";
+import { createAuraApiMiddleware, keepYtDlpFresh, killAllChildren } from "./backend.mjs";
 import { isAllowedRequest } from "./security.mjs";
 import { createStaticHandler } from "./static.mjs";
 import { createLanGate, loadKey } from "./lan-gate.mjs";
 
-const LAN = process.env.AURA_LAN === "1";
+// Any address other devices can reach needs the phone lock, however it was asked for.
+const exposed = Boolean(process.env.HOST) && !["localhost", "127.0.0.1", "::1"].includes(process.env.HOST);
+const LAN = process.env.AURA_LAN === "1" || exposed;
 const PORT = Number(process.env.PORT || 4173);
 // "localhost" can mean IPv4 or IPv6, so listen on both.
 const HOSTS = process.env.HOST ? [process.env.HOST] : LAN ? ["0.0.0.0"] : ["127.0.0.1", "::1"];
@@ -76,6 +78,9 @@ for (const host of HOSTS) {
     if (listening === 1) console.log(`[aura-server] Aura Music is at http://localhost:${PORT}`);
   });
 }
+
+// The installed app names a file here to remember when yt-dlp was last updated.
+if (process.env.AURA_UPDATE_STAMP) keepYtDlpFresh(process.env.AURA_UPDATE_STAMP);
 
 // The desktop shell passes its own id: if it is force-closed, do not linger.
 const parent = Number(process.env.AURA_PARENT_PID);

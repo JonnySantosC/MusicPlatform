@@ -4,7 +4,7 @@ const BUILD_ID = "__AURA_BUILD_ID__";
 const PRECACHE = [/*__AURA_PRECACHE__*/];
 
 const CACHE_NAME = `aura-${BUILD_ID}`;
-const SHELL = ["/index.html", "/manifest.json", "/icon.svg"];
+const SHELL = ["/index.html", "/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

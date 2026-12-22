@@ -1,5 +1,6 @@
 // Loads JSON from Aura's server, with loading and error states.
 import { useEffect, useState } from "react";
+import { fetchWithin } from "./utils/apiFetch";
 
 export interface Loaded<T> {
   data: T | null;
@@ -15,7 +16,8 @@ export function useLoad<T>(url: string | null): Loaded<T> {
   useEffect(() => {
     if (!url) return;
     const controller = new AbortController();
-    fetch(url, { signal: controller.signal })
+    // Gives up rather than showing "Loading" for ever.
+    fetchWithin(60_000, url, { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
         if (!res.ok || !data) throw new Error(data?.error || "That is unavailable right now.");

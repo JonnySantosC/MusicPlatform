@@ -106,8 +106,9 @@ export function SearchView() {
       const res = await fetchWithin(60_000, endpoint, { signal: abort.signal });
       const data = await res.json().catch(() => null);
       if (mine !== newestSearch.id) return;
-      if (!res.ok) {
-        throw new Error(data?.error || "Search failed");
+      // An answer cut off half way has no results to read.
+      if (!res.ok || !data) {
+        throw new Error(data?.error || "Search failed. Try again.");
       }
       const list: Track[] = data.results || [];
       setSearch({ results: list, next: data.more ? followingPage(endpoint) : undefined });

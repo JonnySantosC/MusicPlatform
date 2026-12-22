@@ -79,6 +79,8 @@ tasks.named("preBuild") { dependsOn(copyWebApp) }
 dependencies {
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
+    // For outside addresses: it connects only to what was checked.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

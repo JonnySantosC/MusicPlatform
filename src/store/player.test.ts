@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { changesFromOtherWindow, pickNextIndex, usePlayerStore, type Track } from "./player";
 import { sanitizePersisted } from "./sanitize";
 import { smartPlaylists } from "./library";
+import { groupByFolder } from "../utils/list";
 
 const song = (id: string): Track => ({
   id,
@@ -287,5 +288,32 @@ describe("several songs at once", () => {
     store().addTracksToPlaylist(id, [song("a"), song("b")]);
     store().addTracksToPlaylist(id, [song("b"), song("c")]);
     expect(store().playlists.find((p) => p.id === id)!.tracks.map((t) => t.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("lyric adjustments", () => {
+  it("remembers which version was adjusted", () => {
+    store().setLyricOffset("a", 1.5, "v7");
+    expect(store().lyricOffsets.a).toBe(1.5);
+    expect(store().lyricVersions.a).toBe("v7");
+    store().setLyricOffset("a", 0);
+    expect(store().lyricOffsets.a).toBeUndefined();
+    expect(store().lyricVersions.a).toBe("v7");
+  });
+});
+
+describe("playlist folders", () => {
+  it("files a playlist, survives a reload, and takes it out again", () => {
+    const id = store().createPlaylist("Road");
+    store().setPlaylistFolder(id, "  Trips  ");
+    const saved = sanitizePersisted(JSON.parse(store().exportData()));
+    expect(saved.playlists?.[0].folder).toBe("Trips");
+    store().setPlaylistFolder(id, "");
+    expect(store().playlists[0].folder).toBeUndefined();
+  });
+
+  it("lists folders by name, then the rest as they were", () => {
+    const lists = [{ n: 1 }, { n: 2, folder: "Zed" }, { n: 3, folder: "Abc" }, { n: 4 }, { n: 5, folder: "Zed" }];
+    expect(groupByFolder(lists).map((g) => [g.folder, g.lists.map((l) => l.n)])).toEqual([["Abc", [3]], ["Zed", [2, 5]], [null, [1, 4]]]);
   });
 });

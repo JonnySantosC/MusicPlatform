@@ -3,6 +3,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { keepYtDlpFresh } from "../server/backend.mjs";
 import { CONTENT_POLICY } from "../server/headers.mjs";
 import { createJam } from "../server/jam.mjs";
 import { createLanGate, loadKey } from "../server/lan-gate.mjs";
@@ -89,5 +90,33 @@ describe("a forgotten Jam", () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(jam.status().url).toBeNull();
     await expect(fetch(url)).rejects.toThrow();
+  });
+});
+
+describe("a key guessed with accents", () => {
+  it("is refused and counted, not a crash", () => {
+    const key = "abcdefghjk";
+    const gate = createLanGate(key);
+    const odd = encodeURIComponent("é".repeat(key.length));
+    for (let i = 0; i < 20; i++) expect(ask(gate, `/?key=${odd}`).status).toBe(403);
+    expect(ask(gate, `/?key=${odd}`).status).toBe(429);
+  });
+});
+
+describe("the weekly yt-dlp update", () => {
+  it("runs once a week and remembers when", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-"));
+    const stamp = path.join(dir, "checked.txt");
+    const runs = [];
+    const run = (exe, args, options, done) => {
+      runs.push(args);
+      done();
+    };
+    keepYtDlpFresh(stamp, run);
+    keepYtDlpFresh(stamp, run);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(runs).toEqual([["--ignore-config", "-U"]]);
+    expect(Number(fs.readFileSync(stamp, "utf8"))).toBeGreaterThan(Date.now() - 60_000);
+    fs.rmSync(dir, { recursive: true });
   });
 });

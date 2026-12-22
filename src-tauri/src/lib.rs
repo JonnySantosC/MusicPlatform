@@ -45,6 +45,22 @@ fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Er
     Ok(child)
 }
 
+/// Windows ends only the process asked for, so yt-dlp and ffmpeg would keep
+/// running after the window closed. Take the server's children down with it.
+#[cfg(windows)]
+fn stop_tree(pid: u32) {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    let _ = std::process::Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .creation_flags(NO_WINDOW)
+        .status();
+}
+
+/// Elsewhere the server ends its own children when it is told to stop.
+#[cfg(not(windows))]
+fn stop_tree(_pid: u32) {}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -81,6 +97,7 @@ pub fn run() {
             if let RunEvent::Exit = event {
                 let child = app.state::<Server>().0.lock().ok().and_then(|mut s| s.take());
                 if let Some(child) = child {
+                    stop_tree(child.pid());
                     let _ = child.kill();
                 }
             }

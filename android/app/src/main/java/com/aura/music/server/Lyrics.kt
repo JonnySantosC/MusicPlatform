@@ -137,12 +137,14 @@ fun chooseLyrics(results: List<JSONObject>, song: SongName, duration: Double): J
         compareByDescending<Rated> { it.exact }.thenByDescending { it.artist }.thenByDescending { it.agree }
             .thenByDescending { it.score }.thenBy { it.gap },
     )
+    fun words(found: JSONObject) =
+        plain((found.str("plainLyrics") ?: found.str("syncedLyrics").orEmpty()).replace(Regex("""\[[^\]\n]*]"""), " "))
     // Offer only versions that really differ: in words, or in when they start.
     val rated = ArrayList<Rated>()
     for (item in sorted) {
         val same = rated.any { kept ->
             if (item.start == null) {
-                kept.start != null || kept.found.str("plainLyrics") == item.found.str("plainLyrics")
+                words(kept.found) == words(item.found)
             } else {
                 close(kept.start, item.start, 1.5) && close(kept.length, item.length, 4.0)
             }
@@ -199,7 +201,9 @@ fun captionsToLrc(data: JSONObject): String? {
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (text.isEmpty() || !event.has("tStartMs")) continue
-        val total = max(0.0, event.optDouble("tStartMs") / 1000)
+        val start = event.optDouble("tStartMs")
+        if (!start.isFinite()) continue
+        val total = max(0.0, start / 1000)
         val minutes = (total / 60).toInt()
         lines.add(String.format(Locale.ROOT, "[%02d:%05.2f] %s", minutes, total - minutes * 60, text))
     }
@@ -208,7 +212,8 @@ fun captionsToLrc(data: JSONObject): String? {
 
 class Lyrics(private val web: Web, private val downloader: Downloader) {
     private val pool = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
-    private val captioned = ConcurrentHashMap<String, JSONObject>()
+    /** Kept for an hour: captions can be added or corrected. */
+    private val captioned = ConcurrentHashMap<String, Pair<Long, JSONObject>>()
 
     fun find(rawArtist: String, rawTitle: String, duration: Double): JSONObject {
         val song = songFrom(rawArtist.take(200), rawTitle.take(200))
@@ -244,7 +249,7 @@ class Lyrics(private val web: Web, private val downloader: Downloader) {
 
     /** Lyrics written by the uploader as captions: timed to this very video. */
     fun captions(id: String): JSONObject {
-        captioned[id]?.let { return it }
+        captioned[id]?.let { (at, found) -> if (System.currentTimeMillis() - at < 60 * 60_000) return found }
         val info = JSONObject(downloader.run(listOf(
             "--dump-single-json", "--no-playlist", "--skip-download", "--no-warnings",
             "https://www.youtube.com/watch?v=$id",
@@ -252,7 +257,7 @@ class Lyrics(private val web: Web, private val downloader: Downloader) {
         val words = captionTrack(info)?.let { address -> get(address)?.let { captionsToLrc(JSONObject(it)) } }
         val found = JSONObject().put("syncedLyrics", words ?: JSONObject.NULL)
         if (captioned.size > 100) captioned.clear()
-        captioned[id] = found
+        captioned[id] = System.currentTimeMillis() to found
         return found
     }
 

@@ -11,6 +11,8 @@ export function useVisualsOnly(available: boolean) {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+      // A held key must not flicker, and a window on top keeps its keys.
+      if (e.repeat || document.querySelector('[aria-modal="true"]')) return;
       if (e.key.toLowerCase() === "v") setOn((value) => !value);
       else if (e.key === "Escape") setOn(false);
     };

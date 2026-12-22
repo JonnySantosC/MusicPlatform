@@ -79,6 +79,8 @@ async function startServer() {
       PORT: String(PORT),
       AURA_DIST: path.join(app, "dist"),
       AURA_BIN_DIR: path.join(program, "bin"),
+      // The server updates yt-dlp itself, so a download never meets a half-replaced file.
+      AURA_UPDATE_STAMP: args.has("--no-update") ? "" : path.join(data, "yt-dlp-checked.txt"),
     },
   }).unref();
   fs.closeSync(log);
@@ -114,17 +116,6 @@ function openWindow() {
   spawn(command, argv, { detached: true, stdio: "ignore", windowsHide: true }).unref();
 }
 
-/** YouTube changes often: update yt-dlp at most once a week, in the background. */
-function updateDownloader() {
-  const stamp = path.join(data, "yt-dlp-checked.txt");
-  const last = Number(fs.existsSync(stamp) ? fs.readFileSync(stamp, "utf8") : 0);
-  if (Date.now() - last < 7 * 24 * 60 * 60 * 1000) return;
-  const exe = path.join(program, "bin", "yt-dlp.exe");
-  if (!fs.existsSync(exe)) return;
-  fs.writeFileSync(stamp, String(Date.now()));
-  spawn(exe, ["--ignore-config", "-U"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
-}
-
 const running = await health();
 if (args.has("--stop")) {
   if (running?.pid) {
@@ -136,5 +127,4 @@ if (args.has("--stop")) {
 } else {
   if (!running) await startServer();
   if (!args.has("--no-open")) openWindow();
-  if (!args.has("--no-update")) updateDownloader();
 }

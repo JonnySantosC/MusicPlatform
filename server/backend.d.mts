@@ -5,5 +5,7 @@ export function createAuraApiMiddleware(options?: {
   lanKey?: string | null;
 }): (req: IncomingMessage, res: ServerResponse, next?: () => void) => Promise<void>;
 export function killAllChildren(): void;
+export function updateYtDlp(run?: unknown): Promise<void>;
+export function keepYtDlpFresh(stamp: string, run?: unknown): void;
 export function playlistIdFromUrl(raw: string): string | null;
 export function videoIdFromUrl(raw: string): string | null;
