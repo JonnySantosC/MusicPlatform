@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newToYou, sampleSeeds } from "./samples";
+import { newToYou, sampleQueries } from "./samples";
 import type { Track } from "./store/player";
 import type { LibrarySource } from "./store/library";
 
@@ -13,8 +13,19 @@ const library = (artists: string[]): LibrarySource => ({
 
 describe("samples", () => {
   it("asks for music like your artists, or what is popular", () => {
-    expect(sampleSeeds(library(["A", "B", "C", "D"]), (list) => list)).toEqual(["songs like A", "songs like B", "songs like C"]);
-    expect(sampleSeeds(library([]))).toEqual(["popular music mix", "new music this week"]);
+    expect(sampleQueries(library(["A", "B", "C", "D"]), 0, (list) => list)).toEqual({
+      radio: ["songs like A", "songs like B", "songs like C"],
+      search: "/api/search?q=A&limit=20",
+    });
+    expect(sampleQueries(library([]), 1).radio).toEqual(["popular music mix", "new music this week"]);
+    expect(sampleQueries(library([]), 9).search).toBe("/api/search?q=popular%20songs&limit=100");
+  });
+
+  it("leaves out compilations and scraps", () => {
+    const long = { ...song("h", "One Hour Mix"), duration: 3600 };
+    const tiny = { ...song("i", "Intro"), duration: 12 };
+    const fine = { ...song("j", "Fine"), duration: 200 };
+    expect(newToYou([long, tiny, fine], [], {}).map((t) => t.id)).toEqual(["j"]);
   });
 
   it("offers only songs that are new, allowed and not repeated", () => {

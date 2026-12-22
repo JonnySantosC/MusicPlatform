@@ -6,8 +6,9 @@ import { useUiStore } from "../store/ui";
 import { knownTracks } from "../store/library";
 import { artistName } from "../store/blocking";
 import { fetchRadio } from "../radio";
+import { fetchWithin } from "../utils/apiFetch";
 import { clipStart } from "../quiz";
-import { newToYou, sampleSeeds, SAMPLE_SECONDS } from "../samples";
+import { newToYou, sampleQueries, SAMPLE_SECONDS } from "../samples";
 import { useQuietPlayer } from "../useQuietPlayer";
 import { shuffled } from "../utils/list";
 import { pushUndo } from "../utils/toast";
@@ -18,9 +19,16 @@ export function Samples() {
   return open ? <Feed /> : null;
 }
 
-async function moreSongs(shown: Track[]) {
+async function searched(endpoint: string): Promise<Track[]> {
+  const res = await fetchWithin(60_000, endpoint);
+  const data = await res.json();
+  return res.ok && Array.isArray(data?.results) ? data.results : [];
+}
+
+async function moreSongs(shown: Track[], round: number) {
   const state = usePlayerStore.getState();
-  const found = await Promise.allSettled(sampleSeeds(state).map(fetchRadio));
+  const { radio, search } = sampleQueries(state, round);
+  const found = await Promise.allSettled([...radio.map(fetchRadio), searched(search)]);
   const songs = found.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   return shuffled(newToYou(songs, knownTracks(state).values(), state, shown));
 }
@@ -38,6 +46,7 @@ function Feed() {
   /** The next clip, fetched while this one plays. */
   const ahead = useRef<HTMLAudioElement | null>(null);
   const busy = useRef(false);
+  const round = useRef(0);
   const letGo = useQuietPlayer(audio);
   const favorites = usePlayerStore((s) => s.favorites);
   const close = () => useUiStore.getState().setSamplesOpen(false);
@@ -46,8 +55,9 @@ function Feed() {
     if (busy.current) return;
     busy.current = true;
     setAsking(true);
-    const more = await moreSongs(shown);
-    setSongs((now) => [...now, ...more.filter((t) => !now.some((n) => n.id === t.id))]);
+    const more = await moreSongs(shown, round.current++);
+    // Only a real addition changes the list: an empty answer must not ask again.
+    if (more.length) setSongs((now) => [...now, ...more.filter((t) => !now.some((n) => n.id === t.id))]);
     setAsking(false);
     busy.current = false;
   }, []);

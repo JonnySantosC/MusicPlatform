@@ -6,11 +6,19 @@ import { shuffled } from "./utils/list";
 
 export const SAMPLE_SECONDS = 30;
 
-/** What to ask the radio for: music like your artists, a few at a time. */
-export function sampleSeeds(lib: LibrarySource, pick: <T>(list: T[]) => T[] = shuffled): string[] {
+/**
+ * What to ask for: radio mixes of music like your artists, and a plain search
+ * for one of them (deeper each time), since mixes alone soon repeat.
+ */
+export function sampleQueries(lib: LibrarySource, round: number, pick: <T>(list: T[]) => T[] = shuffled) {
   const artists = pick(topArtists(lib, 12)).slice(0, 3);
-  return artists.length ? artists.map((artist) => `songs like ${artist}`) : ["popular music mix", "new music this week"];
+  const radio = artists.length ? artists.map((artist) => `songs like ${artist}`) : ["popular music mix", "new music this week"];
+  const about = artists[0] ?? "popular songs";
+  return { radio, search: `/api/search?q=${encodeURIComponent(about)}&limit=${Math.min(100, 20 * (round + 1))}` };
 }
+
+/** A song, not an hour-long compilation or a few seconds of something. */
+const songLength = (track: Track) => !track.duration || (track.duration >= 60 && track.duration <= 720);
 
 const sameSong = (track: Track) => `${artistKey(track.artist)}|${track.title.trim().toLowerCase()}`;
 
@@ -21,7 +29,7 @@ export function newToYou(found: Track[], mine: Iterable<Track>, block: BlockList
   for (const track of mine) remember(track);
   for (const track of shown) remember(track);
   return found.filter((track) => {
-    if (have.has(track.id) || have.has(sameSong(track)) || isBlocked(track, block)) return false;
+    if (!songLength(track) || have.has(track.id) || have.has(sameSong(track)) || isBlocked(track, block)) return false;
     remember(track);
     return true;
   });
