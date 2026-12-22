@@ -79,13 +79,15 @@ async function selfTest() {
     const data = await res.json();
     log(`search ${res.status} ${data.results?.length ?? data.error}`);
     if (!data.results?.length) return;
+    // First the stream by itself: the download and serving are Android's part.
+    const stream = await fetch(`/api/stream/${data.results[0].id}`, { headers: { Range: "bytes=0-65535" } });
+    const bytes = (await stream.arrayBuffer()).byteLength;
+    log(`stream ${stream.status} ${bytes} bytes ${stream.headers.get("content-type")}`);
+    const again = await fetch("/api/search?q=mozart");
+    log(`search-after-update ${again.status}`);
     log("asking to play");
     usePlayerStore.getState().playTrackNow(data.results[0]);
     for (let i = 0; i < 24; i++) {
-      if (i === 4) {
-        const again = await fetch("/api/search?q=mozart");
-        log(`search-after-update ${again.status}`);
-      }
       await new Promise((r) => setTimeout(r, 5000));
       const { progress, isPlaying } = usePlayerStore.getState();
       log(`playing=${isPlaying} at=${progress.toFixed(1)}`);

@@ -79,6 +79,14 @@ case $? in
     ;;
 esac
 
+wait_for "SELFTEST (stream [0-9]|failed)" 240
+status=$?
+for line in "SELFTEST stream" "YTDLP_UPDATED" "SELFTEST search-after-update" "yt-dlp update failed"; do
+  found=$(grep -E "$line" logcat.txt | tail -1 | sed 's/.*Aura *([^)]*): //')
+  [ -z "$found" ] || echo "::notice title=Android::$found"
+done
+[ "$status" = 2 ] && emulator_gone
+
 wait_for "SELFTEST (PLAYBACK_OK|failed)" 150
 case $? in
   0) grep -E "SELFTEST" logcat.txt | tail -1 | sed 's/.*SELFTEST /::notice title=Android playback::/' ;;
@@ -86,8 +94,6 @@ case $? in
   *) echo "::warning title=Android playback::no playback: $(last_note)" ;;
 esac
 
-updated=$(grep -E "YTDLP_UPDATED|search-after-update|yt-dlp update failed" logcat.txt | sed 's/.*Aura *([^)]*): //' | tr '\n' ' ')
-[ -z "$updated" ] || echo "::notice title=Android update::$updated"
 timeout 60 adb exec-out screencap -p > screenshot.png || true
 grep -q "FATAL EXCEPTION" logcat.txt && fail "the app crashed"
 exit 0

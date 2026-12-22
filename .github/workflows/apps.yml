@@ -114,10 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: a, build: "13610412", options: "-gpu swiftshader_indirect" }
-          - { name: b, build: "13610412", options: "-gpu guest -noaudio" }
-          - { name: c, build: "12414864", options: "-gpu swiftshader_indirect -noaudio" }
+        sound: [dummy, none]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -129,25 +126,32 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # The emulator tends to stop when a machine has no sound card.
+      - name: Add a dummy sound card
+        if: matrix.sound == 'dummy'
+        run: |
+          sudo apt-get update && sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
       - name: Test on an Android emulator
         timeout-minutes: 20
         env:
-          QEMU_AUDIO_DRV: none
+          QEMU_AUDIO_DRV: ${{ matrix.sound == 'dummy' && 'pa' || 'none' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
-          emulator-build: ${{ matrix.build }}
+          emulator-build: "13610412"
           ram-size: 4096M
           cores: 4
-          emulator-options: -no-window -no-snapshot -no-boot-anim ${{ matrix.options }}
+          emulator-options: -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect ${{ matrix.sound == 'none' && '-noaudio' || '-allow-host-audio' }}
           working-directory: android
           script: ./emulator-test.sh true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-emulator-results-${{ matrix.name }}
+          name: android-emulator-results-${{ matrix.sound }}
           path: |
             android/screenshot.png
             android/logcat.txt
