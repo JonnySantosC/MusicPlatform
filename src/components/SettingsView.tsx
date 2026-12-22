@@ -16,6 +16,7 @@ import {
   EyeOff,
   Ear,
 } from "lucide-react";
+import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
@@ -498,6 +499,8 @@ export function SettingsView() {
           </label>
         </div>
       </section>
+
+      <ServiceKeys />
 
       <section
         className="glass-panel"

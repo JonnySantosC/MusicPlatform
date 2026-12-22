@@ -21,6 +21,7 @@ import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink, Quality } from "./SongActions";
 import { drawLyricCard } from "../utils/lyricImage";
+import { translateLyrics } from "../translate";
 import { saveCanvas } from "../utils/recapImage";
 import { artistName } from "../store/blocking";
 import { pushToast } from "../utils/toast";
@@ -150,6 +151,10 @@ export function NowPlayingModal({
   const singMode = usePlayerStore((s) => s.singMode);
   const synced = lyricsLines.some((l) => l.time !== null);
   const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
+  // Translations belong to the lyrics they were made from.
+  const [translation, setTranslation] = useState<{ of: unknown; lines: string[] } | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const translated = translation?.of === lyricsLines ? translation.lines : null;
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const lastTrackIdRef = useRef<string | null>(null);
@@ -889,6 +894,26 @@ export function NowPlayingModal({
                   </>
                   )}
                   <button
+                    className={`btn-glass ${translated ? "btn-glass-active" : ""}`}
+                    aria-pressed={Boolean(translated)}
+                    disabled={translating || !lyricsLines.length}
+                    title="Show a translation under each line"
+                    onClick={async () => {
+                      if (translated) return setTranslation(null);
+                      setTranslating(true);
+                      try {
+                        const lines = await translateLyrics(lyricsLines.map((l) => l.text));
+                        setTranslation({ of: lyricsLines, lines });
+                      } catch (err) {
+                        pushToast(err instanceof Error ? err.message : "Translation failed.", "warn");
+                      } finally {
+                        setTranslating(false);
+                      }
+                    }}
+                  >
+                    {translating ? "Translating..." : "Translate"}
+                  </button>
+                  <button
                     className="btn-glass"
                     title="Save these lines as a picture"
                     onClick={async () => {
@@ -936,6 +961,9 @@ export function NowPlayingModal({
                       }}
                     >
                       {line.text}
+                      {translated?.[i] && translated[i] !== line.text && (
+                        <div className="lyric-translation">{translated[i]}</div>
+                      )}
                     </div>
                   );
                 })}

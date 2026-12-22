@@ -63,6 +63,10 @@ interface UiState {
   /** The running Jam, with the newest guest songs first. */
   jam: { url: string; added: { name: string; title: string }[] } | null;
   jamOpen: boolean;
+  djOn: boolean;
+  promptOpen: boolean;
+  /** Song whose credits window is open. */
+  infoTrack: Track | null;
 
   go: (view: View) => void;
   openPlaylist: (playlistId: string) => void;
@@ -82,6 +86,9 @@ interface UiState {
   setJam: (jam: UiState["jam"]) => void;
   addJamSong: (song: { name: string; title: string }) => void;
   setJamOpen: (open: boolean) => void;
+  setDjOn: (on: boolean) => void;
+  setPromptOpen: (open: boolean) => void;
+  showInfo: (track: Track | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -100,6 +107,13 @@ export const useUiStore = create<UiState>((set) => ({
   pipWindow: null,
   jam: null,
   jamOpen: false,
+  djOn: false,
+  promptOpen: false,
+  infoTrack: null,
+
+  setDjOn: (djOn) => set({ djOn }),
+  setPromptOpen: (promptOpen) => set({ promptOpen, menu: null }),
+  showInfo: (infoTrack) => set({ infoTrack, menu: null }),
 
   setJam: (jam) => set({ jam }),
   addJamSong: (song) =>

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { motion } from "framer-motion";
 import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
-  Ban, AlarmClockOff, UserX, ListMinus,
+  Ban, AlarmClockOff, UserX, ListMinus, Info,
 } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore, type TrackMenu } from "../store/ui";
@@ -154,6 +154,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       )}
       {hasArtist &&
         entry(<User size={14} />, "Go to Artist", () => useUiStore.getState().openArtist(track.artist))}
+      {entry(<Info size={14} />, "Song Info", () => useUiStore.getState().showInfo(track))}
       {track.source === "youtube" &&
         entry(
           <Download size={14} />,

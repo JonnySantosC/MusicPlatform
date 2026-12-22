@@ -9,6 +9,9 @@ import { isAllowedRequest } from "./security.mjs";
 import { lanAddress } from "./net.mjs";
 import { createJam, readJson } from "./jam.mjs";
 import { archiveQuality, localQuality, pickArchiveFile } from "./quality.mjs";
+import { createMusicBrainz } from "./credits.mjs";
+import { QuotaError, translateLines } from "./translate.mjs";
+import { findConcerts } from "./concerts.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -649,6 +652,8 @@ function sendError(res, status, publicMessage, err) {
 
 export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
+  const credits = createMusicBrainz();
+  const creditsCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 200 });
 
   return async function auraApi(req, res, next) {
     try {
@@ -958,6 +963,55 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
           Location: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80",
         });
         res.end();
+        return;
+      }
+
+      if (url.pathname === "/api/credits") {
+        const title = cleanTrackTitle(url.searchParams.get("title") || "").slice(0, 200);
+        const artist = (url.searchParams.get("artist") || "").replace(/\s*-\s*topic$/i, "").slice(0, 200);
+        if (!title) { sendError(res, 400, "Missing title"); return; }
+        // Video titles are often "Artist - Song".
+        const dash = title.indexOf(" - ");
+        const who = dash > 0 ? title.slice(0, dash).trim() : artist;
+        const what = dash > 0 ? title.slice(dash + 3).trim() || title : title;
+        try {
+          const found = await creditsCache(`${who}|${what}`.toLowerCase(), () => credits(who, what));
+          sendJson(res, 200, { credits: found });
+        } catch (err) {
+          sendError(res, 502, "Song details are unavailable right now.", err);
+        }
+        return;
+      }
+
+      if (url.pathname === "/api/translate") {
+        if (req.method !== "POST") { sendError(res, 405, "Use POST."); return; }
+        const body = await readJson(req, 20000).catch(() => null);
+        const lines = Array.isArray(body?.lines) ? body.lines.slice(0, 120).map((l) => String(l).slice(0, 300)) : [];
+        const lang = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$|^Autodetect$/;
+        if (!lines.length || !lang.test(body.from) || !lang.test(body.to)) {
+          sendError(res, 400, "Nothing to translate.");
+          return;
+        }
+        try {
+          sendJson(res, 200, { lines: await translateLines(lines, body.from, body.to) });
+        } catch (err) {
+          if (err instanceof QuotaError) {
+            sendError(res, 429, "The free translation allowance for today is used up.");
+          } else sendError(res, 502, "Translation is unavailable right now.", err);
+        }
+        return;
+      }
+
+      if (url.pathname === "/api/concerts") {
+        const artist = (url.searchParams.get("artist") || "").trim().slice(0, 100);
+        const key = String(req.headers["x-aura-ticketmaster"] || "").trim();
+        if (!artist || !/^[A-Za-z0-9]{10,64}$/.test(key)) { sendError(res, 400, "Add your Ticketmaster key in Settings."); return; }
+        try {
+          sendJson(res, 200, { events: await findConcerts(artist, key) });
+        } catch (err) {
+          if (err.message === "bad key") sendError(res, 401, "Ticketmaster did not accept that key.");
+          else sendError(res, 502, "Concert listings are unavailable right now.", err);
+        }
         return;
       }
 

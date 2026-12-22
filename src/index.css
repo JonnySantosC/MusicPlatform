@@ -869,6 +869,9 @@ body.no-ios-glass .liquid-glass-ios {
 }
 .mix-card h2 {
   font-size: 1.1rem;
+}
+/* "tuesday evening" reads as a title. */
+.daylist h2 {
   text-transform: capitalize;
 }
 .mix-card p {
@@ -1079,4 +1082,79 @@ body.no-ios-glass .liquid-glass-ios {
   letter-spacing: 0.03em;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+/* ---------- Small windows: describe a playlist, song info ---------- */
+.sheet {
+  width: min(520px, 100%);
+  max-height: 80vh;
+  padding: 18px;
+  gap: 12px;
+  overflow-y: auto;
+  font-size: 0.86rem;
+}
+.sheet > * {
+  flex-shrink: 0;
+}
+.sheet header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheet h2 {
+  flex: 1;
+  font-size: 1.1rem;
+}
+.sheet-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.sheet .text-input {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+.sheet-status {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.8;
+}
+.sheet-note {
+  text-align: center;
+  font-size: 0.74rem;
+  opacity: 0.65;
+  color: inherit;
+}
+.sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.credits {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+}
+.credits dt {
+  opacity: 0.6;
+  text-transform: capitalize;
+}
+a.pill {
+  text-decoration: none;
+}
+.notice a {
+  color: #c4b5fd;
+}
+.lyric-translation {
+  font-size: 0.82em;
+  font-weight: 500;
+  opacity: 0.75;
 }

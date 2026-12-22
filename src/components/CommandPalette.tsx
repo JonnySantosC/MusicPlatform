@@ -11,6 +11,7 @@ import { knownTracks, topArtists } from "../store/library";
 import { artistName } from "../store/blocking";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
+import { startDj, stopDj } from "../dj";
 import { pipSupported, toggleFloatingPlayer } from "../pip";
 
 interface Item {
@@ -36,6 +37,8 @@ function actions(showShortcuts: () => void): Item[] {
     item("Next Song", <SkipForward size={15} />, () => player().nextTrack()),
     item("Previous Song", <SkipBack size={15} />, () => player().prevTrack()),
     item("Play My Flow", <Sparkles size={15} />, () => void playFlow()),
+    item("Describe a Playlist", <Sparkles size={15} />, () => ui().setPromptOpen(true)),
+    item("DJ On or Off", <Radio size={15} />, () => (ui().djOn ? stopDj() : void startDj())),
     item("Shuffle On or Off", <Shuffle size={15} />, () => player().toggleShuffle()),
     item("Sleep Timer: 30 Minutes", <Moon size={15} />, () => player().startSleepTimer(30)),
     item("Private Session On or Off", <EyeOff size={15} />, () => player().togglePrivateSession()),

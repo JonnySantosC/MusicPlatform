@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { createMusicBrainz, summarise } from "../server/credits.mjs";
+import { chunkLines, QuotaError, translateLines } from "../server/translate.mjs";
+import { findConcerts } from "../server/concerts.mjs";
+
+describe("song credits", () => {
+  const recording = {
+    id: "r1",
+    title: "Song",
+    "artist-credit": [{ name: "Band" }],
+    "first-release-date": "1999-04-01",
+    releases: [{ title: "Later Box", date: "2005" }, { title: "The Album", date: "1999-04-01" }],
+    relations: [
+      { type: "producer", artist: { name: "Pat" } },
+      { type: "instrument", attributes: ["guitar"], artist: { name: "Gil" } },
+      { type: "performance", work: { relations: [{ type: "composer", artist: { name: "Cam" } }, { type: "lyricist", artist: { name: "Lee" } }] } },
+    ],
+  };
+
+  it("lists roles and the earliest album", () => {
+    const info = summarise(recording);
+    expect(info.album).toBe("The Album");
+    expect(info.roles).toEqual([
+      { role: "producer", names: ["Pat"] },
+      { role: "guitar", names: ["Gil"] },
+      { role: "composer", names: ["Cam"] },
+      { role: "lyricist", names: ["Lee"] },
+    ]);
+  });
+
+  it("asks politely, one request at a time, and ignores weak matches", async () => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      calls.push({ url: String(url), at: Date.now(), agent: init.headers["User-Agent"] });
+      if (url.includes("?query=")) return Response.json({ recordings: [{ id: "r1", score: calls.length === 1 ? 100 : 40 }] });
+      return Response.json(recording);
+    };
+    const credits = createMusicBrainz({ gapMs: 40, fetchImpl });
+    expect((await credits('Ba"nd', "Song")).title).toBe("Song");
+    expect(await credits("Band", "Other")).toBeNull();
+    expect(decodeURIComponent(calls[0].url)).toContain('recording:"Song" AND artist:"Ba nd"');
+    expect(calls[1].at - calls[0].at).toBeGreaterThanOrEqual(35);
+    expect(calls[0].agent).toMatch(/AuraMusic/);
+  });
+});
+
+describe("translation", () => {
+  it("splits long lyrics into small requests", () => {
+    const chunks = chunkLines(Array.from({ length: 10 }, () => "x".repeat(100)), 450);
+    expect(chunks.map((c) => c.length)).toEqual([4, 4, 2]);
+  });
+
+  it("keeps lines matched up and reports a used-up allowance", async () => {
+    const ok = async (url) => {
+      const text = new URL(url).searchParams.get("q");
+      return Response.json({ responseStatus: 200, responseData: { translatedText: text.toUpperCase() } });
+    };
+    expect(await translateLines(["uno", "", "dos"], "es", "en", ok)).toEqual(["UNO", "", "DOS"]);
+    const full = async () => Response.json({ responseStatus: 429, responseData: {} });
+    await expect(translateLines(["uno"], "es", "en", full)).rejects.toBeInstanceOf(QuotaError);
+  });
+});
+
+describe("concerts", () => {
+  it("reads Ticketmaster events and drops unsafe links", async () => {
+    const events = await findConcerts("Band", "abc123abc123", async (url) => {
+      expect(url).toContain("keyword=Band");
+      return Response.json({
+        _embedded: {
+          events: [
+            { name: "Tour", url: "javascript:alert(1)", dates: { start: { localDate: "2027-05-01" } }, _embedded: { venues: [{ name: "Hall", city: { name: "Town" }, country: { countryCode: "US" } }] } },
+          ],
+        },
+      });
+    });
+    expect(events).toEqual([{ name: "Tour", date: "2027-05-01", venue: "Hall", city: "Town, US", url: null }]);
+  });
+});

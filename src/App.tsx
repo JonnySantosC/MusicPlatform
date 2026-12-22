@@ -40,6 +40,8 @@ import { HomeShelves } from "./components/HomeShelves";
 import { CommandPalette } from "./components/CommandPalette";
 import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
+import { PromptModal } from "./components/PromptModal";
+import { SongInfo } from "./components/SongInfo";
 import { resumeJam } from "./jam";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
@@ -1508,6 +1510,8 @@ export default function App() {
       <CommandPalette onShowShortcuts={showShortcuts} />
       <FloatingPlayer />
       <JamPanel />
+      <PromptModal />
+      <SongInfo />
 
       <AnimatePresence>
         {shortcutsOpen && (

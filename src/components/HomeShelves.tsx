@@ -1,6 +1,6 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
 import { useMemo, useState } from "react";
-import { Infinity as InfinityIcon, ListMusic, Loader2, Play, Shuffle, Sunrise, User } from "lucide-react";
+import { Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -9,6 +9,7 @@ import { artistKey } from "../store/blocking";
 import { shuffled } from "../utils/list";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
+import { djSupported, startDj, stopDj } from "../dj";
 
 export function HomeShelves() {
   const library = usePlayerStore(
@@ -26,6 +27,8 @@ export function HomeShelves() {
   const pins = usePlayerStore((s) => s.pins);
   const [now] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
+  const djOn = useUiStore((s) => s.djOn);
+  const [djBusy, setDjBusy] = useState(false);
   const day = useMemo(() => daylist(library, now), [library, now]);
   const known = useMemo(() => [...knownTracks(library).values()], [library]);
 
@@ -84,8 +87,43 @@ export function HomeShelves() {
           </button>
         </section>
 
+        {djSupported() && (
+          <section className="glass-panel mix-card mix-card-evening">
+            <Mic size={26} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2>Aura DJ</h2>
+              <p>Your Flow, with a voice between songs.</p>
+            </div>
+            <button
+              className={djOn ? "btn-glass pill btn-glass-active" : "pill pill-primary"}
+              disabled={djBusy}
+              aria-pressed={djOn}
+              onClick={async () => {
+                if (djOn) return stopDj();
+                setDjBusy(true);
+                await startDj();
+                setDjBusy(false);
+              }}
+            >
+              {djBusy ? <Loader2 size={15} className="spin" /> : <Mic size={15} />}
+              {djOn ? "Stop DJ" : "Start DJ"}
+            </button>
+          </section>
+        )}
+
+        <section className="glass-panel mix-card mix-card-morning">
+          <Wand2 size={26} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2>Describe a playlist</h2>
+            <p>Say what you want to hear and get a list.</p>
+          </div>
+          <button className="pill pill-primary" onClick={() => useUiStore.getState().setPromptOpen(true)}>
+            <Sparkles size={15} /> Create
+          </button>
+        </section>
+
         {day.tracks.length >= 3 && (
-          <section className={`glass-panel mix-card mix-card-${day.part}`} aria-label="Daylist">
+          <section className={`glass-panel mix-card daylist mix-card-${day.part}`} aria-label="Daylist">
             <Sunrise size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <h2>{day.name}</h2>

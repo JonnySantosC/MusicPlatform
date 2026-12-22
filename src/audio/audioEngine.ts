@@ -48,6 +48,7 @@ class AudioEngine {
   private vocalReducer: ReturnType<typeof createVocalReducer> | null = null;
   private outputNode: GainNode | null = null;
   private resumeSavedAt = 0;
+  private ducked = false;
   private firstLoad = true;
 
   private crossfadeActive = false;
@@ -881,8 +882,14 @@ class AudioEngine {
     }, 250);
   }
 
+  /** Turns the music down while the DJ is talking. */
+  public duck(on: boolean) {
+    this.ducked = on;
+    this.setVolume(usePlayerStore.getState().volume);
+  }
+
   public setVolume(v: number) {
-    const clamped = Math.max(0, Math.min(1, v));
+    const clamped = Math.max(0, Math.min(1, v)) * (this.ducked ? 0.3 : 1);
     this.deckA.volume = 1;
     this.deckB.volume = 1;
     if (this.masterGain && this.ctx) {

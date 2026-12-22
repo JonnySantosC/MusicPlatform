@@ -11,6 +11,7 @@ import { pushToast, pushUndo } from "../utils/toast";
 import { startRadio } from "../radio";
 import { TrackRow } from "./TrackRow";
 import { PinButton } from "./PinButton";
+import { Concerts } from "./Concerts";
 
 type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
 
@@ -142,6 +143,8 @@ export function ArtistView() {
           {list(yours)}
         </section>
       )}
+
+      <Concerts artist={name} />
 
       <section>
         <h2 className="section-title">
