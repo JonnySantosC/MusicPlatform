@@ -68,7 +68,7 @@ case $? in
     version=$(grep -E "YTDLP_READY" logcat.txt | tail -1 | sed 's/.*YTDLP_READY //')
     echo "::notice title=Android yt-dlp::version $version, $result"
     # The server writes why a request failed; show the end of it.
-    reason=$(grep -A6 "aura: /api/search" logcat.txt | sed 's/.*): //' | tr '\n' ' ' | tail -c 900)
+    reason=$(grep -A60 "aura: /api/search" logcat.txt | grep "System.err" | sed 's/.*): //' | tr '\n' ' ' | tail -c 1200)
     [ -z "$reason" ] || echo "::notice title=Android search error::$reason"
     ;;
   2) emulator_gone ;;
