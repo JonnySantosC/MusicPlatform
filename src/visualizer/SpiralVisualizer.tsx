@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { getAudioLevel, subscribeAudioLevel } from "../aura-background/renderer/audioLevelBridge";
 import { FRAGMENT, VERTEX } from "./shader";
-import { startMotion, step } from "./motion";
+import { judge, startMotion, startPace, step } from "./motion";
 import { fromHsl, toHsl, type Color } from "./colors";
 
 interface Props {
@@ -86,26 +86,31 @@ export function SpiralVisualizer(props: Props) {
 
     let motion = startMotion(live.current.full);
     const colors = live.current.colors.map((c) => [...c]) as [Color, Color];
-    let quality = 1; // lowered if this device cannot keep up
-    let slow = 0;
+    let pace = startPace();
     let frame = 0;
     let last = performance.now();
     let drawn = 0;
     let lost = false;
+    // Time spent hidden does not count as slowness.
+    const onVisible = () => {
+      last = performance.now();
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       if (lost) return;
       const { isPlaying, react, full, colors: target } = live.current;
-      // The quiet background needs only 30 frames a second.
-      const interval = motion.full > 0.05 || full ? 1000 / 60 : 1000 / 30;
+      // Behind the app 30 frames a second is plenty, and 20 while paused.
+      const interval = motion.full > 0.05 || full ? 1000 / 60 : isPlaying ? 1000 / 30 : 1000 / 20;
       if (now - drawn < interval - 3) return;
       const dt = Math.min(0.1, (now - last) / 1000);
-      // Far behind the wanted pace several times over: draw fewer pixels.
-      slow = now - last > interval * 2.2 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow > 30 && quality > 0.45) {
-        quality *= 0.8;
-        slow = 0;
+      const verdict = judge(pace, now - last, interval);
+      pace = verdict.pace;
+      if (verdict.giveUp) {
+        cancelAnimationFrame(frame);
+        live.current.onUnavailable();
+        return;
       }
       last = now;
       drawn = now;
@@ -113,7 +118,7 @@ export function SpiralVisualizer(props: Props) {
       motion = step(motion, getAudioLevel(), { dt, full, playing: isPlaying, react, calm });
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      let scale = dpr * (full ? 0.9 : 0.6) * quality;
+      let scale = dpr * (full ? 0.9 : 0.6) * pace.quality;
       // Large, sharp screens are drawn smaller and stretched.
       const most = full ? 2.1e6 : 0.9e6;
       scale *= Math.min(1, Math.sqrt(most / (window.innerWidth * window.innerHeight * scale * scale)));
@@ -171,6 +176,7 @@ export function SpiralVisualizer(props: Props) {
       cancelAnimationFrame(frame);
       unsubscribe();
       window.removeEventListener("pointermove", onPointer);
+      document.removeEventListener("visibilitychange", onVisible);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
     };

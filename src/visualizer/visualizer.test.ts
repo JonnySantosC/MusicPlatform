@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_COLORS, fromHsl, toHsl, visualizerColors, type Swatch } from "./colors";
-import { startMotion, step, type Motion } from "./motion";
+import { judge, startMotion, startPace, step, type Motion, type Pace } from "./motion";
 
 const swatch = (r: number, g: number, b: number, population = 100): Swatch => ({ rgb: [r, g, b], population });
 const hue = (c: [number, number, number]) => toHsl(c)[0];
@@ -29,6 +29,34 @@ describe("colours from the cover", () => {
   it("converts to HSL and back", () => {
     const back = fromHsl(...toHsl([0.2, 0.7, 0.4]));
     [0.2, 0.7, 0.4].forEach((v, i) => expect(back[i]).toBeCloseTo(v, 5));
+  });
+});
+
+describe("keeping up", () => {
+  const run = (gap: number, seconds: number, interval = 1000 / 30) => {
+    let pace: Pace = startPace();
+    for (let t = 0; t < seconds * 1000; t += gap) {
+      const verdict = judge(pace, gap, interval);
+      pace = verdict.pace;
+      if (verdict.giveUp) return { quality: pace.quality, gaveUpAfter: t };
+    }
+    return { quality: pace.quality, gaveUpAfter: null };
+  };
+
+  it("leaves a capable device, or one saving battery, alone", () => {
+    expect(run(17, 30, 1000 / 60)).toEqual({ quality: 1, gaveUpAfter: null });
+    expect(run(34, 30, 1000 / 60)).toEqual({ quality: 1, gaveUpAfter: null });
+  });
+
+  it("draws fewer pixels on a slower device", () => {
+    const slow = run(60, 30);
+    expect(slow.quality).toBeCloseTo(0.4);
+    expect(slow.gaveUpAfter).toBeNull();
+  });
+
+  it("gives up on one that crawls, quickly on a very slow one", () => {
+    expect(run(120, 60).gaveUpAfter).toBeLessThan(12000);
+    expect(run(900, 60).gaveUpAfter).toBeLessThan(8000);
   });
 });
 

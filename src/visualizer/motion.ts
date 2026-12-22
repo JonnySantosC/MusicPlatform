@@ -48,3 +48,33 @@ export function step(
     full: Math.abs(blended - (full ? 1 : 0)) < 0.002 ? (full ? 1 : 0) : blended,
   };
 }
+
+/** Watches how fast frames arrive on this device. */
+export interface Pace {
+  quality: number;
+  waited: number;
+  total: number;
+  frames: number;
+}
+
+export const startPace = (): Pace => ({ quality: 1, waited: 0, total: 0, frames: 0 });
+
+const LOWEST = 0.4;
+
+/**
+ * Judged every two seconds. A device that cannot keep up draws fewer pixels;
+ * one that still crawls should use the classic background instead. The limits
+ * leave room for battery savers that halve the frame rate.
+ */
+export function judge(pace: Pace, gap: number, interval: number): { pace: Pace; giveUp: boolean } {
+  // Starting up is always uneven.
+  if (pace.waited < 2000) return { pace: { ...pace, waited: pace.waited + gap }, giveUp: false };
+  const total = pace.total + Math.min(gap, 500);
+  const frames = pace.frames + 1;
+  if (total < 2000) return { pace: { ...pace, total, frames }, giveUp: false };
+  const average = total / frames;
+  const next = { ...pace, total: 0, frames: 0 };
+  if (average > 250 || (pace.quality <= LOWEST && average > 80)) return { pace: next, giveUp: true };
+  if (average > Math.max(interval * 1.7, 45)) next.quality = Math.max(LOWEST, pace.quality * 0.7);
+  return { pace: next, giveUp: false };
+}
