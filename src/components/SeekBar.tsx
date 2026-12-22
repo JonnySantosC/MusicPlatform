@@ -32,7 +32,9 @@ export function BarSeek({ track }: { track: Track | undefined }) {
         onPointerDown={() => setDragTime(progress)}
         onChange={(e) => setDragTime(Number(e.target.value))}
         onPointerCancel={() => setDragTime(null)}
-        onBlur={() => setDragTime(null)}
+        onBlur={(e) => {
+          if (dragTime !== null) commit(e.currentTarget);
+        }}
         onPointerUp={(e) => commit(e.currentTarget)}
         onKeyUp={(e) => {
           if (dragTime !== null) commit(e.currentTarget);

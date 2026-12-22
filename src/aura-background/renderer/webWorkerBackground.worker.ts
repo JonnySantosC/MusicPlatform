@@ -313,6 +313,8 @@ scope.onmessage = ({ data }) => {
   if (data.type === "init") {
     gl = data.canvas.getContext("webgl2", { alpha: false, antialias: false, depth: true, stencil: false, powerPreference: "low-power" });
     if (!gl) throw new Error("WebGL2 unavailable for mesh background");
+    // Without this a driver reset would leave the screen black for good.
+    data.canvas.addEventListener("webglcontextlost", () => scope.postMessage({ type: "failed" }));
     const vs = compile(gl.VERTEX_SHADER, VERTEX);
     const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT);
     program = gl.createProgram()!;

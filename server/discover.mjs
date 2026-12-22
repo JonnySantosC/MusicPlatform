@@ -111,7 +111,9 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
     list
       .filter((s) => s.stationuuid && s.url_resolved && !s.hls)
       .map((s) => {
+        stations.delete(s.stationuuid);
         stations.set(s.stationuuid, s.url_resolved);
+        if (stations.size > 2000) stations.delete(stations.keys().next().value);
         return {
           id: s.stationuuid,
           name: String(s.name).trim().slice(0, 100),

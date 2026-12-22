@@ -27,10 +27,11 @@ async function download(url, sumsUrl, entry, to) {
   const want = sums.split("\n").map((l) => l.trim().split(/\s+\*?/)).find(([, name]) => name === entry)?.[0];
   if (!want) throw new Error(`No checksum listed for ${entry}`);
   const saved = path.join(cache, `${want.slice(0, 16)}-${path.basename(to)}`);
-  if (!fs.existsSync(saved)) {
+  const sha = (body) => crypto.createHash("sha256").update(body).digest("hex");
+  // A kept copy is checked again: it may have been cut short or changed since.
+  if (!fs.existsSync(saved) || sha(fs.readFileSync(saved)) !== want) {
     const body = await get(url);
-    const got = crypto.createHash("sha256").update(body).digest("hex");
-    if (got !== want) throw new Error(`Checksum mismatch for ${url}`);
+    if (sha(body) !== want) throw new Error(`Checksum mismatch for ${url}`);
     fs.writeFileSync(saved, body);
   }
   fs.copyFileSync(saved, to);

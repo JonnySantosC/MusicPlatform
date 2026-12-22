@@ -33,7 +33,7 @@ async function handle(req, res) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,POST,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Range, Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Range, Content-Type, x-aura-ticketmaster");
     res.setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
   }
 
@@ -75,6 +75,20 @@ for (const host of HOSTS) {
     listening += 1;
     if (listening === 1) console.log(`[aura-server] Aura Music is at http://localhost:${PORT}`);
   });
+}
+
+// The desktop shell passes its own id: if it is force-closed, do not linger.
+const parent = Number(process.env.AURA_PARENT_PID);
+if (parent > 0) {
+  setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch (err) {
+      if (err.code !== "ESRCH") return;
+      killAllChildren();
+      process.exit(0);
+    }
+  }, 5000).unref();
 }
 
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {

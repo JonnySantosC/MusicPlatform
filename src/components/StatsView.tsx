@@ -1,3 +1,4 @@
+import { fetchRadio } from "../radio";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -108,7 +109,7 @@ export function StatsView() {
       hourHistogram[new Date(h.at).getHours()] += 1;
     }
     let peakHour = -1;
-    for (let h = 0; h < 24; h++) {
+    for (let h = 0; playHistory.length && h < 24; h++) {
       if (peakHour < 0 || hourHistogram[h] > hourHistogram[peakHour]) peakHour = h;
     }
 
@@ -152,13 +153,9 @@ export function StatsView() {
     if (radioArtist) return;
     setRadioArtist(artist);
     try {
-      const res = await fetch(`/api/radio?seed=${encodeURIComponent(artist)}`);
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.results?.length) {
-        throw new Error("radio failed");
-      }
       void audioEngine.unlock();
-      if (!usePlayerStore.getState().playMix(data.results as Track[])) throw new Error("nothing left");
+      const results = await fetchRadio(artist);
+      if (!usePlayerStore.getState().playMix(results)) throw new Error("nothing left");
       pushToast(`${artist} radio mix loaded`, "success");
     } catch {
       pushToast(`Could not start a ${artist} mix. Try again.`, "warn");

@@ -83,8 +83,11 @@ if (API_BASE) {
       return originalFetch(target, init);
     }
 
+    // While the server starts, asking again is harmless. Sending twice is not.
+    const method = (init?.method ?? (target instanceof Request ? target.method : "GET")).toUpperCase();
+    const attempts = method === "GET" || method === "HEAD" ? 16 : 1;
     let lastError: unknown;
-    for (let attempt = 0; attempt < 16; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       try {
         return await originalFetch(target, init);
       } catch (err) {

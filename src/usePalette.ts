@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Vibrant } from "node-vibrant/browser";
+import { Vibrant } from "./vibrant";
 import type { Swatch as CoverSwatch } from "./visualizer/colors";
 
 const FALLBACK: string[] = [

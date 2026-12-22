@@ -51,13 +51,23 @@ class AudioEngine {
   private outputNode: GainNode | null = null;
   private resumeSavedAt = 0;
   private ducked = false;
+  private sleepRatio = 1;
+  private fadeRatio = 1;
+  private fadeTimer: number | null = null;
+  /** Where the stream last broke off, until it has played on past that. */
+  private failedAt = 0;
+  /** A new song, counted as played once it is actually heard. */
+  private toRecord: Track | null = null;
+  private tailAnalyser: AnalyserNode | null = null;
+  private crossfadeStarted = false;
+  private crossfadeSkipUrl = "";
   private firstLoad = true;
 
   private crossfadeActive = false;
   private crossfadeTimer: number | null = null;
   private crossfadeToken = 0;
   private quietSince: number | null = null;
-  private tailData = new Float32Array(2048);
+  private tailData = new Float32Array(32768);
 
   constructor() {
     this.deckA = this.createDeck("A");
@@ -99,8 +109,12 @@ class AudioEngine {
     el.addEventListener("playing", () => {
       if (name === this.activeDeckName) {
         this.clearWatchdog();
-        this.retryCount = 0;
+        if (!this.failedAt) this.retryCount = 0;
         this.consecutiveFailures = 0;
+        if (this.toRecord && this.toRecord.audioUrl === this.currentLoadedUrl) {
+          usePlayerStore.getState().recordPlay(this.toRecord);
+          this.toRecord = null;
+        }
         usePlayerStore.getState().setBuffering(false, "");
         this.preloadNext();
       }
@@ -146,6 +160,13 @@ class AudioEngine {
       }
 
       const cur = el.currentTime || 0;
+      if (isActive && this.failedAt && cur > this.failedAt + 15) {
+        this.failedAt = 0;
+        this.retryCount = 0;
+      }
+      if (isActive && state.singMode && this.vocalReducer?.check()) {
+        pushToast("This recording is mono, so the voice cannot be taken out.", "info");
+      }
       const dur = el.duration || (isActive ? state.duration : 0) || 0;
 
       if (isActive && dur > 0 && Number.isFinite(dur)) {
@@ -182,16 +203,16 @@ class AudioEngine {
           if (state.sleepEndsAt && now < state.sleepEndsAt) {
             const remainingMs = state.sleepEndsAt - now;
             const fadeMs = (state.sleepFadeSeconds || 0) * 1000;
-            if (fadeMs > 0 && remainingMs <= fadeMs && this.masterGain && this.ctx) {
-              const ratio = Math.max(0.001, remainingMs / fadeMs);
-              this.masterGain.gain.setTargetAtTime(state.volume * ratio, this.ctx.currentTime, 0.1);
+            if (fadeMs > 0 && remainingMs <= fadeMs) {
+              this.sleepRatio = Math.max(0.001, remainingMs / fadeMs);
+              this.setVolume(state.volume);
             }
           }
           if (state.sleepEndsAt && now >= state.sleepEndsAt) {
             state.clearSleepTimer();
             state.setIsPlaying(false);
             this.pauseAllDecks();
-            this.setVolume(state.volume);
+            this.endSleepFade();
             publishAudioLevel(0, 0, 0);
             pushToast("Sleep timer ended — playback paused", "info");
           }
@@ -201,7 +222,11 @@ class AudioEngine {
 
     el.addEventListener("ended", () => {
       if (name !== this.activeDeckName) return;
-      if (this.crossfadeActive) return;
+      if (this.crossfadeActive) {
+        if (this.crossfadeStarted) return;
+        // The next song was not ready in time: carry on without the fade.
+        this.abandonCrossfade();
+      }
 
       const state = usePlayerStore.getState();
       if (state.sleepAtTrackEnd) {
@@ -332,6 +357,16 @@ class AudioEngine {
     }
   }
 
+  /**
+   * The next song could not be faded in. The one playing carries on untouched;
+   * the next is tried again in the normal way when this one ends.
+   */
+  private abandonCrossfade() {
+    this.crossfadeSkipUrl = this.standbyLoadedUrl;
+    this.cancelCrossfade();
+    this.crossfadeStarted = false;
+  }
+
   public cancelCrossfadeIfActive() {
     if (this.crossfadeActive) this.cancelCrossfade();
   }
@@ -345,6 +380,7 @@ class AudioEngine {
     if (nextIndex === null) return;
     const nextTrack = state.tracks[nextIndex];
     if (!nextTrack || nextTrack.audioUrl === this.currentLoadedUrl) return;
+    if (nextTrack.audioUrl === this.crossfadeSkipUrl) return;
 
     this.startCrossfade(nextTrack, nextIndex, fadeSec);
   }
@@ -354,6 +390,7 @@ class AudioEngine {
     const standby = this.standbyDeck;
     const token = ++this.crossfadeToken;
     this.crossfadeActive = true;
+    this.crossfadeStarted = false;
 
     const now = this.ctx.currentTime;
     this.activeDeckGain.gain.cancelScheduledValues(now);
@@ -361,12 +398,14 @@ class AudioEngine {
     this.standbyDeckGain.gain.cancelScheduledValues(now);
     this.standbyDeckGain.gain.setValueAtTime(0, now);
 
-    const onError = () => {
+    const giveUp = () => {
       standby.removeEventListener("error", onError);
       if (token !== this.crossfadeToken) return;
-      this.cancelCrossfade();
-      this.handlePlaybackFailure("Crossfade stream failed");
+      this.abandonCrossfade();
+      // If the old song finished in the meantime, move on now.
+      if (this.activeDeck.ended) this.activeDeck.dispatchEvent(new Event("ended"));
     };
+    const onError = () => giveUp();
     standby.addEventListener("error", onError, { once: true });
 
     const reusePreloaded =
@@ -389,6 +428,7 @@ class AudioEngine {
         .play()
         .then(() => {
           if (token !== this.crossfadeToken) return;
+          this.crossfadeStarted = true;
 
           this.crossfadeTimer = window.setTimeout(() => {
             this.crossfadeTimer = null;
@@ -447,11 +487,7 @@ class AudioEngine {
             });
           }, Math.max(400, fadeSec * 1000));
         })
-        .catch(() => {
-          standby.removeEventListener("error", onError);
-          this.cancelCrossfade();
-          this.handlePlaybackFailure("Crossfade failed");
-        });
+        .catch(giveUp);
     };
 
     if (standby.readyState >= 2) {
@@ -473,8 +509,15 @@ class AudioEngine {
       pushToast(`${reason} — retrying once...`, "warn");
       const url = this.currentLoadedUrl;
       const deck = this.activeDeck;
+      const live = state.tracks[state.currentIndex]?.source === "radio";
+      const at = deck.currentTime || this.pendingSeek || 0;
       window.setTimeout(() => {
+        if (url !== this.currentLoadedUrl) return; // another song was picked
         try {
+          if (!live && at > 3) {
+            this.failedAt = at;
+            this.pendingSeek = at;
+          }
           deck.pause();
           deck.src = url;
           deck.load();
@@ -492,6 +535,8 @@ class AudioEngine {
   private skipAfterFailure() {
     const state = usePlayerStore.getState();
     this.retryCount = 0;
+    this.failedAt = 0;
+    this.pendingSeek = null;
     state.setBuffering(false, "");
     this.consecutiveFailures += 1;
 
@@ -504,7 +549,8 @@ class AudioEngine {
       return;
     }
 
-    if (state.tracks.length > 1) {
+    const next = upNextIndex(state);
+    if (state.tracks.length > 1 && next !== null && next !== state.currentIndex) {
       pushToast("Skipping unavailable track...", "warn");
       state.nextTrack();
     } else {
@@ -620,6 +666,9 @@ class AudioEngine {
     const lastEq = this.eqFilters[this.eqFilters.length - 1];
     lastEq.connect(this.compressorNode);
     this.compressorNode.connect(this.analyser);
+    this.tailAnalyser = this.ctx.createAnalyser();
+    this.tailAnalyser.fftSize = 32768;
+    this.compressorNode.connect(this.tailAnalyser);
 
     this.analyser.connect(this.dryGain);
     this.analyser.connect(this.convolverNode);
@@ -777,6 +826,7 @@ class AudioEngine {
     }
 
     this.ensureGraph();
+    if (state.isPlaying && this.ctx?.state === "suspended") void this.ctx.resume().catch(() => {});
     const token = ++this.playToken;
     const deck = this.activeDeck;
     const trackChanged = this.currentLoadedUrl !== track.audioUrl;
@@ -794,6 +844,9 @@ class AudioEngine {
       const heard = track.source === "podcast" ? loadProgress()[track.id] : 0;
       if (heard > 5) this.pendingSeek = heard;
       this.retryCount = 0;
+      this.failedAt = 0;
+      this.crossfadeSkipUrl = "";
+      this.vocalReducer?.newSong();
       this.clearWatchdog();
       this.pauseAllDecks();
 
@@ -808,7 +861,7 @@ class AudioEngine {
         this.standbyDeckGain.gain.setValueAtTime(0, now);
       }
 
-      state.recordPlay(track);
+      this.toRecord = track;
 
       if (state.isPlaying) {
         state.setBuffering(true, "Loading stream...");
@@ -841,6 +894,8 @@ class AudioEngine {
       this.armWatchdog(track.source === "local" ? 9000 : 35000);
       try {
         await deck.play();
+        // Already playing: no "playing" event will come to clear the spinner.
+        if (!trackChanged && token === this.playToken && deck.readyState >= 3) state.setBuffering(false, "");
       } catch (err: unknown) {
         const name = (err as { name?: string })?.name;
         if (name === "AbortError") return;
@@ -880,12 +935,12 @@ class AudioEngine {
     const track = state.tracks[state.currentIndex];
     const listening =
       state.skipSilence && state.isPlaying && !el.paused && !this.isSeeking && !this.crossfadeActive &&
-      track?.source !== "radio" && this.analyser && this.ctx?.state === "running";
+      track?.source !== "radio" && this.tailAnalyser && this.ctx?.state === "running";
     if (!listening) {
       this.quietSince = null;
       return;
     }
-    this.analyser!.getFloatTimeDomainData(this.tailData);
+    this.tailAnalyser!.getFloatTimeDomainData(this.tailData);
     const ending = watchEnding(this.quietSince, loudness(this.tailData), position, duration);
     this.quietSince = ending.since;
     // Jumping to the end lets the usual end-of-song rules decide what is next.
@@ -928,8 +983,32 @@ class AudioEngine {
     this.setVolume(usePlayerStore.getState().volume);
   }
 
+  public endSleepFade() {
+    this.sleepRatio = 1;
+    this.setVolume(usePlayerStore.getState().volume);
+  }
+
+  /** Rises from nearly silent to your own volume, without changing the setting. */
+  public fadeIn(seconds: number) {
+    this.stopFade();
+    this.fadeRatio = 0.06;
+    this.setVolume(usePlayerStore.getState().volume);
+    const started = Date.now();
+    this.fadeTimer = window.setInterval(() => {
+      this.fadeRatio = Math.min(1, 0.06 + (0.94 * (Date.now() - started)) / (seconds * 1000));
+      this.setVolume(usePlayerStore.getState().volume);
+      if (this.fadeRatio >= 1) this.stopFade();
+    }, 500);
+  }
+
+  private stopFade() {
+    if (this.fadeTimer !== null) window.clearInterval(this.fadeTimer);
+    this.fadeTimer = null;
+    this.fadeRatio = 1;
+  }
+
   public setVolume(v: number) {
-    const clamped = Math.max(0, Math.min(1, v)) * (this.ducked ? 0.3 : 1);
+    const clamped = Math.max(0, Math.min(1, v)) * (this.ducked ? 0.3 : 1) * this.sleepRatio * this.fadeRatio;
     this.deckA.volume = 1;
     this.deckB.volume = 1;
     if (this.masterGain && this.ctx) {
@@ -962,7 +1041,9 @@ class AudioEngine {
       this.rafId = null;
     }
     this.pauseAllDecks();
+    this.stopFade();
     try { this.ctx?.close(); } catch {}
+    delete window.__auraAudioEngine;
   }
 }
 
@@ -982,8 +1063,8 @@ if (typeof window !== "undefined") {
 let prevStore = usePlayerStore.getState();
 usePlayerStore.subscribe((state) => {
   if (state.volume !== prevStore.volume) audioEngine.setVolume(state.volume);
-  // Cancelling a sleep timer mid fade-out must bring the volume back.
-  if (prevStore.sleepEndsAt && !state.sleepEndsAt) audioEngine.setVolume(state.volume);
+  // Cancelling or changing a sleep timer mid fade-out brings the volume back.
+  if (prevStore.sleepEndsAt && state.sleepEndsAt !== prevStore.sleepEndsAt) audioEngine.endSleepFade();
   if (state.eqBands !== prevStore.eqBands) audioEngine.setEQ(state.eqBands);
   if (state.singMode !== prevStore.singMode) audioEngine.setSingMode(state.singMode);
   if (state.monoAudio !== prevStore.monoAudio) audioEngine.setMono(state.monoAudio);

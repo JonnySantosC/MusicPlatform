@@ -163,6 +163,8 @@ class PlaybackService : Service() {
             val picture = runCatching {
                 val address = if (path.startsWith("/")) AuraApp.BASE + path else path
                 val connection = URL(address).openConnection() as HttpURLConnection
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 10_000
                 if (path.startsWith("/")) connection.setRequestProperty("Cookie", "aura=$token")
                 connection.inputStream.use { BitmapFactory.decodeStream(it) }
             }.getOrNull()

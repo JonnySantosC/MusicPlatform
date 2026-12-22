@@ -31,17 +31,27 @@ fun isPublic(address: InetAddress): Boolean {
     if (address.isLoopbackAddress || address.isAnyLocalAddress || address.isLinkLocalAddress ||
         address.isSiteLocalAddress || address.isMulticastAddress
     ) return false
-    val bytes = address.address
-    val first = bytes[0].toInt() and 0xff
-    val second = bytes[1].toInt() and 0xff
-    return if (bytes.size == 4) !(first == 0 || first >= 224 || (first == 100 && second in 64..127))
-    else first and 0xfe != 0xfc // fc00::/7
+    val b = address.address.map { it.toInt() and 0xff }
+    fun v4(first: Int, second: Int) = !(
+        first == 0 || first == 10 || first == 127 || first >= 224 || (first == 100 && second in 64..127) ||
+            (first == 169 && second == 254) || (first == 172 && second in 16..31) || (first == 192 && second == 168)
+        )
+    if (b.size == 4) return v4(b[0], b[1])
+    // IPv4 reached through NAT64 (64:ff9b::/96).
+    if (b[0] == 0 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && (4..11).all { b[it] == 0 }) return v4(b[12], b[13])
+    // Otherwise only ordinary internet addresses, less tunnels and examples.
+    if (b[0] and 0xe0 != 0x20) return false
+    if (b[0] == 0x20 && b[1] == 0x02) return v4(b[2], b[3])
+    return !(b[0] == 0x20 && b[1] == 0x01 && ((b[2] == 0 && b[3] == 0) || (b[2] == 0x0d && b[3] == 0xb8)))
 }
+
+/** Android only lets the app talk plain HTTP to itself. */
+private fun secure(url: URL) = if (url.protocol == "http") URL("https", url.host, url.port, url.file) else url
 
 /** Never lets an outside address lead back into this phone or the home network. */
 class SafeStreams(private val allowed: (String) -> Boolean = { host -> InetAddress.getAllByName(host).all(::isPublic) }) : Streams {
     override fun open(url: String, headers: Map<String, String>): Upstream {
-        var target = URL(url)
+        var target = secure(URL(url))
         repeat(6) {
             require(target.protocol == "http" || target.protocol == "https") { "Unsupported address" }
             require(allowed(target.host.removeSurrounding("[", "]"))) { "Blocked address" }
@@ -55,7 +65,7 @@ class SafeStreams(private val allowed: (String) -> Boolean = { host -> InetAddre
             val next = if (status in 300..399) connection.getHeaderField("Location") else null
             if (next != null) {
                 connection.disconnect()
-                target = URL(target, next)
+                target = secure(URL(target, next))
             } else {
                 val found = listOf("content-type", "content-length", "content-range", "accept-ranges")
                     .mapNotNull { name -> connection.getHeaderField(name)?.let { name to it } }
@@ -225,7 +235,7 @@ class Discover(private val web: Web) {
 
     private fun remember(list: JSONArray) = JSONArray(
         list.objects()
-            .filter { it.optString("stationuuid").isNotEmpty() && it.optString("url_resolved").isNotEmpty() && it.optInt("hls") == 0 }
+            .filter { it.optString("stationuuid").isNotEmpty() && it.optString("url_resolved").startsWith("https://") && it.optInt("hls") == 0 }
             .map {
                 val id = it.getString("stationuuid")
                 stations[id] = it.getString("url_resolved")

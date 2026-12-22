@@ -80,7 +80,8 @@ export function Dynamic3DBackground({
     let dpr = 1;
 
     const resize = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      // Soft glows and particles look the same at this, for a third of the work.
+      dpr = Math.min(1.25, window.devicePixelRatio || 1);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.floor(width * dpr);
@@ -125,7 +126,9 @@ export function Dynamic3DBackground({
 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      // 30 frames a second with music, 10 without.
+      if (now - lastTime < (liveRef.current.isPlaying ? 30 : 95)) return;
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
       lastTime = now;
 
       const audio = getAudioLevel();
@@ -135,9 +138,9 @@ export function Dynamic3DBackground({
       const targetOnset = enableBeat && isPlaying ? audio.onset * sens : 0;
       const targetLevel = enableBeat && isPlaying ? audio.level * sens : 0;
 
-      smoothBass += (Math.min(1.2, targetBass) - smoothBass) * 0.14;
-      smoothOnset += (Math.min(1.3, targetOnset) - smoothOnset) * 0.22;
-      smoothLevel += (Math.min(1.1, targetLevel) - smoothLevel) * 0.12;
+      smoothBass += (Math.min(1.2, targetBass) - smoothBass) * 0.26;
+      smoothOnset += (Math.min(1.3, targetOnset) - smoothOnset) * 0.39;
+      smoothLevel += (Math.min(1.1, targetLevel) - smoothLevel) * 0.23;
 
       angle += dt * (enableBeat ? 0.32 + smoothLevel * 0.65 : 0.12);
 

@@ -418,6 +418,7 @@ export function QueueEQDrawer({
                   return (
                     <Reorder.Item
                       key={track.id}
+                      className="queue-row"
                       value={track}
                       whileDrag={{ scale: 1.03, zIndex: 10 }}
                       {...songMenu(track, { queueIndex: index })}
@@ -443,6 +444,7 @@ export function QueueEQDrawer({
                       <img
                         src={track.coverUrl}
                         alt=""
+                        loading="lazy"
                         style={{
                           width: "38px",
                           height: "38px",

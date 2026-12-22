@@ -24,6 +24,14 @@ const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 const num = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
 
+// Saved text is kept short, so one odd feed cannot fill all the storage.
+const MAX_ADDRESS = 4000;
+const name = (v: unknown, fallback: string) => str(v)?.slice(0, 300) || fallback;
+const address = (v: unknown) => {
+  const text = str(v) ?? "";
+  return text.length > MAX_ADDRESS ? "" : text;
+};
+
 /** The value, if it is one of the choices. */
 const oneOf = <T extends string>(value: unknown, choices: readonly T[]) => choices.find((c) => c === value);
 
@@ -45,13 +53,14 @@ export function toTrack(v: unknown): Track | null {
   const id = str(v.id);
   const audioUrl = str(v.audioUrl);
   if (!id || !audioUrl || REMOVED_DEMO_IDS.has(id)) return null;
+  if (id.length > MAX_ADDRESS || audioUrl.length > MAX_ADDRESS) return null;
 
   const track: Track = {
     id,
     audioUrl,
-    title: str(v.title) || "Untitled",
-    artist: str(v.artist) || "Unknown Artist",
-    coverUrl: str(v.coverUrl) ?? "",
+    title: name(v.title, "Untitled"),
+    artist: name(v.artist, "Unknown Artist"),
+    coverUrl: address(v.coverUrl),
   };
   const duration = num(v.duration, 0, Number.MAX_SAFE_INTEGER);
   if (duration !== undefined) track.duration = duration;
@@ -89,7 +98,7 @@ function toPlaylists(v: unknown): Playlist[] {
   return uniqueById(
     v.filter(isObj).map((p) => ({
       id: str(p.id) || makePlaylistId(),
-      name: str(p.name) || "Playlist",
+      name: name(p.name, "Playlist"),
       tracks: toTracks(p.tracks),
     }))
   );
@@ -106,8 +115,8 @@ function toPlayCounts(v: unknown): PlayCounts {
     if (!count) continue;
     out[id] = {
       count,
-      title: str(info.title) || "Untitled",
-      artist: str(info.artist) || "Unknown Artist",
+      title: name(info.title, "Untitled"),
+      artist: name(info.artist, "Unknown Artist"),
     };
   }
   return out;
@@ -164,7 +173,7 @@ function toBlockedSongs(v: unknown): Record<string, BlockedSong> {
     if (until === undefined || (until !== null && until <= Date.now())) continue; // snooze over
     entries.push([
       id,
-      { title: str(info.title) || "Untitled", artist: str(info.artist) || "Unknown Artist", until },
+      { title: name(info.title, "Untitled"), artist: name(info.artist, "Unknown Artist"), until },
     ]);
   }
   return Object.fromEntries(entries);
@@ -199,9 +208,9 @@ function toShows(v: unknown): FollowedShow[] {
       .filter((s) => typeof s.id === "string" && typeof s.title === "string")
       .map((s) => ({
         id: s.id as string,
-        title: s.title as string,
-        author: str(s.author) ?? "",
-        artwork: str(s.artwork) ?? "",
+        title: name(s.title, "Untitled"),
+        author: name(s.author, ""),
+        artwork: address(s.artwork),
       }))
   ).slice(-100);
 }
@@ -270,7 +279,6 @@ export function sanitizePersisted(data: unknown) {
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),
     showLyrics: bool(data.showLyrics),
-    showQueuePreview: bool(data.showQueuePreview),
     iosLiquidGlass: bool(data.iosLiquidGlass),
     glassClarity: num(data.glassClarity, 0, 100),
     compactMode: bool(data.compactMode),

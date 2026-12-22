@@ -29,6 +29,18 @@ function fail(message) {
   process.exit(1);
 }
 
+/**
+ * Windows ends a process without letting it tidy up, so take its children
+ * (yt-dlp, ffmpeg and whatever they started) down with it.
+ */
+function killServer(pid) {
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+  } else {
+    process.kill(pid);
+  }
+}
+
 async function health() {
   for (const host of ["127.0.0.1", "[::1]"]) {
     try {
@@ -67,7 +79,7 @@ async function stopServer() {
     );
   }
   try {
-    process.kill(running.pid);
+    killServer(running.pid);
   } catch {}
   for (let i = 0; i < 40; i++) {
     if (!(await anyPortBusy())) return true;

@@ -1,3 +1,4 @@
+import { useLostEscape } from "../useLostEscape";
 import { useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { Copy, Loader2, Users, X } from "lucide-react";
@@ -26,6 +27,7 @@ function Panel() {
   useEffect(() => {
     panel.current?.focus();
   }, []);
+  useLostEscape(panel, close);
 
   async function copy() {
     try {

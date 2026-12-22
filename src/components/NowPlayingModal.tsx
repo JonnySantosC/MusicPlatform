@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   ChevronDown,
@@ -57,11 +57,9 @@ export function NowPlayingModal({
     playbackRate,
     spectrumBarsOn,
     lyricsColumnOn,
-    miniQueueStripOn,
     compactMode,
     setFluidSensitivity,
     setIsPlaying,
-    setCurrentIndex,
     setPlaybackRate,
     toggleFavorite,
     nextTrack,
@@ -82,11 +80,9 @@ export function NowPlayingModal({
       playbackRate: s.playbackRate,
       spectrumBarsOn: s.showSpectrum,
       lyricsColumnOn: s.showLyrics,
-      miniQueueStripOn: s.showQueuePreview,
       compactMode: s.compactMode,
       setFluidSensitivity: s.setFluidSensitivity,
       setIsPlaying: s.setIsPlaying,
-      setCurrentIndex: s.setCurrentIndex,
       setPlaybackRate: s.setPlaybackRate,
       toggleFavorite: s.toggleFavorite,
       nextTrack: s.nextTrack,
@@ -112,15 +108,6 @@ export function NowPlayingModal({
   useWakeLock(isPlaying);
 
   const showLyrics = lyricsColumnOn && lyrics.lines.length > 0;
-
-  const miniQueueItems = useMemo(() => {
-    if (!tracks.length) return [];
-    const start = Math.max(0, currentIndex - 1);
-    return tracks.slice(start, start + 6).map((t, i) => ({
-      track: t,
-      index: start + i,
-    }));
-  }, [tracks, currentIndex]);
 
   return (
     <>
@@ -668,32 +655,6 @@ export function NowPlayingModal({
 
           {showLyrics && currentTrack && <LyricsPanel key={currentTrack.id} track={currentTrack} lyrics={lyrics} />}
         </div>
-
-        {/* Fullscreen Mini Queue Strip */}
-        {miniQueueStripOn && miniQueueItems.length > 0 && (
-          <div className="mini-queue-strip" aria-label="Mini queue strip">
-            {miniQueueItems.map(({ track, index }) => {
-              const active = index === currentIndex;
-              return (
-                <button
-                  key={`${track.id}-${index}`}
-                  className={`mini-queue-pill ${active ? "active" : ""}`}
-                  onClick={() => {
-                    void audioEngine.unlock();
-                    setCurrentIndex(index);
-                    setIsPlaying(true);
-                  }}
-                  title={`${track.title} — ${track.artist}`}
-                >
-                  {track.coverUrl && (
-                    <img src={track.coverUrl} alt="" />
-                  )}
-                  <span>{track.title}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         <div style={{ height: "4px" }} />
       </motion.div>

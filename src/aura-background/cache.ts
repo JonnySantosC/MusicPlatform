@@ -1,11 +1,3 @@
-const MOBILE_BREAKPOINT = 1024;
-const isMobileViewport = () => {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`).matches;
-};
-
 const createSizeLimitedLRU = (limitBytes: number) => {
   const map = new Map();
   let totalSize = 0;
@@ -62,14 +54,10 @@ const createSizeLimitedLRU = (limitBytes: number) => {
   };
 };
 
-const IMAGE_CACHE_LIMIT = isMobileViewport() ? 50 * 1024 * 1024 : 100 * 1024 * 1024;
-const AUDIO_CACHE_LIMIT = isMobileViewport() ? 100 * 1024 * 1024 : 200 * 1024 * 1024;
 const RAW_IMAGE_CACHE_LIMIT = 50 * 1024 * 1024;
 
 const rawImageCache = createSizeLimitedLRU(RAW_IMAGE_CACHE_LIMIT);
 
-export const imageResourceCache = createSizeLimitedLRU(IMAGE_CACHE_LIMIT);
-export const audioResourceCache = createSizeLimitedLRU(AUDIO_CACHE_LIMIT);
 
 export const fetchImageBlobWithCache = async (url: string): Promise<Blob> => {
   const cached = rawImageCache.get(url);

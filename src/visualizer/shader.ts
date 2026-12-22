@@ -213,7 +213,7 @@ void main() {
   float height = 0.012 + (0.03 + 0.2 * uLevel + 0.12 * uBeat) * noise(vec2(sector * 0.73, uTime * 2.4));
   float gap = r * TAU / sectors;
   float across = abs(fract(at) - 0.5) * gap;
-  float bar = smoothstep(gap * 0.3, gap * 0.3 - pixel, across) * step(core, r) * (1.0 - smoothstep(core + height - pixel, core + height, r));
+  float bar = (1.0 - smoothstep(gap * 0.3 - pixel, gap * 0.3, across)) * step(core, r) * (1.0 - smoothstep(core + height - pixel, core + height, r));
   light += mix(uColorA, vec3(1.0), 0.25) * bar;
   light += uColorA * exp(-pow((r - core + 0.012) / (0.008 + 0.006 * uBeat), 2.0));
   light += uColorB * (0.06 + 0.22 * uBass + 0.14 * uBeat) * exp(-r * 4.0);
@@ -236,7 +236,7 @@ void main() {
     float fi = float(i);
     float depth = fract(fi * 0.25 + uFlow * 0.45 + uTime * 0.012);
     float scale = mix(24.0, 2.5, depth);
-    float fade = smoothstep(0.0, 0.25, depth) * smoothstep(1.0, 0.82, depth);
+    float fade = smoothstep(0.0, 0.25, depth) * (1.0 - smoothstep(0.82, 1.0, depth));
     vec2 q = p * scale + fi * 37.7;
     vec2 cell = floor(q);
     float seed = hash(dot(cell, vec2(127.1, 311.7)));

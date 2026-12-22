@@ -1,5 +1,6 @@
 // Who wrote and made a song, from MusicBrainz (free, no key).
 // MusicBrainz asks for at most one request a second.
+import { BusyError } from "./limit.mjs";
 
 const API = "https://musicbrainz.org/ws/2";
 const HEADERS = { "User-Agent": "AuraMusic/1.0 (personal music player)", Accept: "application/json" };
@@ -29,16 +30,20 @@ export function pickRecording(recordings, title) {
 
 export function createMusicBrainz({ gapMs = 1100, fetchImpl = (...args) => fetch(...args) } = {}) {
   let last = Promise.resolve(0);
+  let waiting = 0;
 
   /** Queues requests so they are at least gapMs apart. */
   function get(path) {
+    // Each waits a second for its turn, so a long line helps nobody.
+    if (waiting >= 12) return Promise.reject(new BusyError());
+    waiting += 1;
     const turn = last.then(async (previous) => {
       const wait = previous + gapMs - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       return Date.now();
     });
     last = turn.catch(() => 0);
-    return turn.then(async () => {
+    return turn.finally(() => (waiting -= 1)).then(async () => {
       // When busy it answers 503 and asks to be tried again shortly.
       for (let attempt = 0; ; attempt++) {
         const res = await fetchImpl(`${API}/${path}`, { headers: HEADERS, signal: AbortSignal.timeout(10000) });

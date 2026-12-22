@@ -29,8 +29,9 @@ try {
   const lines = (out || "").split(/\r?\n/);
   const pids = new Set();
   for (const line of lines) {
-    if (line.includes(":5173") && line.includes("LISTENING")) {
-      const parts = line.trim().split(/\s+/);
+    // Columns: protocol, local address, remote address, state, process.
+    const parts = line.trim().split(/\s+/);
+    if (parts[1]?.endsWith(":5173") && parts[3] === "LISTENING") {
       const pid = parts[parts.length - 1];
       if (pid && pid !== "0" && Number(pid) !== process.pid) {
         pids.add(pid);

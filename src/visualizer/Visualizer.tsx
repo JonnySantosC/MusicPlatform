@@ -29,13 +29,18 @@ function createProgram(gl: WebGLRenderingContext, fragment: string) {
     gl.compileShader(shader);
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
       console.warn("Visualizer shader:", gl.getShaderInfoLog(shader));
+      gl.deleteShader(shader);
+      gl.deleteProgram(program);
       return null;
     }
     gl.attachShader(program, shader);
+    gl.deleteShader(shader); // freed together with the program
   }
   gl.bindAttribLocation(program, 0, "position");
   gl.linkProgram(program);
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
+  gl.deleteProgram(program);
+  return null;
 }
 
 const UNIFORMS = ["Resolution", "Center", "Time", "Flow", "Spin", "Level", "Bass", "Beat", "Full", "ColorA", "ColorB"];
@@ -197,6 +202,8 @@ export function Visualizer(props: Props) {
       document.removeEventListener("visibilitychange", onVisible);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
+      // Browsers allow only a few of these: hand it back when the canvas goes.
+      if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, []);
 

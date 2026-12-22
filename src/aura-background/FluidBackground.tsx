@@ -57,8 +57,9 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
   const layersRef = useRef<FlowingLayer[]>([]);
   const isPlayingRef = useRef(isPlaying);
   const beatRef = useRef(enableBeat);
-  const startTimeOffsetRef = useRef(0);
-  const lastPausedTimeRef = useRef(0);
+  /** The animation's own clock, which only runs while music does. */
+  const clockRef = useRef({ elapsed: 0, last: 0 });
+  const [workerFailed, setWorkerFailed] = useState(false);
   const colorsRef = useRef<string[] | undefined>(colors);
   const coverUrlRef = useRef<string | undefined>(coverUrl);
   const [canvasInstanceKey, setCanvasInstanceKey] = useState(0);
@@ -100,7 +101,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
       layersRef.current = [];
       return;
     }
-    if (canvasRef.current && WebWorkerBackgroundRender.isSupported(canvasRef.current)) return;
+    if (!workerFailed && canvasRef.current && WebWorkerBackgroundRender.isSupported(canvasRef.current)) return;
     let cancelled = false;
     const generate = async () => {
       const newLayers = await createFlowingLayers(
@@ -116,21 +117,18 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [colorKey, coverUrl, normalizedColors, isMobileLayout]);
+  }, [colorKey, coverUrl, normalizedColors, isMobileLayout, workerFailed]);
 
   const renderMobileFrame = useCallback(
     (ctx: CanvasRenderingContext2D, currentTime: number) => {
       const width = ctx.canvas.width;
       const height = ctx.canvas.height;
-      let elapsed = currentTime;
-
-      if (!isPlayingRef.current) {
-        lastPausedTimeRef.current = currentTime;
-        elapsed = startTimeOffsetRef.current;
-      } else if (lastPausedTimeRef.current > 0) {
-        startTimeOffsetRef.current = elapsed;
-        lastPausedTimeRef.current = 0;
-      }
+      // A long gap (a pause, a hidden tab) moves the clock only a little, so
+      // the picture carries on from where it was.
+      const clock = clockRef.current;
+      if (isPlayingRef.current && clock.last) clock.elapsed += Math.min(100, currentTime - clock.last);
+      clock.last = isPlayingRef.current ? currentTime : 0;
+      const elapsed = clock.elapsed;
 
       ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, width, height);
@@ -224,7 +222,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
     }
 
     const shouldUseWorker =
-      WebWorkerBackgroundRender.isSupported(canvas);
+      !workerFailed && WebWorkerBackgroundRender.isSupported(canvas);
 
     if (
       shouldUseWorker &&
@@ -241,7 +239,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
     if (shouldUseWorker) {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const workerRenderer = new WebWorkerBackgroundRender(canvas);
+      const workerRenderer = new WebWorkerBackgroundRender(canvas, () => setWorkerFailed(true));
       workerRenderer.setBeat(beatRef.current);
       workerRenderer.start(colorsRef.current ?? []);
       workerRenderer.setPlaying(isPlayingRef.current);
@@ -263,7 +261,8 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
       : renderGradientFrame;
     const uiRenderer = new UIBackgroundRender(canvas, renderCallback);
     uiRenderer.resize(window.innerWidth, window.innerHeight);
-    uiRenderer.setPaused(!activeRef.current || !isPlayingRef.current);
+    // The desktop gradient never moves: it is drawn once per change.
+    uiRenderer.setPaused(!isMobileLayout || !activeRef.current || !isPlayingRef.current);
     uiRenderer.start();
     rendererRef.current = uiRenderer;
 
@@ -276,6 +275,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
     renderGradientFrame,
     renderMobileFrame,
     canvasInstanceKey,
+    workerFailed,
   ]);
 
   useEffect(() => {
@@ -295,10 +295,10 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
       renderer.setColors(colors ?? []);
       renderer.setPlaying(isPlaying);
     } else if (renderer instanceof UIBackgroundRender) {
-      renderer.setPaused(!active || !isPlaying);
+      renderer.setPaused(!isMobileLayout || !active || !isPlaying);
       renderer.invalidate();
     }
-  }, [colors, isPlaying, active]);
+  }, [colors, isPlaying, active, isMobileLayout]);
 
   useEffect(() => {
     const renderer = rendererRef.current;

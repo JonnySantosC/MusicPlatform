@@ -186,7 +186,12 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       )}
 
       {queueIndex !== undefined &&
-        entry(<Trash2 size={14} />, "Remove from Queue", () => removeFromQueue(queueIndex), "#ff6b81")}
+        entry(<Trash2 size={14} />, "Remove from Queue", () => {
+          // Guests' songs may have moved it since the menu opened.
+          const now = usePlayerStore.getState().tracks;
+          const at = now[queueIndex]?.id === track.id ? queueIndex : now.findIndex((t) => t.id === track.id);
+          if (at >= 0) removeFromQueue(at);
+        }, "#ff6b81")}
       {playlistId !== undefined &&
         entry(<ListMinus size={14} />, "Remove from Playlist", () => removeFromPlaylist(playlistId), "#ff6b81")}
     </motion.div>

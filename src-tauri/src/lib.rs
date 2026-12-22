@@ -1,7 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::sync::Mutex;
 use std::time::Duration;
-use tauri_plugin_shell::ShellExt;
+use tauri::{Manager, RunEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_shell::{process::CommandChild, ShellExt};
+
+/// The music server this window started, so closing the window stops it.
+struct Server(Mutex<Option<CommandChild>>);
 
 fn is_backend_healthy(url: &str) -> bool {
     let client = match reqwest::blocking::Client::builder()
@@ -18,36 +24,65 @@ fn is_backend_healthy(url: &str) -> bool {
     }
 }
 
+fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Error> {
+    // Use the folder containing aura-music.exe as the working directory
+    // so the sidecar can find yt-dlp.exe / ffmpeg.exe / ffprobe.exe
+    // both in development and after installation.
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+
+    let (_events, child) = app
+        .shell()
+        .sidecar("aura-server")?
+        .current_dir(exe_dir)
+        .env("HOST", "127.0.0.1")
+        .env("PORT", "4173")
+        // The server stops by itself if this program is force-closed.
+        .env("AURA_PARENT_PID", std::process::id().to_string())
+        .spawn()?;
+    Ok(child)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let health_url = "http://127.0.0.1:4173/api/health";
+            app.manage(Server(Mutex::new(None)));
 
-            if is_backend_healthy(health_url) {
+            if is_backend_healthy("http://127.0.0.1:4173/api/health") {
                 return Ok(());
             }
 
-            // Use the folder containing aura-music.exe as the working directory
-            // so the sidecar can find yt-dlp.exe / ffmpeg.exe / ffprobe.exe
-            // both in development and after installation.
-            let exe_dir = std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-                .unwrap_or_else(|| std::path::PathBuf::from("."));
-
-            let sidecar = app
-                .shell()
-                .sidecar("aura-server")
-                .expect("missing aura-server sidecar")
-                .current_dir(exe_dir)
-                .env("HOST", "127.0.0.1")
-                .env("PORT", "4173");
-
-            let (mut _rx, _child) = sidecar.spawn().expect("failed to spawn aura-server");
+            match start_server(app) {
+                Ok(child) => {
+                    if let Ok(mut server) = app.state::<Server>().0.lock() {
+                        *server = Some(child);
+                    }
+                }
+                // Say why nothing works, rather than closing without a word.
+                Err(err) => app
+                    .dialog()
+                    .message(format!(
+                        "Aura Music could not start its music server.\n\n{err}\n\nA virus scanner may have blocked aura-server. Reinstalling usually fixes this."
+                    ))
+                    .title("Aura Music")
+                    .kind(MessageDialogKind::Error)
+                    .show(|_| {}),
+            }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Aura Music");
+        .build(tauri::generate_context!())
+        .expect("error while building Aura Music")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                let child = app.state::<Server>().0.lock().ok().and_then(|mut s| s.take());
+                if let Some(child) = child {
+                    let _ = child.kill();
+                }
+            }
+        });
 }

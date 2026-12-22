@@ -127,7 +127,7 @@ export function LibraryView() {
     const reader = new FileReader();
     reader.onload = () => {
       const ok = importData(String(reader.result || ""));
-      setBackupMsg(ok ? "Backup imported successfully." : "Invalid backup JSON.");
+      setBackupMsg(ok ? "Backup restored: your library is now what the file holds." : "Invalid backup JSON.");
     };
     reader.readAsText(file);
     e.target.value = "";

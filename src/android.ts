@@ -147,5 +147,6 @@ export function startAndroidBridge() {
     delete window.auraMedia;
     delete window.auraBack;
     delete window.auraShare;
+    delete window.auraSelfTest;
   };
 }

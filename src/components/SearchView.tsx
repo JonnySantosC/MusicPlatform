@@ -25,6 +25,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { videoLink } from "../links";
+import { fetchWithin } from "../utils/apiFetch";
 
 type DurationFilter =
   | "all"
@@ -39,6 +40,9 @@ let handledRequest = 0;
 
 const offlineFlags = (list: Track[]) =>
   Object.fromEntries(list.map((t) => [t.id, t.source === "youtube" && Boolean(t.cached)]));
+
+/** Kept outside the page, so leaving it and coming back cannot revive an old one. */
+const newestSearch: { id: number; abort?: AbortController } = { id: 0 };
 
 export function SearchView() {
   const { query, source: sourceMode, results, lossless = false } = useUiStore((s) => s.search);
@@ -77,6 +81,12 @@ export function SearchView() {
   async function runSearch(raw: string) {
     const q = raw.trim();
     if (!q) return;
+    // Only the newest search may show its answer.
+    const mine = newestSearch.id + 1;
+    newestSearch.id = mine;
+    newestSearch.abort?.abort();
+    const abort = new AbortController();
+    newestSearch.abort = abort;
     const { source, lossless } = useUiStore.getState().search;
     setLoading(true);
     setError(null);
@@ -88,8 +98,9 @@ export function SearchView() {
         : source === "archive"
           ? `/api/archive/search?q=${encodeURIComponent(q)}${lossless ? "&lossless=1" : ""}`
           : `/api/search?q=${encodeURIComponent(q)}`;
-      const res = await fetch(endpoint);
+      const res = await fetchWithin(60_000, endpoint, { signal: abort.signal });
       const data = await res.json().catch(() => null);
+      if (mine !== newestSearch.id) return;
       if (!res.ok) {
         throw new Error(data?.error || "Search failed");
       }
@@ -99,10 +110,11 @@ export function SearchView() {
       if (!link) usePlayerStore.getState().addSearch(q);
       else if (list[0]) usePlayerStore.getState().playTrackNow(list[0]);
     } catch (err) {
+      if (mine !== newestSearch.id) return;
       setError(err instanceof Error ? err.message : "Search failed. Try again.");
       setSearch({ results: [] });
     } finally {
-      setLoading(false);
+      if (mine === newestSearch.id) setLoading(false);
     }
   }
 

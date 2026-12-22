@@ -1,4 +1,5 @@
 // Ctrl+K (or Cmd+K): find a song, artist, playlist or action from anywhere.
+import { useLostEscape } from "../useLostEscape";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Clock, Download, EyeOff, Heart, Home, Keyboard, Library, ListMusic, Maximize2, Moon,
@@ -126,17 +127,20 @@ export function CommandPalette({ onShowShortcuts }: { onShowShortcuts: () => voi
   return open ? <Panel onShowShortcuts={onShowShortcuts} /> : null;
 }
 
+const closePalette = () => useUiStore.getState().setPaletteOpen(false);
+
 function Panel({ onShowShortcuts }: { onShowShortcuts: () => void }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const items = useMemo(() => results(query, onShowShortcuts), [query, onShowShortcuts]);
-  const close = () => useUiStore.getState().setPaletteOpen(false);
+  const close = closePalette;
 
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    return () => before?.focus?.({ preventScroll: true });
-  }, []);
+  // Read while first drawing: by the time effects run the search box has focus.
+  const [before] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => () => before?.focus?.({ preventScroll: true }), [before]);
+  const panel = useRef<HTMLDivElement>(null);
+  useLostEscape(panel, close);
 
   useEffect(() => {
     list.current?.children[selected]?.scrollIntoView({ block: "nearest" });
@@ -167,6 +171,7 @@ function Panel({ onShowShortcuts }: { onShowShortcuts: () => void }) {
   return (
     <div className="palette-backdrop" onClick={close}>
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label="Quick search"

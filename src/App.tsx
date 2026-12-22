@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { Background } from "./Background";
+import { QueueGrid } from "./components/QueueGrid";
 import { PlayerBar } from "./components/PlayerBar";
 import { NowPlayingModal } from "./components/NowPlayingModal";
 import { SearchView } from "./components/SearchView";
@@ -77,7 +78,8 @@ const QUICK_MIXES = [
  * most-played artists, like Apple Music's auto-generated stations.
  */
 function getDailyMixes(playCounts: Record<string, { artist: string; count: number }>, favoriteArtists: string[]): Array<{ label: string; seed: string }> {
-  const dayIndex = Math.floor(Date.now() / 86_400_000);
+  // Your own midnight, not London's.
+  const dayIndex = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
 
   const artistPlays = new Map<string, number>();
   for (const entry of Object.values(playCounts)) {
@@ -121,7 +123,6 @@ export default function App() {
     recentlyPlayed,
     playCounts,
     setIsPlaying,
-    setCurrentIndex,
     toggleFavorite,
     createPlaylist,
     createPlaylistWithTracks,
@@ -146,7 +147,6 @@ export default function App() {
       recentlyPlayed: s.recentlyPlayed,
       playCounts: s.playCounts,
       setIsPlaying: s.setIsPlaying,
-      setCurrentIndex: s.setCurrentIndex,
       toggleFavorite: s.toggleFavorite,
       createPlaylist: s.createPlaylist,
       createPlaylistWithTracks: s.createPlaylistWithTracks,
@@ -196,17 +196,17 @@ export default function App() {
 
     document.body.classList.toggle("no-ios-glass", iosLiquidGlass === false);
     document.body.classList.toggle("compact-mode", Boolean(compactMode));
-    document.body.classList.toggle("beat-off", enableBeat === false);
     root.style.setProperty(
       "--fluid-sensitivity",
       String(fluidSensitivity ?? 1)
     );
-  }, [glassClarity, iosLiquidGlass, compactMode, enableBeat, fluidSensitivity]);
+  }, [glassClarity, iosLiquidGlass, compactMode, fluidSensitivity]);
 
   // In full screen the app steps aside so the animation is clear behind the player.
+  const hasTrack = Boolean(currentTrack);
   useEffect(() => {
-    document.body.classList.toggle("immersive", expanded && !miniPlayerMode && backgroundStyle === "spiral");
-  }, [expanded, miniPlayerMode, backgroundStyle]);
+    document.body.classList.toggle("immersive", expanded && hasTrack && !miniPlayerMode && backgroundStyle === "spiral");
+  }, [expanded, hasTrack, miniPlayerMode, backgroundStyle]);
 
   // The installed app's right-click shortcuts open a page directly.
   useEffect(() => {
@@ -237,10 +237,6 @@ export default function App() {
   }, [isPlaying, nowTitle, nowArtist]);
 
   useEffect(() => {
-    document.body.classList.toggle("app-playing", isPlaying);
-  }, [isPlaying]);
-
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       // Ctrl+K / Cmd+K works everywhere, also while typing.
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -260,6 +256,17 @@ export default function App() {
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // A held key must not flick a switch over and over; seeking and volume
+      // (the plain arrows) are the ones meant to repeat.
+      if (e.repeat && (!e.code.startsWith("Arrow") || e.shiftKey)) {
+        if (e.code === "Space") e.preventDefault();
+        return;
+      }
+      // Letters stay quiet behind an open window ("?" still closes the help).
+      if (e.key.length === 1 && e.key !== " " && e.key !== "?" && document.querySelector('[aria-modal="true"]')) {
+        return;
+      }
 
       const s = usePlayerStore.getState();
       if (e.key === "?") {
@@ -304,7 +311,8 @@ export default function App() {
       } else if (e.key.toLowerCase() === "m") {
         s.setVolume(s.volume > 0 ? 0 : 0.8);
       } else if (e.key.toLowerCase() === "f") {
-        setExpanded(!useUiStore.getState().nowPlayingOpen);
+        const open = useUiStore.getState().nowPlayingOpen;
+        if (open || s.tracks[s.currentIndex]) setExpanded(!open);
       } else if (e.key.toLowerCase() === "e") {
         useUiStore.getState().toggleDrawer("eq");
       } else if (e.key.toLowerCase() === "q") {
@@ -1384,109 +1392,7 @@ export default function App() {
                     >
                       Your Queue / Tracks ({tracks.length})
                     </h3>
-                    <motion.div
-                      initial="hidden"
-                      animate="show"
-                      variants={{
-                        hidden: {},
-                        show: { transition: { staggerChildren: 0.05 } },
-                      }}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fill, minmax(clamp(150px, 13vw, 240px), 1fr))",
-                        gap: "clamp(12px, 1.2vw, 20px)",
-                      }}
-                    >
-                      {tracks.map((track, index) => {
-                        const active = index === currentIndex;
-                        return (
-                          <motion.button
-                            key={track.id}
-                            variants={{
-                              hidden: { opacity: 0, y: 18 },
-                              show: { opacity: 1, y: 0 },
-                            }}
-                            whileHover={{ y: -4 }}
-                            onClick={() => {
-                              void audioEngine.unlock();
-                              setCurrentIndex(index);
-                              setIsPlaying(true);
-                            }}
-                            {...songMenu(track, { queueIndex: index })}
-                            className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
-                            style={{
-                              padding: "clamp(10px, 1vw, 16px)",
-                              borderRadius: "clamp(14px, 1.2vw, 20px)",
-                              border: active
-                                ? "1px solid rgba(255,255,255,0.65)"
-                                : undefined,
-                              color: "white",
-                              cursor: "pointer",
-                              textAlign: "left",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "10px",
-                            }}
-                          >
-                            <div style={{ position: "relative" }}>
-                              <img
-                                src={track.coverUrl}
-                                alt={track.title}
-                                style={{
-                                  width: "100%",
-                                  aspectRatio: "1 / 1",
-                                  objectFit: "cover",
-                                  borderRadius: "12px",
-                                  display: "block",
-                                }}
-                              />
-                              {active && (
-                                <span
-                                  style={{
-                                    position: "absolute",
-                                    right: "8px",
-                                    bottom: "8px",
-                                    background: "rgba(0,0,0,0.72)",
-                                    padding: "5px 9px",
-                                    borderRadius: "999px",
-                                    fontSize: "0.7rem",
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  {isPlaying ? "♫" : "❚❚"}
-                                </span>
-                              )}
-                            </div>
-                            <div style={{ minWidth: 0, width: "100%" }}>
-                              <div
-                                style={{
-                                  fontWeight: 700,
-                                  fontSize: "clamp(0.82rem, 0.85vw, 1rem)",
-                                  whiteSpace: "nowrap",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                }}
-                              >
-                                {track.title}
-                              </div>
-                              <div
-                                style={{
-                                  opacity: 0.78,
-                                  fontSize:
-                                    "clamp(0.72rem, 0.75vw, 0.85rem)",
-                                  whiteSpace: "nowrap",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                }}
-                              >
-                                {track.artist}
-                              </div>
-                            </div>
-                          </motion.button>
-                        );
-                      })}
-                    </motion.div>
+                    <QueueGrid />
                   </section>
                 )}
               </>

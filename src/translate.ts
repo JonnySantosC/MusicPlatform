@@ -1,6 +1,8 @@
 // Lyric translation. Chrome translates on this computer for free; elsewhere
 // the server asks MyMemory, which has a small free daily allowance.
 
+import { fetchWithin } from "./utils/apiFetch";
+
 interface TranslatorInstance {
   translate(text: string): Promise<string>;
 }
@@ -67,7 +69,12 @@ export const myLanguage = () => (navigator.language || "en").split("-")[0];
 const cache = new Map<string, string[]>();
 
 /** Translates each line into `to`. Throws with a message fit to show. */
-export async function translateLyrics(lines: string[], to = myLanguage()): Promise<string[]> {
+export async function translateLyrics(
+  lines: string[],
+  to = myLanguage(),
+  /** Called when this device cannot translate and the words are sent away. */
+  onOnline?: () => void
+): Promise<string[]> {
   const sample = lines.join("\n");
   const key = `${to}:${sample}`;
   const done = cache.get(key);
@@ -94,7 +101,8 @@ export async function translateLyrics(lines: string[], to = myLanguage()): Promi
 
   if (!result) {
     if (from === "he") from = "iw"; // the code MyMemory knows
-    const res = await fetch("/api/translate", {
+    onOnline?.();
+    const res = await fetchWithin(60_000, "/api/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lines, from, to }),
@@ -104,5 +112,6 @@ export async function translateLyrics(lines: string[], to = myLanguage()): Promi
     result = data.lines as string[];
   }
   cache.set(key, result);
+  if (cache.size > 20) cache.delete(cache.keys().next().value!);
   return result;
 }

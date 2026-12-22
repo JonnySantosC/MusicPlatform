@@ -262,9 +262,12 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
       proc.on("close", async (code) => {
         if (settled) return;
         const file = await findInDirAsync(targetDir, id);
-        if (file && (code === 0 || (await fsp.stat(file)).size > 50000)) {
+        // Only a download that finished properly is kept: a partial file would
+        // be served, broken, from then on.
+        if (file && code === 0) {
           finish(null, file);
         } else {
+          if (file) await fsp.unlink(file).catch(() => {});
           finish(new Error(`yt-dlp exited ${code}: ${stderr.slice(0, 240) || "no output"}`));
         }
       });
@@ -361,7 +364,7 @@ export function playlistIdFromUrl(raw) {
 export function videoIdFromUrl(raw) {
   let url;
   try {
-    url = new URL(String(raw).trim());
+    url = new URL(String(raw).trim().replace(/[.,;:!?)\]}>"'’”]+$/, "").replace(/^[(<["'‘“]+/, ""));
   } catch {
     return null;
   }
@@ -442,7 +445,7 @@ function proxyImage(targetUrl, res) {
   const client = targetUrl.startsWith("https") ? https : http;
   const req = client.get(
     targetUrl,
-    { headers: { "User-Agent": "Mozilla/5.0" } },
+    { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) },
     (up) => {
       if (up.statusCode && up.statusCode >= 400) {
         res.statusCode = up.statusCode;
@@ -451,13 +454,20 @@ function proxyImage(targetUrl, res) {
       }
       res.setHeader("Content-Type", up.headers["content-type"] || "image/jpeg");
       res.setHeader("Cache-Control", "public, max-age=86400");
+      up.on("error", () => res.destroy());
       up.pipe(res);
     }
   );
   req.on("error", () => {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
     res.statusCode = 502;
     res.end();
   });
+  // Stop downloading once nobody is waiting for it.
+  res.on("close", () => req.destroy());
 }
 
 const coverPath = (id) => path.join(OFFLINE_DIR, `${id}.jpg`);
@@ -538,11 +548,20 @@ function getMime(ext) {
   }
 }
 
-function isAllowedLocalPath(filePath) {
-  const resolved = path.resolve(filePath);
+/** Where a path really leads, following any shortcuts on the way. */
+function realPath(filePath) {
+  try {
+    return fs.realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath); // missing files are refused later anyway
+  }
+}
+
+export function isAllowedLocalPath(filePath, roots = allowedLocalRoots) {
+  const resolved = realPath(filePath);
   const lowerResolved = process.platform === "win32" ? resolved.toLowerCase() : resolved;
-  for (const root of allowedLocalRoots) {
-    const r = path.resolve(root);
+  for (const root of roots) {
+    const r = realPath(root);
     const lowerRoot = process.platform === "win32" ? r.toLowerCase() : r;
     if (lowerResolved === lowerRoot || lowerResolved.startsWith(lowerRoot + path.sep)) return true;
   }
@@ -776,7 +795,8 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
       if (url.pathname === "/api/radio") {
         const seed = url.searchParams.get("seed")?.trim() || "chill electronic music";
         try {
-          const entries = await ytDlpSearch(`${seed} mix radio`, 12);
+          // "Some artist mix" must not become "mix mix radio".
+          const entries = await ytDlpSearch(`${seed.replace(/(\s+(mix|radio))+$/i, "")} mix radio`, 12);
           const results = await Promise.all(entries.map((e) => toTrack(e, "Radio")));
           sendJson(res, 200, { results });
         } catch (err) {
@@ -839,7 +859,8 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         const ids = (url.searchParams.get("ids") || "")
           .split(",")
           .map((s) => s.trim())
-          .filter((id) => SAFE_ID_RE.test(id));
+          .filter((id) => SAFE_ID_RE.test(id))
+          .slice(0, 500);
         const results = {};
         await Promise.all(
           ids.map(async (id) => {
@@ -858,6 +879,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
       }
 
       if (url.pathname === "/api/stream/cleanup") {
+        if (!isLoopback(req)) { sendError(res, 403, "Only this computer can clear the cache."); return; }
         await ensureDir(STREAM_DIR);
         try {
           const files = await fsp.readdir(STREAM_DIR);
@@ -943,6 +965,12 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         const id = url.pathname.replace("/api/offline/download/", "");
         if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid offline id"); return; }
         try {
+          // Phones on the Wi-Fi may save songs too, but not until the disk is full.
+          const disk = await fsp.statfs(path.dirname(OFFLINE_DIR)).catch(() => null);
+          if (!isLoopback(req) && disk && disk.bavail * disk.bsize < 2 * 1024 ** 3) {
+            sendError(res, 507, "This computer is low on space.");
+            return;
+          }
           const tempFile = await findInDirAsync(STREAM_DIR, id);
           let dest;
           if (tempFile) {

@@ -121,7 +121,6 @@ input[type="range"]:hover::-webkit-slider-thumb {
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 12px 38px rgba(0, 0, 0, 0.3);
   transform: translateZ(0);
-  will-change: backdrop-filter;
   backface-visibility: hidden;
 }
 
@@ -150,7 +149,6 @@ input[type="range"]:hover::-webkit-slider-thumb {
     0 18px 55px rgba(0, 0, 0, 0.42),
     0 0 0 1px rgba(255, 255, 255, 0.04);
   transform: translateZ(0);
-  will-change: backdrop-filter;
   backface-visibility: hidden;
 }
 
@@ -352,62 +350,6 @@ body.no-ios-glass .liquid-glass-ios {
 .cover-3d.is-playing {
   animation: disc-float 3.6s ease-in-out infinite,
     disc-glow 2.8s ease-in-out infinite;
-}
-
-/* Mini Queue Strip inside Now Playing */
-.mini-queue-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 8px 4px 2px;
-  max-width: min(96vw, 2200px);
-  margin: 0 auto;
-  width: 100%;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.mini-queue-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.mini-queue-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
-  cursor: pointer;
-  flex-shrink: 0;
-  max-width: 210px;
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
-  transition: background 150ms ease, border-color 150ms ease;
-}
-.mini-queue-pill:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-.mini-queue-pill.active {
-  background: rgba(150, 110, 255, 0.28);
-  border-color: rgba(205, 185, 255, 0.8);
-  box-shadow: 0 0 14px rgba(150, 110, 255, 0.4);
-}
-.mini-queue-pill img {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-.mini-queue-pill span {
-  font-size: 0.74rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .now-playing-lyrics {
@@ -796,6 +738,80 @@ body.no-ios-glass .liquid-glass-ios {
   padding: 10px 14px;
   border-radius: 14px;
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
+}
+/* Rows off screen are not drawn until scrolled to, so long lists stay quick. */
+.track-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+}
+.queue-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+.queue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 13vw, 240px), 1fr));
+  gap: clamp(12px, 1.2vw, 20px);
+}
+.queue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: clamp(10px, 1vw, 16px);
+  border-radius: clamp(14px, 1.2vw, 20px);
+  color: white;
+  cursor: pointer;
+  text-align: left;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 250px;
+  translate: 0 0;
+  transition: translate 0.18s ease;
+}
+.queue-card-active {
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+}
+@media (hover: hover) {
+  .queue-card:hover {
+    translate: 0 -4px;
+  }
+}
+.queue-card-art {
+  position: relative;
+  display: block;
+}
+.queue-card-art img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.queue-card-state {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.queue-card-text {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.queue-card-title {
+  display: block;
+  font-weight: 700;
+  font-size: clamp(0.82rem, 0.85vw, 1rem);
+}
+.queue-card-artist {
+  display: block;
+  opacity: 0.78;
+  font-size: clamp(0.72rem, 0.75vw, 0.85rem);
 }
 .song-row-playing {
   border-color: rgba(255, 255, 255, 0.65) !important;
@@ -1404,15 +1420,6 @@ body.immersive .now-playing-shell.visuals-only {
   border-radius: 50%;
 }
 
-/* Rows off screen are not drawn until scrolled to, so long lists stay quick. */
-.track-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 68px;
-}
-.song-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 62px;
-}
 /* Words that are not being followed stay easy to read. */
 .lyric-line.untimed {
   color: rgba(255, 255, 255, 0.7);

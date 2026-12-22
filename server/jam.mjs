@@ -122,6 +122,7 @@ export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_
       if (tooMany("add", ip)) return send(res, 429, { error: "That's a lot of songs. Wait a minute." });
       if (session.pending.length >= MAX_PENDING) return send(res, 429, { error: "The queue is full." });
       session.pending.push({
+        seq: ++session.added,
         id: body.id,
         ...song(body),
         duration: Number.isFinite(body.duration) ? Math.max(0, body.duration) : 0,
@@ -164,6 +165,7 @@ export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_
           token: crypto.randomBytes(16).toString("hex"),
           address,
           pending: [],
+          added: 0,
           hits: new Map(),
           state: { nowPlaying: null, queue: [] },
           seen: Date.now(),
@@ -185,7 +187,10 @@ export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_
         nowPlaying: report?.nowPlaying ? song(report.nowPlaying) : null,
         queue: (Array.isArray(report?.queue) ? report.queue : []).slice(0, 15).map(song),
       };
-      return session.pending.splice(0);
+      // Sent again each time until confirmed: a lost reply loses nothing.
+      const got = Number(report?.got) || 0;
+      session.pending = session.pending.filter((song) => song.seq > got);
+      return [...session.pending];
     },
     stop,
   };

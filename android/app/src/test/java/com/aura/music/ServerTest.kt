@@ -144,6 +144,7 @@ class ServerTest {
         assertEquals("dQw4w9WgXcQ", videoId("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RD1"))
         assertNull(videoId("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ"))
         assertNull(videoId("some song"))
+        assertEquals("dQw4w9WgXcQ", videoId("(https://youtu.be/dQw4w9WgXcQ)."))
         val results = get("/api/search?q=" + java.net.URLEncoder.encode("https://youtu.be/AbCdEfGhIjK", "UTF-8")).json().getJSONArray("results")
         assertEquals(1, results.length())
         // The id keeps its capital letters.
@@ -263,6 +264,11 @@ class ServerTest {
         for (ip in listOf("127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.1.1", "100.100.0.1", "0.0.0.0", "::1", "fd00::1")) {
             assertEquals(ip, false, isPublic(java.net.InetAddress.getByName(ip)))
         }
+        // IPv6 ways of writing a private address.
+        for (ip in listOf("64:ff9b::7f00:1", "2002:c0a8:101::", "fc00::1")) {
+            assertEquals(ip, false, isPublic(java.net.InetAddress.getByName(ip)))
+        }
+        assertTrue(isPublic(java.net.InetAddress.getByName("2606:4700::1111")))
         assertTrue(isPublic(java.net.InetAddress.getByName("8.8.8.8")))
         val refused = runCatching { SafeStreams().open("http://127.0.0.1:1/x", emptyMap()) }
         assertTrue(refused.exceptionOrNull() is IllegalArgumentException)

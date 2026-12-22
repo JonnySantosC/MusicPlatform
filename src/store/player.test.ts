@@ -191,3 +191,52 @@ describe("smart playlists", () => {
     expect(ids["never-played"]).toEqual(["c"]);
   });
 });
+
+describe("two windows", () => {
+  it("combines likes added in both before either had saved", () => {
+    const base = { ...store(), favorites: ["old"] };
+    const here = { ...store(), favorites: ["old", "here"] };
+    const patch = changesFromOtherWindow(JSON.stringify({ favorites: ["old", "there"] }), here, base);
+    expect(patch?.favorites).toEqual(["old", "here", "there"]);
+  });
+});
+
+describe("playback edges", () => {
+  it("starts the only song again with repeat all", () => {
+    store().replaceQueueAndPlay([song("a")], 0);
+    usePlayerStore.setState({ repeat: "all" });
+    const before = store().restartEpoch;
+    store().nextTrack();
+    expect(store().restartEpoch).toBe(before + 1);
+  });
+
+  it("moves to the following song when the current one is removed", () => {
+    store().replaceQueueAndPlay([song("a"), song("b"), song("c")], 1);
+    store().removeFromQueue(1);
+    expect(store().tracks[store().currentIndex].id).toBe("c");
+    expect(store().isPlaying).toBe(true);
+  });
+
+  it("stops when the last song is removed while it plays", () => {
+    store().replaceQueueAndPlay([song("a"), song("b")], 1);
+    store().removeFromQueue(1);
+    expect(store().currentIndex).toBe(0);
+    expect(store().isPlaying).toBe(false);
+  });
+});
+
+describe("restoring a backup", () => {
+  it("replaces the library rather than mixing the two", () => {
+    usePlayerStore.setState({ blockedArtists: ["Someone"], pins: [{ type: "artist", id: "x" }] });
+    expect(store().importData(JSON.stringify({ version: 10, favorites: [] }))).toBe(true);
+    expect(store().blockedArtists).toEqual([]);
+    expect(store().pins).toEqual([]);
+  });
+
+  it("cuts very long names", () => {
+    const long = { ...song("a"), title: "t".repeat(5000), coverUrl: `data:${"x".repeat(9000)}` };
+    const track = sanitizePersisted({ tracks: [long] }).tracks![0];
+    expect(track.title).toHaveLength(300);
+    expect(track.coverUrl).toBe("");
+  });
+});

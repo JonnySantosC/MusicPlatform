@@ -26,7 +26,7 @@ fun playlistId(raw: String): String? {
 /** yt-dlp entries without repeats or anything unsafe to use in a file name. */
 /** The id in a link to one YouTube video, or null. */
 fun videoId(raw: String): String? {
-    val uri = try { URI(raw.trim()) } catch (_: Exception) { return null }
+    val uri = try { URI(raw.trim().trimEnd { it in ".,;:!?)]}>\"'’”" }.trimStart { it in "(<[\"'‘“" }) } catch (_: Exception) { return null }
     val hosts = listOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
     if (uri.scheme !in listOf("http", "https") || uri.host !in hosts) return null
     val path = uri.path.orEmpty()

@@ -1,5 +1,6 @@
 // Prompted playlists. Uses Gemini (with your free key) or Chrome's on-device
 // model to suggest songs when available, and plain searches otherwise.
+import { fetchWithin } from "../utils/apiFetch";
 import { usePlayerStore, type Track } from "../store/player";
 import { topArtists } from "../store/library";
 import { isBlocked } from "../store/blocking";
@@ -65,13 +66,14 @@ export function pickGeminiModel(models: { name: string; supportedGenerationMetho
   );
 }
 
-async function fromGemini(key: string, text: string): Promise<Suggestion[]> {
+async function fromGemini(key: string, text: string, signal?: AbortSignal): Promise<Suggestion[]> {
   const headers = { "x-goog-api-key": key, "Content-Type": "application/json" };
-  const list = await fetch(`${GOOGLE}/models?pageSize=200`, { headers });
+  const list = await fetchWithin(20_000, `${GOOGLE}/models?pageSize=200`, { headers, signal });
   if (!list.ok) throw new Error("Gemini did not accept that key.");
   const model = pickGeminiModel((await list.json()).models ?? []);
   if (!model) throw new Error("No free Gemini model is available for that key.");
-  const res = await fetch(`${GOOGLE}/models/${model}:generateContent`, {
+  const res = await fetchWithin(60_000, `${GOOGLE}/models/${model}:generateContent`, {
+    signal,
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -106,8 +108,8 @@ async function fromDevice(text: string): Promise<Suggestion[]> {
   }
 }
 
-async function search(query: string): Promise<Track[]> {
-  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+async function search(query: string, signal?: AbortSignal): Promise<Track[]> {
+  const res = await fetchWithin(60_000, `/api/search?q=${encodeURIComponent(query)}`, { signal });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || "Search failed.");
   // Single songs only: searches also return hour-long mixes.
@@ -115,14 +117,14 @@ async function search(query: string): Promise<Track[]> {
 }
 
 /** Runs searches a few at a time so the server is not swamped. */
-async function searchAll(queries: string[], onStep: (done: number) => void) {
+async function searchAll(queries: string[], onStep: (done: number) => void, signal?: AbortSignal) {
   const results: Track[][] = new Array(queries.length);
   let next = 0;
   let done = 0;
   const worker = async () => {
-    while (next < queries.length) {
+    while (next < queries.length && !signal?.aborted) {
       const i = next++;
-      results[i] = await search(queries[i]).catch(() => []);
+      results[i] = await search(queries[i], signal).catch(() => []);
       onStep(++done);
     }
   };
@@ -132,7 +134,7 @@ async function searchAll(queries: string[], onStep: (done: number) => void) {
 
 export async function generatePlaylist(
   prompt: string,
-  { useTaste, onProgress }: { useTaste: boolean; onProgress: (text: string) => void }
+  { useTaste, onProgress, signal }: { useTaste: boolean; onProgress: (text: string) => void; signal?: AbortSignal }
 ): Promise<{ tracks: Track[]; engine: Engine }> {
   const state = usePlayerStore.getState();
   const artists = useTaste ? topArtists(state, 5) : [];
@@ -144,7 +146,7 @@ export async function generatePlaylist(
   try {
     if (gemini) {
       onProgress("Asking Gemini...");
-      suggestions = await fromGemini(gemini, question(prompt, artists, parsed.count));
+      suggestions = await fromGemini(gemini, question(prompt, artists, parsed.count), signal);
       engine = "Gemini";
     } else if (await onDeviceReady()) {
       onProgress("Thinking on this computer...");
@@ -159,13 +161,14 @@ export async function generatePlaylist(
   if (suggestions.length) {
     const results = await searchAll(
       suggestions.slice(0, parsed.count).map((s) => `${s.artist} ${s.title}`),
-      (done) => onProgress(`Finding songs ${done}/${Math.min(suggestions.length, parsed.count)}...`)
+      (done) => onProgress(`Finding songs ${done}/${Math.min(suggestions.length, parsed.count)}...`),
+      signal
     );
     found = results.flatMap((list) => list.slice(0, 1));
   } else {
     engine = "Built-in";
     if (!parsed.queries.length) throw new Error("Try describing a mood, genre, decade or artist.");
-    const results = await searchAll(parsed.queries, (done) => onProgress(`Searching ${done}/${parsed.queries.length}...`));
+    const results = await searchAll(parsed.queries, (done) => onProgress(`Searching ${done}/${parsed.queries.length}...`), signal);
     // Take turns between the searches so no single one dominates.
     found = [];
     for (let i = 0; i < 12; i++) for (const list of results) if (list[i]) found.push(list[i]);

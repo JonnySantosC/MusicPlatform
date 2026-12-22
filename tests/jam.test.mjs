@@ -65,8 +65,9 @@ describe("Jam", () => {
 
     expect((await add({ ...found.results[0], name: "  Sam  " })).status).toBe(200);
     const additions = jam.sync({ nowPlaying: { title: "T", artist: "A", secret: 1 }, queue: [] });
-    expect(additions).toEqual([{ id: "abcdefghijk", title: "About rain", artist: "Someone", duration: 61, name: "Sam" }]);
-    expect(jam.sync({})).toEqual([]);
+    expect(additions).toEqual([{ seq: 1, id: "abcdefghijk", title: "About rain", artist: "Someone", duration: 61, name: "Sam" }]);
+    expect(jam.sync({})).toEqual(additions); // not confirmed yet
+    expect(jam.sync({ got: 1 })).toEqual([]);
 
     jam.sync({ nowPlaying: { title: "T", artist: "A", secret: 1 }, queue: [{ title: "Next", artist: "B" }] });
     expect(await (await fetch(`${url}/state`)).json()).toEqual({

@@ -53,7 +53,8 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     if (translated) return setTranslation(null);
     setTranslating(true);
     try {
-      setTranslation({ of: lines, lines: await translateLyrics(lines.map((l) => l.text)) });
+      const sent = () => pushToast("This device cannot translate, so MyMemory (a free online service) is doing it.", "info");
+      setTranslation({ of: lines, lines: await translateLyrics(lines.map((l) => l.text), undefined, sent) });
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Translation failed.", "warn");
     } finally {
@@ -133,7 +134,7 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
           className={`btn-glass ${translated ? "btn-glass-active" : ""}`}
           aria-pressed={Boolean(translated)}
           disabled={translating}
-          title="Show a translation under each line"
+          title="Show a translation under each line. If this device cannot translate, the words are sent to MyMemory, a free online service."
           onClick={() => void translate()}
         >
           {translating ? "Translating..." : "Translate"}

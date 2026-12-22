@@ -3,7 +3,6 @@ import type { AudioEnvelope } from "./audioEnvelope";
 type Listener = (value: AudioEnvelope) => void;
 
 const listeners = new Set<Listener>();
-const demand = new Set<(enabled: boolean) => void>();
 
 let current: AudioEnvelope & { spectrum: number[] } = {
   level: 0,
@@ -35,9 +34,7 @@ export const publishAudioLevel = (
 export const getAudioLevel = () => current;
 
 export const subscribeAudioLevel = (fn: Listener) => {
-  const idle = listeners.size === 0;
   listeners.add(fn);
-  if (idle) demand.forEach((notify) => notify(true));
   fn(current);
 
   return () => {
@@ -48,14 +45,5 @@ export const subscribeAudioLevel = (fn: Listener) => {
       onset: 0,
       spectrum: new Array(16).fill(0),
     };
-    demand.forEach((notify) => notify(false));
-  };
-};
-
-export const subscribeAudioDemand = (fn: (enabled: boolean) => void) => {
-  demand.add(fn);
-  fn(listeners.size > 0);
-  return () => {
-    demand.delete(fn);
   };
 };

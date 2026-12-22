@@ -1,10 +1,11 @@
 // "Play more like this": builds a mix from a seed and starts it.
+import { fetchWithin } from "./utils/apiFetch";
 import { usePlayerStore, type Track } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
 
 export async function fetchRadio(seed: string): Promise<Track[]> {
-  const res = await fetch(`/api/radio?seed=${encodeURIComponent(seed)}`);
+  const res = await fetchWithin(45_000, `/api/radio?seed=${encodeURIComponent(seed)}`);
   const data = await res.json().catch(() => null);
   if (!res.ok || !Array.isArray(data?.results)) throw new Error(data?.error || "radio failed");
   return data.results;

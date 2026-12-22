@@ -2,7 +2,6 @@ import {
   Sliders,
   Sparkles,
   Mic2,
-  ListMusic,
   Activity,
   Volume2,
   Radio,
@@ -28,7 +27,6 @@ export function SettingsView() {
   const {
     showSpectrum,
     showLyrics,
-    showQueuePreview,
     iosLiquidGlass,
     glassClarity,
     compactMode,
@@ -52,7 +50,6 @@ export function SettingsView() {
     toggleMonoAudio,
     toggleShowSpectrum,
     toggleShowLyrics,
-    toggleShowQueuePreview,
     toggleIosLiquidGlass,
     setGlassClarity,
     toggleCompactMode,
@@ -68,7 +65,6 @@ export function SettingsView() {
     useShallow((s) => ({
       showSpectrum: s.showSpectrum,
       showLyrics: s.showLyrics,
-      showQueuePreview: s.showQueuePreview,
       iosLiquidGlass: s.iosLiquidGlass,
       glassClarity: s.glassClarity,
       compactMode: s.compactMode,
@@ -92,7 +88,6 @@ export function SettingsView() {
       toggleMonoAudio: s.toggleMonoAudio,
       toggleShowSpectrum: s.toggleShowSpectrum,
       toggleShowLyrics: s.toggleShowLyrics,
-      toggleShowQueuePreview: s.toggleShowQueuePreview,
       toggleIosLiquidGlass: s.toggleIosLiquidGlass,
       setGlassClarity: s.setGlassClarity,
       toggleCompactMode: s.toggleCompactMode,
@@ -330,13 +325,6 @@ export function SettingsView() {
             active={showLyrics}
             onClick={toggleShowLyrics}
           />
-          <SettingToggle
-            icon={<ListMusic size={16} />}
-            label="Fullscreen Mini Queue Strip"
-            sub="Bottom quick track pills inside Now Playing"
-            active={showQueuePreview}
-            onClick={toggleShowQueuePreview}
-          />
         </div>
       </section>
 
@@ -526,10 +514,14 @@ export function SettingsView() {
                 border: "1px solid rgba(255,255,255,0.2)",
               }}
             >
+              {/* A restored backup may hold a speed of its own. */}
+              {![0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(playbackRate) && <option value={playbackRate}>{playbackRate}x</option>}
+              <option value={0.5}>0.5x</option>
               <option value={0.75}>0.75x</option>
               <option value={1}>1.0x</option>
               <option value={1.25}>1.25x</option>
               <option value={1.5}>1.5x</option>
+              <option value={1.75}>1.75x</option>
               <option value={2}>2.0x</option>
             </select>
           </label>

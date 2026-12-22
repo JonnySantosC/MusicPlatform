@@ -179,7 +179,11 @@ function Stations() {
               onClick={() => play(stations.map(stationTrack), i)}
             >
               {station.icon ? (
-                <img src={station.icon} alt="" loading="lazy" className="row-cover" onError={(e) => (e.currentTarget.src = "/icon.svg")} />
+                <img src={station.icon} alt="" loading="lazy" className="row-cover" onError={(e) => {
+                  // Once: if the stand-in fails too, leave it.
+                  e.currentTarget.onerror = null;
+                  if (!e.currentTarget.src.endsWith("/icon.svg")) e.currentTarget.src = "/icon.svg";
+                }} />
               ) : (
                 <span className="row-cover" style={{ display: "grid", placeItems: "center" }}>
                   <Radio size={18} />
@@ -253,8 +257,8 @@ function Podcasts() {
 function Episodes({ id }: { id: string }) {
   const result = useLoad<Show & { description: string; episodes: Episode[] }>(`/api/discover/podcast?id=${encodeURIComponent(id)}`);
   const [limit, setLimit] = useState(40);
-  // Positions change while listening; this refreshes them with the player.
-  usePlayerStore((s) => Math.floor(s.progress / 15));
+  // Positions change while a podcast plays; only then is the list refreshed.
+  usePlayerStore((s) => (s.tracks[s.currentIndex]?.source === "podcast" ? Math.floor(s.progress / 15) : 0));
   const playing = usePlayerStore((s) => s.tracks[s.currentIndex]?.id);
   const progress = loadProgress();
   const show = result.data;
@@ -285,7 +289,7 @@ function Episodes({ id }: { id: string }) {
               const track = episodeTrack(summary, episode);
               const at = progress[track.id] ?? 0;
               const minutes = Math.round(episode.duration / 60);
-              const state = at < 0 ? "Played" : at > 5 ? `${Math.max(1, Math.round((episode.duration - at) / 60))} min left` : minutes ? `${minutes} min` : "";
+              const state = at < 0 ? "Played" : at > 5 ? (episode.duration ? `${Math.max(1, Math.round((episode.duration - at) / 60))} min left` : "Started") : minutes ? `${minutes} min` : "";
               return (
                 <li key={episode.guid}>
                   <button

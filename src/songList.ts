@@ -36,7 +36,7 @@ export function parseCsv(text: string): string[][] {
 const TITLE = ["track name", "title", "song", "name", "track"];
 const ARTIST = ["artist name(s)", "artist name", "artist", "artists"];
 
-export function parseSongList(raw: string): SongName[] {
+export function parseSongList(raw: string, limit = MAX_IMPORT): SongName[] {
   const text = raw.replace(/^\ufeff/, "");
   const first = (text.split(/\r?\n/, 1)[0] ?? "").toLowerCase();
 
@@ -49,7 +49,7 @@ export function parseSongList(raw: string): SongName[] {
       return rows
         .map((r) => ({ title: (r[title] ?? "").trim(), artist: (r[artist] ?? "").trim() }))
         .filter((s) => s.title)
-        .slice(0, MAX_IMPORT);
+        .slice(0, limit);
     }
   }
 
@@ -66,7 +66,7 @@ export function parseSongList(raw: string): SongName[] {
         : { artist: "", title: line.trim() };
     })
     .filter((s) => s.title)
-    .slice(0, MAX_IMPORT);
+    .slice(0, limit);
 }
 
 export function toCsv(songs: { title: string; artist: string }[]) {

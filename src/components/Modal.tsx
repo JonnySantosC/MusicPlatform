@@ -1,5 +1,6 @@
 // A small window over the app: closes on Escape or a click outside.
 import { useEffect, useRef, type ReactNode } from "react";
+import { useLostEscape } from "../useLostEscape";
 import { X } from "lucide-react";
 
 export function Modal({
@@ -21,13 +22,7 @@ export function Modal({
   }, []);
 
   // A button that turns itself off drops the focus: Escape must still close.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !panel.current?.contains(e.target as Node)) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useLostEscape(panel, onClose);
 
   return (
     <div className="palette-backdrop" onClick={onClose}>

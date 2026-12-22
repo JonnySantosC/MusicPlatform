@@ -1,31 +1,59 @@
 // Fetching addresses that come from outside (podcast feeds, radio stations).
-// Nothing on this computer or the home network may be reached this way, and
-// every redirect is checked again.
+// Nothing on this computer or the home network may be reached this way: every
+// redirect is checked, and so is the address the connection actually uses.
 import dns from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
+import { Readable } from "node:stream";
+import zlib from "node:zlib";
 
 const BLOCKED_V4 = [
   [0, 8], [10, 8], [100 * 256 + 64, 10], [127, 8], [169 * 256 + 254, 16],
   [172 * 256 + 16, 12], [192 * 256 + 168, 16], [224, 3],
 ];
 
+function isPublicV4(a, b) {
+  const value = a * 256 + b;
+  return !BLOCKED_V4.some(([prefix, bits]) => {
+    if (bits === 8 || bits === 3) return bits === 3 ? a >= prefix : a === prefix;
+    return value >> (16 - bits) === prefix >> (16 - bits);
+  });
+}
+
+/** An IPv6 address as its eight numbers, however it was written. */
+function groups(address) {
+  let text = address.toLowerCase().split("%")[0];
+  const dotted = /^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [, head, a, b, c, d] = dotted;
+    text = `${head}${((+a << 8) | +b).toString(16)}:${((+c << 8) | +d).toString(16)}`;
+  }
+  const [head, tail] = text.split("::");
+  const front = head ? head.split(":") : [];
+  const back = tail ? tail.split(":") : [];
+  const gap = tail === undefined ? [] : new Array(8 - front.length - back.length).fill("0");
+  return [...front, ...gap, ...back].map((part) => parseInt(part, 16));
+}
+
 export function isPublicAddress(address) {
   const version = net.isIP(address);
   if (version === 4) {
     const [a, b] = address.split(".").map(Number);
-    const value = a * 256 + b;
-    return !BLOCKED_V4.some(([prefix, bits]) => {
-      if (bits === 8 || bits === 3) return bits === 3 ? a >= prefix : a === prefix;
-      return value >> (16 - bits) === prefix >> (16 - bits);
-    });
+    return isPublicV4(a, b);
   }
-  if (version === 6) {
-    const lower = address.toLowerCase();
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (mapped) return isPublicAddress(mapped[1]);
-    return !(lower === "::" || lower === "::1" || /^f[cd]/.test(lower) || /^fe[89ab]/.test(lower) || lower.startsWith("ff"));
-  }
-  return false;
+  if (version !== 6) return false;
+  const g = groups(address);
+  const carried = (high) => isPublicV4(high >> 8, high & 255);
+  const zero = (from, to) => g.slice(from, to).every((v) => v === 0);
+  // An IPv4 address written as IPv6 (::ffff:x) or reached through NAT64.
+  if (zero(0, 5) && g[5] === 0xffff) return carried(g[6]);
+  if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return carried(g[6]);
+  // Otherwise only ordinary internet addresses (2000::/3)...
+  if ((g[0] & 0xe000) !== 0x2000) return false;
+  // ...less the ones that tunnel to IPv4 or are only for examples.
+  if (g[0] === 0x2002) return carried(g[1]);
+  return !(g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8));
 }
 
 async function check(url, lookup) {
@@ -37,11 +65,65 @@ async function check(url, lookup) {
   }
 }
 
-export async function safeFetch(address, { fetchImpl = fetch, lookup = dns.lookup, ...init } = {}) {
+/**
+ * The name is looked up again when connecting, and a hostile server could give
+ * a different answer the second time. So the connection's own lookup is checked.
+ */
+export function guardedLookup(lookup) {
+  return (hostname, options, callback) => {
+    lookup(hostname, { all: true }).then((found) => {
+      if (!found.length || !found.every((a) => isPublicAddress(a.address))) {
+        callback(new Error("Blocked address"));
+      } else if (options.all) {
+        callback(null, found);
+      } else {
+        callback(null, found[0].address, found[0].family || net.isIP(found[0].address));
+      }
+    }, callback);
+  };
+}
+
+const UNZIP = { gzip: zlib.createGunzip, deflate: zlib.createInflate, br: zlib.createBrotliDecompress };
+
+/** One request without following redirects, answering like fetch does. */
+function request(url, { headers = {}, signal, lookup }) {
+  return new Promise((resolve, reject) => {
+    const client = url.protocol === "https:" ? https : http;
+    const req = client.request(
+      url,
+      { headers: { "Accept-Encoding": "identity", ...headers }, signal, lookup, agent: false },
+      (res) => {
+        const found = new Headers();
+        for (const [name, value] of Object.entries(res.headers)) {
+          for (const v of [value].flat()) found.append(name, v);
+        }
+        const unzip = UNZIP[res.headers["content-encoding"]];
+        let body = res;
+        if (unzip) {
+          body = unzip();
+          res.on("error", (err) => body.destroy(err)).pipe(body);
+        }
+        const empty = [204, 205, 304].includes(res.statusCode) || (res.statusCode >= 300 && res.statusCode < 400);
+        if (empty) res.destroy();
+        try {
+          resolve(new Response(empty ? null : Readable.toWeb(body), { status: res.statusCode, headers: found }));
+        } catch (err) {
+          res.destroy();
+          reject(err);
+        }
+      }
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+export async function safeFetch(address, { fetchImpl = request, lookup = dns.lookup, ...init } = {}) {
   let url = new URL(address);
+  const pinned = guardedLookup(lookup);
   for (let hop = 0; hop < 6; hop++) {
     await check(url, lookup);
-    const res = await fetchImpl(url, { ...init, redirect: "manual" });
+    const res = await fetchImpl(url, { ...init, redirect: "manual", lookup: pinned });
     const next = res.status >= 300 && res.status < 400 && res.headers.get("location");
     if (!next) return res;
     url = new URL(next, url);

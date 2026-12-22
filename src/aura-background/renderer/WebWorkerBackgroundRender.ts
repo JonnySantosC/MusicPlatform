@@ -20,7 +20,19 @@ type WorkerCommand =
 type WorkerEvent =
   | { type: "snapshot"; id: number; bitmap?: ImageBitmap | null }
   | { type: "frame"; id: number }
-  | { type: "disposed" };
+  | { type: "disposed" }
+  | { type: "failed" };
+
+let webGl2: boolean | undefined;
+
+function hasWebGl2() {
+  if (webGl2 === undefined) {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    webGl2 = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  return webGl2;
+}
 
 export class WebWorkerBackgroundRender extends BaseBackgroundRender {
   private canvas: HTMLCanvasElement;
@@ -33,9 +45,13 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
   private playing = false;
   private readonly pending = new Map<number, (event: WorkerEvent | null) => void>();
 
-  constructor(canvas: HTMLCanvasElement, targetFps: number = 60) {
+  /** Called once if the worker cannot draw, so something else can. */
+  private readonly onFailure: () => void;
+
+  constructor(canvas: HTMLCanvasElement, onFailure: () => void = () => {}, targetFps: number = 60) {
     super(targetFps);
     this.canvas = canvas;
+    this.onFailure = onFailure;
   }
 
   start(colors: string[]) {
@@ -54,10 +70,18 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
       worker.addEventListener("message", (event: MessageEvent<WorkerEvent>) => {
         const data = event.data;
         if (data.type === "disposed") return;
+        if (data.type === "failed") {
+          if (this.worker === worker) this.fail();
+          return;
+        }
         const finish = this.worker === worker ? this.pending.get(data.id) : undefined;
         if (finish) finish(data);
         // A timed-out or stopped request still owns its late bitmap reply.
         else if (data.type === "snapshot") data.bitmap?.close();
+      });
+      // Any error inside the worker, at start or later.
+      worker.addEventListener("error", () => {
+        if (this.worker === worker) this.fail();
       });
       const command: WorkerCommand = {
         type: "init",
@@ -70,9 +94,14 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
       this.setBeat(this.beat);
     } catch (error) {
       console.error("Failed to initialize web worker renderer", error);
-      this.worker?.terminate();
-      this.worker = null;
+      this.fail();
     }
+  }
+
+  private fail() {
+    this.worker?.terminate();
+    this.worker = null;
+    this.onFailure();
   }
 
   stop() {
@@ -238,7 +267,9 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
     return (
       typeof window !== "undefined" &&
       typeof OffscreenCanvas !== "undefined" &&
-      typeof canvas.transferControlToOffscreen === "function"
+      typeof canvas.transferControlToOffscreen === "function" &&
+      // Checked first: handing the canvas to the worker cannot be undone.
+      hasWebGl2()
     );
   }
 }

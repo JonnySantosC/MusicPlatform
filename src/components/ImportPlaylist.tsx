@@ -2,7 +2,7 @@ import { useState } from "react";
 import { DownloadCloud, Loader2 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
 import { pushToast } from "../utils/toast";
-import { parseSongList } from "../songList";
+import { MAX_IMPORT, parseSongList } from "../songList";
 import { matchSongs } from "../match";
 
 /** Bring a YouTube / YouTube Music playlist over by pasting its link. */
@@ -17,7 +17,8 @@ export function ImportPlaylist() {
     e.target.value = "";
     if (!file || busy) return;
     setMessage(null);
-    const songs = parseSongList(await file.text());
+    const listed = parseSongList(await file.text(), Infinity);
+    const songs = listed.slice(0, MAX_IMPORT);
     if (!songs.length) {
       setMessage({ text: "No songs found in that file.", error: true });
       return;
@@ -33,7 +34,9 @@ export function ImportPlaylist() {
     }
     const name = file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").slice(0, 80) || "Imported playlist";
     usePlayerStore.getState().createPlaylistWithTracks(name, tracks);
-    setMessage({ text: `Imported "${name}" with ${tracks.length} of ${songs.length} songs.`, error: false });
+    const rest = listed.length - songs.length;
+    const note = rest > 0 ? ` The file lists ${listed.length}; only the first ${MAX_IMPORT} are taken at a time.` : "";
+    setMessage({ text: `Imported "${name}" with ${tracks.length} of ${songs.length} songs.${note}`, error: false });
   }
 
   async function handleImport(e: React.SyntheticEvent) {

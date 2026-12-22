@@ -33,6 +33,12 @@ export async function buildWeekly(now = Date.now()): Promise<Track[]> {
   }
   const tracks = freshPicks(lists, heard);
   // A short list usually means the connection failed: try again next time.
-  if (tracks.length >= 5) window.localStorage.setItem(KEY, JSON.stringify({ week: weekOf(now), tracks }));
+  if (tracks.length >= 5) {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify({ week: weekOf(now), tracks }));
+    } catch {
+      // Storage is full: the mix still plays, it is just made again next time.
+    }
+  }
   return tracks;
 }

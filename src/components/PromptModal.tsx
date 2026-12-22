@@ -1,5 +1,5 @@
 // "Describe a playlist": the free take on Spotify's prompted playlists.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Play, Save, Sparkles } from "lucide-react";
 import { useUiStore } from "../store/ui";
 import { usePlayerStore, type Track } from "../store/player";
@@ -23,6 +23,8 @@ function Sheet() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ tracks: Track[]; engine: Engine; prompt: string } | null>(null);
   const close = () => useUiStore.getState().setPromptOpen(false);
+  const work = useRef<AbortController | null>(null);
+  useEffect(() => () => work.current?.abort(), []);
 
   async function generate(text: string) {
     const wanted = text.trim();
@@ -30,7 +32,8 @@ function Sheet() {
     setBusy(true);
     setResult(null);
     try {
-      const { tracks, engine } = await generatePlaylist(wanted, { useTaste, onProgress: setStatus });
+      work.current = new AbortController();
+      const { tracks, engine } = await generatePlaylist(wanted, { useTaste, onProgress: setStatus, signal: work.current.signal });
       if (!tracks.length) throw new Error("Nothing matched. Try other words.");
       setResult({ tracks, engine, prompt: wanted });
       setStatus("");

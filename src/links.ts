@@ -7,7 +7,7 @@ export function videoLink(text: string): string | null {
   for (const word of text.split(/\s+/)) {
     let url: URL;
     try {
-      url = new URL(word);
+      url = new URL(word.replace(/[.,;:!?)\]}>"'’”]+$/, "").replace(/^[(<["'‘“]+/, ""));
     } catch {
       continue;
     }

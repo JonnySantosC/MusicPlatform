@@ -7,6 +7,7 @@ import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
 
 interface Addition {
+  seq: number;
   id: string;
   title: string;
   artist: string;
@@ -19,11 +20,14 @@ const HOST_FLAG = "aura-jam-host";
 
 let timer: number | null = null;
 const fromGuests = new Set<string>();
+/** The last guest song received, so the server can let it go. */
+let got = 0;
 
 function clear() {
   if (timer !== null) window.clearTimeout(timer);
   timer = null;
   fromGuests.clear();
+  got = 0;
   window.sessionStorage.removeItem(HOST_FLAG);
   useUiStore.getState().setJam(null);
 }
@@ -56,6 +60,7 @@ async function sync() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        got,
         nowPlaying: current ? brief(current) : null,
         queue: state.tracks.slice(state.currentIndex + 1, state.currentIndex + 16).map(brief),
       }),
@@ -67,7 +72,11 @@ async function sync() {
       pushToast("The Jam ended because the server restarted.", "warn");
       return;
     }
-    (data.additions as Addition[] | undefined)?.forEach(queue);
+    for (const addition of (data.additions as Addition[] | undefined) ?? []) {
+      if (addition.seq <= got) continue;
+      got = addition.seq;
+      queue(addition);
+    }
   } catch {
     // The server is briefly away: try again on the next turn.
   }
@@ -79,6 +88,7 @@ async function sync() {
 
 function begin(url: string) {
   window.sessionStorage.setItem(HOST_FLAG, "1");
+  got = 0;
   useUiStore.getState().setJam({ url, added: [] });
   void sync();
 }

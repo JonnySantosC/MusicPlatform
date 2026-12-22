@@ -1,7 +1,7 @@
 // Starts the installed Aura Music: runs the server if needed and opens it in
 // an app window. Program files stay read-only; your data lives in
 // %LOCALAPPDATA%\AuraMusic and survives updates and reinstalls.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -17,6 +17,18 @@ const args = new Set(process.argv.slice(2));
 fs.mkdirSync(data, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Windows ends a process without letting it tidy up, so take its children
+ * (yt-dlp, ffmpeg and whatever they started) down with it.
+ */
+function killServer(pid) {
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+  } else {
+    process.kill(pid);
+  }
+}
 
 async function health() {
   try {
@@ -117,7 +129,7 @@ const running = await health();
 if (args.has("--stop")) {
   if (running?.pid) {
     try {
-      process.kill(running.pid);
+      killServer(running.pid);
     } catch {}
     for (let i = 0; i < 40 && (await portBusy()); i++) await sleep(125);
   }

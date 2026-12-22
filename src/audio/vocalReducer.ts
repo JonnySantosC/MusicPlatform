@@ -3,6 +3,22 @@
 // middle too, so the low end is added back. Results depend on the recording.
 const BASS_LIMIT_HZ = 180;
 
+export interface MonoWatch {
+  mono: boolean;
+  /** Checks in a row where the two sides were the same. */
+  same: number;
+}
+
+export const startMonoWatch = (): MonoWatch => ({ mono: false, same: 0 });
+
+/** `sides` is the loudness of left minus right, `middle` of the two together. */
+export function watchMono(watch: MonoWatch, sides: number, middle: number): MonoWatch {
+  if (middle < 0.005) return watch; // silence says nothing
+  if (sides > middle * 0.05) return { mono: false, same: 0 };
+  const same = watch.same + 1;
+  return { mono: watch.mono || same >= 8, same };
+}
+
 export function createVocalReducer(ctx: BaseAudioContext) {
   const input = ctx.createGain();
   // Mono songs are spread to both sides first.
@@ -52,12 +68,46 @@ export function createVocalReducer(ctx: BaseAudioContext) {
 
   merge.connect(wet).connect(output);
 
+  // A mono recording has nothing different between its sides: taking the
+  // "difference" would leave only bass, so such songs are played as they are.
+  const meter = (source: AudioNode) => {
+    const node = ctx.createAnalyser();
+    node.fftSize = 2048;
+    source.connect(node);
+    const data = new Float32Array(node.fftSize);
+    return () => {
+      node.getFloatTimeDomainData(data);
+      return Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length);
+    };
+  };
+  const sides = meter(difference);
+  const middle = meter(mono);
+
+  let enabled = false;
+  let watch = startMonoWatch();
+  const apply = () => {
+    const on = enabled && !watch.mono;
+    dry.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.02);
+    wet.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
+  };
+
   return {
     input,
     output,
     setEnabled(on: boolean) {
-      dry.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.02);
-      wet.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
+      enabled = on;
+      apply();
+    },
+    newSong() {
+      watch = startMonoWatch();
+      apply();
+    },
+    /** Listens to the song. True the moment it turns out to be mono. */
+    check() {
+      const was = watch.mono;
+      watch = watchMono(watch, sides(), middle());
+      if (watch.mono !== was) apply();
+      return watch.mono && !was && enabled;
     },
   };
 }

@@ -15,7 +15,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Always higher than the last build, so it installs as an update.
-        versionCode = (System.currentTimeMillis() / 3_600_000).toInt()
+        // Minutes since 2020, so two builds in the same hour still differ.
+        versionCode = ((System.currentTimeMillis() - 1_577_836_800_000) / 60_000).toInt()
         versionName = "1.0"
     }
 
@@ -44,6 +45,9 @@ android {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName(if (keystore != null) "own" else "debug")
+            if (keystore == null) {
+                logger.warn("WARNING: no AURA_KEYSTORE, so this APK is signed with a test key. It will not update an installed Aura.")
+            }
         }
     }
 

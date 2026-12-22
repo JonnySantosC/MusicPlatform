@@ -12,21 +12,33 @@ let timer: number | null = null;
 async function ring() {
   window.localStorage.removeItem(KEY);
   useUiStore.getState().setAlarm(null);
-  const target = usePlayerStore.getState().volume || 0.8;
-  usePlayerStore.getState().setVolume(0.05);
+  // A muted alarm would not wake anyone.
+  if (!usePlayerStore.getState().volume) usePlayerStore.getState().setVolume(0.8);
   await audioEngine.unlock();
+  // Rise gently over half a minute.
+  audioEngine.fadeIn(30);
   if (usePlayerStore.getState().tracks.length) usePlayerStore.getState().setIsPlaying(true);
   else await playFlow();
-  // Rise gently over half a minute.
-  for (let step = 1; step <= 30; step++) {
-    window.setTimeout(() => usePlayerStore.getState().setVolume(Math.min(1, 0.05 + ((target - 0.05) * step) / 30)), step * 1000);
-  }
   pushToast("Good morning! Your alarm is playing.", "success");
 }
 
+/** A computer that slept through the time rings as soon as you are back. */
+function catchUp() {
+  const at = Number(window.localStorage.getItem(KEY));
+  if (timer !== null && at && Date.now() >= at && Date.now() - at < 60 * 60 * 1000) {
+    window.clearTimeout(timer);
+    timer = null;
+    void ring();
+  }
+}
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", catchUp);
+
 function arm(at: number) {
   if (timer !== null) window.clearTimeout(timer);
-  timer = window.setTimeout(() => void ring(), Math.max(0, at - Date.now()));
+  timer = window.setTimeout(() => {
+    timer = null;
+    void ring();
+  }, Math.max(0, at - Date.now()));
   useUiStore.getState().setAlarm(at);
 }
 
@@ -34,7 +46,11 @@ export function setAlarm(time: string) {
   if (!/^\d{2}:\d{2}$/.test(time)) return;
   void audioEngine.unlock(); // the click allows sound later
   const at = nextAt(time, Date.now());
-  window.localStorage.setItem(KEY, String(at));
+  try {
+    window.localStorage.setItem(KEY, String(at));
+  } catch {
+    pushToast("Storage is full: the alarm will be lost if you reload.", "warn");
+  }
   arm(at);
 }
 
