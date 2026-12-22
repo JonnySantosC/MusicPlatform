@@ -2,19 +2,11 @@ import { useMemo, useState } from "react";
 import { Play, Shuffle, Save, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
+import { shuffled } from "../utils/list";
 import { smartPlaylists, type SmartPlaylist } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
-
-function shuffled(list: Track[]) {
-  const copy = [...list];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 export function SmartPlaylistsView() {
   const library = usePlayerStore(

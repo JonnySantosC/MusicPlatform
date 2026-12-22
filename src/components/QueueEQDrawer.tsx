@@ -15,8 +15,10 @@ import {
 import { useShallow } from "zustand/react/shallow";
 import { EQ_PRESETS, usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
-import { pushToast } from "../utils/toast";
+import { pushToast, pushUndo } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
+import { MoreButton } from "./SongActions";
+import { songMenu } from "../songMenu";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
 
@@ -216,8 +218,9 @@ export function QueueEQDrawer({
             {tracks.length > 0 && (
               <ConfirmButton
                 onConfirm={() => {
+                  const before = { tracks, currentIndex };
                   clearQueue();
-                  pushToast("Queue cleared", "info");
+                  pushUndo("Queue cleared", () => usePlayerStore.setState(before));
                 }}
                 confirmLabel="Clear all?"
                 className="btn-glass"
@@ -392,6 +395,7 @@ export function QueueEQDrawer({
                       key={track.id}
                       value={track}
                       whileDrag={{ scale: 1.03, zIndex: 10 }}
+                      {...songMenu(track, { queueIndex: index })}
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -457,7 +461,12 @@ export function QueueEQDrawer({
                         <Play size={13} fill="white" style={{ opacity: 0.85 }} />
                       )}
                       <button
-                        onClick={() => removeFromQueue(index)}
+                        onClick={() => {
+                          removeFromQueue(index);
+                          pushUndo("Removed from the queue", () =>
+                            usePlayerStore.getState().insertInQueue(track, index)
+                          );
+                        }}
                         className="btn-glass"
                         style={tinyIconBtn}
                         aria-label="Remove from queue"
@@ -465,6 +474,7 @@ export function QueueEQDrawer({
                       >
                         <Trash2 size={13} />
                       </button>
+                      <MoreButton track={track} queueIndex={index} size={26} />
                     </Reorder.Item>
                   );
                 })}

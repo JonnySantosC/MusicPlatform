@@ -15,7 +15,6 @@ import {
   Clock,
   Sparkles,
   Plus,
-  Trash2,
   Settings,
   Download,
   Minimize2,
@@ -38,17 +37,18 @@ import { SettingsView } from "./components/SettingsView";
 import { StatsView } from "./components/StatsView";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
+import { PlaylistView } from "./components/PlaylistView";
+import { ArtistView } from "./components/ArtistView";
+import { ArtistLink, MoreButton } from "./components/SongActions";
+import { songMenu } from "./songMenu";
+import { useUiStore } from "./store/ui";
+import { startRadio as playRadio } from "./radio";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
 import { SmartPlaylistsView } from "./components/SmartPlaylistsView";
-import { ConfirmButton } from "./components/ConfirmButton";
 import { startAutoOffline } from "./offline";
-import {
-  usePlayerStore,
-  type Playlist,
-  type Track,
-} from "./store/player";
+import { usePlayerStore } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
 
@@ -58,17 +58,6 @@ const QUICK_MIXES = [
   { label: "Electronic", seed: "electronic dance music mix" },
   { label: "Jazz Cafe", seed: "smooth jazz cafe music" },
 ];
-
-type NavId =
-  | "home"
-  | "search"
-  | "liked"
-  | "downloaded"
-  | "library"
-  | "playlist"
-  | "stats"
-  | "smart"
-  | "settings";
 
 /**
  * Deterministic "Made For You" daily mixes. The picks rotate every day
@@ -120,14 +109,9 @@ export default function App() {
     playCounts,
     setIsPlaying,
     setCurrentIndex,
-    replaceQueueAndPlay,
     toggleFavorite,
     createPlaylist,
     createPlaylistWithTracks,
-    playPlaylist,
-    addTrackToPlaylist,
-    removeTrackFromPlaylist,
-    deletePlaylist,
     toggleMiniPlayerMode,
     nextTrack,
     prevTrack,
@@ -149,25 +133,20 @@ export default function App() {
       playCounts: s.playCounts,
       setIsPlaying: s.setIsPlaying,
       setCurrentIndex: s.setCurrentIndex,
-      replaceQueueAndPlay: s.replaceQueueAndPlay,
       toggleFavorite: s.toggleFavorite,
       createPlaylist: s.createPlaylist,
       createPlaylistWithTracks: s.createPlaylistWithTracks,
-      playPlaylist: s.playPlaylist,
-      addTrackToPlaylist: s.addTrackToPlaylist,
-      removeTrackFromPlaylist: s.removeTrackFromPlaylist,
-      deletePlaylist: s.deletePlaylist,
       toggleMiniPlayerMode: s.toggleMiniPlayerMode,
       nextTrack: s.nextTrack,
       prevTrack: s.prevTrack,
     }))
   );
 
-  const [expanded, setExpanded] = useState(false);
-  const [activeNav, setActiveNav] = useState<NavId>("home");
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
-    null
-  );
+  const activeNav = useUiStore((s) => s.view);
+  const selectedPlaylistId = useUiStore((s) => s.playlistId);
+  const expanded = useUiStore((s) => s.nowPlayingOpen);
+  const pickerTrack = useUiStore((s) => s.pickerTrack);
+  const { go: setActiveNav, openPlaylist, setNowPlayingOpen: setExpanded, pickPlaylist } = useUiStore.getState();
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistTitle, setNewPlaylistTitle] = useState("");
   const [drawerTab, setDrawerTab] = useState<"queue" | "eq" | "fx" | null>(
@@ -179,20 +158,7 @@ export default function App() {
   const [radioLoading, setRadioLoading] = useState(false);
   const [radioSeed, setRadioSeed] = useState("");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [enhancingPlaylistId, setEnhancingPlaylistId] = useState<string | null>(
-    null
-  );
-  const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
-  const [contextMenu, setContextMenu] = useState<{
-    track: Track;
-    x: number;
-    y: number;
-  } | null>(null);
-
   const currentTrack = tracks[currentIndex] ?? null;
-  const activePlaylist =
-    playlists.find((p) => p.id === selectedPlaylistId) ?? null;
-
   // "Made For You" — personalized daily mixes, stable for the whole day.
   const dailyMixes = useMemo(
     () =>
@@ -289,7 +255,7 @@ export default function App() {
       } else if (e.key.toLowerCase() === "m") {
         s.setVolume(s.volume > 0 ? 0 : 0.8);
       } else if (e.key.toLowerCase() === "f") {
-        setExpanded((v) => !v);
+        setExpanded(!useUiStore.getState().nowPlayingOpen);
       } else if (e.key.toLowerCase() === "e") {
         setDrawerTab((prev) => (prev === "eq" ? null : "eq"));
       } else if (e.key.toLowerCase() === "q") {
@@ -299,16 +265,16 @@ export default function App() {
       } else if (e.key.toLowerCase() === "r") {
         s.cycleRepeat();
       } else if (e.key.toLowerCase() === "s") {
-        setActiveNav("stats");
+        useUiStore.getState().go("stats");
       } else if (e.key === "Escape") {
         setDrawerTab(null);
-        setContextMenu(null);
+        useUiStore.getState().closeMenu();
         setShortcutsOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [setExpanded]);
 
   async function startRadio(customSeed?: string) {
     const seed =
@@ -318,20 +284,8 @@ export default function App() {
         ? `${currentTrack.title} ${currentTrack.artist}`
         : "chill synthwave electronic");
     setRadioLoading(true);
-    try {
-      const res = await fetch(`/api/radio?seed=${encodeURIComponent(seed)}`);
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.results?.length) {
-        throw new Error(data?.error || "radio failed");
-      }
-      void audioEngine.unlock();
-      replaceQueueAndPlay(data.results as Track[], 0);
-      pushToast("Radio mix loaded", "success");
-    } catch {
-      pushToast("Could not start radio mix. Try again.", "warn");
-    } finally {
-      setRadioLoading(false);
-    }
+    await playRadio(seed, `"${customSeed?.trim() || radioSeed.trim() || currentTrack?.title || "your mix"}"`);
+    setRadioLoading(false);
   }
 
   function handleSaveRadioAsPlaylist() {
@@ -345,8 +299,7 @@ export default function App() {
         ? `Mix: ${currentTrack.title}`
         : `Radio Mix ${new Date().toLocaleTimeString()}`);
     const id = createPlaylistWithTracks(label, tracks);
-    setSelectedPlaylistId(id);
-    setActiveNav("playlist");
+    openPlaylist(id);
     pushToast(`Saved ${tracks.length} tracks to playlist "${label}"`, "success");
   }
 
@@ -357,65 +310,8 @@ export default function App() {
     const id = createPlaylist(clean);
     setNewPlaylistTitle("");
     setCreatingPlaylist(false);
-    setSelectedPlaylistId(id);
-    setActiveNav("playlist");
+    openPlaylist(id);
     pushToast(`Playlist "${clean}" created`, "success");
-  }
-
-  /**
-   * "Enhance" (Spotify Premium style): pulls fresh recommendations from
-   * the radio endpoint based on the playlist's vibe and appends tracks
-   * that are not already in it.
-   */
-  async function handleEnhancePlaylist(playlist: Playlist) {
-    if (enhancingPlaylistId) return;
-    setEnhancingPlaylistId(playlist.id);
-    try {
-      const seed = playlist.tracks.length
-        ? playlist.tracks
-            .slice(-3)
-            .map((t) => `${t.title} ${t.artist}`)
-            .join(" ")
-        : "chill mix";
-      const res = await fetch(`/api/radio?seed=${encodeURIComponent(seed)}`);
-      const data = await res.json().catch(() => null);
-      const incoming: Track[] =
-        res.ok && Array.isArray(data?.results) ? data.results : [];
-
-      const existingIds = new Set(playlist.tracks.map((t) => t.id));
-      const existingKeys = new Set(
-        playlist.tracks.map((t) =>
-          `${t.title}|${t.artist}`.toLowerCase()
-        )
-      );
-      const additions = incoming
-        .filter(
-          (t) =>
-            t &&
-            t.title &&
-            !existingIds.has(t.id) &&
-            !existingKeys.has(`${t.title}|${t.artist}`.toLowerCase())
-        )
-        .slice(0, 6);
-
-      if (additions.length === 0) {
-        pushToast(
-          "No fresh recommendations found — add a few more songs first",
-          "warn"
-        );
-        return;
-      }
-
-      additions.forEach((t) => addTrackToPlaylist(playlist.id, t));
-      pushToast(
-        `Enhanced "${playlist.name}" with ${additions.length} new tracks`,
-        "success"
-      );
-    } catch {
-      pushToast("Could not enhance this playlist. Try again.", "warn");
-    } finally {
-      setEnhancingPlaylistId(null);
-    }
   }
 
   return (
@@ -651,7 +547,7 @@ export default function App() {
               return (
                 <button
                   key={id}
-                  onClick={() => setActiveNav(id as NavId)}
+                  onClick={() => setActiveNav(id as Parameters<typeof setActiveNav>[0])}
                   className={
                     active ? "btn-glass btn-glass-active" : "btn-glass"
                   }
@@ -845,10 +741,7 @@ export default function App() {
                       return (
                         <button
                           key={pl.id}
-                          onClick={() => {
-                            setSelectedPlaylistId(pl.id);
-                            setActiveNav("playlist");
-                          }}
+                          onClick={() => openPlaylist(pl.id)}
                           className={
                             active ? "btn-glass btn-glass-active" : "btn-glass"
                           }
@@ -950,224 +843,10 @@ export default function App() {
               <StatsView />
             ) : activeNav === "smart" ? (
               <SmartPlaylistsView />
-            ) : activeNav === "playlist" && activePlaylist ? (
-              <div
-                style={{
-                  maxWidth: "960px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "20px",
-                }}
-              >
-                <header
-                  className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
-                  style={{
-                    padding: "clamp(16px, 2vw, 28px)",
-                    borderRadius: "20px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "18px",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 96,
-                      height: 96,
-                      borderRadius: 16,
-                      background: "rgba(255,255,255,0.1)",
-                      display: "grid",
-                      placeItems: "center",
-                      overflow: "hidden",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {activePlaylist.tracks[0] ? (
-                      <img
-                        src={activePlaylist.tracks[0].coverUrl}
-                        alt=""
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                        }}
-                      />
-                    ) : (
-                      <ListMusic size={36} />
-                    )}
-                  </div>
-                  <div style={{ flex: 1, minWidth: "200px" }}>
-                    <div
-                      style={{
-                        fontSize: "0.74rem",
-                        opacity: 0.72,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.08em",
-                      }}
-                    >
-                      Playlist
-                    </div>
-                    <h1
-                      style={{
-                        fontSize: "clamp(1.5rem, 2.2vw, 2.3rem)",
-                        marginBottom: "4px",
-                      }}
-                    >
-                      {activePlaylist.name}
-                    </h1>
-                    <div style={{ fontSize: "0.85rem", opacity: 0.76 }}>
-                      {activePlaylist.tracks.length} tracks
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <button
-                      onClick={() => {
-                        void audioEngine.unlock();
-                        playPlaylist(activePlaylist.id, 0);
-                      }}
-                      disabled={activePlaylist.tracks.length === 0}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        padding: "10px 20px",
-                        borderRadius: "999px",
-                        border: "none",
-                        background: "#ffffff",
-                        color: "#0a0a0f",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Play size={16} fill="#0a0a0f" /> Play All
-                    </button>
-                    <button
-                      onClick={() => void handleEnhancePlaylist(activePlaylist)}
-                      disabled={enhancingPlaylistId !== null}
-                      className={`btn-glass ${
-                        enhancingPlaylistId === activePlaylist.id
-                          ? "btn-glass-active"
-                          : ""
-                      }`}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        padding: "10px 16px",
-                        borderRadius: "999px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                      title="Auto-add fresh recommended tracks to this playlist"
-                    >
-                      {enhancingPlaylistId === activePlaylist.id ? (
-                        <Loader2 size={15} className="spin" />
-                      ) : (
-                        <Sparkles size={15} />
-                      )}
-                      {enhancingPlaylistId === activePlaylist.id
-                        ? "Enhancing..."
-                        : "Enhance"}
-                    </button>
-                    <ConfirmButton
-                      onConfirm={() => {
-                        deletePlaylist(activePlaylist.id);
-                        setSelectedPlaylistId(null);
-                        setActiveNav("home");
-                        pushToast("Playlist deleted", "info");
-                      }}
-                      confirmLabel="Delete?"
-                      className="btn-glass"
-                      aria-label="Delete playlist"
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: "50%",
-                        color: "#ff8a9b",
-                      }}
-                      title="Delete playlist"
-                    >
-                      <Trash2 size={16} />
-                    </ConfirmButton>
-                  </div>
-                </header>
-
-                {activePlaylist.tracks.length === 0 ? (
-                  <div style={{ opacity: 0.76, fontSize: "0.92rem" }}>
-                    This playlist is empty. Search or right-click any track and
-                    choose <b>Add to Playlist</b>.
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "8px",
-                    }}
-                  >
-                    {activePlaylist.tracks.map((t, idx) => (
-                      <div
-                        key={`${t.id}-${idx}`}
-                        onClick={() => {
-                          void audioEngine.unlock();
-                          playPlaylist(activePlaylist.id, idx);
-                        }}
-                        className={iosLiquidGlass === false ? "glass-panel" : "glass-panel"}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "12px",
-                          padding: "10px 14px",
-                          borderRadius: "14px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <img
-                          src={t.coverUrl}
-                          alt=""
-                          style={{
-                            width: 44,
-                            height: 44,
-                            borderRadius: 10,
-                            objectFit: "cover",
-                          }}
-                        />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div
-                            style={{
-                              fontWeight: 700,
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                          >
-                            {t.title}
-                          </div>
-                          <div style={{ fontSize: "0.8rem", opacity: 0.74 }}>
-                            {t.artist}
-                          </div>
-                        </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeTrackFromPlaylist(activePlaylist.id, t.id);
-                          }}
-                          className="btn-glass"
-                          aria-label="Remove from playlist"
-                          style={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: 9,
-                          }}
-                          title="Remove from playlist"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+            ) : activeNav === "playlist" ? (
+              <PlaylistView />
+            ) : activeNav === "artist" ? (
+              <ArtistView />
             ) : (
               <>
                 <header style={{ marginBottom: "clamp(16px, 2vh, 28px)" }}>
@@ -1362,14 +1041,7 @@ export default function App() {
                             void audioEngine.unlock();
                             usePlayerStore.getState().playTrackNow(track);
                           }}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            setContextMenu({
-                              track,
-                              x: e.clientX,
-                              y: e.clientY,
-                            });
-                          }}
+                          {...songMenu(track)}
                           className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                           style={{
                             flexShrink: 0,
@@ -1479,7 +1151,7 @@ export default function App() {
                           fontSize: "clamp(0.85rem, 0.95vw, 1.12rem)",
                         }}
                       >
-                        {currentTrack.artist}
+                        <ArtistLink artist={currentTrack.artist} />
                       </p>
                       <div
                         style={{
@@ -1542,6 +1214,7 @@ export default function App() {
                             ? "Loved"
                             : "Love"}
                         </button>
+                        <MoreButton track={currentTrack} size={38} />
                       </div>
                     </div>
                   </motion.section>
@@ -1646,14 +1319,7 @@ export default function App() {
                               setCurrentIndex(index);
                               setIsPlaying(true);
                             }}
-                            onContextMenu={(e) => {
-                              e.preventDefault();
-                              setContextMenu({
-                                track,
-                                x: e.clientX,
-                                y: e.clientY,
-                              });
-                            }}
+                            {...songMenu(track, { queueIndex: index })}
                             className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                             style={{
                               padding: "clamp(10px, 1vw, 16px)",
@@ -1781,25 +1447,11 @@ export default function App() {
       {pickerTrack && (
         <PlaylistPickerModal
           track={pickerTrack}
-          onClose={() => setPickerTrack(null)}
+          onClose={() => pickPlaylist(null)}
         />
       )}
 
-      {contextMenu && (
-        <TrackContextMenu
-          track={contextMenu.track}
-          x={contextMenu.x}
-          y={contextMenu.y}
-          onClose={() => setContextMenu(null)}
-          onAddToPlaylist={(t) => setPickerTrack(t)}
-          onRemove={() => {
-            const idx = tracks.findIndex(
-              (t) => t.id === contextMenu.track.id
-            );
-            if (idx >= 0) usePlayerStore.getState().removeFromQueue(idx);
-          }}
-        />
-      )}
+      <TrackContextMenu />
 
       <AnimatePresence>
         {shortcutsOpen && (

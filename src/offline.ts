@@ -1,5 +1,6 @@
 // Saving songs for offline listening, including "auto-download my liked songs".
 import { usePlayerStore, type Track } from "./store/player";
+import { useUiStore } from "./store/ui";
 import { pushToast } from "./utils/toast";
 
 export async function downloadOffline(track: Track): Promise<boolean> {
@@ -109,4 +110,40 @@ export function startAutoOffline(): () => void {
     window.removeEventListener("online", onOnline);
     window.clearTimeout(initial);
   };
+}
+
+let activeJob = 0;
+
+/** Stops after the song that is downloading now. */
+export function cancelDownloadMany() {
+  activeJob = 0;
+  useUiStore.getState().setDownloadJob(null);
+}
+
+/** Download a whole list, one song at a time, with progress shown under `key`. */
+export async function downloadMany(key: string, tracks: Track[]) {
+  if (useUiStore.getState().downloadJob) {
+    pushToast("Another download is still running.", "warn");
+    return;
+  }
+  const saved = usePlayerStore.getState().offlineTracks;
+  const todo = tracks.filter((t) => t.source === "youtube" && !saved[t.id]);
+  if (!todo.length) {
+    pushToast("Everything here is already downloaded.", "success");
+    return;
+  }
+  const job = (activeJob = Date.now());
+  let failed = 0;
+  for (let done = 0; done < todo.length; done++) {
+    useUiStore.getState().setDownloadJob({ key, done, total: todo.length, failed });
+    if (!(await downloadOffline(todo[done]))) failed += 1;
+    if (activeJob !== job) return; // cancelled
+  }
+  activeJob = 0;
+  useUiStore.getState().setDownloadJob(null);
+  const ok = todo.length - failed;
+  pushToast(
+    failed ? `Downloaded ${ok} songs, ${failed} failed.` : `Downloaded ${ok} song${ok === 1 ? "" : "s"}`,
+    failed ? "warn" : "success"
+  );
 }

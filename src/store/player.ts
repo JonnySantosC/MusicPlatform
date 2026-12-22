@@ -8,6 +8,7 @@ import {
   MAX_EQ_PRESETS,
   MAX_LYRIC_OFFSET,
 } from "./sanitize";
+import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 
 export interface Track {
   id: string;
@@ -74,6 +75,9 @@ export interface PlayerState {
   recentlyPlayed: Track[];
   eqBands: number[];
   eqPreset: string;
+  /** Songs and artists that shuffle, mixes and autoplay leave out. */
+  blockedSongs: Record<string, BlockedSong>;
+  blockedArtists: string[];
   /** Sounds the listener saved under their own names. */
   customEqPresets: EQPreset[];
   /** Seconds each song's synced lyrics are shifted; positive shows them sooner. */
@@ -127,6 +131,8 @@ export interface PlayerState {
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   setQueueOrder: (tracks: Track[]) => void;
   removeFromQueue: (index: number) => void;
+  /** Puts a removed song back, without changing what is playing. */
+  insertInQueue: (track: Track, index: number) => void;
   clearQueue: () => void;
   toggleFavorite: (track: Track) => void;
   recordPlay: (track: Track) => void;
@@ -137,6 +143,15 @@ export interface PlayerState {
   removeTrackFromPlaylist: (playlistId: string, trackId: string) => void;
   reorderPlaylistTracks: (playlistId: string, fromIndex: number, toIndex: number) => void;
   deletePlaylist: (playlistId: string) => void;
+  /** Puts a deleted playlist back where it was. */
+  restorePlaylist: (playlist: Playlist, index: number) => void;
+  setPlaylistTracks: (playlistId: string, tracks: Track[]) => void;
+  /** Queues a generated mix, leaving out blocked songs. False if none are left. */
+  playMix: (list: Track[]) => boolean;
+  blockSong: (track: Track, days?: number) => void;
+  unblockSong: (id: string) => void;
+  blockArtist: (artist: string) => void;
+  unblockArtist: (artist: string) => void;
   playPlaylist: (playlistId: string, startIndex?: number) => void;
   setEQBand: (bandIndex: number, value: number) => void;
   applyEQPreset: (name: string) => void;
@@ -174,6 +189,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
+  "blockedSongs", "blockedArtists",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -245,46 +261,7 @@ function loadInitialPersisted(): Partial<PlayerState> {
  * frequently played tracks (Spotify-style "preferred" shuffle), while
  * still surprising you with the rest of the queue.
  */
-function pickSmartShuffleIndex(state: {
-  tracks: Track[];
-  currentIndex: number;
-  favorites: string[];
-  playCounts: Record<string, { count: number }>;
-}): number {
-  const { tracks, currentIndex } = state;
-  if (tracks.length <= 1) return currentIndex;
-
-  const weights = tracks.map((t, i) => {
-    if (i === currentIndex) return 0;
-    const liked = state.favorites.includes(t.id) ? 3 : 1;
-    const plays = Math.min(10, state.playCounts[t.id]?.count ?? 0);
-    return liked * (1 + plays * 0.6);
-  });
-
-  const total = weights.reduce((a, b) => a + b, 0);
-  if (total <= 0) return randomOtherIndex(tracks.length, currentIndex);
-
-  let r = Math.random() * total;
-  for (let i = 0; i < weights.length; i++) {
-    if (i === currentIndex) continue;
-    r -= weights[i];
-    if (r <= 0) return i;
-  }
-
-  return randomOtherIndex(tracks.length, currentIndex);
-}
-
-function randomOtherIndex(length: number, current: number) {
-  const n = Math.floor(Math.random() * (length - 1));
-  return n >= current ? n + 1 : n;
-}
-
-/**
- * The queue position that should play after the current one, or null when the
- * queue has ended. Used by the Next button and by crossfade, so both shuffle
- * the same way.
- */
-export function pickNextIndex(state: {
+type NextState = BlockList & {
   tracks: Track[];
   currentIndex: number;
   shuffle: boolean;
@@ -292,17 +269,64 @@ export function pickNextIndex(state: {
   repeat: "off" | "all" | "one";
   favorites: string[];
   playCounts: Record<string, { count: number }>;
-}): number | null {
+};
+
+/** Smart shuffle: liked and often-played songs come up more. */
+function pickWeighted(pool: number[], state: NextState) {
+  const weights = pool.map((i) => {
+    const liked = state.favorites.includes(state.tracks[i].id) ? 3 : 1;
+    const plays = Math.min(10, state.playCounts[state.tracks[i].id]?.count ?? 0);
+    return liked * (1 + plays * 0.6);
+  });
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+/**
+ * The queue position that should play after the current one, or null when the
+ * queue has ended. Blocked songs are passed over. Used by the Next button and
+ * by crossfade, so both shuffle the same way.
+ */
+export function pickNextIndex(state: NextState): number | null {
   const { tracks, currentIndex, shuffle, smartShuffle, repeat } = state;
   if (!tracks.length) return null;
+  const allowed = (i: number) => !isBlocked(tracks[i], state);
+
   if (shuffle && tracks.length > 1) {
+    const pool = tracks.map((_, i) => i).filter((i) => i !== currentIndex && allowed(i));
+    if (!pool.length) return allowed(currentIndex) ? currentIndex : null;
     return smartShuffle
-      ? pickSmartShuffleIndex(state)
-      : randomOtherIndex(tracks.length, currentIndex);
+      ? pickWeighted(pool, state)
+      : pool[Math.floor(Math.random() * pool.length)];
   }
-  const next = currentIndex + 1;
-  if (next < tracks.length) return next;
-  return repeat === "all" ? 0 : null;
+
+  for (let i = currentIndex + 1; i < tracks.length; i++) if (allowed(i)) return i;
+  if (repeat !== "all") return null;
+  for (let i = 0; i <= currentIndex && i < tracks.length; i++) if (allowed(i)) return i;
+  return null;
+}
+
+/** Move on right away when the song playing has just been blocked. */
+function skipIfBlocked() {
+  const s = usePlayerStore.getState();
+  const current = s.tracks[s.currentIndex];
+  if (!current || !s.isPlaying || !isBlocked(current, s)) return;
+  const next = pickNextIndex({ ...s, repeat: s.repeat === "one" ? "off" : s.repeat });
+  if (next === null || next === s.currentIndex) {
+    usePlayerStore.setState({ isPlaying: false, progress: 0, buffering: false });
+    return;
+  }
+  usePlayerStore.setState({
+    currentIndex: next,
+    progress: 0,
+    isPlaying: true,
+    buffering: true,
+    bufferingText: "Loading track...",
+  });
 }
 
 const persisted = loadInitialPersisted();
@@ -337,6 +361,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   eqBands: persisted.eqBands ?? [...EQ_PRESETS.Flat],
   eqPreset: persisted.eqPreset ?? "Flat",
   customEqPresets: persisted.customEqPresets ?? [],
+  blockedSongs: persisted.blockedSongs ?? {},
+  blockedArtists: persisted.blockedArtists ?? [],
   lyricOffsets: persisted.lyricOffsets ?? {},
   sleepEndsAt: null,
   sleepFadeSeconds: persisted.sleepFadeSeconds ?? 5,
@@ -397,7 +423,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   nextTrack: () => {
     const state = get();
     if (!state.tracks.length) return;
-    if (state.repeat === "one") {
+    const current = state.tracks[state.currentIndex];
+    if (state.repeat === "one" && current && !isBlocked(current, state)) {
       set((s) => ({ progress: 0, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
@@ -416,8 +443,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set({ progress: 0, restartEpoch: get().restartEpoch + 1 });
       return;
     }
-    const prev = ((currentIndex - 1) % tracks.length + tracks.length) % tracks.length;
-    set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
+    for (let step = 1; step <= tracks.length; step++) {
+      const prev = (((currentIndex - step) % tracks.length) + tracks.length) % tracks.length;
+      if (isBlocked(tracks[prev], get())) continue;
+      set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
+      return;
+    }
   },
 
   playTrackNow: (track) => {
@@ -496,6 +527,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     tracks.splice(index, 1);
     const newIdx = tracks.findIndex((t) => t.id === curId);
     set({ tracks, currentIndex: newIdx >= 0 ? newIdx : 0 });
+  },
+
+  insertInQueue: (track, index) => {
+    const { tracks, currentIndex } = get();
+    if (tracks.some((t) => t.id === track.id)) return;
+    const next = [...tracks];
+    next.splice(index, 0, track);
+    const current = tracks[currentIndex]?.id;
+    set({ tracks: next, currentIndex: Math.max(0, next.findIndex((t) => t.id === current)) });
   },
 
   clearQueue: () => set({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, duration: 0, buffering: false }),
@@ -583,6 +623,63 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   deletePlaylist: (playlistId) =>
     set((s) => ({ playlists: s.playlists.filter((p) => p.id !== playlistId) })),
+
+  restorePlaylist: (playlist, index) =>
+    set((s) => {
+      if (s.playlists.some((p) => p.id === playlist.id)) return s;
+      const playlists = [...s.playlists];
+      playlists.splice(index, 0, playlist);
+      return { playlists };
+    }),
+
+  setPlaylistTracks: (playlistId, tracks) =>
+    set((s) => ({
+      playlists: s.playlists.map((p) =>
+        p.id === playlistId ? { ...p, tracks: uniqueById(tracks) } : p
+      ),
+    })),
+
+  playMix: (list) => {
+    const allowed = list.filter((t) => !isBlocked(t, get()));
+    if (!allowed.length) return false;
+    get().replaceQueueAndPlay(allowed, 0);
+    return true;
+  },
+
+  blockSong: (track, days) => {
+    set((s) => ({
+      blockedSongs: {
+        ...s.blockedSongs,
+        [track.id]: {
+          title: track.title,
+          artist: track.artist,
+          until: days ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+        },
+      },
+    }));
+    skipIfBlocked();
+  },
+  unblockSong: (id) =>
+    set((s) => {
+      const blockedSongs = { ...s.blockedSongs };
+      delete blockedSongs[id];
+      return { blockedSongs };
+    }),
+  blockArtist: (artist) => {
+    const name = artistName(artist);
+    if (!name) return;
+    set((s) => ({
+      blockedArtists: [
+        ...s.blockedArtists.filter((a) => artistKey(a) !== artistKey(name)),
+        name,
+      ],
+    }));
+    skipIfBlocked();
+  },
+  unblockArtist: (artist) =>
+    set((s) => ({
+      blockedArtists: s.blockedArtists.filter((a) => artistKey(a) !== artistKey(artist)),
+    })),
 
   playPlaylist: (playlistId, startIndex = 0) => {
     const pl = get().playlists.find((p) => p.id === playlistId);

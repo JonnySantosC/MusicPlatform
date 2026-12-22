@@ -2,6 +2,9 @@ import { Heart, Play, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
+import { ArtistLink, MoreButton } from "./SongActions";
+import { songMenu } from "../songMenu";
+import { pushUndo } from "../utils/toast";
 
 export function LikedView() {
   const {
@@ -67,6 +70,7 @@ export function LikedView() {
             <div
               key={track.id}
               className="glass-panel"
+              {...songMenu(track)}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -113,7 +117,7 @@ export function LikedView() {
                   {track.title}
                 </div>
                 <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
-                  {track.artist}
+                  <ArtistLink artist={track.artist} />
                 </div>
               </div>
               <button
@@ -136,13 +140,20 @@ export function LikedView() {
                 <ListPlus size={15} />
               </button>
               <button
-                onClick={() => toggleFavorite(track)}
+                onClick={() => {
+                  toggleFavorite(track);
+                  pushUndo(`Removed "${track.title}" from liked`, () => {
+                    const store = usePlayerStore.getState();
+                    if (!store.favorites.includes(track.id)) store.toggleFavorite(track);
+                  });
+                }}
                 style={iconBtn}
                 aria-label="Remove from liked"
                 title="Remove from liked"
               >
                 <Trash2 size={15} />
               </button>
+              <MoreButton track={track} />
             </div>
           ))}
         </div>

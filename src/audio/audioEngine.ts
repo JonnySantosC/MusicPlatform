@@ -197,19 +197,15 @@ class AudioEngine {
         return;
       }
 
-      // With shuffle on, the last queue position is not the end of the music.
-      const shuffling = state.shuffle && state.tracks.length > 1;
-      const isLast = state.currentIndex >= state.tracks.length - 1;
-      if (!shuffling && isLast && state.repeat === "off") {
+      // Nothing left to play (shuffle and blocked songs are taken into account).
+      if (pickNextIndex(state) === null) {
         if (state.autoplayRadio && state.tracks.length > 0) {
           const lastTrack = state.tracks[state.currentIndex];
           const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
           fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
             .then((data) => {
-              if (data.results?.length) {
-                usePlayerStore.getState().replaceQueueAndPlay(data.results, 0);
-              } else {
+              if (!usePlayerStore.getState().playMix(data.results ?? [])) {
                 state.setIsPlaying(false);
               }
             })

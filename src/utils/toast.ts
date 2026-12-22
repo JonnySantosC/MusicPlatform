@@ -2,6 +2,8 @@ export interface ToastMessage {
   id: number;
   text: string;
   tone?: "info" | "success" | "warn";
+  /** A button on the toast, such as Undo. */
+  action?: { label: string; run: () => void };
 }
 
 type Listener = (toasts: ToastMessage[]) => void;
@@ -15,15 +17,25 @@ function emit() {
   listeners.forEach((fn) => fn(snapshot));
 }
 
-export function pushToast(text: string, tone: ToastMessage["tone"] = "info") {
-  const item: ToastMessage = { id: nextId++, text, tone };
+export function dismissToast(id: number) {
+  toasts = toasts.filter((t) => t.id !== id);
+  emit();
+}
+
+export function pushToast(
+  text: string,
+  tone: ToastMessage["tone"] = "info",
+  action?: ToastMessage["action"]
+) {
+  const item: ToastMessage = { id: nextId++, text, tone, action };
   toasts = [...toasts.slice(-3), item];
   emit();
-  window.setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== item.id);
-    emit();
-  }, 2600);
+  // Leave time to reach an Undo button.
+  window.setTimeout(() => dismissToast(item.id), action ? 6000 : 2600);
 }
+
+export const pushUndo = (text: string, undo: () => void) =>
+  pushToast(text, "info", { label: "Undo", run: undo });
 
 export function subscribeToasts(fn: Listener) {
   listeners.add(fn);

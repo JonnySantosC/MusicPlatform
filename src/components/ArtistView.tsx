@@ -1,0 +1,173 @@
+import { useEffect, useMemo, useState } from "react";
+import { Ban, Loader2, Play, Radio, Shuffle, User } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { usePlayerStore, type Track } from "../store/player";
+import { useUiStore } from "../store/ui";
+import { artistKey, artistName } from "../store/blocking";
+import { knownTracks } from "../store/library";
+import { shuffled } from "../utils/list";
+import { audioEngine } from "../audio/audioEngine";
+import { pushToast, pushUndo } from "../utils/toast";
+import { startRadio } from "../radio";
+import { TrackRow } from "./TrackRow";
+
+type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
+
+export function ArtistView() {
+  const artist = useUiStore((s) => s.artist) ?? "";
+  const name = artistName(artist);
+  const key = artistKey(artist);
+
+  const library = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      favorites: s.favorites,
+      favoriteTracks: s.favoriteTracks,
+      playlists: s.playlists,
+      recentlyPlayed: s.recentlyPlayed,
+      offlineTracks: s.offlineTracks,
+      playCounts: s.playCounts,
+      playHistory: s.playHistory,
+    }))
+  );
+  const blocked = usePlayerStore((s) => s.blockedArtists.some((a) => artistKey(a) === key));
+
+  const yours = useMemo(
+    () =>
+      [...knownTracks(library).values()]
+        .filter((t) => artistKey(t.artist) === key)
+        .sort((a, b) => (library.playCounts[b.id]?.count ?? 0) - (library.playCounts[a.id]?.count ?? 0)),
+    [library, key]
+  );
+  const plays = yours.reduce((sum, t) => sum + (library.playCounts[t.id]?.count ?? 0), 0);
+
+  const [found, setFound] = useState<Found | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/search?q=${encodeURIComponent(name)}`, { signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || "Search failed.");
+        const all: Track[] = data?.results ?? [];
+        const own = all.filter((t) => {
+          const other = artistKey(t.artist);
+          return other.includes(key) || key.includes(other);
+        });
+        setFound({ key, tracks: own.length ? own : all, matched: own.length > 0, error: null });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const error = err instanceof Error ? err.message : "Search failed.";
+        setFound({ key, tracks: [], matched: false, error });
+      });
+    return () => controller.abort();
+  }, [name, key, attempt]);
+
+  // Results for the previous artist are ignored while the new ones load.
+  const current = found?.key === key ? found : null;
+  const mine = new Set(yours.map((t) => t.id));
+  const more = (current?.tracks ?? []).filter((t) => !mine.has(t.id));
+  const everything = [...yours, ...more];
+
+  const play = (list: Track[], start = 0) => {
+    void audioEngine.unlock();
+    usePlayerStore.getState().replaceQueueAndPlay(list, start);
+  };
+
+  function toggleBlock() {
+    const store = usePlayerStore.getState();
+    if (blocked) {
+      store.unblockArtist(name);
+      pushToast(`${name} can be played again`, "success");
+      return;
+    }
+    store.blockArtist(name);
+    pushUndo(`${name} will not be played`, () => usePlayerStore.getState().unblockArtist(name));
+  }
+
+  const list = (tracks: Track[]) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+      {tracks.map((track) => (
+        <TrackRow
+          key={track.id}
+          track={track}
+          onPlay={() => play(everything, everything.indexOf(track))}
+        />
+      ))}
+    </div>
+  );
+
+  return (
+    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "20px" }}>
+      <header className="glass-panel view-header">
+        <div className="artist-avatar">
+          {everything[0]?.coverUrl ? <img src={everything[0].coverUrl} alt="" /> : <User size={40} />}
+        </div>
+        <div style={{ flex: 1, minWidth: "200px" }}>
+          <div className="eyebrow">Artist</div>
+          <h1 style={{ fontSize: "clamp(1.5rem, 2.2vw, 2.3rem)" }}>{name}</h1>
+          <div style={{ fontSize: "0.85rem", opacity: 0.76 }}>
+            {yours.length} in your library · {plays} play{plays === 1 ? "" : "s"}
+          </div>
+        </div>
+        <div className="pill-row">
+          <button className="pill pill-primary" onClick={() => play(everything)} disabled={blocked || !everything.length}>
+            <Play size={15} fill="#0a0a0f" /> Play
+          </button>
+          <button className="btn-glass pill" onClick={() => play(shuffled(everything))} disabled={blocked || !everything.length}>
+            <Shuffle size={15} /> Shuffle
+          </button>
+          <button className="btn-glass pill" onClick={() => void startRadio(`${name} mix`, name)} disabled={blocked}>
+            <Radio size={15} /> Radio
+          </button>
+          <button className={`btn-glass pill ${blocked ? "btn-glass-active" : ""}`} onClick={toggleBlock}>
+            <Ban size={15} /> {blocked ? "Allow Again" : "Don't Play This Artist"}
+          </button>
+        </div>
+      </header>
+
+      {blocked && (
+        <div className="glass-panel notice">
+          You asked not to hear {name}. Shuffle, mixes and autoplay leave them out.
+        </div>
+      )}
+
+      {yours.length > 0 && (
+        <section>
+          <h2 className="section-title">In your library</h2>
+          {list(yours)}
+        </section>
+      )}
+
+      <section>
+        <h2 className="section-title">
+          {current && !current.matched ? "Related results" : "More from this artist"}
+        </h2>
+        {!current ? (
+          <div className="glass-panel notice" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+            <Loader2 size={16} className="spin" /> Looking up songs...
+          </div>
+        ) : current.error ? (
+          <div className="glass-panel notice">
+            {current.error}{" "}
+            <button
+              className="btn-glass pill"
+              onClick={() => {
+                setFound(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : more.length ? (
+          list(more)
+        ) : (
+          <div className="glass-panel notice">Nothing new to show.</div>
+        )}
+      </section>
+    </div>
+  );
+}

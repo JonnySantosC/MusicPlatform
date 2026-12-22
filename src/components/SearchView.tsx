@@ -21,6 +21,8 @@ import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pushToast } from "../utils/toast";
 import { downloadOffline, removeOffline } from "../offline";
 import { ConfirmButton } from "./ConfirmButton";
+import { ArtistLink, MoreButton } from "./SongActions";
+import { songMenu } from "../songMenu";
 
 type DurationFilter =
   | "all"
@@ -295,6 +297,7 @@ export function SearchView() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.02 }}
               className="glass-panel"
+              {...songMenu(track)}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -328,7 +331,7 @@ export function SearchView() {
                   {track.title}
                 </div>
                 <div style={{ opacity: 0.75, fontSize: "0.82rem" }}>
-                  {track.artist} ·{" "}
+                  <ArtistLink artist={track.artist} /> ·{" "}
                   {track.source === "local"
                     ? "On this computer"
                     : isCached
@@ -452,6 +455,7 @@ export function SearchView() {
                       )}
                     </button>
                   ))}
+                <MoreButton track={track} />
               </div>
             </motion.div>
           );

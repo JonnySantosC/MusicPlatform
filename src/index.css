@@ -605,3 +605,206 @@ body.no-ios-glass .liquid-glass-ios {
 .spin {
   animation: spin 1s linear infinite;
 }
+/* ---------- Shared pieces for lists, headers and the song menu ---------- */
+.ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.artist-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: inherit;
+}
+.artist-link:hover,
+.artist-link:focus-visible {
+  text-decoration: underline;
+}
+
+.track-menu {
+  position: fixed;
+  z-index: 140;
+  width: 220px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 14px;
+  /* Solid enough to read over anything. */
+  background: rgba(18, 20, 34, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+}
+.track-menu-title {
+  padding: 6px 8px;
+  font-size: 0.74rem;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+.track-menu hr {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 3px 4px;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 7px 9px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: white;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+}
+
+.view-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: clamp(16px, 2vw, 28px);
+  border-radius: 20px;
+}
+.eyebrow {
+  font-size: 0.74rem;
+  opacity: 0.72;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.section-title {
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+}
+.notice {
+  padding: 20px;
+  border-radius: 16px;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+}
+.pill-primary {
+  border: none;
+  background: #ffffff;
+  color: #0a0a0f;
+  font-weight: 700;
+}
+.pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.text-input {
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.35);
+  color: white;
+  font-size: 0.86rem;
+}
+.text-input option {
+  background: #14162a;
+}
+
+.artist-avatar,
+.cover-collage {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+}
+.artist-avatar {
+  border-radius: 50%;
+}
+.cover-collage {
+  border-radius: 16px;
+}
+.artist-avatar img,
+.cover-collage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-collage-4 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.cover-collage-4 img {
+  min-height: 0;
+}
+
+.song-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.song-row-playing {
+  border-color: rgba(255, 255, 255, 0.65) !important;
+}
+.row-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.row-number,
+.drag-handle {
+  width: 24px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+.drag-handle {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  background: none;
+  border: none;
+  color: white;
+  cursor: grab;
+  touch-action: none;
+}
+.row-time {
+  font-size: 0.78rem;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,344 @@
+import { useState } from "react";
+import { Reorder, useDragControls } from "framer-motion";
+import {
+  Download, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
+  Shuffle, Sparkles, Trash2, X,
+} from "lucide-react";
+import { usePlayerStore, type Playlist, type Track } from "../store/player";
+import { useUiStore } from "../store/ui";
+import { isBlocked } from "../store/blocking";
+import { shuffled, totalTime } from "../utils/list";
+import { audioEngine } from "../audio/audioEngine";
+import { pushToast, pushUndo } from "../utils/toast";
+import { cancelDownloadMany, downloadMany } from "../offline";
+import { fetchRadio } from "../radio";
+import { ConfirmButton } from "./ConfirmButton";
+import { ArtistLink, MoreButton } from "./SongActions";
+import { songMenu } from "../songMenu";
+
+type Sort = "custom" | "title" | "artist" | "duration";
+
+function arrange(tracks: Track[], query: string, sort: Sort) {
+  const q = query.trim().toLowerCase();
+  const found = q ? tracks.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q)) : tracks;
+  if (sort === "custom") return found;
+  return [...found].sort((a, b) =>
+    sort === "duration" ? (a.duration ?? 0) - (b.duration ?? 0) : a[sort].localeCompare(b[sort])
+  );
+}
+
+export function PlaylistView() {
+  const playlistId = useUiStore((s) => s.playlistId);
+  const playlist = usePlayerStore((s) => s.playlists.find((p) => p.id === playlistId));
+  if (!playlist) {
+    return <div className="glass-panel notice">That playlist is gone. Pick another from the list.</div>;
+  }
+  // Keyed so the filter and rename box reset when switching playlists.
+  return <Contents key={playlist.id} playlist={playlist} />;
+}
+
+function Contents({ playlist }: { playlist: Playlist }) {
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("custom");
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [enhancing, setEnhancing] = useState(false);
+  const job = useUiStore((s) => (s.downloadJob?.key === playlist.id ? s.downloadJob : null));
+  const offlineTracks = usePlayerStore((s) => s.offlineTracks);
+
+  const tracks = playlist.tracks;
+  const view = arrange(tracks, query, sort);
+  const draggable = sort === "custom" && !query.trim();
+  const downloadable = tracks.filter((t) => t.source === "youtube");
+  const allDownloaded = downloadable.length > 0 && downloadable.every((t) => offlineTracks[t.id]);
+  const covers = [...new Set(tracks.map((t) => t.coverUrl).filter(Boolean))].slice(0, 4);
+  const length = totalTime(tracks);
+
+  const play = (list: Track[], start = 0) => {
+    void audioEngine.unlock();
+    usePlayerStore.getState().replaceQueueAndPlay(list, start);
+  };
+
+  function saveName() {
+    usePlayerStore.getState().renamePlaylist(playlist.id, draft.slice(0, 80));
+    setRenaming(false);
+  }
+
+  function remove() {
+    const store = usePlayerStore.getState();
+    const index = store.playlists.findIndex((p) => p.id === playlist.id);
+    store.deletePlaylist(playlist.id);
+    useUiStore.getState().go("home");
+    pushUndo(`Deleted "${playlist.name}"`, () => {
+      usePlayerStore.getState().restorePlaylist(playlist, index);
+      useUiStore.getState().openPlaylist(playlist.id);
+    });
+  }
+
+  /** Spotify's "Enhance": adds a few songs that fit what is already here. */
+  async function enhance() {
+    setEnhancing(true);
+    try {
+      const seed = tracks.length
+        ? tracks.slice(-3).map((t) => `${t.title} ${t.artist}`).join(" ")
+        : "chill mix";
+      const incoming = await fetchRadio(seed);
+      const state = usePlayerStore.getState();
+      const now = state.playlists.find((p) => p.id === playlist.id)?.tracks ?? [];
+      const key = (t: Track) => `${t.title}|${t.artist}`.toLowerCase();
+      const have = new Set([...now.map((t) => t.id), ...now.map(key)]);
+      const additions = incoming
+        .filter((t) => !have.has(t.id) && !have.has(key(t)) && !isBlocked(t, state))
+        .slice(0, 6);
+      if (!additions.length) {
+        pushToast("No fresh recommendations found. Add a few more songs first.", "warn");
+        return;
+      }
+      state.setPlaylistTracks(playlist.id, [...now, ...additions]);
+      pushToast(`Added ${additions.length} songs to "${playlist.name}"`, "success");
+    } catch {
+      pushToast("Could not enhance this playlist. Try again.", "warn");
+    } finally {
+      setEnhancing(false);
+    }
+  }
+
+  const row = (track: Track, index: number) => (
+    <Row
+      key={track.id}
+      playlistId={playlist.id}
+      track={track}
+      number={index + 1}
+      draggable={draggable}
+      downloaded={Boolean(offlineTracks[track.id])}
+      onPlay={() => play(view, index)}
+      onMove={(step) => usePlayerStore.getState().reorderPlaylistTracks(playlist.id, index, index + step)}
+    />
+  );
+
+  return (
+    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
+      <header className="glass-panel view-header">
+        <div className={`cover-collage ${covers.length === 4 ? "cover-collage-4" : ""}`}>
+          {covers.length === 4 ? (
+            covers.map((src) => <img key={src} src={src} alt="" />)
+          ) : covers.length ? (
+            <img src={covers[0]} alt="" />
+          ) : (
+            <ListMusic size={36} />
+          )}
+        </div>
+        <div style={{ flex: 1, minWidth: "220px" }}>
+          <div className="eyebrow">Playlist</div>
+          {renaming ? (
+            <input
+              autoFocus
+              value={draft}
+              maxLength={80}
+              aria-label="Playlist name"
+              className="text-input"
+              style={{ fontSize: "1.4rem", fontWeight: 800, width: "100%" }}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={saveName}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") saveName();
+                if (e.key === "Escape") setRenaming(false);
+              }}
+            />
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <h1 style={{ fontSize: "clamp(1.5rem, 2.2vw, 2.3rem)" }}>{playlist.name}</h1>
+              <button
+                className="btn-glass"
+                aria-label="Rename playlist"
+                title="Rename"
+                style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0 }}
+                onClick={() => {
+                  setDraft(playlist.name);
+                  setRenaming(true);
+                }}
+              >
+                <Pencil size={13} />
+              </button>
+            </div>
+          )}
+          <div style={{ fontSize: "0.85rem", opacity: 0.76 }}>
+            {tracks.length} song{tracks.length === 1 ? "" : "s"}
+            {length ? ` · ${length}` : ""}
+          </div>
+        </div>
+        <div className="pill-row">
+          <button className="pill pill-primary" onClick={() => play(view)} disabled={!view.length}>
+            <Play size={15} fill="#0a0a0f" /> Play All
+          </button>
+          <button className="btn-glass pill" onClick={() => play(shuffled(view))} disabled={!view.length}>
+            <Shuffle size={15} /> Shuffle
+          </button>
+          <button
+            className="btn-glass pill"
+            disabled={!tracks.length}
+            onClick={() => {
+              const store = usePlayerStore.getState();
+              tracks.forEach((t) => store.addToQueue(t));
+              pushToast("Added to the queue", "success");
+            }}
+          >
+            <ListPlus size={15} /> Queue
+          </button>
+          {job ? (
+            <button className="btn-glass pill btn-glass-active" onClick={cancelDownloadMany}>
+              <Loader2 size={15} className="spin" /> {job.done}/{job.total}
+              <X size={14} aria-label="Stop downloading" />
+            </button>
+          ) : (
+            <button
+              className="btn-glass pill"
+              disabled={!downloadable.length || allDownloaded}
+              onClick={() => void downloadMany(playlist.id, tracks)}
+            >
+              <Download size={15} /> {allDownloaded ? "Downloaded" : "Download All"}
+            </button>
+          )}
+          <button className="btn-glass pill" onClick={() => void enhance()} disabled={enhancing}>
+            {enhancing ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
+            {enhancing ? "Enhancing..." : "Enhance"}
+          </button>
+          <ConfirmButton
+            onConfirm={remove}
+            confirmLabel="Delete?"
+            className="btn-glass"
+            aria-label="Delete playlist"
+            title="Delete playlist"
+            style={{ width: 38, height: 38, borderRadius: "50%", color: "#ff8a9b" }}
+          >
+            <Trash2 size={16} />
+          </ConfirmButton>
+        </div>
+      </header>
+
+      {tracks.length > 1 && (
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Find in playlist"
+            placeholder="Find in playlist..."
+            className="text-input"
+            style={{ flex: 1, minWidth: "180px" }}
+          />
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            aria-label="Sort playlist"
+            className="text-input"
+          >
+            <option value="custom">My order</option>
+            <option value="title">Title</option>
+            <option value="artist">Artist</option>
+            <option value="duration">Length</option>
+          </select>
+        </div>
+      )}
+
+      {tracks.length === 0 ? (
+        <div className="glass-panel notice">
+          This playlist is empty. Search, or open any song's menu and choose <b>Add to Playlist</b>.
+        </div>
+      ) : view.length === 0 ? (
+        <div className="glass-panel notice">No songs match "{query}".</div>
+      ) : draggable ? (
+        <Reorder.Group
+          axis="y"
+          values={tracks}
+          onReorder={(next) => usePlayerStore.getState().setPlaylistTracks(playlist.id, next)}
+          style={{ display: "flex", flexDirection: "column", gap: "8px", listStyle: "none", padding: 0 }}
+        >
+          {view.map(row)}
+        </Reorder.Group>
+      ) : (
+        <ul style={{ display: "flex", flexDirection: "column", gap: "8px", listStyle: "none", padding: 0 }}>
+          {view.map(row)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Row({
+  playlistId, track, number, draggable, downloaded, onPlay, onMove,
+}: {
+  playlistId: string;
+  track: Track;
+  number: number;
+  draggable: boolean;
+  downloaded: boolean;
+  onPlay: () => void;
+  onMove: (step: number) => void;
+}) {
+  const drag = useDragControls();
+  const playing = usePlayerStore((s) => s.tracks[s.currentIndex]?.id === track.id);
+  const blocked = usePlayerStore((s) => isBlocked(track, s));
+
+  const content = (
+    <div
+      className={`glass-panel song-row ${playing ? "song-row-playing" : ""}`}
+      style={{ opacity: blocked ? 0.45 : 1 }}
+      onClick={onPlay}
+      {...songMenu(track, { playlistId })}
+    >
+      {draggable ? (
+        <button
+          className="drag-handle"
+          aria-label={`Move ${track.title}. Use the up and down arrows.`}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => drag.start(e)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+            e.preventDefault();
+            e.stopPropagation();
+            onMove(e.key === "ArrowUp" ? -1 : 1);
+          }}
+        >
+          <GripVertical size={15} />
+        </button>
+      ) : (
+        <span className="row-number">{number}</span>
+      )}
+      <img src={track.coverUrl} alt="" loading="lazy" className="row-cover" />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div
+          className="ellipsis"
+          style={{ fontWeight: 700 }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            e.stopPropagation();
+            onPlay();
+          }}
+        >
+          {track.title}
+        </div>
+        <div className="ellipsis" style={{ fontSize: "0.8rem", opacity: 0.74 }}>
+          <ArtistLink artist={track.artist} />
+          {downloaded ? " · Downloaded" : ""}
+        </div>
+      </div>
+      {track.duration ? (
+        <span className="row-time">
+          {Math.floor(track.duration / 60)}:{String(Math.floor(track.duration % 60)).padStart(2, "0")}
+        </span>
+      ) : null}
+      <MoreButton track={track} playlistId={playlistId} />
+    </div>
+  );
+
+  return draggable ? (
+    <Reorder.Item value={track} dragListener={false} dragControls={drag}>
+      {content}
+    </Reorder.Item>
+  ) : (
+    <li>{content}</li>
+  );
+}

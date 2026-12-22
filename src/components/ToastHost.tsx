@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Info, AlertTriangle } from "lucide-react";
-import { subscribeToasts, type ToastMessage } from "../utils/toast";
+import { dismissToast, subscribeToasts, type ToastMessage } from "../utils/toast";
 
 export function ToastHost() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -11,6 +11,7 @@ export function ToastHost() {
 
   return (
     <div
+      role="status"
       style={{
         position: "fixed",
         bottom: "clamp(96px, 12vh, 136px)",
@@ -46,6 +47,25 @@ export function ToastHost() {
             <Info size={16} color="#93c5fd" />
           )}
           <span>{t.text}</span>
+          {t.action && (
+            <button
+              className="btn-glass"
+              onClick={() => {
+                t.action!.run();
+                dismissToast(t.id);
+              }}
+              style={{
+                pointerEvents: "auto",
+                padding: "4px 10px",
+                borderRadius: "999px",
+                fontSize: "0.76rem",
+                fontWeight: 800,
+                color: "#ffffff",
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>

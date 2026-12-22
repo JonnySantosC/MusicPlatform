@@ -18,6 +18,7 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
+import { ArtistLink } from "./SongActions";
 
 function hourLabel(h: number) {
   const h12 = (h % 12) || 12;
@@ -40,7 +41,6 @@ export function StatsView() {
     playlists,
     recentlyPlayed,
     playTrackNow,
-    replaceQueueAndPlay,
   } = usePlayerStore(
     useShallow((s) => ({
       playCounts: s.playCounts,
@@ -51,7 +51,6 @@ export function StatsView() {
       playlists: s.playlists,
       recentlyPlayed: s.recentlyPlayed,
       playTrackNow: s.playTrackNow,
-      replaceQueueAndPlay: s.replaceQueueAndPlay,
     }))
   );
 
@@ -159,7 +158,7 @@ export function StatsView() {
         throw new Error("radio failed");
       }
       void audioEngine.unlock();
-      replaceQueueAndPlay(data.results as Track[], 0);
+      if (!usePlayerStore.getState().playMix(data.results as Track[])) throw new Error("nothing left");
       pushToast(`${artist} radio mix loaded`, "success");
     } catch {
       pushToast(`Could not start a ${artist} mix. Try again.`, "warn");
@@ -645,7 +644,7 @@ export function StatsView() {
                     textOverflow: "ellipsis",
                   }}
                 >
-                  {a.name}
+                  <ArtistLink artist={a.name} />
                 </div>
                 <div style={{ fontSize: "0.74rem", opacity: 0.7 }}>
                   {a.plays} plays · {a.tracks} track{a.tracks === 1 ? "" : "s"}

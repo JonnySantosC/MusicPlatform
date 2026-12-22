@@ -1,5 +1,6 @@
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
+import { artistKey, type BlockedSong } from "./blocking";
 import type { EQPreset, PlayHistoryEntry, Playlist, Track } from "./player";
 
 export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
@@ -139,6 +140,28 @@ function toLyricOffsets(v: unknown): Record<string, number> {
   return Object.fromEntries(entries.slice(-MAX_LYRIC_SONGS));
 }
 
+function toBlockedSongs(v: unknown): Record<string, BlockedSong> {
+  if (!isObj(v)) return {};
+  const entries: [string, BlockedSong][] = [];
+  for (const [id, info] of Object.entries(v)) {
+    if (!isObj(info)) continue;
+    const until = info.until === null ? null : num(info.until, 0, Number.MAX_SAFE_INTEGER);
+    if (until === undefined || (until !== null && until <= Date.now())) continue; // snooze over
+    entries.push([
+      id,
+      { title: str(info.title) || "Untitled", artist: str(info.artist) || "Unknown Artist", until },
+    ]);
+  }
+  return Object.fromEntries(entries);
+}
+
+const toArtists = (v: unknown) =>
+  uniqueById(
+    (v as unknown[])
+      .filter((name): name is string => typeof name === "string" && artistKey(name) !== "")
+      .map((name) => ({ id: artistKey(name), name }))
+  ).map((a) => a.name);
+
 /**
  * Returns only the fields that are present and valid. Missing or invalid fields
  * are left out, so the caller's defaults (or current values) stay in place.
@@ -186,6 +209,8 @@ export function sanitizePersisted(data: unknown) {
     eqPreset: str(data.eqPreset),
     customEqPresets: list(data.customEqPresets, toEqPresets),
     lyricOffsets: record(data.lyricOffsets, toLyricOffsets),
+    blockedSongs: record(data.blockedSongs, toBlockedSongs),
+    blockedArtists: list(data.blockedArtists, toArtists),
     localFolder: str(data.localFolder),
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),

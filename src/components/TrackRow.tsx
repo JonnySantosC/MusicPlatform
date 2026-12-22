@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { Play } from "lucide-react";
 import type { Track } from "../store/player";
+import { ArtistLink, MoreButton } from "./SongActions";
+import { songMenu } from "../songMenu";
 
-/** One song in a list: artwork, title, artist, play button and extra actions. */
+/** One song in a list: artwork, title, artist, play button, menu and extra actions. */
 export function TrackRow({
   track,
   detail,
@@ -17,6 +19,7 @@ export function TrackRow({
   return (
     <div
       className="glass-panel"
+      {...songMenu(track)}
       style={{
         display: "flex",
         alignItems: "center",
@@ -34,7 +37,7 @@ export function TrackRow({
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={ellipsis({ fontWeight: 700 })}>{track.title}</div>
         <div style={ellipsis({ fontSize: "0.8rem", opacity: 0.72 })}>
-          {track.artist}
+          <ArtistLink artist={track.artist} />
           {detail ? ` · ${detail}` : ""}
         </div>
       </div>
@@ -48,6 +51,7 @@ export function TrackRow({
         <Play size={15} />
       </button>
       {children}
+      <MoreButton track={track} />
     </div>
   );
 }

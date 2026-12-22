@@ -21,6 +21,8 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
+import { ArtistLink } from "./SongActions";
+import { songMenu } from "../songMenu";
 
 function formatTime(sec: number) {
   if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -135,7 +137,7 @@ export function PlayerBar({
     boxShadow: "0 6px 20px rgba(0,0,0,0.55)",
   }}
 />
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0 }} {...songMenu(track)}>
                   <div
                     style={{
                       fontWeight: 700,
@@ -173,7 +175,7 @@ export function PlayerBar({
                         {bufferingText || "Buffering..."}
                       </span>
                     ) : (
-                      track.artist
+                      <ArtistLink artist={track.artist} />
                     )}
                   </div>
                 </div>
