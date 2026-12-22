@@ -119,7 +119,7 @@ class AuraServer(
             route.startsWith("cover/") -> cover(id("cover/"))
             route == "cached/batch" -> {
                 val result = JSONObject()
-                query("ids").split(",").map { it.trim() }.filter { SAFE_ID.matches(it) }.forEach {
+                query("ids").split(",").map { it.trim() }.filter { SAFE_ID.matches(it) }.take(500).forEach {
                     result.put(it, youtube.find(youtube.offlineDir, it) != null)
                 }
                 json(JSONObject().put("results", result))
@@ -320,9 +320,17 @@ class AuraServer(
 
     /** Serves audio, including the partial requests that seeking needs. */
     private fun serveFile(session: IHTTPSession, media: MediaFile): Response {
-        val range = session.headers["range"]?.let { Regex("bytes=(\\d*)-(\\d*)").find(it) }
+        // One stretch is served. A request for several is answered with the whole file.
+        val range = session.headers["range"]?.takeIf { ',' !in it }
+            ?.let { Regex("bytes=(\\d*)-(\\d*)").find(it) }
+            ?.takeIf { it.groupValues[1].isNotEmpty() || it.groupValues[2].isNotEmpty() }
         var start = range?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         var end = range?.groupValues?.get(2)?.toLongOrNull() ?: (media.length - 1)
+        // "bytes=-500" asks for the last 500.
+        if (range != null && range.groupValues[1].isEmpty()) {
+            start = media.length - end
+            end = media.length - 1
+        }
         if (end >= media.length) end = media.length - 1
         if (start < 0) start = 0
         if (start > end) {

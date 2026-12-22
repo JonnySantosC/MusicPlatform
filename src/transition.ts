@@ -24,6 +24,24 @@ export function settle() {
 }
 
 /**
+ * A drag starts on the press itself, not on the click. Once the fade is gone,
+ * give the press to what is under the pointer, if it is still held down. That
+ * takes two frames: list rows draw their insides on the first.
+ */
+function handOnPress(press: PointerEvent) {
+  let held = true;
+  const release = () => (held = false);
+  window.addEventListener("pointerup", release, { once: true, capture: true });
+  window.addEventListener("pointercancel", release, { once: true, capture: true });
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (!held) return;
+      document.elementFromPoint(press.clientX, press.clientY)?.dispatchEvent(new PointerEvent("pointerdown", press));
+    })
+  );
+}
+
+/**
  * While a cross-fade runs, the browser sends every press to the page itself
  * instead of the button under it. End the fade and hand the press on.
  */
@@ -32,6 +50,7 @@ function keepPresses(transition: Transition) {
     if (press.target !== document.documentElement || press.button !== 0) return;
     transition.skipTransition();
     settle();
+    handOnPress(press);
     // The click that follows still lands on the page: move it to what is there now, in the same
     // turn, so that nothing can open under the pointer in between.
     window.addEventListener(
@@ -83,7 +102,13 @@ export function crossfade(update: () => void) {
   settle();
   if (!canCrossfade() || document.visibilityState === "hidden") return update();
   pending = () => flushSync(update);
-  const transition = (document as unknown as Required<WithTransitions>).startViewTransition(settle);
+  let transition: Transition;
+  try {
+    transition = (document as unknown as Required<WithTransitions>).startViewTransition(settle);
+  } catch {
+    settle(); // no fade, but the screen still changes
+    return;
+  }
   // Also handles "ready" being refused, such as when the window is resized: the screen still changes.
   watch(transition);
   keepPresses(transition);

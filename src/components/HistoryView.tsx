@@ -62,7 +62,13 @@ export function HistoryView() {
   function clearAll() {
     const { playHistory, recentlyPlayed } = usePlayerStore.getState();
     usePlayerStore.getState().clearHistory();
-    pushUndo("History cleared", () => usePlayerStore.setState({ playHistory, recentlyPlayed }));
+    pushUndo("History cleared", () =>
+      // Whatever was played since clearing stays, on top.
+      usePlayerStore.setState((s) => ({
+        playHistory: [...s.playHistory, ...playHistory].sort((a, b) => b.at - a.at),
+        recentlyPlayed: [...s.recentlyPlayed, ...recentlyPlayed.filter((t) => !s.recentlyPlayed.some((r) => r.id === t.id))],
+      }))
+    );
   }
 
   return (

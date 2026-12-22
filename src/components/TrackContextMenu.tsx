@@ -5,6 +5,7 @@ import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
   Ban, AlarmClockOff, UserX, ListMinus, Info,
 } from "lucide-react";
+import { putBack } from "../utils/list";
 import { usePlayerStore } from "../store/player";
 import { useUiStore, type TrackMenu } from "../store/ui";
 import { artistName, isBlocked } from "../store/blocking";
@@ -97,9 +98,10 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
     const before = player.playlists.find((p) => p.id === id)?.tracks;
     if (!before) return;
     player.removeTrackFromPlaylist(id, track.id);
-    pushUndo("Removed from the playlist", () =>
-      usePlayerStore.getState().setPlaylistTracks(id, before)
-    );
+    pushUndo("Removed from the playlist", () => {
+      const now = usePlayerStore.getState().playlists.find((p) => p.id === id)?.tracks;
+      if (now) usePlayerStore.getState().setPlaylistTracks(id, putBack(now, before));
+    });
   }
 
   const entry = (icon: ReactNode, label: string, run: () => void, color?: string) => (

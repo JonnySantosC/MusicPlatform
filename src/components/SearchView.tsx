@@ -45,8 +45,7 @@ const offlineFlags = (list: Track[]) =>
 const newestSearch: { id: number; abort?: AbortController; loadingMore?: boolean } = { id: 0 };
 
 export function SearchView() {
-  const { query, source: sourceMode, results, lossless = false, next } = useUiStore((s) => s.search);
-  const [more, setMore] = useState<"idle" | "loading" | "failed">(() => (newestSearch.loadingMore ? "loading" : "idle"));
+  const { query, source: sourceMode, results, lossless = false, next, more = "idle" } = useUiStore((s) => s.search);
   const end = useRef<HTMLDivElement | null>(null);
   const searchRequest = useUiStore((s) => s.searchRequest);
   const setSearch = useUiStore((s) => s.setSearch);
@@ -90,8 +89,7 @@ export function SearchView() {
     const abort = new AbortController();
     newestSearch.abort = abort;
     newestSearch.loadingMore = false;
-    setMore("idle");
-    setSearch({ next: undefined });
+    setSearch({ next: undefined, more: undefined });
     const { source, lossless } = useUiStore.getState().search;
     setLoading(true);
     setError(null);
@@ -130,7 +128,7 @@ export function SearchView() {
     if (!endpoint || newestSearch.loadingMore) return;
     const mine = newestSearch.id;
     newestSearch.loadingMore = true;
-    setMore("loading");
+    setSearch({ more: "loading" });
     try {
       const res = await fetchWithin(60_000, endpoint, { signal: newestSearch.abort?.signal });
       const data = await res.json();
@@ -143,11 +141,10 @@ export function SearchView() {
         results: [...shown, ...added],
         // Stop once a page brings nothing new.
         next: added.length && data.more ? followingPage(endpoint) : undefined,
+        more: undefined,
       });
-      setCachedIds((flags) => ({ ...offlineFlags(added), ...flags }));
-      setMore("idle");
     } catch {
-      if (mine === newestSearch.id) setMore("failed");
+      if (mine === newestSearch.id) setSearch({ more: "failed" });
     } finally {
       if (mine === newestSearch.id) newestSearch.loadingMore = false;
     }
@@ -205,7 +202,8 @@ export function SearchView() {
   }
 
   // Playable without internet: files on this computer and saved downloads.
-  const isOffline = (r: Track) => r.source === "local" || Boolean(cachedIds[r.id]);
+  // (Rows added by a later page have only their own flag.)
+  const isOffline = (r: Track) => r.source === "local" || (cachedIds[r.id] ?? Boolean(offlineFlags([r])[r.id]));
 
   const visibleResults = results.filter((r) => {
     const isCached = isOffline(r);
@@ -412,7 +410,7 @@ export function SearchView() {
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         {visibleResults.map((track, index) => {
           const isFav = favorites.includes(track.id);
-          const isCached = Boolean(cachedIds[track.id]);
+          const isCached = cachedIds[track.id] ?? Boolean(offlineFlags([track])[track.id]);
           const mins = track.duration ? Math.floor(track.duration / 60) : 0;
           const secs = track.duration ? Math.floor(track.duration % 60) : 0;
           return (

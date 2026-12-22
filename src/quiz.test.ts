@@ -21,9 +21,19 @@ describe("guess the song", () => {
     expect(round.choices).toContain(round.answer);
   });
 
-  it("starts over once every song has been asked", () => {
-    const pool = ["a", "b", "c", "d"].map((id) => song(id));
-    expect(quizRound(pool, new Set(["a", "b", "c", "d"]))).not.toBeNull();
+  it("goes through every song again and again, never the same twice running", () => {
+    const pool = ["a", "b", "c", "d", "e"].map((id) => song(id));
+    const asked = new Set<string>();
+    const answers: string[] = [];
+    for (let i = 0; i < 100; i++) {
+      const { answer } = quizRound(pool, asked)!;
+      asked.add(answer.id);
+      answers.push(answer.id);
+    }
+    for (let pass = 0; pass + 5 <= answers.length; pass += 5) {
+      expect(new Set(answers.slice(pass, pass + 5)).size).toBe(5);
+    }
+    expect(answers.every((id, i) => id !== answers[i - 1])).toBe(true);
   });
 
   it("starts the clip in the body of the song", () => {

@@ -17,6 +17,8 @@ async function ring() {
   await audioEngine.unlock();
   // Rise gently over half a minute.
   audioEngine.fadeIn(30);
+  // The quiz keeps the player quiet: an alarm must not be kept quiet.
+  useUiStore.getState().setGameOpen(false);
   if (usePlayerStore.getState().tracks.length) usePlayerStore.getState().setIsPlaying(true);
   else await playFlow();
   pushToast("Good morning! Your alarm is playing.", "success");

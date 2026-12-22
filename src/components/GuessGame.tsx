@@ -8,6 +8,8 @@ import { CHOICES, CLIP_SECONDS, clipStart, quizPool, quizRound } from "../quiz";
 import { Modal } from "./Modal";
 
 const BEST_KEY = "aura-quiz-best";
+/** The first play of a song may have to fetch all of it. */
+const LOAD_PATIENCE_MS = 45_000;
 
 export function GuessGame() {
   const open = useUiStore((s) => s.gameOpen);
@@ -44,16 +46,35 @@ function Game() {
     const el = audio.current;
     if (!el) return;
     el.currentTime = start.current;
+    // An answer about a clip that has been left behind changes nothing.
+    const now = (next: Clip) => () => {
+      if (audio.current === el) setClip(next);
+    };
     // A phone may want a press first: the button is there for that.
-    el.play().then(() => setClip("playing"), () => setClip("stopped"));
+    el.play().then(now("playing"), now("stopped"));
   }, []);
+
+  // A clip that hangs must not leave the round stuck.
+  useEffect(() => {
+    if (clip !== "loading" && clip !== "playing") return;
+    const timer = window.setTimeout(
+      () => {
+        audio.current?.pause();
+        setClip(clip === "loading" ? "failed" : "stopped");
+      },
+      clip === "loading" ? LOAD_PATIENCE_MS : (CLIP_SECONDS + 8) * 1000
+    );
+    return () => window.clearTimeout(timer);
+  }, [clip, round]);
 
   // The music you were listening to waits while you play, then carries on.
   useEffect(() => {
     const wasPlaying = usePlayerStore.getState().isPlaying;
     usePlayerStore.getState().setIsPlaying(false);
     const stop = usePlayerStore.subscribe((state) => {
-      if (state.isPlaying) audio.current?.pause();
+      // Media keys and lock screen buttons must not start a song over the quiz.
+      if (state.isPlaying) queueMicrotask(() => usePlayerStore.getState().setIsPlaying(false));
+      if (audio.current) audio.current.volume = state.volume;
     });
     return () => {
       stop();
@@ -65,6 +86,7 @@ function Game() {
     if (!round) return;
     const el = new Audio();
     audio.current = el;
+    start.current = 0;
     el.volume = usePlayerStore.getState().volume;
     el.onloadedmetadata = () => {
       start.current = clipStart(el.duration);

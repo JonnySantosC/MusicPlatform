@@ -15,11 +15,19 @@ export function quizPool(songs: Track[]): Track[] {
   return [...byTitle.values()];
 }
 
-/** A song not asked yet (all again once through) and three other names. */
+/**
+ * A song not asked yet, and three other names. Once every song has been asked,
+ * "asked" is emptied and they all come round again, not starting with the last.
+ */
 export function quizRound(pool: Track[], asked: Set<string>): { answer: Track; choices: Track[] } | null {
   if (pool.length < CHOICES) return null;
-  const fresh = pool.filter((song) => !asked.has(song.id));
-  const answer = shuffled(fresh.length ? fresh : pool)[0];
+  let fresh = pool.filter((song) => !asked.has(song.id));
+  if (!fresh.length) {
+    const last = [...asked].at(-1);
+    asked.clear();
+    fresh = pool.filter((song) => song.id !== last);
+  }
+  const answer = shuffled(fresh)[0];
   const others = shuffled(pool.filter((song) => song.id !== answer.id)).slice(0, CHOICES - 1);
   return { answer, choices: shuffled([answer, ...others]) };
 }

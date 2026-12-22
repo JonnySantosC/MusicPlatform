@@ -140,25 +140,31 @@ async function downloaderReady() {
 export function updateYtDlp(run = execFile) {
   updating = (async () => {
     while (activeChildren.size) await new Promise((r) => setTimeout(r, 500));
-    await new Promise((done) =>
-      run(resolveYtDlp(), ["--ignore-config", "-U"], { windowsHide: true, timeout: 120_000 }, () => done())
+    return new Promise((done) =>
+      run(resolveYtDlp(), ["--ignore-config", "-U"], { windowsHide: true, timeout: 120_000 }, (err) => done(!err))
     );
   })();
   return updating;
 }
 
+let freshening = false;
+
 /** YouTube changes often: once a week, for as long as the server runs. */
 export function keepYtDlpFresh(stamp, run) {
-  const check = () => {
+  const check = async () => {
     let last = 0;
     try {
       last = Number(fs.readFileSync(stamp, "utf8")) || 0;
     } catch {}
-    if (Date.now() - last < 7 * 24 * 60 * 60 * 1000) return;
-    try {
-      fs.writeFileSync(stamp, String(Date.now()));
-    } catch {}
-    void updateYtDlp(run);
+    if (freshening || Date.now() - last < 7 * 24 * 60 * 60 * 1000) return;
+    freshening = true;
+    // Remembered only once it has worked: a failure (offline) is tried again.
+    if (await updateYtDlp(run)) {
+      try {
+        fs.writeFileSync(stamp, String(Date.now()));
+      } catch {}
+    }
+    freshening = false;
   };
   check();
   setInterval(check, 6 * 60 * 60 * 1000).unref();
@@ -546,10 +552,16 @@ async function serveAudioFile(filePath, mime, req, res) {
     });
   };
 
-  if (range) {
-    const match = /bytes=(\d*)-(\d*)/.exec(range);
-    let start = match && match[1] ? parseInt(match[1], 10) : 0;
-    let end = match && match[2] ? parseInt(match[2], 10) : stat.size - 1;
+  // One stretch is served. A request for several is answered with the whole file.
+  const match = range && !range.includes(",") ? /bytes=(\d*)-(\d*)/.exec(range) : null;
+  if (match && (match[1] || match[2])) {
+    let start = match[1] ? parseInt(match[1], 10) : 0;
+    let end = match[2] ? parseInt(match[2], 10) : stat.size - 1;
+    // "bytes=-500" asks for the last 500.
+    if (!match[1]) {
+      start = Math.max(0, stat.size - end);
+      end = stat.size - 1;
+    }
     if (!Number.isFinite(start) || start < 0) start = 0;
     if (!Number.isFinite(end) || end >= stat.size) end = stat.size - 1;
     if (start > end || start >= stat.size) {

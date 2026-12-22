@@ -120,3 +120,22 @@ describe("the weekly yt-dlp update", () => {
     fs.rmSync(dir, { recursive: true });
   });
 });
+
+describe("a failed yt-dlp update", () => {
+  it("is not remembered, so it is tried again", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-"));
+    const stamp = path.join(dir, "checked.txt");
+    let runs = 0;
+    const offline = (exe, args, options, done) => {
+      runs += 1;
+      done(new Error("offline"));
+    };
+    keepYtDlpFresh(stamp, offline);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fs.existsSync(stamp)).toBe(false);
+    keepYtDlpFresh(stamp, offline);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(runs).toBe(2);
+    fs.rmSync(dir, { recursive: true });
+  });
+});

@@ -38,6 +38,11 @@ class AudioEngine {
   private cooldown = 0;
   private lastTime = 0;
   private currentLoadedUrl = "";
+  /** Set while the song has to be fetched again: the place to carry on from. */
+  private broken: number | null = null;
+  /** Counts loads, so one failure reported twice is only dealt with once. */
+  private loadId = 0;
+  private failedLoad = -1;
   private standbyLoadedUrl = "";
   private sleepCheckedAt = 0;
   private pendingSeek: number | null = null;
@@ -111,6 +116,7 @@ class AudioEngine {
     el.addEventListener("playing", () => {
       if (name === this.activeDeckName) {
         this.clearWatchdog();
+        this.broken = null;
         if (!this.failedAt) this.retryCount = 0;
         this.consecutiveFailures = 0;
         if (this.toRecord && this.toRecord.audioUrl === this.currentLoadedUrl) {
@@ -255,6 +261,7 @@ class AudioEngine {
             return (
               now.isPlaying &&
               now.restartEpoch === state.restartEpoch &&
+              now.queueEpoch === state.queueEpoch &&
               now.tracks[now.currentIndex]?.id === lastTrack?.id
             );
           };
@@ -460,6 +467,7 @@ class AudioEngine {
             this.activeDeckName = this.activeDeckName === "A" ? "B" : "A";
             this.crossfadeActive = false;
             this.currentLoadedUrl = nextTrack.audioUrl;
+            this.loadId += 1;
             this.standbyLoadedUrl = "";
 
             if (this.ctx) {
@@ -513,31 +521,38 @@ class AudioEngine {
   }
 
   private handlePlaybackFailure(reason: string) {
+    // The player element and play() both report the same broken stream.
+    if (this.failedLoad === this.loadId) return;
+    this.failedLoad = this.loadId;
     this.clearWatchdog();
     const state = usePlayerStore.getState();
     state.setBuffering(false, "");
     this.cancelCrossfade();
 
-    if (this.retryCount < 1 && state.isPlaying) {
+    const deck = this.activeDeck;
+    const at = deck.currentTime || this.pendingSeek || 0;
+    // Whatever happens next, this has to be fetched again before it can play.
+    this.broken = at;
+    // Paused: nothing may start by itself. It is loaded again when play is pressed.
+    if (!state.isPlaying) return;
+    if (this.retryCount < 1) {
       this.retryCount += 1;
       state.setBuffering(true, "Retrying stream...");
       pushToast(`${reason} — retrying once...`, "warn");
       const url = this.currentLoadedUrl;
-      const deck = this.activeDeck;
-      const live = state.tracks[state.currentIndex]?.source === "radio";
-      const at = deck.currentTime || this.pendingSeek || 0;
       window.setTimeout(() => {
-        if (url !== this.currentLoadedUrl) return; // another song was picked
+        const now = usePlayerStore.getState();
+        // Already reloaded, paused, or another song (or none) by now.
+        if (this.broken === null || !now.isPlaying || url !== this.currentLoadedUrl) return;
+        if (now.tracks[now.currentIndex]?.audioUrl !== url) return;
         try {
-          if (!live && at > 3) {
-            this.failedAt = at;
-            this.pendingSeek = at;
-          }
-          deck.pause();
-          deck.src = url;
-          deck.load();
-          this.armWatchdogForCurrent();
-          void deck.play().catch(() => this.skipAfterFailure());
+          this.reload(deck, now.tracks[now.currentIndex].source === "radio");
+          const load = this.loadId;
+          void deck.play().catch((err: unknown) => {
+            // Pausing interrupts play(): that is not a failure.
+            if ((err as { name?: string })?.name === "AbortError") return;
+            if (load === this.loadId) this.handlePlaybackFailure("Playback blocked or failed");
+          });
         } catch {
           this.skipAfterFailure();
         }
@@ -545,6 +560,21 @@ class AudioEngine {
       return;
     }
     this.skipAfterFailure();
+  }
+
+  /** Fetches the song that failed again, from where it was. */
+  private reload(deck: HTMLAudioElement, live: boolean) {
+    const at = this.broken ?? 0;
+    this.broken = null;
+    if (!live && at > 3) {
+      this.failedAt = at;
+      this.pendingSeek = at;
+    }
+    deck.pause();
+    this.loadId += 1;
+    deck.src = this.currentLoadedUrl;
+    deck.load();
+    this.armWatchdogForCurrent();
   }
 
   private skipAfterFailure() {
@@ -866,11 +896,13 @@ class AudioEngine {
       if (heard > 5) this.pendingSeek = heard;
       this.retryCount = 0;
       this.failedAt = 0;
+      this.broken = null;
       this.crossfadeSkipUrl = "";
       this.vocalReducer?.newSong();
       this.clearWatchdog();
       this.pauseAllDecks();
 
+      this.loadId += 1;
       deck.src = track.audioUrl;
       deck.load();
 
@@ -887,6 +919,10 @@ class AudioEngine {
       if (state.isPlaying) {
         state.setBuffering(true, "Loading stream...");
       }
+    } else if (state.isPlaying && this.broken !== null) {
+      // Asked for again: it gets its retry again.
+      this.retryCount = 0;
+      this.reload(deck, track.source === "radio");
     }
 
     if ("mediaSession" in navigator) {
@@ -978,6 +1014,7 @@ class AudioEngine {
     const clamped = Math.max(0, Math.min(max, seconds));
     state.setProgress(clamped);
     this.pendingSeek = clamped;
+    if (this.broken !== null) this.broken = clamped;
     this.isSeeking = true;
     this.cancelCrossfade();
     const deck = this.activeDeck;

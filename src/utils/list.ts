@@ -37,3 +37,20 @@ export function groupByFolder<T extends { folder?: string }>(playlists: T[]): { 
   const grouped = [...folders].sort(([a], [b]) => a.localeCompare(b)).map(([folder, lists]) => ({ folder: folder as string | null, lists }));
   return loose.length ? [...grouped, { folder: null, lists: loose }] : grouped;
 }
+
+/** Returns removed entries to their old places, keeping everything there now. */
+export function putBack<T extends { id: string }>(now: T[], before: T[]): T[] {
+  const have = new Set(now.map((item) => item.id));
+  const out = [...now];
+  before.forEach((item, index) => {
+    if (!have.has(item.id)) out.splice(Math.min(index, out.length), 0, item);
+  });
+  return out;
+}
+
+/** The old order again; whatever has been added since stays, at the end. */
+export function inOrderOf<T extends { id: string }>(now: T[], before: T[]): T[] {
+  const place = new Map(before.map((item, index) => [item.id, index]));
+  const known = now.filter((item) => place.has(item.id)).sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+  return [...known, ...now.filter((item) => !place.has(item.id))];
+}

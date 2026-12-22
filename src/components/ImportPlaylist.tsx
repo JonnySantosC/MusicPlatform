@@ -2,7 +2,7 @@ import { useState } from "react";
 import { DownloadCloud, Loader2 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
 import { pushToast } from "../utils/toast";
-import { MAX_IMPORT, parseSongList } from "../songList";
+import { MAX_IMPORT, MAX_PLAYLIST_IMPORT, parseSongList } from "../songList";
 import { matchSongs } from "../match";
 import { fetchWithin } from "../utils/apiFetch";
 
@@ -36,7 +36,7 @@ export function ImportPlaylist() {
     const name = file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").slice(0, 80) || "Imported playlist";
     usePlayerStore.getState().createPlaylistWithTracks(name, tracks);
     const rest = listed.length - songs.length;
-    const note = rest > 0 ? ` The file lists ${listed.length}; only the first ${MAX_IMPORT} are taken at a time.` : "";
+    const note = rest > 0 ? ` The file lists ${listed.length}; only the first ${MAX_IMPORT} are taken.` : "";
     setMessage({ text: `Imported "${name}" with ${tracks.length} of ${songs.length} songs.${note}`, error: false });
   }
 
@@ -58,7 +58,7 @@ export function ImportPlaylist() {
       setMessage({
         text:
           `Imported "${data.name}" with ${tracks.length} songs. Find it under Playlists.` +
-          (data.more ? ` The playlist is longer; only the first ${MAX_IMPORT} are taken.` : ""),
+          (data.more ? ` The playlist is longer; only the first ${MAX_PLAYLIST_IMPORT} are taken.` : ""),
         error: false,
       });
       pushToast("Playlist imported", "success");

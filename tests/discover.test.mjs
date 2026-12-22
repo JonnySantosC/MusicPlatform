@@ -116,3 +116,31 @@ describe("a feed that unpacks into something enormous", () => {
     await expect(readText(stream(3, { count: 0 }), 10_000)).resolves.toBe("a".repeat(3000));
   });
 });
+
+describe("a station that stops sending", () => {
+  it("breaks the stream instead of leaving it hanging", async () => {
+    const external = async () =>
+      new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode("first")) }), {
+        headers: { "content-type": "audio/mpeg", "content-length": "1000" },
+      });
+    const discover = createDiscover({ external, stallMs: 100 });
+    const server = http.createServer((req, res) => discover.pipe("https://radio.example/live", req, res));
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/`);
+      await expect(res.text()).rejects.toThrow();
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+});
+
+describe("episodes without a date", () => {
+  it("are listed after the dated ones", () => {
+    const item = (title, date) =>
+      `<item><title>${title}</title>${date ? `<pubDate>${date}</pubDate>` : ""}<enclosure url="https://cdn.example/${title}.mp3"/></item>`;
+    const show = parseFeed(`<rss><channel><title>S</title>${item("none")}${item("new", "Tue, 02 Jan 2024 00:00:00 GMT")}${item("old", "Mon, 01 Jan 2024 00:00:00 GMT")}</channel></rss>`);
+    expect(show.episodes.map((e) => e.title)).toEqual(["new", "old", "none"]);
+  });
+});

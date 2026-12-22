@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { changesFromOtherWindow, pickNextIndex, usePlayerStore, type Track } from "./player";
 import { sanitizePersisted } from "./sanitize";
 import { smartPlaylists } from "./library";
-import { groupByFolder } from "../utils/list";
+import { groupByFolder, inOrderOf, putBack } from "../utils/list";
 
 const song = (id: string): Track => ({
   id,
@@ -315,5 +315,55 @@ describe("playlist folders", () => {
   it("lists folders by name, then the rest as they were", () => {
     const lists = [{ n: 1 }, { n: 2, folder: "Zed" }, { n: 3, folder: "Abc" }, { n: 4 }, { n: 5, folder: "Zed" }];
     expect(groupByFolder(lists).map((g) => [g.folder, g.lists.map((l) => l.n)])).toEqual([["Abc", [3]], ["Zed", [2, 5]], [null, [1, 4]]]);
+  });
+});
+
+describe("undoing a removal later on", () => {
+  const ids = () => store().tracks.map((t) => t.id);
+  const snap = () => ({ tracks: store().tracks, currentIndex: store().currentIndex });
+
+  it("puts everything back as it was when nothing has happened since", () => {
+    store().replaceQueueAndPlay([song("a"), song("b"), song("c")], 1);
+    const before = snap();
+    store().removeFromQueueMany(new Set(["b"]));
+    store().undoQueueRemoval(before, snap());
+    expect(ids()).toEqual(["a", "b", "c"]);
+    expect(store().currentIndex).toBe(1);
+  });
+
+  it("keeps songs added since and stays on the one playing", () => {
+    store().replaceQueueAndPlay([song("a"), song("b"), song("c")], 0);
+    const before = snap();
+    store().removeFromQueueMany(new Set(["b"]));
+    const after = snap();
+    store().addToQueue(song("d"));
+    store().nextTrack();
+    store().undoQueueRemoval(before, after);
+    expect(ids()).toEqual(["a", "b", "c", "d"]);
+    expect(store().tracks[store().currentIndex].id).toBe("c");
+  });
+
+  it("brings a cleared queue back around what was started since", () => {
+    store().replaceQueueAndPlay([song("a"), song("b")], 0);
+    const before = snap();
+    store().clearQueue();
+    const after = snap();
+    store().playTrackNow(song("z"));
+    store().undoQueueRemoval(before, after);
+    expect(ids()).toEqual(["a", "b", "z"]);
+    expect(store().tracks[store().currentIndex].id).toBe("z");
+  });
+
+  it("restores the old order without losing new songs", () => {
+    const list = (all: string) => [...all].map((id) => ({ id }));
+    expect(inOrderOf(list("cdab"), list("abc")).map((t) => t.id)).toEqual(["a", "b", "c", "d"]);
+    expect(putBack(list("acx"), list("abc")).map((t) => t.id)).toEqual(["a", "b", "c", "x"]);
+  });
+
+  it("notices a new list that starts on the same song", () => {
+    store().replaceQueueAndPlay([song("a")], 0);
+    const before = store().queueEpoch;
+    store().replaceQueueAndPlay([song("a")], 0);
+    expect(store().queueEpoch).toBe(before + 1);
   });
 });

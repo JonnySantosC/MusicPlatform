@@ -33,10 +33,23 @@ fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Er
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         .unwrap_or_else(|| std::path::PathBuf::from("."));
 
-    let (_events, child) = app
+    // Where the server notes when it last updated yt-dlp (once a week).
+    let stamp = app
+        .path()
+        .app_local_data_dir()
+        .ok()
+        .filter(|dir| std::fs::create_dir_all(dir).is_ok())
+        .map(|dir| dir.join("yt-dlp-updated"));
+
+    let mut command = app
         .shell()
         .sidecar("aura-server")?
-        .current_dir(exe_dir)
+        .current_dir(exe_dir);
+    if let Some(stamp) = stamp {
+        command = command.env("AURA_UPDATE_STAMP", stamp);
+    }
+
+    let (_events, child) = command
         .env("HOST", "127.0.0.1")
         .env("PORT", "4173")
         // The server stops by itself if this program is force-closed.

@@ -4,6 +4,8 @@
 import type { SongName } from "./picking";
 
 export const MAX_IMPORT = 200;
+/** The most the server reads from a playlist link. */
+export const MAX_PLAYLIST_IMPORT = 500;
 
 /** Splits CSV text into rows, respecting quotes. */
 export function parseCsv(text: string): string[][] {

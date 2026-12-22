@@ -7,7 +7,7 @@ import {
 import { usePlayerStore, type Playlist, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isBlocked } from "../store/blocking";
-import { arrange, shuffled, totalTime, type SongSort } from "../utils/list";
+import { arrange, putBack, shuffled, totalTime, type SongSort } from "../utils/list";
 import { useSelection } from "../useSelection";
 import { BulkBar } from "./BulkBar";
 import { FolderPicker } from "./FolderPicker";
@@ -50,9 +50,10 @@ function Contents({ playlist }: { playlist: Playlist }) {
   function removeChosen() {
     const ids = new Set(chosen.map((t) => t.id));
     usePlayerStore.getState().setPlaylistTracks(playlist.id, tracks.filter((t) => !ids.has(t.id)));
-    pushUndo(`Removed ${ids.size} song${ids.size === 1 ? "" : "s"}`, () =>
-      usePlayerStore.getState().setPlaylistTracks(playlist.id, tracks)
-    );
+    pushUndo(`Removed ${ids.size} song${ids.size === 1 ? "" : "s"}`, () => {
+      const now = usePlayerStore.getState().playlists.find((p) => p.id === playlist.id)?.tracks;
+      if (now) usePlayerStore.getState().setPlaylistTracks(playlist.id, putBack(now, tracks));
+    });
     pick.stop();
   }
   const downloadable = tracks.filter((t) => t.source === "youtube");
@@ -274,7 +275,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
           chosen={chosen}
           total={view.length}
           withQueue
-          onAll={(all) => pick.set(all ? view.map((t) => t.id) : [])}
+          onAll={(all) => pick.setMany(view.map((t) => t.id), all)}
           onRemove={removeChosen}
         />
       )}

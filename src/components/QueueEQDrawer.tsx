@@ -24,6 +24,7 @@ import { useUiStore } from "../store/ui";
 import { cancelAlarm, setAlarm } from "../alarm";
 import { songMenu } from "../songMenu";
 import { useSelection } from "../useSelection";
+import { inOrderOf } from "../utils/list";
 import { BulkBar } from "./BulkBar";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
@@ -232,14 +233,17 @@ export function QueueEQDrawer({
                 onClick={() => {
                   const before = tracks;
                   usePlayerStore.getState().reshuffleUpNext();
-                  pushUndo("Reshuffled what is next", () => usePlayerStore.getState().setQueueOrder(before));
+                  pushUndo("Reshuffled what is next", () => {
+                    const player = usePlayerStore.getState();
+                    player.setQueueOrder(inOrderOf(player.tracks, before));
+                  });
                 }}
               >
                 <RefreshCw size={13} /> Reshuffle
               </button>
             )}
 
-            {tracks.length > 0 && (
+            {(tracks.length > 0 || pick.selecting) && (
               <button
                 className={`btn-glass ${pick.selecting ? "btn-glass-active" : ""}`}
                 aria-pressed={pick.selecting}
@@ -255,7 +259,9 @@ export function QueueEQDrawer({
                 onConfirm={() => {
                   const before = { tracks, currentIndex };
                   clearQueue();
-                  pushUndo("Queue cleared", () => usePlayerStore.setState(before));
+                  pick.stop();
+                  const after = usePlayerStore.getState();
+                  pushUndo("Queue cleared", () => usePlayerStore.getState().undoQueueRemoval(before, after));
                 }}
                 confirmLabel="Clear all?"
                 className="btn-glass"
@@ -422,15 +428,16 @@ export function QueueEQDrawer({
               minHeight: 0,
             }}
           >
-            {pick.selecting && (
+            {pick.selecting && tracks.length > 0 && (
               <BulkBar
                 chosen={tracks.filter((t) => pick.has(t.id))}
                 total={tracks.length}
-                onAll={(all) => pick.set(all ? tracks.map((t) => t.id) : [])}
+                onAll={(all) => pick.setMany(tracks.map((t) => t.id), all)}
                 onRemove={() => {
                   const before = { tracks, currentIndex };
                   usePlayerStore.getState().removeFromQueueMany(new Set(tracks.filter((t) => pick.has(t.id)).map((t) => t.id)));
-                  pushUndo("Removed from the queue", () => usePlayerStore.setState(before));
+                  const after = usePlayerStore.getState();
+                  pushUndo("Removed from the queue", () => usePlayerStore.getState().undoQueueRemoval(before, after));
                   pick.stop();
                 }}
               />

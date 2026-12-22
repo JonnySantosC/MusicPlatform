@@ -28,6 +28,8 @@ export interface SearchState {
   results: Track[];
   /** Internet Archive: only offer FLAC files. */
   lossless?: boolean;
+  /** How fetching the next results is going. Kept here so leaving the page does not lose it. */
+  more?: "loading" | "failed";
   /** Where the next results come from, while there are more. */
   next?: string;
 }

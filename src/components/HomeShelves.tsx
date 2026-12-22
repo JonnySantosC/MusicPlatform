@@ -5,7 +5,8 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { daylist, knownTracks } from "../store/library";
-import { artistKey } from "../store/blocking";
+import { CHOICES, quizPool } from "../quiz";
+import { artistKey, isBlocked } from "../store/blocking";
 import { shuffled } from "../utils/list";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
@@ -50,6 +51,10 @@ export function HomeShelves() {
   }
   const day = useMemo(() => daylist(library, now), [library, now]);
   const known = useMemo(() => [...knownTracks(library).values()], [library]);
+  // The same songs the game would use, so the card never leads to "not enough".
+  const blockedSongs = usePlayerStore((s) => s.blockedSongs);
+  const blockedArtists = usePlayerStore((s) => s.blockedArtists);
+  const quizzable = quizPool(known.filter((t) => !isBlocked(t, { blockedSongs, blockedArtists }))).length >= CHOICES;
 
   const shelf = pins.flatMap((pin) => {
     if (pin.type === "playlist") {
@@ -168,7 +173,7 @@ export function HomeShelves() {
           </button>
         </section>
 
-        {known.length >= 4 && (
+        {quizzable && (
           <section className="glass-panel mix-card mix-card-evening" aria-label="Guess the Song">
             <Gamepad2 size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>

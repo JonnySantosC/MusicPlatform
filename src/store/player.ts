@@ -1,4 +1,4 @@
-import { shuffled } from "../utils/list";
+import { shuffled, putBack } from "../utils/list";
 import { pushToast } from "../utils/toast";
 import { create } from "zustand";
 import type { FlowTune } from "../picking";
@@ -30,6 +30,8 @@ export interface Track {
   source?: "youtube" | "local" | "archive" | "radio" | "podcast";
   cached?: boolean;
 }
+
+export type QueueSnapshot = { tracks: Track[]; currentIndex: number };
 
 export interface Playlist {
   id: string;
@@ -143,6 +145,8 @@ export interface PlayerState {
   preloadNext: boolean;
   skipSilence: boolean;
   restartEpoch: number;
+  /** Goes up each time a whole new list is started. */
+  queueEpoch: number;
   /** Songs saved for offline listening, so they keep their title and artwork. */
   offlineTracks: Record<string, Track>;
   autoOfflineLikes: boolean;
@@ -178,6 +182,8 @@ export interface PlayerState {
   removeFromQueue: (index: number) => void;
   /** Puts a removed song back, without changing what is playing. */
   insertInQueue: (track: Track, index: number) => void;
+  /** Undoes a removal from the queue without losing what has happened since. */
+  undoQueueRemoval: (before: QueueSnapshot, after: QueueSnapshot) => void;
   /** Lines several songs up to play after the current one, in this order. */
   playNextMany: (list: Track[]) => void;
   removeFromQueueMany: (ids: Set<string>) => void;
@@ -503,6 +509,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   preloadNext: persisted.preloadNext ?? true,
   skipSilence: persisted.skipSilence ?? true,
   restartEpoch: 0,
+  queueEpoch: 0,
   offlineTracks: persisted.offlineTracks ?? {},
   autoOfflineLikes: persisted.autoOfflineLikes ?? false,
   sleepAtTrackEnd: false,
@@ -614,7 +621,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const startId = list[Math.min(Math.max(0, startIndex), list.length - 1)].id;
     const tracks = uniqueById(list);
     const currentIndex = Math.max(0, tracks.findIndex((t) => t.id === startId));
-    set({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
+    set((s) => ({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track...", queueEpoch: s.queueEpoch + 1 }));
   },
 
   playNext: (track) => {
@@ -724,6 +731,18 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set((s) => ({
       playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, tracks: uniqueById([...p.tracks, ...list]) } : p)),
     })),
+
+  undoQueueRemoval: (before, after) => {
+    const { tracks, currentIndex } = get();
+    // Nothing has happened since: put everything back as it was.
+    if (tracks === after.tracks && currentIndex === after.currentIndex) {
+      set({ tracks: before.tracks, currentIndex: before.currentIndex });
+      return;
+    }
+    const current = tracks[currentIndex]?.id;
+    const next = putBack(tracks, before.tracks);
+    set({ tracks: next, currentIndex: current ? next.findIndex((t) => t.id === current) : before.currentIndex });
+  },
 
   insertInQueue: (track, index) => {
     const { tracks, currentIndex } = get();
@@ -925,7 +944,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const pl = get().playlists.find((p) => p.id === playlistId);
     if (!pl || !pl.tracks.length) return;
     const safeIndex = Math.min(Math.max(0, startIndex), pl.tracks.length - 1);
-    set({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
+    set((s) => ({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track...", queueEpoch: s.queueEpoch + 1 }));
   },
 
   setEQBand: (bandIndex, value) =>

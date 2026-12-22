@@ -18,7 +18,11 @@ export function BulkBar({ chosen, total, onAll, onRemove, withQueue }: Props) {
   const playlists = usePlayerStore((s) => s.playlists);
   const [target, setTarget] = useState("");
   const none = !chosen.length;
-  const said = (what: string) => pushToast(`${chosen.length} song${chosen.length === 1 ? "" : "s"} ${what}`, "success");
+  /** Says how many really changed, and says so when none did. */
+  const said = (count: number, what: string, otherwise: string) =>
+    count
+      ? pushToast(`${count} song${count === 1 ? "" : "s"} ${what}`, "success")
+      : pushToast(otherwise, "info");
 
   return (
     <div className="bulk-bar" role="toolbar" aria-label="Selected songs">
@@ -30,8 +34,10 @@ export function BulkBar({ chosen, total, onAll, onRemove, withQueue }: Props) {
         className="btn-glass pill"
         disabled={none}
         onClick={() => {
-          usePlayerStore.getState().playNextMany(chosen);
-          said("will play next");
+          const player = usePlayerStore.getState();
+          const playing = player.tracks[player.currentIndex]?.id;
+          player.playNextMany(chosen);
+          said(chosen.filter((t) => t.id !== playing).length, "will play next", "That song is already playing");
         }}
       >
         <ListEnd size={13} /> Play next
@@ -43,7 +49,7 @@ export function BulkBar({ chosen, total, onAll, onRemove, withQueue }: Props) {
           onClick={() => {
             const player = usePlayerStore.getState();
             chosen.forEach((t) => player.addToQueue(t));
-            said("added to the queue");
+            said(usePlayerStore.getState().tracks.length - player.tracks.length, "added to the queue", "Already in the queue");
           }}
         >
           <ListPlus size={13} /> Add to queue
@@ -58,8 +64,11 @@ export function BulkBar({ chosen, total, onAll, onRemove, withQueue }: Props) {
           const player = usePlayerStore.getState();
           const id = e.target.value === "new" ? player.createPlaylist(`Playlist ${playlists.length + 1}`) : e.target.value;
           if (!id) return;
+          const size = () => usePlayerStore.getState().playlists.find((p) => p.id === id)?.tracks.length ?? 0;
+          const before = size();
           player.addTracksToPlaylist(id, chosen);
-          said(`added to ${usePlayerStore.getState().playlists.find((p) => p.id === id)?.name ?? "the playlist"}`);
+          const name = usePlayerStore.getState().playlists.find((p) => p.id === id)?.name ?? "the playlist";
+          said(size() - before, `added to ${name}`, `Already in ${name}`);
           setTarget("");
         }}
       >

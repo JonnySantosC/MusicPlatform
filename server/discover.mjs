@@ -80,12 +80,12 @@ export function parseFeed(xml) {
       };
     })
     .filter(Boolean)
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")) // undated last
     .slice(0, 200);
   return { title: plain(channel.title, 200), description: plain(channel.description, 800), episodes };
 }
 
-export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = safeFetch } = {}) {
+export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = safeFetch, stallMs = 30_000 } = {}) {
   const cache = createTtlCache({ ttlMs: 15 * 60 * 1000, max: 300 });
   const stations = new Map(); // id -> stream address
 
@@ -238,15 +238,33 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
       // Never let a stream be shown as a web page from Aura's own address.
       const type = upstream.headers.get("content-type") || "";
       if (!/^(audio|video|application\/(ogg|octet-stream))/i.test(type)) res.setHeader("Content-Type", "audio/mpeg");
+      let stalled = false;
       try {
-        for await (const chunk of upstream.body) {
-          if (!res.write(chunk)) await new Promise((r) => res.once("drain", r).once("close", r));
+        const chunks = upstream.body[Symbol.asyncIterator]();
+        for (;;) {
+          // Timed only while waiting for the station: a paused player is not a stall.
+          let timer;
+          const { value, done } = await Promise.race([
+            chunks.next(),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => {
+                stalled = true;
+                reject(new Error("stream stalled"));
+              }, stallMs);
+            }),
+          ]).finally(() => clearTimeout(timer));
+          if (done) break;
+          if (!res.write(value)) await new Promise((r) => res.once("drain", r).once("close", r));
           if (res.destroyed) break;
         }
       } catch {
-        // the player closed the stream
+        // the player closed the stream, or the station stopped sending
       }
-      res.end();
+      // A stall must look like a broken stream, not like the end of the song.
+      if (stalled) {
+        controller.abort();
+        res.destroy();
+      } else res.end();
     },
   };
 }

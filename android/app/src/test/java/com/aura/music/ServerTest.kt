@@ -133,6 +133,11 @@ class ServerTest {
         assertEquals("bytes 100-199/5000", part.range)
         assertArrayEquals(tone.copyOfRange(100, 200), part.body)
         assertEquals(416, get("/api/stream/vid00000001", range = "bytes=9000-").status)
+        val last = get("/api/stream/vid00000001", range = "bytes=-100")
+        assertEquals("bytes 4900-4999/5000", last.range)
+        assertArrayEquals(tone.copyOfRange(4900, 5000), last.body)
+        // Several stretches at once: the whole file.
+        assertEquals(200, get("/api/stream/vid00000001", range = "bytes=0-1,5-6").status)
         // Downloaded once, however many times it is read.
         assertEquals(1, downloader.calls.count { "-o" in it })
         assertEquals(400, get("/api/stream/..%2Fx").status)

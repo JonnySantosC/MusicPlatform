@@ -244,8 +244,9 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         const ui = useUiStore.getState();
-        // It would open out of sight under Car mode and swallow the keys.
-        if (!ui.carOpen) ui.setPaletteOpen(!ui.paletteOpen);
+        // Under another window it would open out of sight and swallow the keys.
+        if (ui.paletteOpen) ui.setPaletteOpen(false);
+        else if (!document.querySelector('[aria-modal="true"]')) ui.setPaletteOpen(true);
         return;
       }
       const el = document.activeElement as HTMLElement | null;
@@ -270,12 +271,16 @@ export default function App() {
       if (e.key.length === 1 && e.key !== " " && e.key !== "?" && document.querySelector('[aria-modal="true"]')) {
         return;
       }
+      // Nor do space and the arrows reach the player behind one. (Car mode is the player.)
+      if ((e.code === "Space" || e.code.startsWith("Arrow")) && document.querySelector('[aria-modal="true"]:not(.car-mode)')) {
+        return;
+      }
 
       const s = usePlayerStore.getState();
       if (e.key === "?") {
         e.preventDefault();
-        if (useUiStore.getState().carOpen) return;
-        setShortcutsOpen((v) => !v);
+        // Closes always; opens only when it would not be hidden under another window.
+        setShortcutsOpen((open) => !open && !document.querySelector('[aria-modal="true"]'));
         return;
       }
       if (

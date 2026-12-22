@@ -14,6 +14,15 @@ export function useSelection() {
         if (!next.delete(id)) next.add(id);
         return next;
       }),
-    set: (ids: string[]) => setTicked(new Set(ids)),
+    /** Ticks or unticks these, leaving the others (such as filtered out ones) alone. */
+    setMany: (ids: string[], on: boolean) =>
+      setTicked((now) => {
+        const next = new Set(now ?? []);
+        for (const id of ids) {
+          if (on) next.add(id);
+          else next.delete(id);
+        }
+        return next;
+      }),
   };
 }
