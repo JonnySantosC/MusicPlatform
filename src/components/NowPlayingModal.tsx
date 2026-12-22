@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ChevronDown,
@@ -16,6 +16,7 @@ import {
   Plus,
   Volume2,
   Sparkles,
+  Car,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
@@ -27,6 +28,8 @@ import { FullSeek } from "./SeekBar";
 import { VisualsOverlay } from "./VisualsOverlay";
 import { useVisualsOnly } from "../useVisualsOnly";
 import { useSongSwipe } from "../useSwipe";
+import { useWakeLock } from "../useWakeLock";
+import { useUiStore } from "../store/ui";
 import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { SpectrumVisualizer } from "./SpectrumVisualizer";
@@ -105,58 +108,8 @@ export function NowPlayingModal({
   // Hides the player so only the animation shows.
   const [visualsOnly, setVisualsOnly] = useVisualsOnly(spiral);
 
-  // Keep the screen awake while music is playing in the fullscreen player
-  // (mobile / PWA). Released automatically on pause or when modal closes.
-  useEffect(() => {
-    if (!isPlaying) return;
-
-    type SentinelLike = { release: () => Promise<void>; released: boolean };
-    const nav = navigator as Navigator & {
-      wakeLock?: { request: (type: "screen") => Promise<SentinelLike> };
-    };
-    if (!nav.wakeLock) return;
-
-    let sentinel: SentinelLike | null = null;
-    let cancelled = false;
-
-    const request = () => {
-      try {
-        nav
-          .wakeLock!.request("screen")
-          .then((s) => {
-            if (cancelled) {
-              s.release().catch(() => {});
-              return;
-            }
-            sentinel = s;
-          })
-          .catch(() => {});
-      } catch {}
-    };
-
-    const onVisibility = () => {
-      if (
-        document.visibilityState === "visible" &&
-        (!sentinel || sentinel.released)
-      ) {
-        request();
-      }
-    };
-
-    request();
-    document.addEventListener("visibilitychange", onVisibility);
-
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", onVisibility);
-      if (sentinel && !sentinel.released) {
-        try {
-          sentinel.release().catch(() => {});
-        } catch {}
-      }
-      sentinel = null;
-    };
-  }, [isPlaying]);
+  // Keep the screen on while music plays in the full-screen player.
+  useWakeLock(isPlaying);
 
   const showLyrics = lyricsColumnOn && lyrics.lines.length > 0;
 
@@ -266,6 +219,23 @@ export function NowPlayingModal({
                 <Sparkles size={14} /> Visuals Only
               </button>
             )}
+
+            <button
+              onClick={() => useUiStore.getState().setCarOpen(true)}
+              className="btn-glass"
+              title="Big buttons for driving"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 14px",
+                borderRadius: "999px",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+              }}
+            >
+              <Car size={14} /> Car mode
+            </button>
 
             <button
               onClick={() => onToggleDrawer("queue")}

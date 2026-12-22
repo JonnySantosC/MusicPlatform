@@ -148,7 +148,7 @@ class MainActivity : Activity() {
         if (intent?.action != Intent.ACTION_SEND) return
         // Opening the app again from the recent list must not replay it.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(2000)
+        shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(20_000)
     }
 
     private fun deliverShared() {

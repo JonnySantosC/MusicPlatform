@@ -39,6 +39,8 @@ import { CommandPalette } from "./components/CommandPalette";
 import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
+import { BlendModal } from "./components/BlendModal";
+import { CarMode } from "./components/CarMode";
 import { BottomNav } from "./components/BottomNav";
 import { startScrobbling } from "./scrobble";
 import { restoreAlarm } from "./alarm";
@@ -1545,6 +1547,8 @@ export default function App() {
       <FloatingPlayer />
       <JamPanel />
       <PromptModal />
+      <BlendModal />
+      <CarMode />
       <SongInfo />
 
       <AnimatePresence>

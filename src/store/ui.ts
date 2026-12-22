@@ -74,6 +74,9 @@ interface UiState {
   /** When the wake-up alarm goes off, or null. */
   alarmAt: number | null;
   promptOpen: boolean;
+  /** The Blend window, with a code that was shared to the app. */
+  blend: { code: string } | null;
+  carOpen: boolean;
   /** Song whose credits window is open. */
   infoTrack: Track | null;
 
@@ -101,6 +104,8 @@ interface UiState {
   setAlarm: (at: number | null) => void;
   setPromptOpen: (open: boolean) => void;
   showInfo: (track: Track | null) => void;
+  setBlend: (blend: UiState["blend"]) => void;
+  setCarOpen: (open: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -135,6 +140,10 @@ export const useUiStore = create<UiState>((set) => ({
   setDjOn: (djOn) => set({ djOn }),
   setPromptOpen: (promptOpen) => set({ promptOpen, menu: null }),
   showInfo: (infoTrack) => set({ infoTrack, menu: null }),
+  blend: null,
+  carOpen: false,
+  setBlend: (blend) => set({ blend, menu: null }),
+  setCarOpen: (carOpen) => set({ carOpen, menu: null }),
 
   setJam: (jam) => set({ jam }),
   addJamSong: (song) =>

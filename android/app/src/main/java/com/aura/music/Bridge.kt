@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.util.Log
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.widget.Toast
 import org.json.JSONObject
@@ -69,6 +70,24 @@ class Bridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun requestMusicPermission() {
         activity.runOnUiThread { activity.askForMusic() }
+    }
+
+    /** Opens Android's share sheet, so a Blend code can be sent in a message. */
+    @JavascriptInterface
+    fun shareText(text: String) {
+        activity.runOnUiThread {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.take(20_000))
+            runCatching { activity.startActivity(Intent.createChooser(send, null)) }
+        }
+    }
+
+    /** Keeps the screen on in full screen and car mode. */
+    @JavascriptInterface
+    fun keepAwake(on: Boolean) {
+        activity.runOnUiThread {
+            if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     /** Saves a backup or picture to the Downloads folder. */

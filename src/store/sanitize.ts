@@ -261,6 +261,7 @@ export function sanitizePersisted(data: unknown) {
     backgroundStyle: oneOf(data.backgroundStyle, ["spiral", "classic", "off"] as const),
     visualScene: oneOf(data.visualScene, SCENE_CHOICES.map(([id]) => id)),
     visualColor: oneOf(data.visualColor, COLOR_CHOICES.map(([id]) => id)),
+    flowTune: oneOf(data.flowTune, ["familiar", "balanced", "discover"] as const),
     visualIntensity: oneOf(data.visualIntensity, INTENSITY_CHOICES.map(([id]) => id)),
     visualLyrics: bool(data.visualLyrics),
     recentSearches: list(data.recentSearches, toSearches),

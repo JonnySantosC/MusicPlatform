@@ -1,6 +1,6 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
 import { useMemo, useState } from "react";
-import { Compass, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
+import { Blend, Compass, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -13,6 +13,8 @@ import { buildWeekly } from "../weekly";
 import { topArtists } from "../store/library";
 import { pushToast } from "../utils/toast";
 import { djSupported, startDj, stopDj } from "../dj";
+import { FLOW_TUNES } from "../picking";
+import { Choices } from "./Choices";
 
 export function HomeShelves() {
   const library = usePlayerStore(
@@ -30,6 +32,7 @@ export function HomeShelves() {
   const pins = usePlayerStore((s) => s.pins);
   const [now] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
+  const flowTune = usePlayerStore((s) => s.flowTune);
   const djOn = useUiStore((s) => s.djOn);
   const [djBusy, setDjBusy] = useState(false);
   const [weeklyBusy, setWeeklyBusy] = useState(false);
@@ -101,6 +104,9 @@ export function HomeShelves() {
           >
             {busy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play My Flow
           </button>
+          <div style={{ width: "100%" }}>
+            <Choices label="Lean" options={FLOW_TUNES} value={flowTune} onPick={(t) => usePlayerStore.getState().setFlowTune(t)} />
+          </div>
         </section>
 
         {hasTaste && (
@@ -148,6 +154,17 @@ export function HomeShelves() {
           </div>
           <button className="pill pill-primary" onClick={() => useUiStore.getState().setPromptOpen(true)}>
             <Sparkles size={15} /> Create
+          </button>
+        </section>
+
+        <section className="glass-panel mix-card mix-card-afternoon" aria-label="Blend">
+          <Blend size={26} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2>Blend</h2>
+            <p>One mix from your taste and someone else's.</p>
+          </div>
+          <button className="pill pill-primary" onClick={() => useUiStore.getState().setBlend({ code: "" })}>
+            <Blend size={15} /> Start
           </button>
         </section>
 

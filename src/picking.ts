@@ -61,3 +61,39 @@ export function nextAt(time: string, now: number) {
   if (at.getTime() <= now) at.setDate(at.getDate() + 1);
   return at.getTime();
 }
+
+export type FlowTune = "familiar" | "balanced" | "discover";
+export const FLOW_TUNES = [
+  ["familiar", "Familiar"],
+  ["balanced", "Balanced"],
+  ["discover", "Discover"],
+] as const;
+
+/**
+ * Puts My Flow together. `liked` and `played` are songs you know, `fresh` are
+ * radio results; all already in the order they should be taken.
+ */
+export function flowMix(tune: FlowTune, liked: Track[], played: Track[], fresh: Track[]): Track[] {
+  const own = uniqueById([...liked, ...played]);
+  if (tune === "discover") {
+    const heard = new Set(own.map((t) => t.id));
+    const unheard = fresh.filter((t) => !heard.has(t.id));
+    return uniqueById(unheard.length ? unheard : fresh);
+  }
+  const mix: Track[] = [];
+  if (tune === "familiar") {
+    // One new song after every four you know.
+    const rest = fresh.filter((t) => !own.some((o) => o.id === t.id));
+    own.slice(0, 32).forEach((t, i) => {
+      mix.push(t);
+      if (i % 4 === 3 && rest.length) mix.push(rest.shift()!);
+    });
+    return mix.length ? mix : uniqueById(fresh);
+  }
+  // Alternate something you know with something new.
+  for (let i = 0; i < Math.max(liked.length, fresh.length); i++) {
+    if (liked[i]) mix.push(liked[i]);
+    if (fresh[i]) mix.push(fresh[i]);
+  }
+  return uniqueById(mix);
+}

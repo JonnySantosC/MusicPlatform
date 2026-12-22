@@ -20,6 +20,15 @@ export function Modal({
     return () => before?.focus?.({ preventScroll: true });
   }, []);
 
+  // A button that turns itself off drops the focus: Escape must still close.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !panel.current?.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div className="palette-backdrop" onClick={onClose}>
       <div

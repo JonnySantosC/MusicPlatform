@@ -14,6 +14,8 @@ export interface AndroidBridge {
   stopSpeaking(): void;
   requestMusicPermission(): void;
   saveFile(name: string, mime: string, base64: string): boolean;
+  shareText?(text: string): void;
+  keepAwake?(on: boolean): void;
 }
 
 declare global {
@@ -44,10 +46,12 @@ export function handleMedia(command: string) {
 /** Closes whatever is on top. Returns false when there is nothing to close. */
 export function goBack() {
   const ui = useUiStore.getState();
-  if (ui.menu) ui.closeMenu();
+  if (ui.carOpen) ui.setCarOpen(false);
+  else if (ui.menu) ui.closeMenu();
   else if (ui.paletteOpen) ui.setPaletteOpen(false);
   else if (ui.infoTrack) ui.showInfo(null);
   else if (ui.promptOpen) ui.setPromptOpen(false);
+  else if (ui.blend) ui.setBlend(null);
   else if (ui.jamOpen) ui.setJamOpen(false);
   else if (ui.pickerTrack) ui.pickPlaylist(null);
   else if (ui.drawerTab) ui.setDrawer(null);
@@ -57,8 +61,10 @@ export function goBack() {
   return true;
 }
 
-/** A song shared from another app, such as YouTube. */
+/** A song shared from another app, such as YouTube, or a Blend code. */
 export async function playShared(text: string) {
+  // Only opens the window: nothing is blended until you press the button.
+  if (text.includes("AURA-BLEND:")) return useUiStore.getState().setBlend({ code: text });
   const link = videoLink(text);
   if (!link) return pushToast("Aura can only open links to a YouTube song.", "warn");
   try {

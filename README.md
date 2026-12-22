@@ -11,7 +11,8 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   and album pages, search history, Internet Archive.
 - **Discover:** top charts by country, new releases from artists you play,
   internet radio, podcasts you can follow and resume.
-- **For you:** My Flow (endless personal mix), Discover Weekly, a time-of-day mix,
+- **For you:** My Flow (endless personal mix, leaning familiar, balanced or
+  towards discovery), Discover Weekly, a time-of-day mix,
   daily mixes, smart playlists, radio from any song, a spoken DJ, playlists from
   a written description.
 - **Your library:** playlists with drag reorder, find, sort, download all;
@@ -33,6 +34,10 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   Share from YouTube to Aura; right-click the installed app's icon for Search,
   Liked Music, Library and Discover.
 - **Together:** Jam lets people on your Wi-Fi add songs from their phones.
+  **Blend** swaps a short code with someone else who has Aura (by message, or
+  Share to the Android app) and makes one mix from both tastes, with a taste
+  match score. Nothing is uploaded.
+- **Car mode:** very large buttons, swipe to skip, screen stays on.
 - **About the music:** song credits, concerts, lossless files from the Internet
   Archive with a quality badge.
 - **Your Sound:** stats, history, a recap you can save as a picture, and optional

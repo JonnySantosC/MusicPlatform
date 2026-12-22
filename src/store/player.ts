@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { FlowTune } from "../picking";
 import {
   MAX_HISTORY,
   makePlaylistId,
@@ -100,6 +101,9 @@ export interface PlayerState {
   backgroundStyle: "spiral" | "classic" | "off";
   visualScene: SceneChoice;
   visualColor: ColorChoice;
+  /** Which way My Flow leans. */
+  flowTune: FlowTune;
+  setFlowTune: (tune: FlowTune) => void;
   visualIntensity: Intensity;
   /** The line being sung, shown over the animation in "Visuals Only". */
   visualLyrics: boolean;
@@ -242,7 +246,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
-  "visualScene", "visualColor", "visualIntensity", "visualLyrics",
+  "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -443,6 +447,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   backgroundStyle: persisted.backgroundStyle ?? "spiral",
   visualScene: persisted.visualScene ?? "spiral",
   visualColor: persisted.visualColor ?? "cover",
+  flowTune: persisted.flowTune ?? "balanced",
+  setFlowTune: (flowTune) => set({ flowTune }),
   visualIntensity: persisted.visualIntensity ?? "normal",
   visualLyrics: persisted.visualLyrics ?? true,
   recentSearches: persisted.recentSearches ?? [],

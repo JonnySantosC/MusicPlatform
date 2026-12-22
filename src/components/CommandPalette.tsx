@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Clock, Download, EyeOff, Heart, Home, Keyboard, Library, ListMusic, Maximize2, Moon,
   Music2, Play, Radio, Search, Settings, Shuffle, SkipBack, SkipForward, Sliders,
-  Sparkles, TrendingUp, User, Users, Wand2,
+  Sparkles, TrendingUp, User, Users, Wand2, Blend, Car,
 } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -49,6 +49,8 @@ function actions(showShortcuts: () => void): Item[] {
       : []),
     item("Open Full Screen Player", <Maximize2 size={15} />, () => ui().setNowPlayingOpen(true)),
     item("Start or Show a Jam", <Users size={15} />, () => ui().setJamOpen(true)),
+    item("Blend with Someone", <Blend size={15} />, () => ui().setBlend({ code: "" })),
+    item("Car Mode", <Car size={15} />, () => ui().setCarOpen(true)),
     item("Open Queue", <ListMusic size={15} />, () => ui().setDrawer("queue")),
     item("Open Equalizer", <Sliders size={15} />, () => ui().setDrawer("eq")),
     page("Home", <Home size={15} />, () => ui().go("home")),
