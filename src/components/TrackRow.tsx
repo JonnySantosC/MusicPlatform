@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Play } from "lucide-react";
 import type { Track } from "../store/player";
-import { ArtistLink, MoreButton } from "./SongActions";
+import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 
 /** One song in a list: artwork, title, artist, play button, menu and extra actions. */
@@ -37,7 +37,7 @@ export function TrackRow({
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={ellipsis({ fontWeight: 700 })}>{track.title}</div>
         <div style={ellipsis({ fontSize: "0.8rem", opacity: 0.72 })}>
-          <ArtistLink artist={track.artist} />
+          <ArtistLink artist={track.artist} /> <Quality value={track.quality} />
           {detail ? ` · ${detail}` : ""}
         </div>
       </div>

@@ -19,7 +19,7 @@ import {
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
-import { ArtistLink } from "./SongActions";
+import { ArtistLink, Quality } from "./SongActions";
 import { drawLyricCard } from "../utils/lyricImage";
 import { saveCanvas } from "../utils/recapImage";
 import { artistName } from "../store/blocking";
@@ -626,7 +626,8 @@ export function NowPlayingModal({
                   opacity: 0.8,
                 }}
               >
-                {currentTrack ? <ArtistLink artist={currentTrack.artist} /> : "Aura Music"}
+                {currentTrack ? <ArtistLink artist={currentTrack.artist} /> : "Aura Music"}{" "}
+                <Quality value={currentTrack?.quality} />
               </div>
             </div>
 

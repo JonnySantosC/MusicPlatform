@@ -8,6 +8,7 @@ import { execFile, spawn, spawnSync } from "node:child_process";
 import { isAllowedRequest } from "./security.mjs";
 import { lanAddress } from "./net.mjs";
 import { createJam, readJson } from "./jam.mjs";
+import { archiveQuality, localQuality, pickArchiveFile } from "./quality.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -380,20 +381,21 @@ async function toTrack(e, fallbackArtist) {
   };
 }
 
-async function resolveArchiveAudioUrl(identifier) {
+async function resolveArchiveAudio(identifier, lossless) {
   try {
     const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
       signal: AbortSignal.timeout(10000),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const files = Array.isArray(data?.files) ? data.files : [];
-    const audio = files.find((f) => {
-      const name = String(f?.name || "").toLowerCase();
-      return /\.(mp3|ogg|flac|m4a|opus|wav|aac)$/.test(name) && !/\.(xml|json|txt)$/.test(name);
-    });
-    if (!audio?.name) return null;
-    return `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(audio.name)}`;
+    const file = pickArchiveFile(Array.isArray(data?.files) ? data.files : [], lossless);
+    if (!file) return null;
+    // A name can include folders; each part is encoded on its own.
+    const name = String(file.name).split("/").map(encodeURIComponent).join("/");
+    return {
+      url: `https://archive.org/download/${encodeURIComponent(identifier)}/${name}`,
+      quality: archiveQuality(file),
+    };
   } catch {
     return null;
   }
@@ -562,8 +564,10 @@ async function scanLocalFolder(dir) {
     let title = path.basename(file, path.extname(file));
     let artist = "Local File";
     let duration = 0;
+    let quality;
     try {
       const meta = await mm.parseFile(file, { skipCovers: true });
+      quality = localQuality(meta.format);
       if (meta.common.title) title = meta.common.title;
       if (meta.common.artist || meta.common.albumartist) {
         artist = meta.common.artist || meta.common.albumartist || artist;
@@ -571,7 +575,7 @@ async function scanLocalFolder(dir) {
       if (meta.format.duration) duration = meta.format.duration;
     } catch {}
     return {
-      id, title, artist, duration,
+      id, title, artist, duration, quality,
       coverUrl: `/api/local/cover?path=${encodeURIComponent(file)}`,
       audioUrl: `/api/local/stream?path=${encodeURIComponent(file)}`,
       source: "local",
@@ -741,23 +745,25 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
 
       if (url.pathname === "/api/archive/search") {
         const q = url.searchParams.get("q")?.trim() || "music";
+        const lossless = url.searchParams.get("lossless") === "1";
         try {
           const api = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
-            `(${q}) AND mediatype:(audio)`
+            `(${q}) AND mediatype:(audio)${lossless ? " AND format:(Flac)" : ""}`
           )}&fl[]=identifier&fl[]=title&fl[]=creator&rows=10&output=json`;
           const r = await fetch(api, { signal: AbortSignal.timeout(12000) });
           const data = await r.json();
           const docs = (data?.response?.docs ?? []).slice(0, 10);
           const resolved = await Promise.all(
             docs.map(async (d) => {
-              const audioUrl = await resolveArchiveAudioUrl(d.identifier);
-              if (!audioUrl) return null;
+              const audio = await resolveArchiveAudio(d.identifier, lossless);
+              if (!audio) return null;
               return {
                 id: `ia-${d.identifier}`,
                 title: d.title || d.identifier,
                 artist: Array.isArray(d.creator) ? d.creator[0] : d.creator || "Internet Archive",
                 coverUrl: `https://archive.org/services/img/${d.identifier}`,
-                audioUrl,
+                audioUrl: audio.url,
+                quality: audio.quality,
                 source: "archive",
                 cached: false,
               };

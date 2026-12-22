@@ -50,6 +50,8 @@ export function toTrack(v: unknown): Track | null {
   };
   const duration = num(v.duration, 0, Number.MAX_SAFE_INTEGER);
   if (duration !== undefined) track.duration = duration;
+  const quality = str(v.quality);
+  if (quality) track.quality = quality.slice(0, 30);
   if (v.source === "youtube" || v.source === "local" || v.source === "archive") {
     track.source = v.source;
   }

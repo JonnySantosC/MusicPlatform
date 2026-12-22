@@ -28,6 +28,11 @@ export function MoreButton({ track, size = 32, ...where }: { track: Track; size?
   );
 }
 
+/** A small badge on lossless files. */
+export function Quality({ value }: { value?: string }) {
+  return value ? <span className="quality-badge">{value}</span> : null;
+}
+
 export function ArtistLink({ artist }: { artist: string }) {
   const name = artistName(artist);
   if (!name || name === "Unknown Artist") return <>{artist}</>;

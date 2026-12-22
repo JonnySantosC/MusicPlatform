@@ -23,7 +23,7 @@ import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pipSupported, toggleFloatingPlayer } from "../pip";
-import { ArtistLink } from "./SongActions";
+import { ArtistLink, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 
 function formatTime(sec: number) {
@@ -177,7 +177,10 @@ export function PlayerBar({
                         {bufferingText || "Buffering..."}
                       </span>
                     ) : (
-                      <ArtistLink artist={track.artist} />
+                      <>
+                        <ArtistLink artist={track.artist} />
+                        <Quality value={track.quality} />
+                      </>
                     )}
                   </div>
                 </div>

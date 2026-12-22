@@ -22,7 +22,7 @@ import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pushToast } from "../utils/toast";
 import { downloadOffline, removeOffline } from "../offline";
 import { ConfirmButton } from "./ConfirmButton";
-import { ArtistLink, MoreButton } from "./SongActions";
+import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 
 type DurationFilter =
@@ -40,7 +40,7 @@ const offlineFlags = (list: Track[]) =>
   Object.fromEntries(list.map((t) => [t.id, t.source === "youtube" && Boolean(t.cached)]));
 
 export function SearchView() {
-  const { query, source: sourceMode, results } = useUiStore((s) => s.search);
+  const { query, source: sourceMode, results, lossless = false } = useUiStore((s) => s.search);
   const searchRequest = useUiStore((s) => s.searchRequest);
   const setSearch = useUiStore((s) => s.setSearch);
   const setQuery = (value: string) => setSearch({ query: value });
@@ -76,13 +76,13 @@ export function SearchView() {
   async function runSearch(raw: string) {
     const q = raw.trim();
     if (!q) return;
-    const source = useUiStore.getState().search.source;
+    const { source, lossless } = useUiStore.getState().search;
     setLoading(true);
     setError(null);
     try {
       const endpoint =
         source === "archive"
-          ? `/api/archive/search?q=${encodeURIComponent(q)}`
+          ? `/api/archive/search?q=${encodeURIComponent(q)}${lossless ? "&lossless=1" : ""}`
           : `/api/search?q=${encodeURIComponent(q)}`;
       const res = await fetch(endpoint);
       const data = await res.json().catch(() => null);
@@ -186,6 +186,17 @@ export function SearchView() {
           >
             <Globe size={13} /> Internet Archive
           </button>
+          {sourceMode === "archive" && (
+            <button
+              onClick={() => setSearch({ lossless: !lossless })}
+              className={`btn-glass ${lossless ? "btn-glass-active" : ""}`}
+              aria-pressed={lossless}
+              style={tabPill}
+              title="Only show recordings with FLAC files"
+            >
+              Lossless only
+            </button>
+          )}
         </div>
       </div>
 
@@ -374,7 +385,7 @@ export function SearchView() {
                   {track.title}
                 </div>
                 <div style={{ opacity: 0.75, fontSize: "0.82rem" }}>
-                  <ArtistLink artist={track.artist} /> ·{" "}
+                  <ArtistLink artist={track.artist} /> <Quality value={track.quality} /> ·{" "}
                   {track.source === "local"
                     ? "On this computer"
                     : isCached

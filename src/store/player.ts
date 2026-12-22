@@ -20,6 +20,8 @@ export interface Track {
   coverUrl: string;
   audioUrl: string;
   duration?: number;
+  /** Shown on lossless files, such as "FLAC 24/96". */
+  quality?: string;
   source?: "youtube" | "local" | "archive";
   cached?: boolean;
 }

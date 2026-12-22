@@ -22,6 +22,8 @@ export interface SearchState {
   query: string;
   source: "youtube" | "archive";
   results: Track[];
+  /** Internet Archive: only offer FLAC files. */
+  lossless?: boolean;
 }
 
 export interface TrackMenu {
