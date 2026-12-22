@@ -10,6 +10,8 @@ import { lanAddress } from "./net.mjs";
 
 const MAX_PENDING = 50;
 const PER_MINUTE = { search: 12, add: 15 };
+/** A Jam ends by itself when the computer's app has been gone this long. */
+const HOST_GONE_MS = 15 * 60_000;
 const ID = /^[A-Za-z0-9_-]{6,20}$/;
 
 const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -49,9 +51,10 @@ export function readJson(req, maxBytes) {
 }
 
 /** search(query) resolves to yt-dlp style entries. */
-export function createJam({ search, findAddress = lanAddress }) {
+export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_GONE_MS }) {
   let server = null;
   let session = null;
+  let watch = null;
 
   function tooMany(kind, ip) {
     const now = Date.now();
@@ -163,7 +166,12 @@ export function createJam({ search, findAddress = lanAddress }) {
           pending: [],
           hits: new Map(),
           state: { nowPlaying: null, queue: [] },
+          seen: Date.now(),
         };
+        watch ??= setInterval(() => {
+          if (session && Date.now() - session.seen > hostGoneMs) stop();
+        }, Math.min(60_000, hostGoneMs));
+        watch.unref?.();
       })().finally(() => (starting = null));
       await starting;
       return { url: link() };
@@ -172,17 +180,22 @@ export function createJam({ search, findAddress = lanAddress }) {
     /** The host reports what is playing and collects the songs guests added. */
     sync(report) {
       if (!session) return null;
+      session.seen = Date.now();
       session.state = {
         nowPlaying: report?.nowPlaying ? song(report.nowPlaying) : null,
         queue: (Array.isArray(report?.queue) ? report.queue : []).slice(0, 15).map(song),
       };
       return session.pending.splice(0);
     },
-    stop() {
-      session = null;
-      server?.close();
-      server?.closeAllConnections();
-      server = null;
-    },
+    stop,
   };
+
+  function stop() {
+    session = null;
+    clearInterval(watch);
+    watch = null;
+    server?.close();
+    server?.closeAllConnections();
+    server = null;
+  }
 }

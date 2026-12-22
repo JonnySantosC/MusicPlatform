@@ -13,6 +13,20 @@ import java.io.InputStream
  * the phone can reach that address too, so the API also requires the secret
  * cookie that only Aura's own web view has.
  */
+/** What the web view may do with Aura's pages (the same as server/headers.mjs). */
+private val PAGE_HEADERS = mapOf(
+    "Content-Security-Policy" to listOf(
+        "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https: http:", "media-src 'self' data: blob: https:", "font-src 'self' data:",
+        "connect-src 'self' data: blob: https:",
+        "worker-src 'self' blob:", "manifest-src 'self'", "object-src 'none'", "frame-src 'none'",
+        "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'",
+    ).joinToString("; "),
+    "X-Content-Type-Options" to "nosniff",
+    "X-Frame-Options" to "DENY",
+    "Referrer-Policy" to "same-origin",
+)
+
 class AuraServer(
     port: Int,
     dataDir: File,
@@ -338,7 +352,10 @@ class AuraServer(
             "woff2" -> "font/woff2"
             else -> "application/octet-stream"
         }
-        return bytes(data, mime).apply { addHeader("Cache-Control", "no-cache") }
+        return bytes(data, mime).apply {
+            addHeader("Cache-Control", "no-cache")
+            PAGE_HEADERS.forEach { (header, value) -> addHeader(header, value) }
+        }
     }
 
     private fun bytes(data: ByteArray, mime: String): Response =

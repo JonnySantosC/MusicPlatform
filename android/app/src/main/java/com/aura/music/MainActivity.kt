@@ -69,7 +69,10 @@ class MainActivity : Activity() {
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (url.host == "127.0.0.1") return false
+                // Only Aura's own server may run inside the app: the page can
+                // ask Android to do things, and another app could serve a page
+                // on this phone too.
+                if (url.scheme == "http" && url.host == "127.0.0.1" && url.port == AuraApp.PORT) return false
                 open(url)
                 return true
             }

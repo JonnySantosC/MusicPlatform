@@ -3,6 +3,10 @@ on:
   push:
   workflow_dispatch:
 
+# The build only reads the code.
+permissions:
+  contents: read
+
 jobs:
   windows-installer:
     runs-on: ubuntu-latest

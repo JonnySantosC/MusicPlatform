@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createAuraApiMiddleware } from "./server/backend.mjs";
+import { createLanGate, loadKey } from "./server/lan-gate.mjs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -28,6 +29,8 @@ function stampServiceWorker(buildId: string): Plugin {
 }
 
 export default defineConfig(({ command }) => {
+  // Only this computer, unless AURA_LAN=1 asks for phones on the Wi-Fi too.
+  const lan = process.env.AURA_LAN === "1";
   const buildId = command === "build" ? new Date().toISOString().slice(0, 19) : "dev";
 
   return {
@@ -40,8 +43,15 @@ export default defineConfig(({ command }) => {
       {
         name: "aura-music-api",
         configureServer(server) {
-          // The dev server listens on the network, so phones can reach it.
-          server.middlewares.use(createAuraApiMiddleware({ lan: true }));
+          // Phones on the Wi-Fi need the secret link, as with "npm run app:lan".
+          const lanKey = lan ? loadKey(path.resolve(server.config.root, ".lan-key")) : null;
+          if (lanKey) {
+            const blocked = createLanGate(lanKey);
+            server.middlewares.use((req, res, next) => {
+              if (!blocked(req, res)) next();
+            });
+          }
+          server.middlewares.use(createAuraApiMiddleware({ lan, lanKey }));
         },
       },
     ],
@@ -65,7 +75,7 @@ export default defineConfig(({ command }) => {
       },
     },
     server: {
-      host: true,
+      host: lan ? true : "localhost",
       port: 5173,
       strictPort: true,
       watch: {

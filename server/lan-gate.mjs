@@ -1,0 +1,71 @@
+// "npm run app:lan" lets phones on the Wi-Fi use Aura. Without this, anyone else
+// on that Wi-Fi could use it too. Other devices need the secret link shown on
+// the computer; the computer itself needs nothing.
+import crypto from "node:crypto";
+import fs from "node:fs";
+
+/** Letters and numbers that are easy to tell apart when typed on a phone. */
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+const LENGTH = 10;
+const TRIES_PER_MINUTE = 20;
+/** Needed to add the page to a phone's home screen; they hold no data. */
+const OPEN = new Set(["/manifest.json", "/icon.svg"]);
+
+export function loadKey(file) {
+  try {
+    const saved = fs.readFileSync(file, "utf8").trim();
+    if (saved.length === LENGTH) return saved;
+  } catch {}
+  const key = Array.from({ length: LENGTH }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join("");
+  try {
+    fs.writeFileSync(file, key, { mode: 0o600 });
+  } catch {}
+  return key;
+}
+
+export const isLoopbackAddress = (address) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address ?? "");
+
+/** Returns a check that answers the request itself when it is not allowed in. */
+export function createLanGate(key) {
+  const wrong = new Map();
+  const matches = (given) =>
+    typeof given === "string" && given.length === key.length &&
+    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+
+  const refuse = (res, status, message) => {
+    res.statusCode = status;
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(message);
+    return true;
+  };
+
+  return function blocked(req, res) {
+    const from = req.socket?.remoteAddress;
+    if (isLoopbackAddress(from)) return false;
+    const url = new URL(req.url || "/", "http://aura");
+    const cookie = /(?:^|;\s*)aura_key=([a-z0-9]+)/.exec(req.headers.cookie || "")?.[1];
+    if (matches(cookie) || OPEN.has(url.pathname)) return false;
+
+    const now = Date.now();
+    const recent = (wrong.get(from) ?? []).filter((at) => now - at < 60_000);
+    if (recent.length >= TRIES_PER_MINUTE) return refuse(res, 429, "Too many tries. Wait a minute.");
+
+    const given = url.searchParams.get("key");
+    if (matches(given)) {
+      url.searchParams.delete("key");
+      res.statusCode = 302;
+      res.setHeader("Set-Cookie", `aura_key=${key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
+      res.setHeader("Location", `${url.pathname}${url.search}`);
+      res.setHeader("Cache-Control", "no-store");
+      res.end();
+      return true;
+    }
+    if (given !== null || cookie) {
+      recent.push(now);
+      wrong.set(from, recent);
+      if (wrong.size > 500) wrong.clear();
+    }
+    return refuse(res, 403, "This Aura Music is locked. Open the full link shown on the computer, under Library.");
+  };
+}

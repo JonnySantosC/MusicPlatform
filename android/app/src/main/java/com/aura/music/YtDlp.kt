@@ -26,7 +26,8 @@ class YtDlp(private val context: Context) : Downloader {
     override fun run(args: List<String>): String {
         check(ready)
         val request = YoutubeDLRequest(emptyList<String>())
-        request.addCommands(args)
+        // Settings files lying around must not change what yt-dlp does.
+        request.addCommands(listOf("--ignore-config") + args)
         val started = System.currentTimeMillis()
         Log.i(TAG, "yt-dlp run")
         try {

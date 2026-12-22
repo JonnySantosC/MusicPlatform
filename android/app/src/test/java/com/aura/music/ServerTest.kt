@@ -109,6 +109,16 @@ class ServerTest {
     }
 
     @Test
+    fun pages_only_run_the_apps_own_scripts() {
+        val connection = URL("$base/index.html").openConnection() as HttpURLConnection
+        val policy = connection.getHeaderField("Content-Security-Policy")
+        assertTrue(policy.contains("script-src 'self';"))
+        assertTrue(policy.contains("frame-ancestors 'none'"))
+        assertEquals("nosniff", connection.getHeaderField("X-Content-Type-Options"))
+        connection.disconnect()
+    }
+
+    @Test
     fun searches_and_streams_with_seeking() {
         val results = get("/api/search?q=anything").json().getJSONArray("results")
         assertEquals(4, results.length())

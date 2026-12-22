@@ -114,7 +114,7 @@ it shows a **Reload** button. The version is shown at the bottom of Settings.
 | Command | What it does |
 | --- | --- |
 | `npm run app` | Build and (re)start |
-| `npm run app:lan` | Same, and allow phones on your Wi-Fi |
+| `npm run app:lan` | Same, and allow phones on your Wi-Fi (with the secret link under Library) |
 | `npm run app:stop` | Stop the server |
 | `npm run app:autostart` | Start the server each time you sign in to Windows |
 | `npm run app:autostart:remove` | Undo that |
@@ -168,6 +168,20 @@ that same browser (for example both Edge, or both Chrome).
 
 ## Security
 
-The server only listens on this PC (`app:lan` and `dev` also listen on your
-network) and refuses requests from other websites. There is no password, so only
-use LAN mode on a network you trust.
+- **This computer only.** The server does not listen on your network, and it
+  refuses requests from other websites.
+- **Phones on the Wi-Fi** (`npm run app:lan`) need the secret link shown under
+  Library. Anyone else on that Wi-Fi is turned away. The connection is plain
+  HTTP, so use it at home and not on public Wi-Fi.
+- **Jam** opens a second door that only knows the guest page, behind its own
+  secret link. It closes when you end it, or 15 minutes after Aura is closed.
+- **No scripts from outside.** The app only runs its own code, and a podcast or
+  radio address can never point back into your home network.
+- **Downloads are checked.** The installer's Node.js and yt-dlp are verified
+  against the checksums their makers publish. yt-dlp updates itself weekly from
+  its official releases, because YouTube changes often.
+- **No admin rights.** The Windows app installs for your user only.
+
+The installer and the APK are not signed by a paid certificate authority, so
+Windows and Android warn you the first time. Only install files you built or got
+from someone you trust.

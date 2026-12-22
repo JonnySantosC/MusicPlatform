@@ -128,7 +128,7 @@ function checkJsRuntime() {
 }
 
 function spawnYtDlp(args) {
-  const proc = spawn(resolveYtDlp(), [...runtimeArgs, ...args], {
+  const proc = spawn(resolveYtDlp(), ["--ignore-config", ...runtimeArgs, ...args], {
     stdio: ["ignore", "pipe", "pipe"],
     detached: process.platform !== "win32",
     windowsHide: true,
@@ -450,7 +450,6 @@ function proxyImage(targetUrl, res) {
         return;
       }
       res.setHeader("Content-Type", up.headers["content-type"] || "image/jpeg");
-      res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Cache-Control", "public, max-age=86400");
       up.pipe(res);
     }
@@ -479,7 +478,6 @@ async function serveAudioFile(filePath, mime, req, res) {
   const range = req.headers.range;
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Content-Type", mime);
-  res.setHeader("Access-Control-Allow-Origin", "*");
 
   const onStreamError = (stream) => {
     stream.on("error", () => {
@@ -685,7 +683,7 @@ function sendError(res, status, publicMessage, err) {
   sendJson(res, status, { error: publicMessage });
 }
 
-export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } = {}) {
+export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", lanKey = null } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
   const credits = createMusicBrainz();
   const discover = createDiscover();
@@ -714,8 +712,10 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
 
       if (url.pathname === "/api/info") {
         const ip = lan ? lanAddress() : null;
+        // The key is only ever shown on this computer.
+        const key = lanKey && isLoopback(req) ? `/?key=${lanKey}` : "";
         sendJson(res, 200, {
-          lanUrl: ip ? `http://${ip}:${req.socket.localPort}` : null,
+          lanUrl: ip ? `http://${ip}:${req.socket.localPort}${key}` : null,
         });
         return;
       }
@@ -997,14 +997,13 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
           const meta = await mm.parseFile(file);
           const pic = meta.common.picture?.[0];
           if (pic) {
-            res.setHeader("Content-Type", pic.format || "image/jpeg");
-            res.setHeader("Access-Control-Allow-Origin", "*");
+            res.setHeader("Content-Type", /^image\/[a-z+.-]+$/i.test(pic.format || "") ? pic.format : "image/jpeg");
             res.end(Buffer.from(pic.data));
             return;
           }
         } catch {}
         res.writeHead(302, {
-          Location: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80",
+          Location: "/icon.svg",
         });
         res.end();
         return;

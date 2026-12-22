@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { PAGE_HEADERS } from "./headers.mjs";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -43,6 +44,7 @@ export function createStaticHandler(distDir) {
 
     const hashed = file.startsWith(path.join(root, "assets") + path.sep);
     res.statusCode = 200;
+    for (const [name, value] of Object.entries(PAGE_HEADERS)) res.setHeader(name, value);
     res.setHeader("Content-Type", TYPES[path.extname(file).toLowerCase()] || "application/octet-stream");
     // Hashed bundles never change; everything else must be re-checked so a
     // new build shows up immediately in both the browser and the installed app.

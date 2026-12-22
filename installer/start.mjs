@@ -53,13 +53,17 @@ async function startServer() {
     process.exit(1);
   }
   const log = fs.openSync(path.join(data, "server.log"), "w");
+  // The installed app is for this computer alone: nothing inherited from the
+  // system may open it to the network.
+  const inherited = { ...process.env };
+  for (const name of ["HOST", "AURA_LAN", "AURA_ALLOW_REMOTE_SCAN", "AURA_LAN_ADDRESS"]) delete inherited[name];
   spawn(process.execPath, [path.join(app, "server", "prod.mjs")], {
     cwd: data,
     detached: true,
     windowsHide: true,
     stdio: ["ignore", log, log],
     env: {
-      ...process.env,
+      ...inherited,
       PORT: String(PORT),
       AURA_DIST: path.join(app, "dist"),
       AURA_BIN_DIR: path.join(program, "bin"),
@@ -106,7 +110,7 @@ function updateDownloader() {
   const exe = path.join(program, "bin", "yt-dlp.exe");
   if (!fs.existsSync(exe)) return;
   fs.writeFileSync(stamp, String(Date.now()));
-  spawn(exe, ["-U"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  spawn(exe, ["--ignore-config", "-U"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
 }
 
 const running = await health();

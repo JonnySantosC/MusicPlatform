@@ -4,13 +4,17 @@ import path from "node:path";
 import { createAuraApiMiddleware, killAllChildren } from "./backend.mjs";
 import { isAllowedRequest } from "./security.mjs";
 import { createStaticHandler } from "./static.mjs";
+import { createLanGate, loadKey } from "./lan-gate.mjs";
 
 const LAN = process.env.AURA_LAN === "1";
 const PORT = Number(process.env.PORT || 4173);
 // "localhost" can mean IPv4 or IPv6, so listen on both.
 const HOSTS = process.env.HOST ? [process.env.HOST] : LAN ? ["0.0.0.0"] : ["127.0.0.1", "::1"];
 
-const apiMiddleware = createAuraApiMiddleware({ lan: LAN });
+// Other devices need this to get in; the computer itself does not.
+const lanKey = LAN ? loadKey(path.resolve(process.cwd(), ".lan-key")) : null;
+const lanBlocked = lanKey ? createLanGate(lanKey) : () => false;
+const apiMiddleware = createAuraApiMiddleware({ lan: LAN, lanKey });
 const serveStatic = createStaticHandler(process.env.AURA_DIST || path.resolve(process.cwd(), "dist"));
 
 function notFound(res) {
@@ -20,6 +24,8 @@ function notFound(res) {
 }
 
 async function handle(req, res) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  if (lanBlocked(req, res)) return;
   const origin = req.headers.origin;
 
   // CORS is only granted to Aura's own pages (Tauri uses a different origin).
