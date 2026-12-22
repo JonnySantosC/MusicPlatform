@@ -83,6 +83,8 @@ interface UiState {
   blend: { code: string } | null;
   /** "Guess the Song" is showing. */
   gameOpen: boolean;
+  /** The feed of clips is showing. */
+  samplesOpen: boolean;
   carOpen: boolean;
   /** Song whose credits window is open. */
   infoTrack: Track | null;
@@ -113,6 +115,7 @@ interface UiState {
   showInfo: (track: Track | null) => void;
   setBlend: (blend: UiState["blend"]) => void;
   setGameOpen: (open: boolean) => void;
+  setSamplesOpen: (open: boolean) => void;
   setCarOpen: (open: boolean) => void;
 }
 
@@ -160,9 +163,11 @@ export const useUiStore = create<UiState>((set, get) => {
   showInfo: (infoTrack) => set({ infoTrack, menu: null }),
   blend: null,
   gameOpen: false,
+  samplesOpen: false,
   carOpen: false,
   setBlend: (blend) => set({ blend, menu: null }),
   setGameOpen: (gameOpen) => set({ gameOpen, menu: null }),
+  setSamplesOpen: (samplesOpen) => set({ samplesOpen, menu: null }),
   setCarOpen: (carOpen) => set({ carOpen, menu: null }),
 
   setJam: (jam) => set({ jam }),

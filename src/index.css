@@ -1282,6 +1282,206 @@ a.pill {
 .notice a {
   color: #c4b5fd;
 }
+/* ---------- Milestones ---------- */
+.milestones {
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.milestones h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+.milestones ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.milestone-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.milestone-bar {
+  height: 6px;
+  margin: 6px 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+}
+.milestone-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #a78bfa, #f0abfc);
+}
+.milestones small {
+  opacity: 0.68;
+}
+
+/* ---------- Samples ---------- */
+.samples {
+  position: fixed;
+  inset: 0;
+  z-index: 146; /* over the player, under pop-up windows */
+  display: flex;
+  flex-direction: column;
+  background: #07070b;
+  animation: samples-in 0.22s ease;
+}
+@keyframes samples-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.samples header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: calc(14px + env(safe-area-inset-top)) 18px 10px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+}
+.samples header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.samples header span {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+.samples header button {
+  margin-left: auto;
+  align-self: center;
+}
+.samples-feed {
+  flex: 1;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  outline: none;
+}
+.sample {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 56px 18px 24px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow: hidden;
+  text-align: center;
+}
+.sample-back {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(34px) brightness(0.38) saturate(1.3);
+}
+.sample > :not(.sample-back) {
+  position: relative;
+  max-width: min(520px, 100%);
+}
+.sample-art {
+  width: min(340px, 72vw, 44vh);
+  aspect-ratio: 1;
+  padding: 0;
+  border: none;
+  border-radius: 22px;
+  overflow: hidden;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+}
+.sample-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sample-art span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.4);
+  color: white;
+}
+.sample h3 {
+  margin: 6px 0 0;
+  width: 100%;
+  font-size: 1.25rem;
+}
+.sample p {
+  margin: 0;
+  width: 100%;
+  opacity: 0.75;
+}
+.sample-progress {
+  width: min(340px, 72vw);
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.18);
+}
+.sample-progress span {
+  display: block;
+  height: 100%;
+  background: white;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+.sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.sample-empty {
+  opacity: 0.85;
+}
+.samples-arrows {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transform: translateY(-50%);
+}
+.samples-arrows button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+@media (max-width: 700px) {
+  .samples-arrows {
+    display: none; /* swipe */
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .samples {
+    animation: none;
+  }
+}
+
 .quiz-clip {
   display: flex;
   justify-content: center;
@@ -1357,6 +1557,60 @@ a.pill {
 }
 .more-list .playlist-folder {
   grid-column: 1 / -1;
+}
+.cover-slot {
+  position: relative;
+  align-self: flex-start;
+}
+.cover-tools {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  gap: 6px;
+}
+.cover-tools > * {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.66);
+  cursor: pointer;
+}
+.cover-tools input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.cover-tools label:focus-within {
+  outline: 2px solid #a78bfa;
+}
+.playlist-about {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: 0.85;
+  cursor: text;
+}
+.playlist-about-empty {
+  opacity: 0.55;
+  font-style: italic;
+}
+.playlist-about-edit {
+  width: 100%;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  resize: vertical;
 }
 .folder-picker {
   margin-top: 8px;

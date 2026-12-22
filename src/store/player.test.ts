@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { changesFromOtherWindow, pickNextIndex, usePlayerStore, type Track } from "./player";
 import { sanitizePersisted } from "./sanitize";
-import { smartPlaylists } from "./library";
+import { smartPlaylists, topArtists } from "./library";
 import { groupByFolder, inOrderOf, putBack } from "../utils/list";
 
 const song = (id: string): Track => ({
@@ -365,5 +365,42 @@ describe("undoing a removal later on", () => {
     const before = store().queueEpoch;
     store().replaceQueueAndPlay([song("a")], 0);
     expect(store().queueEpoch).toBe(before + 1);
+  });
+});
+
+describe("playlist picture, description and leaving out of mixes", () => {
+  const picture = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+
+  it("keeps them through a save, and drops anything that is not a picture", () => {
+    const id = store().createPlaylist("Road");
+    store().setPlaylistLook(id, { cover: picture, about: "  Long drives  " });
+    store().setPlaylistNoTaste(id, true);
+    const saved = sanitizePersisted(JSON.parse(store().exportData()));
+    expect(saved.playlists?.[0]).toMatchObject({ cover: picture, about: "Long drives", noTaste: true });
+    const bad = JSON.parse(store().exportData());
+    bad.playlists[0].cover = "https://evil.example/x.png";
+    expect(sanitizePersisted(bad).playlists?.[0].cover).toBeUndefined();
+    store().setPlaylistLook(id, { cover: "", about: "" });
+    expect(store().playlists[0]).toMatchObject({ cover: undefined, about: undefined, noTaste: true });
+  });
+
+  it("leaves excluded songs out of what mixes are made from", () => {
+    const id = store().createPlaylist("Sleep");
+    store().addTrackToPlaylist(id, { ...song("lull"), artist: "Sleepy" });
+    usePlayerStore.setState({
+      playCounts: {
+        lull: { count: 50, title: "Lull", artist: "Sleepy" },
+        kids: { count: 30, title: "Kids", artist: "Kiddo" },
+        mine: { count: 2, title: "Mine", artist: "Band" },
+      },
+    });
+    expect(topArtists(store(), 3)).toEqual(["Sleepy", "Kiddo", "Band"]);
+    store().setPlaylistNoTaste(id, true);
+    store().toggleTasteSkip("kids");
+    expect(topArtists(store(), 3)).toEqual(["Band"]);
+    // Nothing is deleted: only the suggestions look away.
+    expect(store().playCounts.lull.count).toBe(50);
+    store().toggleTasteSkip("kids");
+    expect(topArtists(store(), 3)).toEqual(["Kiddo", "Band"]);
   });
 });

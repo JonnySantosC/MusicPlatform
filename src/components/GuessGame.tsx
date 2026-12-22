@@ -6,6 +6,7 @@ import { knownTracks } from "../store/library";
 import { artistName, isBlocked } from "../store/blocking";
 import { CHOICES, CLIP_SECONDS, clipStart, quizPool, quizRound } from "../quiz";
 import { Modal } from "./Modal";
+import { useQuietPlayer } from "../useQuietPlayer";
 
 const BEST_KEY = "aura-quiz-best";
 /** The first play of a song may have to fetch all of it. */
@@ -68,19 +69,7 @@ function Game() {
   }, [clip, round]);
 
   // The music you were listening to waits while you play, then carries on.
-  useEffect(() => {
-    const wasPlaying = usePlayerStore.getState().isPlaying;
-    usePlayerStore.getState().setIsPlaying(false);
-    const stop = usePlayerStore.subscribe((state) => {
-      // Media keys and lock screen buttons must not start a song over the quiz.
-      if (state.isPlaying) queueMicrotask(() => usePlayerStore.getState().setIsPlaying(false));
-      if (audio.current) audio.current.volume = state.volume;
-    });
-    return () => {
-      stop();
-      if (wasPlaying) usePlayerStore.getState().setIsPlaying(true);
-    };
-  }, []);
+  useQuietPlayer(audio);
 
   useEffect(() => {
     if (!round) return;

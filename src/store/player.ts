@@ -39,6 +39,11 @@ export interface Playlist {
   tracks: Track[];
   /** The folder it is filed under, if any. */
   folder?: string;
+  /** A picture chosen for it (a data: address). */
+  cover?: string;
+  about?: string;
+  /** Its songs do not shape mixes and suggestions. */
+  noTaste?: boolean;
 }
 
 export interface EQPreset {
@@ -150,6 +155,8 @@ export interface PlayerState {
   /** Songs saved for offline listening, so they keep their title and artwork. */
   offlineTracks: Record<string, Track>;
   autoOfflineLikes: boolean;
+  /** Songs that do not shape mixes and suggestions. */
+  tasteSkips: string[];
   /** Sleep timer option: pause when the current song finishes. */
   sleepAtTrackEnd: boolean;
 
@@ -197,6 +204,10 @@ export interface PlayerState {
   createPlaylistWithTracks: (name: string, list: Track[]) => string;
   renamePlaylist: (playlistId: string, name: string) => void;
   addTrackToPlaylist: (playlistId: string, track: Track) => void;
+  toggleTasteSkip: (trackId: string) => void;
+  setPlaylistNoTaste: (playlistId: string, noTaste: boolean) => void;
+  /** An empty string removes the picture or the description. */
+  setPlaylistLook: (playlistId: string, look: { cover?: string; about?: string }) => void;
   /** An empty name takes the playlist out of its folder. */
   setPlaylistFolder: (playlistId: string, folder: string) => void;
   removeTrackFromPlaylist: (playlistId: string, trackId: string) => void;
@@ -257,7 +268,7 @@ export interface PlayerState {
 const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
   recentlyPlayed: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
-  followedShows: [], lyricOffsets: {}, lyricVersions: {}, recentSearches: [],
+  followedShows: [], lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [],
 });
 
 /**
@@ -278,6 +289,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
+  "tasteSkips",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -480,6 +492,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   blockedArtists: persisted.blockedArtists ?? [],
   pins: persisted.pins ?? [],
   followedShows: persisted.followedShows ?? [],
+  tasteSkips: persisted.tasteSkips ?? [],
   backgroundStyle: persisted.backgroundStyle ?? "spiral",
   visualScene: persisted.visualScene ?? "spiral",
   visualColor: persisted.visualColor ?? "cover",
@@ -846,6 +859,25 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, name: clean } : p)),
     }));
   },
+
+  toggleTasteSkip: (trackId) =>
+    set((s) => ({
+      tasteSkips: s.tasteSkips.includes(trackId) ? s.tasteSkips.filter((id) => id !== trackId) : [...s.tasteSkips, trackId].slice(-2000),
+    })),
+
+  setPlaylistNoTaste: (playlistId, noTaste) =>
+    set((s) => ({ playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, noTaste: noTaste || undefined } : p)) })),
+
+  setPlaylistLook: (playlistId, look) =>
+    set((s) => ({
+      playlists: s.playlists.map((p) => {
+        if (p.id !== playlistId) return p;
+        const next = { ...p };
+        if (look.cover !== undefined) next.cover = look.cover || undefined;
+        if (look.about !== undefined) next.about = look.about.trim().slice(0, 300) || undefined;
+        return next;
+      }),
+    })),
 
   setPlaylistFolder: (playlistId, folder) => {
     const clean = folder.trim().slice(0, 40) || undefined;

@@ -25,6 +25,8 @@ function hourLabel(h: number) {
   const ampm = h < 12 ? "AM" : "PM";
   return `${h12} ${ampm}`;
 }
+import { milestones } from "../milestones";
+import { Milestones } from "./Milestones";
 
 function localDayKey(at: number) {
   const d = new Date(at);
@@ -328,6 +330,8 @@ export function StatsView() {
           </div>
         ))}
       </div>
+
+      <Milestones list={milestones(playCounts, playHistory.map((h) => h.at), stats.minutes)} />
 
       {/* Weekly trend */}
       <div

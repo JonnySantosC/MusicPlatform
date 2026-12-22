@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
-  Download, FileDown, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
+  Download, EyeOff, FileDown, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
   Shuffle, Sparkles, Trash2, X, CheckSquare,
 } from "lucide-react";
 import { usePlayerStore, type Playlist, type Track } from "../store/player";
@@ -11,6 +11,7 @@ import { arrange, putBack, shuffled, totalTime, type SongSort } from "../utils/l
 import { useSelection } from "../useSelection";
 import { BulkBar } from "./BulkBar";
 import { FolderPicker } from "./FolderPicker";
+import { CoverPicker, Description } from "./PlaylistLook";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
 import { cancelDownloadMany, downloadMany } from "../offline";
@@ -127,14 +128,19 @@ function Contents({ playlist }: { playlist: Playlist }) {
   return (
     <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
       <header className="glass-panel view-header">
-        <div className={`cover-collage ${covers.length === 4 ? "cover-collage-4" : ""}`}>
-          {covers.length === 4 ? (
-            covers.map((src) => <img key={src} src={src} alt="" />)
-          ) : covers.length ? (
-            <img src={covers[0]} alt="" />
-          ) : (
-            <ListMusic size={36} />
-          )}
+        <div className="cover-slot">
+          <div className={`cover-collage ${!playlist.cover && covers.length === 4 ? "cover-collage-4" : ""}`}>
+            {playlist.cover ? (
+              <img src={playlist.cover} alt="Playlist picture" />
+            ) : covers.length === 4 ? (
+              covers.map((src) => <img key={src} src={src} alt="" />)
+            ) : covers.length ? (
+              <img src={covers[0]} alt="" />
+            ) : (
+              <ListMusic size={36} />
+            )}
+          </div>
+          <CoverPicker playlist={playlist} />
         </div>
         <div style={{ flex: 1, minWidth: "220px" }}>
           <div className="eyebrow">Playlist</div>
@@ -174,6 +180,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
             {tracks.length} song{tracks.length === 1 ? "" : "s"}
             {length ? ` · ${length}` : ""}
           </div>
+          <Description key={playlist.id} playlist={playlist} />
           <FolderPicker playlist={playlist} />
         </div>
         <div className="pill-row">
@@ -201,6 +208,17 @@ function Contents({ playlist }: { playlist: Playlist }) {
             }}
           >
             <ListPlus size={15} /> Queue
+          </button>
+          <button
+            className={`btn-glass pill ${playlist.noTaste ? "btn-glass-active" : ""}`}
+            aria-pressed={Boolean(playlist.noTaste)}
+            title="Songs in this playlist will not shape your mixes and suggestions"
+            onClick={() => {
+              usePlayerStore.getState().setPlaylistNoTaste(playlist.id, !playlist.noTaste);
+              pushToast(playlist.noTaste ? "This playlist shapes your mixes again" : "Your mixes will ignore this playlist", "info");
+            }}
+          >
+            <EyeOff size={15} /> {playlist.noTaste ? "Left out of mixes" : "Leave out of mixes"}
           </button>
           {job ? (
             <button className="btn-glass pill btn-glass-active" onClick={cancelDownloadMany}>

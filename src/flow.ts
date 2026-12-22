@@ -1,6 +1,6 @@
 // "My Flow": one button for an endless mix of your favourites and new songs.
 import { usePlayerStore } from "./store/player";
-import { knownTracks, topArtists } from "./store/library";
+import { knownTracks, leftOut, tasteLibrary, topArtists } from "./store/library";
 import { flowMix } from "./picking";
 import { shuffled } from "./utils/list";
 import { audioEngine } from "./audio/audioEngine";
@@ -9,7 +9,9 @@ import { fetchRadio } from "./radio";
 
 export async function playFlow() {
   void audioEngine.unlock(); // while the click still counts
-  const state = usePlayerStore.getState();
+  // Songs left out of recommendations shape nothing here, and are not offered.
+  const state = tasteLibrary(usePlayerStore.getState());
+  const out = leftOut(state);
   const tune = state.flowTune;
   const liked = shuffled(
     state.favoriteTracks.filter((t) => state.favorites.includes(t.id))
@@ -30,7 +32,7 @@ export async function playFlow() {
     : ["popular music mix"];
 
   const mixes = await Promise.allSettled(seeds.map(fetchRadio));
-  const fresh = shuffled(mixes.flatMap((m) => (m.status === "fulfilled" ? m.value : [])));
+  const fresh = shuffled(mixes.flatMap((m) => (m.status === "fulfilled" ? m.value : []))).filter((t) => !out.has(t.id));
 
   if (usePlayerStore.getState().playMix(flowMix(tune, liked, played, fresh))) pushToast("Your Flow is playing", "success");
   else pushToast("Could not build your Flow. Check your connection.", "warn");

@@ -12,6 +12,27 @@ export interface LibrarySource {
   offlineTracks: Record<string, Track>;
   playCounts: Record<string, { count: number; title: string; artist: string }>;
   playHistory: PlayHistoryEntry[];
+  tasteSkips?: string[];
+}
+
+/** Songs left out of recommendations, by themselves or with their playlist. */
+export function leftOut(lib: Pick<LibrarySource, "playlists" | "tasteSkips">): Set<string> {
+  return new Set([...(lib.tasteSkips ?? []), ...lib.playlists.filter((p) => p.noTaste).flatMap((p) => p.tracks.map((t) => t.id))]);
+}
+
+/** The library as mixes and suggestions should see it. */
+export function tasteLibrary<T extends LibrarySource>(lib: T): T {
+  const out = leftOut(lib);
+  if (!out.size) return lib;
+  const kept = <X extends { id: string }>(list: X[]) => list.filter((item) => !out.has(item.id));
+  return {
+    ...lib,
+    playCounts: Object.fromEntries(Object.entries(lib.playCounts).filter(([id]) => !out.has(id))),
+    playHistory: kept(lib.playHistory),
+    recentlyPlayed: kept(lib.recentlyPlayed),
+    favorites: lib.favorites.filter((id) => !out.has(id)),
+    favoriteTracks: kept(lib.favoriteTracks),
+  };
 }
 
 /** Rebuild a YouTube track from its id when only play stats remain. */
@@ -61,6 +82,7 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
   const pick = (ids: string[]) =>
     ids.map((id) => known.get(id)).filter((t): t is Track => Boolean(t)).slice(0, LIMIT);
 
+  const out = leftOut(lib);
   const recentCounts = new Map<string, number>();
   for (const h of lib.playHistory) {
     if (now - h.at < MONTH) recentCounts.set(h.id, (recentCounts.get(h.id) ?? 0) + 1);
@@ -74,7 +96,7 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
       description: "Played most in the last 30 days",
       tracks: pick(
         [...recentCounts.entries()]
-          .filter(([, count]) => count > 1)
+          .filter(([id, count]) => count > 1 && !out.has(id))
           .sort((a, b) => b[1] - a[1])
           .map(([id]) => id)
       ),
@@ -83,7 +105,7 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
       id: "rediscover",
       name: "Rediscover",
       description: "Liked songs you have not played for a month",
-      tracks: pick(lib.favorites.filter((id) => !playedRecently.has(id))),
+      tracks: pick(lib.favorites.filter((id) => !playedRecently.has(id) && !out.has(id))),
     },
     {
       id: "recently-liked",
@@ -113,13 +135,14 @@ export function dayPart(time: number): DayPart {
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** Spotify-style "daylist": what you usually play around this time of day. */
-export function daylist(lib: LibrarySource, now: number) {
+export function daylist(all: LibrarySource, now: number) {
+  const lib = tasteLibrary(all);
   const part = dayPart(now);
   const counts = new Map<string, number>();
   for (const h of lib.playHistory) {
     if (dayPart(h.at) === part) counts.set(h.id, (counts.get(h.id) ?? 0) + 1);
   }
-  const known = knownTracks(lib);
+  const known = knownTracks(all);
   const usual = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
   const ids = [...new Set([...usual, ...[...lib.favorites].reverse()])];
   return {
@@ -130,7 +153,8 @@ export function daylist(lib: LibrarySource, now: number) {
 }
 
 /** Artists you play most, then artists you like, newest likes first. */
-export function topArtists(lib: LibrarySource, limit: number): string[] {
+export function topArtists(all: LibrarySource, limit: number): string[] {
+  const lib = tasteLibrary(all);
   const plays = new Map<string, { name: string; count: number }>();
   const add = (artist: string, count: number) => {
     const key = artistKey(artist);
@@ -150,8 +174,9 @@ export function topArtists(lib: LibrarySource, limit: number): string[] {
 const TYPICAL_SONG_SECONDS = 210;
 
 /** A Wrapped / Replay style summary of everything played since `since`. */
-export function recap(lib: LibrarySource, since: number) {
-  const known = knownTracks(lib);
+export function recap(all: LibrarySource, since: number) {
+  const lib = tasteLibrary(all);
+  const known = knownTracks(all);
   const songCounts = new Map<string, number>();
   const days = new Map<string, number>();
   const parts: Record<DayPart, number> = { morning: 0, afternoon: 0, evening: 0, night: 0 };

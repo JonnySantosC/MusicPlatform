@@ -1,4 +1,5 @@
 import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
+import { isCover } from "../cover";
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
 import { artistKey, type BlockedSong } from "./blocking";
@@ -101,6 +102,9 @@ function toPlaylists(v: unknown): Playlist[] {
       name: name(p.name, "Playlist"),
       tracks: toTracks(p.tracks),
       ...(str(p.folder)?.trim() ? { folder: str(p.folder)!.trim().slice(0, 40) } : {}),
+      ...(isCover(p.cover) ? { cover: p.cover } : {}),
+      ...(str(p.about)?.trim() ? { about: str(p.about)!.trim().slice(0, 300) } : {}),
+      ...(p.noTaste === true ? { noTaste: true } : {}),
     }))
   );
 }
@@ -268,6 +272,7 @@ export function sanitizePersisted(data: unknown) {
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
     followedShows: list(data.followedShows, toShows),
+    tasteSkips: list(data.tasteSkips, (v) => [...new Set((v as unknown[]).filter((id): id is string => typeof id === "string"))].slice(-2000)),
     backgroundStyle: oneOf(data.backgroundStyle, ["spiral", "classic", "off"] as const),
     visualScene: oneOf(data.visualScene, SCENE_CHOICES.map(([id]) => id)),
     visualColor: oneOf(data.visualColor, COLOR_CHOICES.map(([id]) => id)),

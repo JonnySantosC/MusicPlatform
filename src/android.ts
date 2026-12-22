@@ -55,6 +55,7 @@ export function goBack() {
   else if (ui.promptOpen) ui.setPromptOpen(false);
   else if (ui.blend) ui.setBlend(null);
   else if (ui.gameOpen) ui.setGameOpen(false);
+  else if (ui.samplesOpen) ui.setSamplesOpen(false);
   else if (ui.jamOpen) ui.setJamOpen(false);
   else if (ui.pickerTrack) ui.pickPlaylist(null);
   else if (ui.drawerTab) ui.setDrawer(null);

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { motion } from "framer-motion";
 import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
-  Ban, AlarmClockOff, UserX, ListMinus, Info,
+  Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff,
 } from "lucide-react";
 import { putBack } from "../utils/list";
 import { usePlayerStore } from "../store/player";
@@ -27,6 +27,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   const isFav = usePlayerStore((s) => s.favorites.includes(track.id));
   const isDownloaded = usePlayerStore((s) => Boolean(s.offlineTracks[track.id]));
   const blocked = usePlayerStore((s) => isBlocked(track, s));
+  const leftOutOfMixes = usePlayerStore((s) => s.tasteSkips.includes(track.id));
   const panel = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
@@ -186,6 +187,12 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
             })}
         </>
       )}
+
+      {!spoken &&
+        entry(<EyeOff size={14} />, leftOutOfMixes ? "Use in Recommendations" : "Leave Out of Recommendations", () => {
+          player.toggleTasteSkip(track.id);
+          pushToast(leftOutOfMixes ? "It shapes your mixes again" : "Your mixes will ignore this song", "info");
+        })}
 
       {queueIndex !== undefined &&
         entry(<Trash2 size={14} />, "Remove from Queue", () => {

@@ -33,5 +33,5 @@ export function quizRound(pool: Track[], asked: Set<string>): { answer: Track; c
 }
 
 /** Where the clip starts: away from the intro and the ending. */
-export const clipStart = (length: number, random = Math.random()) =>
-  Number.isFinite(length) && length > CLIP_SECONDS * 3 ? Math.floor(length * (0.2 + random * 0.4)) : 0;
+export const clipStart = (length: number, random = Math.random(), seconds = CLIP_SECONDS) =>
+  Number.isFinite(length) && length > seconds * 3 ? Math.floor(length * (0.2 + random * 0.4)) : 0;

@@ -42,6 +42,7 @@ import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
 import { BlendModal } from "./components/BlendModal";
 import { GuessGame } from "./components/GuessGame";
+import { Samples } from "./components/Samples";
 import { PlaylistFolders } from "./components/PlaylistFolders";
 import { CarMode } from "./components/CarMode";
 import { BottomNav } from "./components/BottomNav";
@@ -841,7 +842,7 @@ export default function App() {
                       const active =
                         activeNav === "playlist" &&
                         selectedPlaylistId === pl.id;
-                      const cover = pl.tracks[0]?.coverUrl;
+                      const cover = pl.cover ?? pl.tracks[0]?.coverUrl;
                       return (
                         <button
                           key={pl.id}
@@ -1465,6 +1466,7 @@ export default function App() {
       <PromptModal />
       <BlendModal />
       <GuessGame />
+      <Samples />
       <CarMode />
       <SongInfo />
 

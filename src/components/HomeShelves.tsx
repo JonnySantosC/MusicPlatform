@@ -1,6 +1,6 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
 import { useMemo, useState } from "react";
-import { Blend, Compass, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
+import { Blend, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -60,7 +60,7 @@ export function HomeShelves() {
     if (pin.type === "playlist") {
       const playlist = library.playlists.find((p) => p.id === pin.id);
       if (!playlist) return [];
-      return [{ key: `p:${pin.id}`, name: playlist.name, cover: playlist.tracks[0]?.coverUrl, round: false,
+      return [{ key: `p:${pin.id}`, name: playlist.name, cover: playlist.cover ?? playlist.tracks[0]?.coverUrl, round: false,
         open: () => useUiStore.getState().openPlaylist(pin.id) }];
     }
     const cover = known.find((t) => artistKey(t.artist) === artistKey(pin.id))?.coverUrl;
@@ -170,6 +170,17 @@ export function HomeShelves() {
           </div>
           <button className="pill pill-primary" onClick={() => useUiStore.getState().setBlend({ code: "" })}>
             <Blend size={15} /> Start
+          </button>
+        </section>
+
+        <section className="glass-panel mix-card mix-card-morning" aria-label="Samples">
+          <GalleryVerticalEnd size={26} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2>Samples</h2>
+            <p>Swipe through 30-second clips of songs you do not have.</p>
+          </div>
+          <button className="pill pill-primary" onClick={() => useUiStore.getState().setSamplesOpen(true)}>
+            <Play size={15} fill="#0a0a0f" /> Open
           </button>
         </section>
 

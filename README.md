@@ -10,6 +10,8 @@ Android app, a Windows installer and an optional Tauri desktop shell.
 - **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
   and album pages, search history, Internet Archive. Scroll down for more
   results, up to 100 a search.
+- **Samples:** swipe through thirty-second clips of songs you do not have; like,
+  save or play the whole one.
 - **Discover:** top charts by country, new releases from artists you play,
   internet radio, podcasts you can follow and resume.
 - **For you:** My Flow (endless personal mix, leaning familiar, balanced or
@@ -17,12 +19,14 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   daily mixes, smart playlists, radio from any song, a spoken DJ, playlists from
   a written description.
 - **Your library:** playlists with drag reorder, find, sort, download all,
-  folders (pick one under a playlist's name); find
+  folders (pick one under a playlist's name), your own picture and description;
+  find
   and sort in Liked Music; pick several songs at once to play next, move to a
   playlist or remove; reshuffle what is up next; import from YouTube Music,
   Spotify CSV, M3U or a text list, export to CSV; pins; undo for removals.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
-  session.
+  session; leave a song or a whole playlist out of your mixes (sleep sounds,
+  the children's songs) without deleting anything.
 - **Visuals:** a music-reactive background with four styles (Spiral Light,
   Aurora, Pulse Rings, Starlight, or a different one per song), colours from the
   cover, rainbow, gold or blue, and calm to lively reaction. It is quiet behind
@@ -47,8 +51,8 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   with your best streak kept.
 - **About the music:** song credits, concerts, lossless files from the Internet
   Archive with a quality badge.
-- **Your Sound:** stats including time listened, history, a recap you can save as a picture, and optional
-  ListenBrainz scrobbling.
+- **Your Sound:** stats including time listened, milestones, history, a recap
+  you can save as a picture, and optional ListenBrainz scrobbling.
 
 Press `?` in the app for keyboard shortcuts.
 

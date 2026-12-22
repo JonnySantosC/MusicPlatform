@@ -51,6 +51,7 @@ function actions(showShortcuts: () => void): Item[] {
     item("Blend with Someone", <Blend size={15} />, () => ui().setBlend({ code: "" })),
     item("Car Mode", <Car size={15} />, () => ui().setCarOpen(true)),
     item("Guess the Song", <Gamepad2 size={15} />, () => ui().setGameOpen(true)),
+    item("Samples: Swipe Through New Songs", <Sparkles size={15} />, () => ui().setSamplesOpen(true)),
     item("Open Queue", <ListMusic size={15} />, () => ui().setDrawer("queue")),
     item("Open Equalizer", <Sliders size={15} />, () => ui().setDrawer("eq")),
     page("Home", <Home size={15} />, () => ui().go("home")),

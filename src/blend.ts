@@ -1,7 +1,7 @@
 // "Blend": two people swap a short code and get one mix made from both tastes.
 // Nothing is uploaded anywhere: the code itself holds a few song and artist names.
 import type { Track } from "./store/player";
-import { knownTracks, topArtists, youtubeTrack, type LibrarySource } from "./store/library";
+import { knownTracks, tasteLibrary, topArtists, youtubeTrack, type LibrarySource } from "./store/library";
 import { artistKey, artistName } from "./store/blocking";
 
 export interface Taste {
@@ -20,8 +20,9 @@ const MAX_ARTISTS = 15;
 const MAX_SONGS = 30;
 
 /** What you listen to most: liked songs first, then the most played. */
-export function myTaste(lib: LibrarySource, name: string): Taste {
-  const known = knownTracks(lib);
+export function myTaste(all: LibrarySource, name: string): Taste {
+  const lib = tasteLibrary(all);
+  const known = knownTracks(all);
   // Newest likes first, as they are stored.
   const liked = lib.favoriteTracks.filter((t) => lib.favorites.includes(t.id));
   const played = Object.entries(lib.playCounts)
