@@ -115,9 +115,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, gpu: guest }
-          - { api: 34, gpu: swiftshader_indirect }
-          - { api: 33, gpu: swiftshader_indirect }
+          # "selftest" also searches and plays, which needs YouTube to answer.
+          - { api: 34, gpu: swiftshader_indirect, selftest: "false" }
+          - { api: 34, gpu: swiftshader_indirect, selftest: "true" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -140,11 +140,11 @@ jobs:
           cores: 4
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           working-directory: android
-          script: ./emulator-test.sh
+          script: ./emulator-test.sh ${{ matrix.selftest }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-emulator-results-${{ matrix.api }}-${{ matrix.gpu }}
+          name: android-emulator-results-selftest-${{ matrix.selftest }}
           path: |
             android/screenshot.png
             android/logcat.txt

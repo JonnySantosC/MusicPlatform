@@ -74,6 +74,7 @@ function report() {
 async function selfTest() {
   const log = (text: string) => window.AuraAndroid!.log(`SELFTEST ${text}`);
   try {
+    log("started");
     const res = await fetch("/api/search?q=beethoven%20symphony");
     const data = await res.json();
     log(`search ${res.status} ${data.results?.length ?? data.error}`);

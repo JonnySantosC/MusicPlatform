@@ -14,7 +14,8 @@ adb logcat -c
 command adb logcat -v time Aura:* chromium:* AndroidRuntime:E ActivityManager:I DEBUG:F lowmemorykiller:I '*:S' >> logcat.txt 2>&1 &
 recorder=$!
 trap 'kill "$recorder" 2>/dev/null' EXIT
-adb shell am start -W -n com.aura.music/.MainActivity --ez selftest true || exit 1
+selftest="${1:-true}"
+adb shell am start -W -n com.aura.music/.MainActivity --ez selftest "$selftest" || exit 1
 
 alive() { [ "$(timeout 20 adb get-state 2>/dev/null)" = "device" ]; }
 
@@ -39,6 +40,8 @@ last_note() { grep -E "SELFTEST|aura:|APP_READY" logcat.txt | tail -1 | sed 's/.
 
 emulator_gone() {
   show_log
+  # Why did the emulator stop? The CI machine's own log tells.
+  echo "::notice title=CI machine::emulator running: $(pgrep -c -f qemu-system); $(sudo dmesg 2>/dev/null | grep -iE "qemu|segfault|out of memory|killed process" | tail -3 | tr '\n' ' ')"
   grep -qE "FATAL EXCEPTION|Fatal signal.*com\.aura" logcat.txt && fail "the app crashed"
   echo "::warning title=Android emulator::the emulator stopped responding after: $(last_note)"
   exit 0
@@ -46,6 +49,17 @@ emulator_gone() {
 
 wait_for "APP_READY" 120 || fail "the app did not start"
 echo "::notice title=Android::app installed, started and loaded"
+
+if [ "$selftest" != "true" ]; then
+  for _ in $(seq 1 90); do
+    alive || emulator_gone
+    sleep 1
+  done
+  grep -q "FATAL EXCEPTION" logcat.txt && fail "the app crashed"
+  timeout 60 adb exec-out screencap -p > screenshot.png || true
+  echo "::notice title=Android::the app stayed up for 90 seconds"
+  exit 0
+fi
 
 wait_for "SELFTEST search" 150
 case $? in
