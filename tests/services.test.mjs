@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMusicBrainz, summarise } from "../server/credits.mjs";
+import { createMusicBrainz, pickRecording, summarise } from "../server/credits.mjs";
 import { chunkLines, QuotaError, translateLines } from "../server/translate.mjs";
 import { findConcerts } from "../server/concerts.mjs";
 
@@ -26,6 +26,28 @@ describe("song credits", () => {
       { role: "composer", names: ["Cam"] },
       { role: "lyricist", names: ["Lee"] },
     ]);
+  });
+
+  it("prefers the original over live versions", () => {
+    const versions = [
+      { id: "live", score: 100, disambiguation: "live, 2005", releases: [1, 2, 3, 4] },
+      { id: "single", score: 100, releases: [1] },
+      { id: "album", score: 95, releases: [1, 2, 3] },
+      { id: "other song", score: 40, releases: [1, 2, 3, 4, 5] },
+    ];
+    expect(pickRecording(versions, "Song").id).toBe("album");
+    expect(pickRecording(versions, "Song (Live)").id).toBe("live");
+  });
+
+  it("tries again when MusicBrainz is busy", async () => {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls += 1;
+      if (calls < 3) return new Response("busy", { status: 503 });
+      return Response.json({ recordings: [] });
+    };
+    expect(await createMusicBrainz({ gapMs: 5, fetchImpl })("A", "B")).toBeNull();
+    expect(calls).toBe(3);
   });
 
   it("asks politely, one request at a time, and ignores weak matches", async () => {

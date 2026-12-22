@@ -755,7 +755,10 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
         try {
           const api = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
             `(${q}) AND mediatype:(audio)${lossless ? " AND format:(Flac)" : ""}`
-          )}&fl[]=identifier&fl[]=title&fl[]=creator&rows=10&output=json`;
+          )}&fl[]=identifier&fl[]=title&fl[]=creator&rows=10&output=json${
+            // Most-played first finds the real recordings among the uploads.
+            lossless ? "&sort[]=downloads+desc" : ""
+          }`;
           const r = await fetch(api, { signal: AbortSignal.timeout(12000) });
           const data = await r.json();
           const docs = (data?.response?.docs ?? []).slice(0, 10);

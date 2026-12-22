@@ -6,6 +6,27 @@ const HEADERS = { "User-Agent": "AuraMusic/1.0 (personal music player)", Accept:
 
 const quote = (value) => `"${value.replace(/["\\]/g, " ").trim()}"`;
 
+const OTHER_VERSION = /\b(live|remix|demo|karaoke|instrumental|acoustic|edit|mix)\b/i;
+
+/**
+ * Searches return many versions of a hit. The original is usually the one that
+ * is not marked as live or remixed and appears on the most releases.
+ */
+export function pickRecording(recordings, title) {
+  const wanted = OTHER_VERSION.test(title);
+  const rank = (r) => [
+    !wanted && OTHER_VERSION.test(`${r.disambiguation || ""}`) ? 0 : 1,
+    r.releases?.length ?? 0,
+    r.score ?? 0,
+  ];
+  return recordings
+    .filter((r) => (r.score ?? 0) >= 80)
+    .sort((a, b) => {
+      const [x, y] = [rank(a), rank(b)];
+      return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+    })[0];
+}
+
 export function createMusicBrainz({ gapMs = 1100, fetchImpl = (...args) => fetch(...args) } = {}) {
   let last = Promise.resolve(0);
 
@@ -18,16 +39,23 @@ export function createMusicBrainz({ gapMs = 1100, fetchImpl = (...args) => fetch
     });
     last = turn.catch(() => 0);
     return turn.then(async () => {
-      const res = await fetchImpl(`${API}/${path}`, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
-      if (!res.ok) throw new Error(`MusicBrainz ${res.status}`);
-      return res.json();
+      // When busy it answers 503 and asks to be tried again shortly.
+      for (let attempt = 0; ; attempt++) {
+        const res = await fetchImpl(`${API}/${path}`, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
+        if (res.status === 503 && attempt < 3) {
+          await new Promise((r) => setTimeout(r, gapMs * (attempt + 1)));
+          continue;
+        }
+        if (!res.ok) throw new Error(`MusicBrainz ${res.status}`);
+        return res.json();
+      }
     });
   }
 
   return async function credits(artist, title) {
     const query = `recording:${quote(title)}${artist ? ` AND artist:${quote(artist)}` : ""}`;
-    const found = await get(`recording?query=${encodeURIComponent(query)}&fmt=json&limit=5`);
-    const match = (found.recordings ?? []).find((r) => (r.score ?? 0) >= 80);
+    const found = await get(`recording?query=${encodeURIComponent(query)}&fmt=json&limit=50`);
+    const match = pickRecording(found.recordings ?? [], title);
     if (!match) return null;
     const detail = await get(
       `recording/${encodeURIComponent(match.id)}?inc=artist-credits+releases+artist-rels+work-rels+work-level-rels&fmt=json`

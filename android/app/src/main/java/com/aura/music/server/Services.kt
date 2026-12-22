@@ -116,7 +116,13 @@ class Credits(private val web: Web, private val gapMs: Long = 1100) {
         val wait = last + gapMs - System.currentTimeMillis()
         if (wait > 0) Thread.sleep(wait)
         last = System.currentTimeMillis()
-        val reply = web.get("https://musicbrainz.org/ws/2/$path", mapOf("Accept" to "application/json"))
+        var reply = web.get("https://musicbrainz.org/ws/2/$path", mapOf("Accept" to "application/json"))
+        // When busy it answers 503 and asks to be tried again shortly.
+        var attempt = 1
+        while (reply.status == 503 && attempt <= 3) {
+            Thread.sleep(gapMs * attempt++)
+            reply = web.get("https://musicbrainz.org/ws/2/$path", mapOf("Accept" to "application/json"))
+        }
         check(reply.status == 200) { "MusicBrainz ${reply.status}" }
         return JSONObject(reply.text())
     }
@@ -124,10 +130,21 @@ class Credits(private val web: Web, private val gapMs: Long = 1100) {
     fun find(artist: String, title: String): JSONObject? {
         fun quote(value: String) = "\"" + value.replace("\"", " ").replace("\\", " ").trim() + "\""
         val query = "recording:${quote(title)}" + if (artist.isEmpty()) "" else " AND artist:${quote(artist)}"
-        val found = get("recording?query=${encode(query)}&fmt=json&limit=5")
-        val match = found.optJSONArray("recordings")?.objects()?.firstOrNull { it.optInt("score") >= 80 } ?: return null
+        val found = get("recording?query=${encode(query)}&fmt=json&limit=50")
+        val match = pick(found.optJSONArray("recordings")?.objects().orEmpty(), title) ?: return null
         val id = match.getString("id")
         return summarise(get("recording/${encode(id)}?inc=artist-credits+releases+artist-rels+work-rels+work-level-rels&fmt=json"))
+    }
+
+    /** The original: not marked live or remixed, and on the most releases. */
+    fun pick(recordings: List<JSONObject>, title: String): JSONObject? {
+        val other = Regex("\\b(live|remix|demo|karaoke|instrumental|acoustic|edit|mix)\\b", RegexOption.IGNORE_CASE)
+        val wanted = other.containsMatchIn(title)
+        return recordings.filter { it.optInt("score") >= 80 }.maxWithOrNull(
+            compareBy<JSONObject> { if (!wanted && other.containsMatchIn(it.optString("disambiguation"))) 0 else 1 }
+                .thenBy { it.optJSONArray("releases")?.length() ?: 0 }
+                .thenBy { it.optInt("score") },
+        )
     }
 
     fun summarise(recording: JSONObject): JSONObject {
@@ -175,7 +192,8 @@ class Archive(private val web: Web) {
     fun search(query: String, lossless: Boolean): JSONArray {
         val terms = "($query) AND mediatype:(audio)" + if (lossless) " AND format:(Flac)" else ""
         val reply = web.get(
-            "https://archive.org/advancedsearch.php?q=${encode(terms)}&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=10&output=json",
+            "https://archive.org/advancedsearch.php?q=${encode(terms)}&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=10&output=json" +
+                if (lossless) "&sort%5B%5D=downloads+desc" else "",
             emptyMap(),
         )
         check(reply.status == 200) { "archive ${reply.status}" }
