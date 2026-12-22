@@ -106,16 +106,21 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test on an Android emulator
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
+          ram-size: 4096M
+          cores: 4
           working-directory: android
           script: ./emulator-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-screenshot
-          path: android/screenshot.png
+          name: android-emulator-results
+          path: |
+            android/screenshot.png
+            android/logcat.txt
           if-no-files-found: ignore

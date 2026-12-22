@@ -1,46 +1,73 @@
 #!/usr/bin/env bash
 # Run by CI on an Android emulator: the app must start, serve itself and, when
-# YouTube allows the CI machine, search and play.
+# YouTube allows the CI machine, search and play. Every adb call has a time
+# limit, and the device log is recorded as it happens, so a dead emulator is
+# reported instead of waited on.
 set -u
 APK="$(ls app/build/outputs/apk/debug/*x86_64*.apk)"
+adb() { timeout 120 adb "$@"; }
+
 adb install -r "$APK" || exit 1
 adb shell pm grant com.aura.music android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
+: > logcat.txt
+command adb logcat -v time Aura:* chromium:* AndroidRuntime:E ActivityManager:I DEBUG:F lowmemorykiller:I '*:S' >> logcat.txt 2>&1 &
+recorder=$!
+trap 'kill "$recorder" 2>/dev/null' EXIT
 adb shell am start -W -n com.aura.music/.MainActivity --ez selftest true || exit 1
+
+alive() { [ "$(timeout 20 adb get-state 2>/dev/null)" = "device" ]; }
 
 wait_for() { # pattern, seconds
   for _ in $(seq 1 "$2"); do
-    adb logcat -d -s Aura:* chromium:* AndroidRuntime:E | grep -E "$1" && return 0
+    grep -qE "$1" logcat.txt && return 0
+    alive || return 2
     sleep 1
   done
   return 1
 }
 
+show_log() { grep -E "Aura|AndroidRuntime|DEBUG|lowmemorykiller|com.aura" logcat.txt | tail -80; }
+
 fail() {
-  adb logcat -d -s Aura:* AndroidRuntime:E | tail -60
+  show_log
   echo "::error title=Android::$1"
   exit 1
 }
 
-wait_for "APP_READY" 120 >/dev/null || fail "the app did not start"
+last_note() { grep -E "SELFTEST|aura:|APP_READY" logcat.txt | tail -1 | sed 's/.*): //'; }
+
+emulator_gone() {
+  show_log
+  grep -qE "FATAL EXCEPTION|Fatal signal.*com\.aura" logcat.txt && fail "the app crashed"
+  echo "::warning title=Android emulator::the emulator stopped responding after: $(last_note)"
+  exit 0
+}
+
+wait_for "APP_READY" 120 || fail "the app did not start"
 echo "::notice title=Android::app installed, started and loaded"
 
-if wait_for "SELFTEST search" 150 >/dev/null; then
-  result=$(adb logcat -d -s Aura:* | grep -E "SELFTEST search" | tail -1 | sed 's/.*SELFTEST //')
-  version=$(adb logcat -d -s Aura:* | grep -E "YTDLP_READY" | tail -1 | sed 's/.*YTDLP_READY //')
-  echo "::notice title=Android yt-dlp::version $version, $result"
-else
-  echo "::warning title=Android::search did not answer in time"
-  adb logcat -d -s Aura:* AndroidRuntime:E | tail -30
-fi
+wait_for "SELFTEST search" 150
+case $? in
+  0)
+    result=$(grep -E "SELFTEST search" logcat.txt | tail -1 | sed 's/.*SELFTEST //')
+    version=$(grep -E "YTDLP_READY" logcat.txt | tail -1 | sed 's/.*YTDLP_READY //')
+    echo "::notice title=Android yt-dlp::version $version, $result"
+    ;;
+  2) emulator_gone ;;
+  *)
+    echo "::warning title=Android::search did not answer in time"
+    show_log
+    ;;
+esac
 
-if wait_for "SELFTEST (PLAYBACK_OK|failed)" 150 >/dev/null; then
-  adb logcat -d -s Aura:* | grep -E "SELFTEST" | tail -1 | sed 's/.*SELFTEST /::notice title=Android playback::/'
-else
-  last=$(adb logcat -d -s Aura:* | grep -E "SELFTEST|aura:" | tail -1 | sed 's/.*Aura *: //')
-  echo "::warning title=Android playback::no playback: $last"
-fi
+wait_for "SELFTEST (PLAYBACK_OK|failed)" 150
+case $? in
+  0) grep -E "SELFTEST" logcat.txt | tail -1 | sed 's/.*SELFTEST /::notice title=Android playback::/' ;;
+  2) emulator_gone ;;
+  *) echo "::warning title=Android playback::no playback: $(last_note)" ;;
+esac
 
-adb exec-out screencap -p > screenshot.png || true
-crashes=$(adb logcat -d -s AndroidRuntime:E | grep -c "FATAL EXCEPTION" || true)
-[ "$crashes" = "0" ] || fail "the app crashed"
+timeout 60 adb exec-out screencap -p > screenshot.png || true
+grep -q "FATAL EXCEPTION" logcat.txt && fail "the app crashed"
+exit 0
