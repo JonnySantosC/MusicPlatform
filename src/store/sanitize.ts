@@ -246,6 +246,8 @@ export function sanitizePersisted(data: unknown) {
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
     followedShows: list(data.followedShows, toShows),
+    backgroundStyle:
+      data.backgroundStyle === "spiral" || data.backgroundStyle === "classic" ? (data.backgroundStyle as "spiral" | "classic") : undefined,
     recentSearches: list(data.recentSearches, toSearches),
     monoAudio: bool(data.monoAudio),
     localFolder: str(data.localFolder),

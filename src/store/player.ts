@@ -95,6 +95,8 @@ export interface PlayerState {
   eqPreset: string;
   pins: Pin[];
   followedShows: FollowedShow[];
+  /** The animation behind the app. */
+  backgroundStyle: "spiral" | "classic";
   recentSearches: string[];
   /** While on, nothing you play is remembered. Not saved. */
   privateSession: boolean;
@@ -175,6 +177,7 @@ export interface PlayerState {
   /** Pins or unpins. Returns false when there is no room for another. */
   togglePin: (pin: Pin) => boolean;
   toggleFollow: (show: FollowedShow) => void;
+  setBackgroundStyle: (style: "spiral" | "classic") => void;
   addSearch: (query: string) => void;
   clearSearches: () => void;
   togglePrivateSession: () => void;
@@ -226,7 +229,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
-  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows",
+  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -403,6 +406,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   blockedArtists: persisted.blockedArtists ?? [],
   pins: persisted.pins ?? [],
   followedShows: persisted.followedShows ?? [],
+  backgroundStyle: persisted.backgroundStyle ?? "spiral",
   recentSearches: persisted.recentSearches ?? [],
   privateSession: false,
   singMode: false,
@@ -608,6 +612,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     else set({ pins: [...pins, pin] });
     return true;
   },
+  setBackgroundStyle: (backgroundStyle) => set({ backgroundStyle }),
   toggleFollow: (show) =>
     set((s) => ({
       followedShows: s.followedShows.some((f) => f.id === show.id)

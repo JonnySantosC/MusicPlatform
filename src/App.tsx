@@ -114,6 +114,7 @@ export default function App() {
     isPlaying,
     enableBeat,
     fluidSensitivity,
+    backgroundStyle,
     compactMode,
     miniPlayerMode,
     glassClarity,
@@ -138,6 +139,7 @@ export default function App() {
       isPlaying: s.isPlaying,
       enableBeat: s.enableBeat,
       fluidSensitivity: s.fluidSensitivity,
+      backgroundStyle: s.backgroundStyle,
       compactMode: s.compactMode,
       miniPlayerMode: s.miniPlayerMode,
       glassClarity: s.glassClarity,
@@ -204,6 +206,11 @@ export default function App() {
       String(fluidSensitivity ?? 1)
     );
   }, [glassClarity, iosLiquidGlass, compactMode, enableBeat, fluidSensitivity]);
+
+  // In full screen the app steps aside so the animation is clear behind the player.
+  useEffect(() => {
+    document.body.classList.toggle("immersive", expanded && !miniPlayerMode && backgroundStyle === "spiral");
+  }, [expanded, miniPlayerMode, backgroundStyle]);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 900);
@@ -354,6 +361,7 @@ export default function App() {
     pushToast(`Playlist "${clean}" created`, "success");
   }
 
+  const fullScreen = expanded && Boolean(currentTrack) && !miniPlayerMode;
   return (
     <>
       <Background
@@ -362,6 +370,8 @@ export default function App() {
         enableBeat={enableBeat}
         fluidSensitivity={fluidSensitivity}
         isMobileLayout={isMobile}
+        style={backgroundStyle}
+        full={fullScreen}
       />
 
       {miniPlayerMode ? (
@@ -531,7 +541,7 @@ export default function App() {
         </div>
       ) : (
         <div
-          className={compactMode ? "compact-mode" : ""}
+          className={`app-layout ${compactMode ? "compact-mode" : ""}`}
           style={{
             position: "relative",
             zIndex: 1,

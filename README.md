@@ -19,6 +19,10 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   undo for removals.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
   session.
+- **Visuals:** "Spiral Light", a music-reactive background in the colours of the
+  cover (gold without one), quiet behind the app and bright in full screen, with
+  a "Visuals Only" view. Settings > Background animation > Classic brings back
+  the earlier one.
 - **Listening:** crossfade, EQ with your own presets, reverb, speed, mono audio,
   Sing mode (turns the voice down on stereo songs), synced lyrics with timing
   adjustment, translation and share cards, floating mini player, sleep timer,

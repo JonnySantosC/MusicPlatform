@@ -1,0 +1,187 @@
+import { useEffect, useRef } from "react";
+import { getAudioLevel, subscribeAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { FRAGMENT, VERTEX } from "./shader";
+import { startMotion, step } from "./motion";
+import { fromHsl, toHsl, type Color } from "./colors";
+
+interface Props {
+  colors: [Color, Color];
+  isPlaying: boolean;
+  react: boolean;
+  /** Full screen: brighter, busier and more reactive. */
+  full: boolean;
+  onUnavailable: () => void;
+}
+
+function createProgram(gl: WebGLRenderingContext) {
+  const program = gl.createProgram()!;
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, VERTEX],
+    [gl.FRAGMENT_SHADER, FRAGMENT],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      console.warn("Visualizer shader:", gl.getShaderInfoLog(shader));
+      return null;
+    }
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+}
+
+export function SpiralVisualizer(props: Props) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // Read through a ref so a new song or setting never restarts the animation.
+  const live = useRef(props);
+  useEffect(() => {
+    live.current = props;
+  });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const gl = canvas.getContext("webgl", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      powerPreference: "low-power",
+    });
+    if (!gl) {
+      live.current.onUnavailable();
+      return;
+    }
+
+    let uniforms: Record<string, WebGLUniformLocation | null> = {};
+    const setUp = () => {
+      const program = createProgram(gl);
+      if (!program) return false;
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const position = gl.getAttribLocation(program, "position");
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+      const names = ["Resolution", "Center", "Time", "Flow", "Spin", "Level", "Bass", "Beat", "Full", "ColorA", "ColorB"];
+      uniforms = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, `u${n}`)]));
+      return true;
+    };
+    if (!setUp()) {
+      live.current.onUnavailable();
+      return;
+    }
+
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // Keeps the audio analysis running while this is on screen.
+    const unsubscribe = subscribeAudioLevel(() => {});
+    const pointer = { x: 0, y: 0 };
+    const center = { x: 0, y: 0 };
+    const onPointer = (e: PointerEvent) => {
+      pointer.x = e.clientX / window.innerWidth - 0.5;
+      pointer.y = 0.5 - e.clientY / window.innerHeight;
+    };
+    window.addEventListener("pointermove", onPointer);
+
+    let motion = startMotion(live.current.full);
+    const colors = live.current.colors.map((c) => [...c]) as [Color, Color];
+    let quality = 1; // lowered if this device cannot keep up
+    let slow = 0;
+    let frame = 0;
+    let last = performance.now();
+    let drawn = 0;
+    let lost = false;
+
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw);
+      if (lost) return;
+      const { isPlaying, react, full, colors: target } = live.current;
+      // The quiet background needs only 30 frames a second.
+      const interval = motion.full > 0.05 || full ? 1000 / 60 : 1000 / 30;
+      if (now - drawn < interval - 3) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      // Far behind the wanted pace several times over: draw fewer pixels.
+      slow = now - last > interval * 2.2 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 30 && quality > 0.45) {
+        quality *= 0.8;
+        slow = 0;
+      }
+      last = now;
+      drawn = now;
+
+      motion = step(motion, getAudioLevel(), { dt, full, playing: isPlaying, react, calm });
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      let scale = dpr * (full ? 0.9 : 0.6) * quality;
+      // Large, sharp screens are drawn smaller and stretched.
+      const most = full ? 2.1e6 : 0.9e6;
+      scale *= Math.min(1, Math.sqrt(most / (window.innerWidth * window.innerHeight * scale * scale)));
+      const width = Math.max(1, Math.round(window.innerWidth * scale));
+      const height = Math.max(1, Math.round(window.innerHeight * scale));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+        gl.viewport(0, 0, width, height);
+      }
+
+      // A new cover's colours fade in; while playing they drift a little.
+      const blend = 1 - Math.exp(-dt / 0.6);
+      for (let i = 0; i < 2; i++) {
+        for (let c = 0; c < 3; c++) colors[i][c] += (target[i][c] - colors[i][c]) * blend;
+      }
+      const drift = Math.sin(motion.time * 0.11) * 14;
+      const [a, b] = colors.map((color) => {
+        const [h, s, l] = toHsl(color);
+        return fromHsl(h + drift, s, l);
+      });
+
+      center.x += (pointer.x * 0.07 - center.x) * 0.04;
+      center.y += (pointer.y * 0.07 - center.y) * 0.04;
+
+      gl.uniform2f(uniforms.Resolution, width, height);
+      gl.uniform2f(uniforms.Center, center.x, center.y);
+      gl.uniform1f(uniforms.Time, motion.time);
+      gl.uniform1f(uniforms.Flow, motion.flow);
+      gl.uniform1f(uniforms.Spin, motion.spin);
+      gl.uniform1f(uniforms.Level, motion.level);
+      gl.uniform1f(uniforms.Bass, motion.bass);
+      gl.uniform1f(uniforms.Beat, motion.beat);
+      gl.uniform1f(uniforms.Full, motion.full);
+      gl.uniform3f(uniforms.ColorA, a[0], a[1], a[2]);
+      gl.uniform3f(uniforms.ColorB, b[0], b[1], b[2]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // Dimmed behind the app (more so on a phone), clear in full screen.
+      const quiet = window.innerWidth < 900 ? 0.3 : 0.4;
+      canvas.style.opacity = (quiet + (1 - quiet) * motion.full).toFixed(3);
+    };
+    frame = requestAnimationFrame(draw);
+
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      lost = true;
+    };
+    const onRestored = () => {
+      lost = !setUp();
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      unsubscribe();
+      window.removeEventListener("pointermove", onPointer);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="spiral-visualizer"
+      aria-hidden="true"
+      style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh", pointerEvents: "none", opacity: 0.4 }}
+    />
+  );
+}

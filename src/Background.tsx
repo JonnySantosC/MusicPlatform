@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FluidBackground } from "./aura-background";
 import { Dynamic3DBackground } from "./components/Dynamic3DBackground";
 import { usePalette } from "./usePalette";
+import { SpiralVisualizer } from "./visualizer/SpiralVisualizer";
+import { visualizerColors } from "./visualizer/colors";
 
 interface BackgroundProps {
   coverUrl?: string | null;
@@ -9,6 +11,9 @@ interface BackgroundProps {
   enableBeat?: boolean;
   fluidSensitivity?: number;
   isMobileLayout?: boolean;
+  /** "spiral" is the music visualizer, "classic" the earlier background. */
+  style?: "spiral" | "classic";
+  full?: boolean;
 }
 
 export function Background({
@@ -17,8 +22,14 @@ export function Background({
   enableBeat = true,
   fluidSensitivity = 1,
   isMobileLayout = false,
+  style = "spiral",
+  full = false,
 }: BackgroundProps) {
-  const colors = usePalette(coverUrl);
+  const { colors, swatches } = usePalette(coverUrl);
+  const tones = useMemo(() => visualizerColors(swatches), [swatches]);
+  // A device without WebGL gets the classic background.
+  const [unavailable, setUnavailable] = useState(false);
+  const spiral = style === "spiral" && !unavailable;
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -42,29 +53,41 @@ export function Background({
         overflow: "hidden",
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          opacity: 0.72,
-          transition: "opacity 300ms ease",
-        }}
-      >
-        <FluidBackground
-          colors={colors}
-          coverUrl={coverUrl ?? undefined}
+      {spiral ? (
+        <SpiralVisualizer
+          colors={tones}
           isPlaying={isPlaying}
-          isMobileLayout={isMobileLayout}
-          enableBeat={enableBeat}
+          react={enableBeat}
+          full={full}
+          onUnavailable={() => setUnavailable(true)}
         />
-      </div>
+      ) : (
+      <>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            opacity: 0.72,
+            transition: "opacity 300ms ease",
+          }}
+        >
+          <FluidBackground
+            colors={colors}
+            coverUrl={coverUrl ?? undefined}
+            isPlaying={isPlaying}
+            isMobileLayout={isMobileLayout}
+            enableBeat={enableBeat}
+          />
+        </div>
 
-      <Dynamic3DBackground
-        colors={colors}
-        enableBeat={enableBeat}
-        fluidSensitivity={fluidSensitivity}
-        isPlaying={isPlaying}
-      />
+        <Dynamic3DBackground
+          colors={colors}
+          enableBeat={enableBeat}
+          fluidSensitivity={fluidSensitivity}
+          isPlaying={isPlaying}
+        />
+      </>
+      )}
     </div>
   );
 }

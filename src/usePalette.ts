@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Vibrant } from "node-vibrant/browser";
+import type { Swatch as CoverSwatch } from "./visualizer/colors";
 
 const FALLBACK: string[] = [
   "rgb(60, 20, 80)",
@@ -7,8 +8,6 @@ const FALLBACK: string[] = [
   "rgb(20, 20, 40)",
   "rgb(40, 40, 90)",
 ];
-
-type Swatch = { rgb: [number, number, number] } | null | undefined;
 
 function boostSaturation(rgb: [number, number, number], factor = 1.15): string {
   const [r, g, b] = rgb.map((v) => v / 255);
@@ -60,64 +59,64 @@ function boostSaturation(rgb: [number, number, number], factor = 1.15): string {
 }
 
 // Covers already analysed this session.
-const paletteCache = new Map<string, string[]>();
+const cache = new Map<string, CoverSwatch[]>();
 
-export function usePalette(coverUrl?: string | null): string[] {
-  const [colors, setColors] = useState<string[]>(FALLBACK);
+// The app's own icon stands in when a song or station has no picture.
+const hasPicture = (url?: string | null): url is string => Boolean(url) && url !== "/icon.svg";
+
+async function readCover(url: string): Promise<CoverSwatch[]> {
+  const palette = await Vibrant.from(url).getPalette();
+  return [
+    palette.Vibrant,
+    palette.DarkVibrant,
+    palette.LightVibrant,
+    palette.Muted,
+    palette.DarkMuted,
+    palette.LightMuted,
+  ].flatMap((s) => (s?.rgb ? [{ rgb: s.rgb as [number, number, number], population: s.population }] : []));
+}
+
+/**
+ * The cover's colours: "colors" for the classic background, "swatches" (null
+ * without a picture) for the visualizer.
+ */
+export function usePalette(coverUrl?: string | null): { colors: string[]; swatches: CoverSwatch[] | null } {
+  const [found, setFound] = useState<{ url: string; swatches: CoverSwatch[] } | null>(null);
+  const url = hasPicture(coverUrl) ? coverUrl : null;
 
   useEffect(() => {
-    if (!coverUrl) {
-      setColors(FALLBACK);
-      return;
-    }
-
-    const known = paletteCache.get(coverUrl);
-    if (known) {
-      setColors(known);
-      return;
-    }
-
+    if (!url) return;
     let cancelled = false;
-    const extract = () =>
-      Vibrant.from(coverUrl)
-        .getPalette()
-        .then((palette) => {
-          if (cancelled) return;
-
-          const swatches: Swatch[] = [
-            palette.Vibrant,
-            palette.DarkVibrant,
-            palette.LightVibrant,
-            palette.Muted,
-            palette.DarkMuted,
-            palette.LightMuted,
-          ];
-
-          const picks = swatches
-            .filter((s): s is { rgb: [number, number, number] } => Boolean(s?.rgb))
-            .slice(0, 4)
-            .map((s) => boostSaturation(s.rgb));
-
-          const next = picks.length >= 4 ? picks : FALLBACK;
-          paletteCache.set(coverUrl, next);
-          if (paletteCache.size > 100) {
-            paletteCache.delete(paletteCache.keys().next().value as string);
-          }
-          setColors(next);
+    const show = (swatches: CoverSwatch[]) => {
+      if (!cancelled) setFound({ url, swatches });
+    };
+    const extract = () => {
+      const known = cache.get(url);
+      if (known) return show(known);
+      void readCover(url)
+        .then((swatches) => {
+          cache.set(url, swatches);
+          if (cache.size > 100) cache.delete(cache.keys().next().value as string);
+          show(swatches);
         })
         .catch((error) => {
           console.warn("Palette extraction failed:", error);
-          if (!cancelled) setColors(FALLBACK);
+          show([]);
         });
-
+    };
     // Skipping through songs should not analyse every cover on the way.
     const timer = window.setTimeout(extract, 180);
-
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [coverUrl]);
+  }, [url]);
 
-  return colors;
+  // Until the new cover is read, the previous colours stay.
+  const swatches = url ? found?.swatches ?? null : null;
+  const colors = useMemo(
+    () => (swatches && swatches.length >= 4 ? swatches.slice(0, 4).map((s) => boostSaturation(s.rgb)) : FALLBACK),
+    [swatches]
+  );
+  return { colors, swatches };
 }

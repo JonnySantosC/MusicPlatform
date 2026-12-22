@@ -15,6 +15,7 @@ import {
   Mic2,
   Plus,
   Volume2,
+  Sparkles,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
@@ -158,6 +159,15 @@ export function NowPlayingModal({
   const [translating, setTranslating] = useState(false);
   const translated = translation?.of === lyricsLines ? translation.lines : null;
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
+  const spiral = usePlayerStore((s) => s.backgroundStyle === "spiral");
+  // Hides the player so only the animation shows; any tap or key brings it back.
+  const [visualsOnly, setVisualsOnly] = useState(false);
+  useEffect(() => {
+    if (!visualsOnly) return;
+    const show = () => setVisualsOnly(false);
+    window.addEventListener("keydown", show);
+    return () => window.removeEventListener("keydown", show);
+  }, [visualsOnly]);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const lastTrackIdRef = useRef<string | null>(null);
 
@@ -350,12 +360,16 @@ export function NowPlayingModal({
   return (
     <>
       <motion.div
-        className="now-playing-shell"
+        className={`now-playing-shell ${visualsOnly ? "visuals-only" : ""}`}
+        onClick={() => {
+          if (visualsOnly) setVisualsOnly(false);
+        }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.22 }}
       >
+        {visualsOnly && <div className="visuals-hint">Tap or press any key to show the player</div>}
         <div
           style={{
             display: "flex",
@@ -423,6 +437,25 @@ export function NowPlayingModal({
               justifyContent: "flex-end",
             }}
           >
+            {spiral && (
+              <button
+                onClick={() => setVisualsOnly(true)}
+                className="btn-glass"
+                title="Show only the animation"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "7px 14px",
+                  borderRadius: "999px",
+                  fontSize: "0.78rem",
+                  fontWeight: 600,
+                }}
+              >
+                <Sparkles size={14} /> Visuals Only
+              </button>
+            )}
+
             <button
               onClick={() => onToggleDrawer("queue")}
               className="btn-glass"

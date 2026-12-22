@@ -31,6 +31,8 @@ export function SettingsView() {
     compactMode,
     enableBeat,
     fluidSensitivity,
+    backgroundStyle,
+    setBackgroundStyle,
     normalizeAudio,
     autoplayRadio,
     crossfadeSeconds,
@@ -67,6 +69,8 @@ export function SettingsView() {
       compactMode: s.compactMode,
       enableBeat: s.enableBeat,
       fluidSensitivity: s.fluidSensitivity,
+      backgroundStyle: s.backgroundStyle,
+      setBackgroundStyle: s.setBackgroundStyle,
       normalizeAudio: s.normalizeAudio,
       autoplayRadio: s.autoplayRadio,
       crossfadeSeconds: s.crossfadeSeconds,
@@ -400,6 +404,25 @@ export function SettingsView() {
             marginTop: "4px",
           }}
         >
+          <div role="group" aria-label="Background animation" className="pill-row" style={{ alignItems: "center", fontSize: "0.84rem" }}>
+            <span>Background animation</span>
+            {(
+              [
+                ["spiral", "Spiral Light"],
+                ["classic", "Classic"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                className={`btn-glass pill ${backgroundStyle === id ? "btn-glass-active" : ""}`}
+                aria-pressed={backgroundStyle === id}
+                onClick={() => setBackgroundStyle(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <label
             style={{
               display: "flex",
