@@ -1,0 +1,103 @@
+package com.aura.music
+
+import android.content.ContentValues
+import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.util.Base64
+import android.util.Log
+import android.webkit.JavascriptInterface
+import android.widget.Toast
+import org.json.JSONObject
+import java.io.File
+import java.util.Locale
+
+/** What the web app can ask Android to do. Only Aura's own page is ever loaded. */
+class Bridge(private val activity: MainActivity) {
+    private var voice: TextToSpeech? = null
+
+    @JavascriptInterface
+    fun log(message: String) {
+        Log.i("Aura", message.take(500))
+    }
+
+    @JavascriptInterface
+    fun updateNowPlaying(json: String) {
+        val data = runCatching { JSONObject(json) }.getOrNull() ?: return
+        PlaybackService.now = PlaybackService.NowPlaying(
+            title = data.optString("title"),
+            artist = data.optString("artist"),
+            cover = data.optString("cover"),
+            playing = data.optBoolean("playing"),
+            position = data.optDouble("position", 0.0),
+            duration = data.optDouble("duration", 0.0),
+        )
+        activity.runOnUiThread {
+            val intent = Intent(activity, PlaybackService::class.java)
+            // Start only from a playing state: Android forbids it from the background otherwise.
+            runCatching {
+                if (PlaybackService.now.playing) activity.startForegroundService(intent) else if (activity.serviceStarted) activity.startService(intent)
+                if (PlaybackService.now.playing) activity.serviceStarted = true
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun speak(text: String) {
+        activity.runOnUiThread {
+            val engine = voice
+            if (engine != null) {
+                engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
+                return@runOnUiThread
+            }
+            voice = TextToSpeech(activity.applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    voice?.language = Locale.US
+                    voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun stopSpeaking() {
+        voice?.stop()
+    }
+
+    @JavascriptInterface
+    fun requestMusicPermission() {
+        activity.runOnUiThread { activity.askForMusic() }
+    }
+
+    /** Saves a backup or picture to the Downloads folder. */
+    @JavascriptInterface
+    fun saveFile(name: String, mime: String, base64: String): Boolean {
+        val safe = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80)
+        val saved = runCatching {
+            val data = Base64.decode(base64, Base64.DEFAULT)
+            if (Build.VERSION.SDK_INT >= 29) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safe)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                }
+                val resolver = activity.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
+                resolver.openOutputStream(uri)!!.use { it.write(data) }
+            } else {
+                val folder = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!
+                File(folder, safe).writeBytes(data)
+            }
+        }.isSuccess
+        activity.runOnUiThread {
+            Toast.makeText(activity, if (saved) "Saved to Downloads: $safe" else "Could not save the file", Toast.LENGTH_LONG).show()
+        }
+        return saved
+    }
+
+    fun close() {
+        voice?.shutdown()
+        voice = null
+    }
+}

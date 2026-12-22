@@ -1158,3 +1158,75 @@ a.pill {
   font-weight: 500;
   opacity: 0.75;
 }
+
+/* ---------- Phones: bottom tabs ---------- */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  height: 60px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: rgba(13, 14, 28, 0.96);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.bottom-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+.bottom-nav button[aria-current="page"] {
+  color: #ffffff;
+  font-weight: 700;
+}
+.has-bottom-nav footer.liquid-glass-ios {
+  bottom: 66px !important;
+}
+.more-list {
+  display: grid;
+  gap: 8px;
+}
+.more-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: white;
+  font-size: 0.92rem;
+  text-align: left;
+}
+@media (max-width: 620px) {
+  /* Phones: a slim header, and everything below it in one scrolling column. */
+  .now-playing-label,
+  .now-playing-fluid,
+  .now-playing-collapse-text {
+    display: none !important;
+  }
+  .now-playing-center,
+  .now-playing-center.no-lyrics {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 28px;
+  }
+  .now-playing-center > * {
+    flex-shrink: 0;
+  }
+  .row-extra {
+    display: none !important;
+  }
+}
+.has-bottom-nav .toast-item {
+  transform: translateY(-60px);
+}

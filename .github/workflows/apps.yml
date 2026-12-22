@@ -65,3 +65,57 @@ jobs:
           Start-Sleep -Seconds 2
           if (Test-Path "$dir\app") { throw "program files left behind" }
           try { Invoke-RestMethod http://127.0.0.1:5173/api/health -TimeoutSec 3; throw "server still running" } catch [System.Net.Http.HttpRequestException] {}
+
+  # Builds the phone app. With your signing key stored as repository secrets
+  # (AURA_KEYSTORE_BASE64, AURA_KEYSTORE_PASSWORD) the APK installs as an
+  # update over the one you have; without them it is for testing only.
+  android:
+    runs-on: ubuntu-latest
+    env:
+      AURA_KEYSTORE_BASE64: ${{ secrets.AURA_KEYSTORE_BASE64 }}
+      AURA_KEYSTORE_PASSWORD: ${{ secrets.AURA_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - run: npm ci
+      - run: npm run build
+      - name: Use the signing key if there is one
+        if: env.AURA_KEYSTORE_BASE64 != ''
+        run: |
+          echo "$AURA_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/aura.jks"
+          echo "AURA_KEYSTORE=$RUNNER_TEMP/aura.jks" >> "$GITHUB_ENV"
+      - run: gradle -p android :app:testReleaseUnitTest :app:assembleRelease :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.AURA_KEYSTORE_BASE64 != '' && 'AuraMusic-Android' || 'AuraMusic-Android-test-build' }}
+          path: android/app/build/outputs/apk/release/*arm64*.apk
+          if-no-files-found: error
+      - name: Allow the emulator to use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          working-directory: android
+          script: ./emulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screenshot
+          path: android/screenshot.png
+          if-no-files-found: ignore

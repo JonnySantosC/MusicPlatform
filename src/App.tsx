@@ -41,6 +41,8 @@ import { CommandPalette } from "./components/CommandPalette";
 import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
+import { BottomNav } from "./components/BottomNav";
+import { isAndroidApp, startAndroidBridge } from "./android";
 import { SongInfo } from "./components/SongInfo";
 import { resumeJam } from "./jam";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
@@ -206,6 +208,7 @@ export default function App() {
 
   useEffect(() => startAutoOffline(), []);
   useEffect(() => void resumeJam(), []);
+  useEffect(() => startAndroidBridge(), []);
   const jamRunning = useUiStore((s) => s.jam !== null);
 
   // The tab and taskbar show what is playing.
@@ -528,10 +531,11 @@ export default function App() {
             display: "flex",
             flexDirection: isMobile ? "column" : "row",
             height: "100dvh",
-            paddingBottom: "clamp(86px, 11vh, 122px)",
+            paddingBottom: isMobile ? "150px" : "clamp(86px, 11vh, 122px)",
             width: "100%",
           }}
         >
+          {!isMobile && (
           <aside
             className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
             style={{
@@ -616,6 +620,7 @@ export default function App() {
             >
               <Search size={13} /> Quick Search
             </button>
+            {!isAndroidApp() && (
             <button
               className={`btn-glass pill ${jamRunning ? "btn-glass-active" : ""}`}
               style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
@@ -624,6 +629,7 @@ export default function App() {
             >
               <Users size={13} /> {jamRunning ? "Jam On" : "Jam"}
             </button>
+            )}
             {privateSession && (
               <button
                 className="btn-glass btn-glass-active pill"
@@ -871,6 +877,7 @@ export default function App() {
               </div>
             )}
           </aside>
+          )}
 
           <main
             style={{
@@ -923,8 +930,9 @@ export default function App() {
                       fontSize: "clamp(0.84rem, 0.9vw, 1.05rem)",
                     }}
                   >
-                    Right-click any track for quick actions. Press ? for
-                    shortcuts.
+                    {isMobile
+                      ? "Tap a song to play it, or ⋯ for more."
+                      : "Right-click any track for quick actions. Press ? for shortcuts."}
                   </p>
                 </header>
 
@@ -1614,6 +1622,7 @@ export default function App() {
       </AnimatePresence>
 
       <PwaManager />
+      {isMobile && !miniPlayerMode && <BottomNav />}
       <ToastHost />
     </>
   );

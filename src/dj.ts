@@ -6,24 +6,15 @@ import { djLine } from "./ai/djLine";
 import { audioEngine } from "./audio/audioEngine";
 import { playFlow } from "./flow";
 import { pushToast } from "./utils/toast";
-
-declare global {
-  interface Window {
-    /** Provided by the Android app, whose web view has no speech of its own. */
-    AuraAndroid?: {
-      speak?(text: string): void;
-      stopSpeaking?(): void;
-    };
-  }
-}
+import "./android"; // declares window.AuraAndroid
 
 export const djSupported = () =>
-  typeof window.speechSynthesis !== "undefined" || Boolean(window.AuraAndroid?.speak);
+  typeof window.speechSynthesis !== "undefined" || Boolean(window.AuraAndroid);
 
 const EVERY = 3; // songs between comments
 
 function say(text: string) {
-  if (window.AuraAndroid?.speak) {
+  if (window.AuraAndroid) {
     window.AuraAndroid.speak(text);
     audioEngine.duck(true);
     window.setTimeout(() => audioEngine.duck(false), 1500 + text.length * 60);
@@ -43,7 +34,7 @@ export function stopDj() {
   unsubscribe?.();
   unsubscribe = null;
   window.speechSynthesis?.cancel();
-  window.AuraAndroid?.stopSpeaking?.();
+  window.AuraAndroid?.stopSpeaking();
   audioEngine.duck(false);
   useUiStore.getState().setDjOn(false);
 }

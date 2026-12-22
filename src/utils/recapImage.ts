@@ -1,4 +1,5 @@
 // Draws the recap as a picture to keep or share. Text only, so it always works.
+import { saveBlob } from "./save";
 export interface RecapPicture {
   period: string;
   minutes: number;
@@ -54,13 +55,7 @@ export function saveCanvas(canvas: HTMLCanvasElement, fileName: string) {
   return new Promise<boolean>((resolve) => {
     canvas.toBlob((blob) => {
       if (!blob) return resolve(false);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      resolve(true);
+      void saveBlob(fileName, blob).then(resolve);
     }, "image/png");
   });
 }

@@ -1,0 +1,117 @@
+// Links the web app to the Android app around it: lock screen controls, the
+// back button, saving files and the DJ's voice. Does nothing in a browser.
+import { usePlayerStore } from "./store/player";
+import { useUiStore } from "./store/ui";
+import { artistName } from "./store/blocking";
+import { audioEngine } from "./audio/audioEngine";
+
+export interface AndroidBridge {
+  log(message: string): void;
+  updateNowPlaying(json: string): void;
+  speak(text: string): void;
+  stopSpeaking(): void;
+  requestMusicPermission(): void;
+  saveFile(name: string, mime: string, base64: string): boolean;
+}
+
+declare global {
+  interface Window {
+    /** Provided by the Android app. */
+    AuraAndroid?: AndroidBridge;
+    auraMedia?: (command: string) => void;
+    auraBack?: () => boolean;
+    auraMusicPermission?: (granted: boolean) => void;
+    auraSelfTest?: () => Promise<void>;
+  }
+}
+
+export const isAndroidApp = () => typeof window !== "undefined" && Boolean(window.AuraAndroid);
+
+/** Play, pause, next and so on, from the lock screen or a headset. */
+export function handleMedia(command: string) {
+  const state = usePlayerStore.getState();
+  if (command === "play" || command === "pause") {
+    void audioEngine.unlock();
+    state.setIsPlaying(command === "play");
+  } else if (command === "next") state.nextTrack();
+  else if (command === "prev") state.prevTrack();
+  else if (command.startsWith("seek:")) audioEngine.seek(Number(command.slice(5)));
+}
+
+/** Closes whatever is on top. Returns false when there is nothing to close. */
+export function goBack() {
+  const ui = useUiStore.getState();
+  if (ui.menu) ui.closeMenu();
+  else if (ui.paletteOpen) ui.setPaletteOpen(false);
+  else if (ui.infoTrack) ui.showInfo(null);
+  else if (ui.promptOpen) ui.setPromptOpen(false);
+  else if (ui.jamOpen) ui.setJamOpen(false);
+  else if (ui.pickerTrack) ui.pickPlaylist(null);
+  else if (ui.drawerTab) ui.setDrawer(null);
+  else if (ui.nowPlayingOpen) ui.setNowPlayingOpen(false);
+  else if (ui.view !== "home") ui.go("home");
+  else return false;
+  return true;
+}
+
+function report() {
+  const state = usePlayerStore.getState();
+  const track = state.tracks[state.currentIndex];
+  if (!track) return;
+  window.AuraAndroid!.updateNowPlaying(
+    JSON.stringify({
+      title: track.title,
+      artist: artistName(track.artist),
+      cover: track.coverUrl,
+      playing: state.isPlaying,
+      position: state.progress,
+      duration: state.duration || track.duration || 0,
+    })
+  );
+}
+
+/** A quick check, run by the automated tests on an emulator. */
+async function selfTest() {
+  const log = (text: string) => window.AuraAndroid!.log(`SELFTEST ${text}`);
+  try {
+    const res = await fetch("/api/search?q=beethoven%20symphony");
+    const data = await res.json();
+    log(`search ${res.status} ${data.results?.length ?? data.error}`);
+    if (!data.results?.length) return;
+    usePlayerStore.getState().playTrackNow(data.results[0]);
+    for (let i = 0; i < 24; i++) {
+      await new Promise((r) => setTimeout(r, 5000));
+      const { progress, isPlaying } = usePlayerStore.getState();
+      log(`playing=${isPlaying} at=${progress.toFixed(1)}`);
+      if (progress > 3) return log("PLAYBACK_OK");
+    }
+  } catch (err) {
+    log(`failed ${String(err)}`);
+  }
+}
+
+export function startAndroidBridge() {
+  if (!isAndroidApp()) return () => {};
+  window.auraMedia = handleMedia;
+  window.auraBack = goBack;
+  window.auraSelfTest = selfTest;
+  window.AuraAndroid!.log("APP_READY");
+
+  let last = "";
+  let reportedAt = 0;
+  const unsubscribe = usePlayerStore.subscribe((state) => {
+    const track = state.tracks[state.currentIndex];
+    const key = `${track?.id}|${state.isPlaying}|${state.duration > 0}`;
+    // Also refresh the position now and then, and after a jump.
+    if (key !== last || Math.abs(state.progress - reportedAt) > 5) {
+      last = key;
+      reportedAt = state.progress;
+      report();
+    }
+  });
+  return () => {
+    unsubscribe();
+    delete window.auraMedia;
+    delete window.auraBack;
+  };
+}

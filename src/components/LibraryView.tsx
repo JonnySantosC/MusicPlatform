@@ -17,6 +17,8 @@ import {
   TrendingUp,
   Heart,
 } from "lucide-react";
+import { saveBlob } from "../utils/save";
+import { isAndroidApp } from "../android";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
@@ -83,18 +85,27 @@ export function LibraryView() {
   }, []);
 
   async function handleScanFolder() {
-    const dir = localFolder.trim();
+    // The phone app looks through all the music on the phone.
+    const dir = isAndroidApp() ? "device" : localFolder.trim();
     if (!dir) return;
     setScanLoading(true);
     setScanMessage(null);
     try {
       const res = await fetch(`/api/local/scan?dir=${encodeURIComponent(dir)}`);
       const data = await res.json();
+      if (res.status === 403 && isAndroidApp()) {
+        // Ask once, then look again if it was allowed.
+        window.auraMusicPermission = (granted) => {
+          delete window.auraMusicPermission;
+          if (granted) void handleScanFolder();
+        };
+        window.AuraAndroid!.requestMusicPermission();
+      }
       if (!res.ok) throw new Error(data.error || "Scan failed");
       const found: Track[] = data.tracks || [];
       addLocalTracks(found);
       setScanMessage(
-        `Added ${found.length} local tracks from folder.` +
+        `Added ${found.length} local tracks.` +
           (data.truncated ? " The folder has more; scan a sub-folder to add the rest." : "")
       );
     } catch (err) {
@@ -104,16 +115,10 @@ export function LibraryView() {
     }
   }
 
-  function handleExportBackup() {
-    const json = exportData();
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `aura-music-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setBackupMsg("Backup exported.");
+  async function handleExportBackup() {
+    const blob = new Blob([exportData()], { type: "application/json" });
+    const ok = await saveBlob(`aura-music-backup-${new Date().toISOString().slice(0, 10)}.json`, blob);
+    setBackupMsg(ok ? "Backup exported." : "Could not save the backup.");
   }
 
   function handleImportBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -492,6 +497,7 @@ export function LibraryView() {
           <div style={{ fontSize: "0.8rem", color: "#6ee7b7" }}>{backupMsg}</div>
         )}
 
+        {!isAndroidApp() && (
         <div
           style={{
             display: "flex",
@@ -508,15 +514,17 @@ export function LibraryView() {
             {lanUrl ?? "npm run app:lan"}
           </code>
         </div>
+        )}
       </section>
 
       {/* Local Folder Importer */}
       <section className="glass-panel" style={{ padding: "18px", borderRadius: "18px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px", fontWeight: 700 }}>
           <FolderOpen size={18} />
-          Local Music Folder (MP3 / FLAC / M4A / WAV)
+          {isAndroidApp() ? "Music on this phone" : "Local Music Folder (MP3 / FLAC / M4A / WAV)"}
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {!isAndroidApp() && (
           <input
             value={localFolder}
             onChange={(e) => setLocalFolder(e.target.value)}
@@ -531,6 +539,7 @@ export function LibraryView() {
               color: "white",
             }}
           />
+          )}
           <button
             onClick={handleScanFolder}
             disabled={scanLoading}
@@ -539,6 +548,7 @@ export function LibraryView() {
               alignItems: "center",
               gap: "6px",
               padding: "0 16px",
+              minHeight: "40px",
               borderRadius: "12px",
               border: "none",
               background: "#ffffff",
@@ -548,7 +558,7 @@ export function LibraryView() {
             }}
           >
             {scanLoading ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
-            Scan Folder
+            {isAndroidApp() ? "Find Music" : "Scan Folder"}
           </button>
         </div>
         {scanMessage && (

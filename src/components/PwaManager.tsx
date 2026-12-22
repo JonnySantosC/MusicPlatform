@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, RefreshCw, WifiOff, ServerOff } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
+import { isAndroidApp } from "../android";
 import { pushToast } from "../utils/toast";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -61,7 +62,8 @@ export function PwaManager() {
 
   // Service worker: register once, and move to a new build as soon as we can.
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    // The Android app carries its own copy of everything, updated with the APK.
+    if (!("serviceWorker" in navigator) || isAndroidApp()) return;
     if (import.meta.env.DEV) {
       removeServiceWorkers().catch(() => {});
       return;

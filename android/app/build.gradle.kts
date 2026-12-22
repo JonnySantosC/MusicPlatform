@@ -1,0 +1,80 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Sign with your own key when given one, so updates install over each other.
+val keystore: String? = System.getenv("AURA_KEYSTORE")
+
+android {
+    namespace = "com.aura.music"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.aura.music"
+        minSdk = 26
+        targetSdk = 35
+        // Always higher than the last build, so it installs as an update.
+        versionCode = (System.currentTimeMillis() / 3_600_000).toInt()
+        versionName = "1.0"
+    }
+
+    // One small APK per processor type: phones are arm64.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
+    signingConfigs {
+        if (keystore != null) {
+            create("own") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("AURA_KEYSTORE_PASSWORD")
+                keyAlias = "aura"
+                keyPassword = System.getenv("AURA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName(if (keystore != null) "own" else "debug")
+        }
+    }
+
+    // yt-dlp's Python has to be unpacked on the phone to run.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
+    buildFeatures { buildConfig = true }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("webAssets"))
+
+    lint { abortOnError = true; checkReleaseBuilds = false }
+}
+
+// The web app built by `npm run build` is shipped inside the APK.
+val copyWebApp = tasks.register<Sync>("copyWebApp") {
+    val dist = rootProject.file("../dist")
+    doFirst { check(dist.resolve("index.html").exists()) { "Run `npm run build` in the project folder first." } }
+    from(dist)
+    into(layout.buildDirectory.dir("webAssets/www"))
+}
+tasks.named("preBuild") { dependsOn(copyWebApp) }
+
+dependencies {
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}

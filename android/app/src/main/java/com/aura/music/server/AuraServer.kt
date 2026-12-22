@@ -1,0 +1,285 @@
+package com.aura.music.server
+
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
+
+/**
+ * Aura's API and web app inside the phone, on 127.0.0.1 only. Other apps on
+ * the phone can reach that address too, so the API also requires the secret
+ * cookie that only Aura's own web view has.
+ */
+class AuraServer(
+    port: Int,
+    dataDir: File,
+    private val files: WebFiles,
+    downloader: Downloader,
+    private val device: DeviceMusic?,
+    private val token: String?,
+    private val web: Web = UrlWeb(),
+) : NanoHTTPD("127.0.0.1", port) {
+    val youtube = Youtube(downloader, dataDir)
+    private val lyrics = Lyrics(web)
+    private val translator = Translator(web)
+    private val credits = Credits(web)
+    private val archive = Archive(web)
+
+    private class Status(private val code: Int, private val text: String) : Response.IStatus {
+        override fun getRequestStatus() = code
+        override fun getDescription() = "$code $text"
+    }
+
+    private class ApiError(val status: Int, message: String) : Exception(message)
+
+    override fun serve(session: IHTTPSession): Response {
+        val host = session.headers["host"] ?: ""
+        if (host != "127.0.0.1:$listeningPort" && host != "localhost:$listeningPort") {
+            return error(403, "Blocked")
+        }
+        return try {
+            val path = session.uri
+            if (path.startsWith("/api/")) api(session, path.removePrefix("/api/")) else page(path)
+        } catch (e: ApiError) {
+            error(e.status, e.message ?: "Failed")
+        } catch (e: Exception) {
+            System.err.println("aura: ${session.uri}: $e")
+            error(502, "That did not work. Check your internet connection.")
+        }
+    }
+
+    private fun api(session: IHTTPSession, route: String): Response {
+        if (route == "health") {
+            return json(JSONObject().put("ok", true).put("service", "aura-music-api").put("pid", 0).put("platform", "android"))
+        }
+        if (token != null && session.cookies.read("aura") != token) throw ApiError(403, "Blocked: not from Aura Music.")
+        fun query(name: String) = session.parameters[name]?.firstOrNull()?.trim().orEmpty()
+        fun id(prefix: String): String {
+            val id = route.removePrefix(prefix)
+            if (!SAFE_ID.matches(id)) throw ApiError(400, "Invalid id")
+            return id
+        }
+
+        return when {
+            route == "info" -> json(JSONObject().put("lanUrl", JSONObject.NULL))
+            route == "search" -> {
+                val q = query("q").ifEmpty { throw ApiError(400, "Missing query") }
+                json(JSONObject().put("results", youtube.tracks(youtube.search(q), "Unknown Artist")))
+            }
+            route == "radio" -> {
+                val seed = query("seed").ifEmpty { "chill electronic music" }
+                json(JSONObject().put("results", youtube.tracks(youtube.search("$seed mix radio"), "Radio")))
+            }
+            route == "import/playlist" -> {
+                val list = playlistId(query("url"))
+                    ?: throw ApiError(400, "Paste a YouTube or YouTube Music playlist link (it contains list=...).")
+                val (name, songs) = youtube.playlist(list)
+                json(JSONObject().put("name", name).put("tracks", youtube.tracks(songs, "Unknown Artist")))
+            }
+            route.startsWith("stream/cleanup") -> {
+                youtube.streamDir.listFiles()?.forEach { it.delete() }
+                json(JSONObject().put("ok", true))
+            }
+            route.startsWith("stream/") -> {
+                val song = id("stream/")
+                val file = youtube.find(youtube.offlineDir, song) ?: youtube.fetch(song, youtube.streamDir)
+                serveFile(session, fileSource(file))
+            }
+            route.startsWith("cover/") -> cover(id("cover/"))
+            route == "cached/batch" -> {
+                val result = JSONObject()
+                query("ids").split(",").map { it.trim() }.filter { SAFE_ID.matches(it) }.forEach {
+                    result.put(it, youtube.find(youtube.offlineDir, it) != null)
+                }
+                json(JSONObject().put("results", result))
+            }
+            route.startsWith("cached/") ->
+                json(JSONObject().put("cached", youtube.find(youtube.offlineDir, id("cached/")) != null))
+            route == "offline/list" -> {
+                val list = youtube.offlineDir.listFiles().orEmpty()
+                    .filter { it.isFile && it.extension in CACHE_EXTENSIONS }
+                    .sortedByDescending { it.lastModified() }
+                    .map { JSONObject().put("id", it.nameWithoutExtension).put("fileName", it.name).put("size", it.length()).put("modified", it.lastModified()) }
+                json(JSONObject().put("files", JSONArray(list)))
+            }
+            route.startsWith("offline/download/") -> {
+                val song = id("offline/download/")
+                val saved = youtube.find(youtube.offlineDir, song) ?: youtube.find(youtube.streamDir, song)?.let {
+                    youtube.offlineDir.mkdirs()
+                    it.copyTo(File(youtube.offlineDir, it.name), overwrite = true)
+                } ?: youtube.fetch(song, youtube.offlineDir)
+                saveCover(song)
+                json(JSONObject().put("id", song).put("size", saved.length()))
+            }
+            route.startsWith("offline/delete/") -> {
+                val song = id("offline/delete/")
+                var deleted = false
+                CACHE_EXTENSIONS.forEach { if (File(youtube.offlineDir, "$song.$it").delete()) deleted = true }
+                coverFile(song).delete()
+                json(JSONObject().put("deleted", deleted))
+            }
+            route == "archive/search" ->
+                json(JSONObject().put("results", archive.search(query("q").ifEmpty { "music" }, query("lossless") == "1")))
+            route == "lyrics" ->
+                json(lyrics.find(query("artist"), query("title"), query("duration").toDoubleOrNull() ?: 0.0))
+            route == "credits" -> {
+                val (artist, title) = splitArtist(query("artist"), query("title"))
+                if (title.isEmpty()) throw ApiError(400, "Missing title")
+                json(JSONObject().put("credits", credits.find(artist, title) ?: JSONObject.NULL))
+            }
+            route == "translate" -> translate(session)
+            route == "concerts" -> {
+                val artist = query("artist")
+                val key = session.headers["x-aura-ticketmaster"].orEmpty().trim()
+                if (artist.isEmpty() || !Regex("^[A-Za-z0-9]{10,64}$").matches(key)) {
+                    throw ApiError(400, "Add your Ticketmaster key in Settings.")
+                }
+                try {
+                    json(JSONObject().put("events", concerts(web, artist, key)))
+                } catch (_: BadKeyException) {
+                    throw ApiError(401, "Ticketmaster did not accept that key.")
+                }
+            }
+            route == "local/scan" -> {
+                val songs = device?.scan() ?: throw ApiError(403, "Allow Aura to read your music, then scan again.")
+                val tracks = songs.map {
+                    JSONObject().put("id", "local-${it.id}").put("title", it.title).put("artist", it.artist)
+                        .put("duration", it.seconds).put("quality", it.quality ?: JSONObject.NULL)
+                        .put("coverUrl", "/api/local/cover?path=${it.id}").put("audioUrl", "/api/local/stream?path=${it.id}")
+                        .put("source", "local")
+                }
+                json(JSONObject().put("tracks", JSONArray(tracks)).put("truncated", false))
+            }
+            route == "local/stream" -> serveFile(session, device?.file(query("path")) ?: throw ApiError(404, "File not found"))
+            route == "local/cover" -> {
+                val image = device?.cover(query("path")) ?: throw ApiError(404, "No cover")
+                bytes(image, "image/jpeg")
+            }
+            route.startsWith("jam/") -> throw ApiError(409, "A Jam runs on the computer version of Aura.")
+            else -> throw ApiError(404, "Not found")
+        }
+    }
+
+    private fun translate(session: IHTTPSession): Response {
+        if (session.method != Method.POST) throw ApiError(405, "Use POST.")
+        val length = session.headers["content-length"]?.toIntOrNull() ?: 0
+        if (length !in 1..20_000) throw ApiError(400, "Nothing to translate.")
+        // Read the bytes directly: the library's own parser assumes ASCII,
+        // which would damage lyrics in other languages.
+        val data = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val count = session.inputStream.read(data, read, length - read)
+            if (count < 0) break
+            read += count
+        }
+        val body = JSONObject(String(data, 0, read, Charsets.UTF_8))
+        val list = body.optJSONArray("lines") ?: JSONArray()
+        val lines = (0 until minOf(list.length(), 120)).map { list.optString(it).take(300) }
+        val language = Regex("^[a-z]{2,3}(-[A-Za-z]{2,4})?$|^Autodetect$")
+        val from = body.optString("from")
+        val to = body.optString("to")
+        if (lines.isEmpty() || !language.matches(from) || !language.matches(to)) throw ApiError(400, "Nothing to translate.")
+        return try {
+            json(JSONObject().put("lines", JSONArray(translator.translate(lines, from, to))))
+        } catch (_: QuotaException) {
+            throw ApiError(429, "The free translation allowance for today is used up.")
+        }
+    }
+
+    // ---- covers ----
+
+    private fun coverFile(id: String) = File(youtube.offlineDir, "$id.jpg")
+
+    private fun saveCover(id: String) {
+        runCatching {
+            val reply = web.get("https://i.ytimg.com/vi/$id/hqdefault.jpg", emptyMap())
+            if (reply.status == 200) coverFile(id).writeBytes(reply.body)
+        }
+    }
+
+    private fun cover(id: String): Response {
+        val saved = coverFile(id)
+        if (saved.isFile) return bytes(saved.readBytes(), "image/jpeg")
+        val reply = web.get("https://i.ytimg.com/vi/$id/hqdefault.jpg", emptyMap())
+        return if (reply.status == 200) bytes(reply.body, "image/jpeg") else error(reply.status, "No cover")
+    }
+
+    // ---- files ----
+
+    private fun fileSource(file: File): MediaFile {
+        val mime = when (file.extension) {
+            "m4a", "mp4" -> "audio/mp4"
+            "webm" -> "audio/webm"
+            "mp3" -> "audio/mpeg"
+            "ogg", "opus" -> "audio/ogg"
+            else -> "application/octet-stream"
+        }
+        return MediaFile(file.length(), mime) { FileInputStream(file) }
+    }
+
+    /** Serves audio, including the partial requests that seeking needs. */
+    private fun serveFile(session: IHTTPSession, media: MediaFile): Response {
+        val range = session.headers["range"]?.let { Regex("bytes=(\\d*)-(\\d*)").find(it) }
+        var start = range?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        var end = range?.groupValues?.get(2)?.toLongOrNull() ?: (media.length - 1)
+        if (end >= media.length) end = media.length - 1
+        if (start < 0) start = 0
+        if (start > end) {
+            return newFixedLengthResponse(Status(416, "Range Not Satisfiable"), media.mime, "").apply {
+                addHeader("Content-Range", "bytes */${media.length}")
+            }
+        }
+        val stream = media.open()
+        skipFully(stream, start)
+        val status = if (range != null) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        return newFixedLengthResponse(status, media.mime, stream, end - start + 1).apply {
+            addHeader("Accept-Ranges", "bytes")
+            if (range != null) addHeader("Content-Range", "bytes $start-$end/${media.length}")
+        }
+    }
+
+    private fun skipFully(stream: InputStream, count: Long) {
+        var left = count
+        while (left > 0) {
+            val skipped = stream.skip(left)
+            if (skipped <= 0) {
+                if (stream.read() < 0) return
+                left -= 1
+            } else left -= skipped
+        }
+    }
+
+    private fun page(path: String): Response {
+        val clean = path.trimStart('/').ifEmpty { "index.html" }
+        if (clean.split("/").any { it == ".." }) return error(404, "Not found")
+        val name = if (files.open(clean) != null) clean else if (!clean.contains('.')) "index.html" else return error(404, "Not found")
+        val stream = files.open(name) ?: return error(404, "Not found")
+        val data = stream.use { it.readBytes() }
+        val mime = when (name.substringAfterLast('.')) {
+            "html" -> "text/html; charset=utf-8"
+            "js" -> "text/javascript; charset=utf-8"
+            "css" -> "text/css; charset=utf-8"
+            "json" -> "application/json"
+            "svg" -> "image/svg+xml"
+            "png" -> "image/png"
+            "ico" -> "image/x-icon"
+            "woff2" -> "font/woff2"
+            else -> "application/octet-stream"
+        }
+        return bytes(data, mime).apply { addHeader("Cache-Control", "no-cache") }
+    }
+
+    private fun bytes(data: ByteArray, mime: String): Response =
+        newFixedLengthResponse(Response.Status.OK, mime, ByteArrayInputStream(data), data.size.toLong())
+
+    private fun json(value: JSONObject): Response = bytes(value.toString().toByteArray(), "application/json; charset=utf-8")
+
+    private fun error(status: Int, message: String): Response {
+        val body = JSONObject().put("error", message).toString().toByteArray()
+        return newFixedLengthResponse(Status(status, "Error"), "application/json", ByteArrayInputStream(body), body.size.toLong())
+    }
+}

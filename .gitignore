@@ -15,3 +15,9 @@ bin/ffmpeg
 src-tauri/target
 src-tauri/binaries/*.exe
 .aura-server.log
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/screenshot.png
+*.jks

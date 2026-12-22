@@ -1,0 +1,185 @@
+package com.aura.music
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.webkit.ConsoleMessage
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
+import org.json.JSONObject
+
+/** One screen: the web app, served by the server inside this app. */
+class MainActivity : Activity() {
+    private var web: WebView? = null
+    private lateinit var bridge: Bridge
+    private var picking: ValueCallback<Array<Uri>>? = null
+    var serviceStarted = false
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        current = this
+        val app = application as AuraApp
+        try {
+            app.server
+        } catch (e: Exception) {
+            Log.e("Aura", "server failed", e)
+            setContentView(TextView(this).apply {
+                text = "Aura Music could not start. Restart the phone and try again."
+                setPadding(48, 96, 48, 48)
+            })
+            return
+        }
+
+        bridge = Bridge(this)
+        val view = WebView(this)
+        web = view
+        view.setBackgroundColor(getColor(R.color.aura_background))
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+        // Keep playing when the app is in the background.
+        view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        view.addJavascriptInterface(bridge, "AuraAndroid")
+
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url
+                if (url.host == "127.0.0.1") return false
+                open(url)
+                return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                Log.i("Aura", "PAGE_LOADED")
+                if (BuildConfig.DEBUG && intent.getBooleanExtra("selftest", false)) {
+                    view.postDelayed({ view.evaluateJavascript("window.auraSelfTest && window.auraSelfTest()", null) }, 3000)
+                }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                web = null
+                recreate()
+                return true
+            }
+        }
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.w("Aura", "js: ${message.message()}")
+                return true
+            }
+
+            // "Import backup" opens the phone's file picker.
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                picking?.onReceiveValue(null)
+                picking = callback
+                return try {
+                    startActivityForResult(params.createIntent().setType("*/*"), PICK_FILE)
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    picking = null
+                    false
+                }
+            }
+        }
+
+        val frame = FrameLayout(this)
+        frame.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        // Keep the app clear of the status bar, navigation bar and keyboard.
+        if (Build.VERSION.SDK_INT >= 30) {
+            frame.setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
+        setContentView(frame)
+
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setCookie(AuraApp.BASE, "aura=${app.token}; Path=/; SameSite=Strict")
+        }
+        view.loadUrl("${AuraApp.BASE}/index.html")
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), ASK_NOTIFICATIONS)
+        }
+    }
+
+    /** A button press from the lock screen, notification or headset. */
+    fun media(command: String) {
+        runOnUiThread { web?.evaluateJavascript("window.auraMedia && window.auraMedia(${JSONObject.quote(command)})", null) }
+    }
+
+    fun askForMusic() {
+        requestPermissions(arrayOf((application as AuraApp).device.permission), ASK_MUSIC)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == ASK_MUSIC) {
+            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            web?.evaluateJavascript("window.auraMusicPermission && window.auraMusicPermission($granted)", null)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == PICK_FILE) {
+            picking?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+            picking = null
+        }
+    }
+
+    private fun open(url: Uri) {
+        if (url.scheme != "https" && url.scheme != "http") return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url))
+        } catch (_: ActivityNotFoundException) {
+            Log.w("Aura", "nothing can open $url")
+        }
+    }
+
+    // Back closes what is open inside the app; at the top it leaves the music playing.
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        val view = web ?: return super.onBackPressed()
+        view.evaluateJavascript("window.auraBack ? window.auraBack() : false") { handled ->
+            if (handled != "true") moveTaskToBack(true)
+        }
+    }
+
+    override fun onDestroy() {
+        if (current === this) current = null
+        if (::bridge.isInitialized) bridge.close()
+        web?.destroy()
+        web = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val PICK_FILE = 1
+        private const val ASK_NOTIFICATIONS = 2
+        private const val ASK_MUSIC = 3
+
+        var current: MainActivity? = null
+            private set
+    }
+}

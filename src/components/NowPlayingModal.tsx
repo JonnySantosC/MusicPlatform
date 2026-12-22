@@ -323,7 +323,13 @@ export function NowPlayingModal({
     if (container && idx >= 0) {
       const child = container.children[idx] as HTMLElement | undefined;
       if (child) {
-        child.scrollIntoView({ behavior: "smooth", block: "center" });
+        // Move only the lyrics: scrollIntoView would also scroll the whole player.
+        const box = container.getBoundingClientRect();
+        const line = child.getBoundingClientRect();
+        container.scrollTo({
+          top: container.scrollTop + (line.top - box.top) - (box.height - line.height) / 2,
+          behavior: "smooth",
+        });
       }
     }
   }, [progress, duration, lyricsLines, currentTrack?.id, lyricOffset]);
@@ -361,6 +367,7 @@ export function NowPlayingModal({
         >
           <button
             onClick={onClose}
+            aria-label="Collapse Player"
             className="btn-glass"
             style={{
               display: "inline-flex",
@@ -372,10 +379,11 @@ export function NowPlayingModal({
               fontWeight: 600,
             }}
           >
-            <ChevronDown size={15} /> Collapse Player
+            <ChevronDown size={15} /> <span className="now-playing-collapse-text">Collapse Player</span>
           </button>
 
           <div
+            className="now-playing-label"
             style={{
               display: "flex",
               alignItems: "center",
@@ -446,6 +454,7 @@ export function NowPlayingModal({
             </button>
 
             <label
+              className="now-playing-fluid"
               style={{
                 display: "inline-flex",
                 alignItems: "center",

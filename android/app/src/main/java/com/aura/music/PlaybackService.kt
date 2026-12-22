@@ -1,0 +1,207 @@
+package com.aura.music
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
+
+/**
+ * Keeps music playing with the screen off and provides the lock screen and
+ * notification controls. The sound itself comes from the web view.
+ */
+class PlaybackService : Service() {
+    private lateinit var session: MediaSession
+    private lateinit var audio: AudioManager
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var focus: AudioFocusRequest? = null
+    private var artwork: Bitmap? = null
+    private var artworkFor = ""
+    private val main = Handler(Looper.getMainLooper())
+
+    // Headphones pulled out: do not blast the speaker.
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = command("pause")
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val channel = NotificationChannel(CHANNEL, getString(R.string.channel_playback), NotificationManager.IMPORTANCE_LOW)
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        session = MediaSession(this, "Aura").apply {
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() = command("play")
+                override fun onPause() = command("pause")
+                override fun onSkipToNext() = command("next")
+                override fun onSkipToPrevious() = command("prev")
+                override fun onSeekTo(pos: Long) = command("seek:${pos / 1000.0}")
+            })
+            isActive = true
+        }
+        wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aura:playback")
+            .apply { setReferenceCounted(false) }
+        val noisy = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(unplugged, noisy, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(unplugged, noisy)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        intent?.getStringExtra(COMMAND)?.let { command(it) }
+        show()
+        return START_NOT_STICKY
+    }
+
+    private fun command(name: String) {
+        MainActivity.current?.media(name)
+    }
+
+    /** Draws the notification from the latest state the web app reported. */
+    private fun show() {
+        val state = now
+        updateFocus(state.playing)
+        if (state.playing) wakeLock?.acquire(6 * 60 * 60 * 1000L) else wakeLock?.release()
+        loadArtwork(state.cover)
+
+        session.setMetadata(
+            MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, state.title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, state.artist)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, (state.duration * 1000).toLong())
+                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
+                .build(),
+        )
+        session.setPlaybackState(
+            PlaybackState.Builder()
+                .setActions(
+                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO,
+                )
+                .setState(
+                    if (state.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+                    (state.position * 1000).toLong(), 1f,
+                )
+                .build(),
+        )
+
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_note)
+            .setContentTitle(state.title)
+            .setContentText(state.artist)
+            .setLargeIcon(artwork)
+            .setContentIntent(open)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+            .setOngoing(state.playing)
+            .addAction(action(android.R.drawable.ic_media_previous, "Previous", "prev", 1))
+            .addAction(
+                if (state.playing) action(android.R.drawable.ic_media_pause, "Pause", "pause", 2)
+                else action(android.R.drawable.ic_media_play, "Play", "play", 3),
+            )
+            .addAction(action(android.R.drawable.ic_media_next, "Next", "next", 4))
+            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
+            .build()
+
+        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        else startForeground(ID, notification)
+    }
+
+    private fun action(icon: Int, title: String, command: String, code: Int): Notification.Action {
+        val intent = Intent(this, PlaybackService::class.java).putExtra(COMMAND, command)
+        val pending = PendingIntent.getService(this, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, icon), title, pending).build()
+    }
+
+    /** Pauses for phone calls and other players. */
+    private fun updateFocus(playing: Boolean) {
+        if (playing && focus == null) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setOnAudioFocusChangeListener { change ->
+                    if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) command("pause")
+                }
+                .build()
+            if (audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = request
+        }
+    }
+
+    private fun loadArtwork(path: String) {
+        if (path == artworkFor) return
+        artworkFor = path
+        artwork = null
+        if (!path.startsWith("/api/") && !path.startsWith("https://")) return
+        val token = (application as AuraApp).token
+        thread(isDaemon = true) {
+            val picture = runCatching {
+                val address = if (path.startsWith("/")) AuraApp.BASE + path else path
+                val connection = URL(address).openConnection() as HttpURLConnection
+                if (path.startsWith("/")) connection.setRequestProperty("Cookie", "aura=$token")
+                connection.inputStream.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+            main.post {
+                if (artworkFor == path && picture != null) {
+                    artwork = picture
+                    show()
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(unplugged)
+        focus?.let { audio.abandonAudioFocusRequest(it) }
+        wakeLock?.release()
+        session.release()
+        super.onDestroy()
+    }
+
+    // Swiping the app away stops the music, as other players do.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+    }
+
+    class NowPlaying(
+        val title: String = "Aura Music",
+        val artist: String = "",
+        val cover: String = "",
+        val playing: Boolean = false,
+        val position: Double = 0.0,
+        val duration: Double = 0.0,
+    )
+
+    companion object {
+        private const val CHANNEL = "playback"
+        private const val COMMAND = "command"
+        private const val ID = 1
+
+        @Volatile
+        var now = NowPlaying()
+    }
+}

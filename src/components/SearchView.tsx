@@ -208,6 +208,7 @@ export function SearchView() {
           className="liquid-glass-ios"
           style={{
             flex: 1,
+            minWidth: 0,
             display: "flex",
             alignItems: "center",
             gap: "10px",
@@ -226,6 +227,7 @@ export function SearchView() {
             }
             style={{
               flex: 1,
+              minWidth: 0,
               background: "transparent",
               border: "none",
               outline: "none",
@@ -372,7 +374,14 @@ export function SearchView() {
                   flexShrink: 0,
                 }}
               />
-              <div style={{ flex: 1, minWidth: 0 }}>
+              {/* Tapping the song plays it. */}
+              <div
+                style={{ flex: 1, minWidth: 0, cursor: "pointer" }}
+                onClick={() => {
+                  void audioEngine.unlock();
+                  playTrackNow(track);
+                }}
+              >
                 <div
                   style={{
                     fontWeight: 700,
@@ -424,7 +433,7 @@ export function SearchView() {
                       0
                     );
                   }}
-                  className="btn-glass"
+                  className="btn-glass row-extra"
                   style={actionIconBtn}
                   aria-label="Play all results starting here"
                   title="Play all results starting here"
@@ -437,7 +446,7 @@ export function SearchView() {
                     playNext(track);
                     pushToast("Will play next", "info");
                   }}
-                  className="btn-glass"
+                  className="btn-glass row-extra"
                   style={actionIconBtn}
                   aria-label="Play next"
                   title="Play next"
@@ -450,7 +459,7 @@ export function SearchView() {
                     addToQueue(track);
                     pushToast("Added to queue", "success");
                   }}
-                  className="btn-glass"
+                  className="btn-glass row-extra"
                   style={actionIconBtn}
                   aria-label="Add to queue"
                   title="Add to queue"
@@ -460,7 +469,7 @@ export function SearchView() {
 
                 <button
                   onClick={() => setPickerTrack(track)}
-                  className="btn-glass"
+                  className="btn-glass row-extra"
                   style={actionIconBtn}
                   aria-label="Add to playlist"
                   title="Add to playlist"
@@ -470,7 +479,7 @@ export function SearchView() {
 
                 <button
                   onClick={() => toggleFavorite(track)}
-                  className={`btn-glass ${isFav ? "btn-glass-active" : ""}`}
+                  className={`btn-glass row-extra ${isFav ? "btn-glass-active" : ""}`}
                   style={{
                     ...actionIconBtn,
                     color: isFav ? "#ff6b9d" : "#ffffff",

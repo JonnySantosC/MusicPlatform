@@ -1,0 +1,39 @@
+package com.aura.music
+
+import com.aura.music.server.Downloader
+import com.aura.music.server.HttpReply
+import com.aura.music.server.Web
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Stands in for yt-dlp: four songs, and "downloads" that are a short tone. */
+class FakeDownloader(private val tone: ByteArray = ByteArray(4000) { (it % 251).toByte() }) : Downloader {
+    val calls = ArrayList<List<String>>()
+
+    @Synchronized
+    override fun run(args: List<String>): String {
+        calls.add(args)
+        if (args.contains("--dump-single-json")) {
+            val list = if (args.any { it.contains("playlist?list=") }) listOf(4, 5, 6) else listOf(1, 2, 3, 4)
+            val entries = list.map {
+                JSONObject().put("id", "vid0000000$it").put("title", "Fake Song $it").put("uploader", "Fake Artist ${it % 3}").put("duration", 25)
+            }
+            return JSONObject().put("title", "My Fake Mix").put("entries", JSONArray(entries)).toString()
+        }
+        File(args[args.indexOf("-o") + 1].replace("%(ext)s", "webm")).writeBytes(tone)
+        return ""
+    }
+}
+
+class FakeWeb(private val answer: (String) -> HttpReply = { HttpReply(404, ByteArray(0)) }) : Web {
+    val asked = ArrayList<String>()
+
+    @Synchronized
+    override fun get(url: String, headers: Map<String, String>): HttpReply {
+        asked.add(url)
+        return answer(url)
+    }
+}
+
+fun reply(json: String) = HttpReply(200, json.toByteArray())

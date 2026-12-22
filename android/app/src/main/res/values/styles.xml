@@ -1,0 +1,8 @@
+<resources>
+    <style name="AuraTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/aura_background</item>
+        <item name="android:statusBarColor">@color/aura_background</item>
+        <item name="android:navigationBarColor">@color/aura_background</item>
+    </style>
+    <color name="aura_background">#0B0C1A</color>
+</resources>
