@@ -24,7 +24,8 @@ describe("lyrics", () => {
   it("spreads untimed lines over the song", () => {
     const lines = parseLyrics("a\nb\nc\nd");
     expect(lyricIndexAt(lines, 3, 100)).toBe(0);
-    expect(lyricIndexAt(lines, 50, 100)).toBe(1);
+    expect(lyricIndexAt(lines, 40, 100)).toBe(1);
+    expect(lyricIndexAt(lines, 50, 100)).toBe(2);
     expect(lyricIndexAt(lines, 99, 100)).toBe(3);
     expect(lyricIndexAt(lines, 30, 0)).toBe(-1);
     expect(lyricIndexAt([], 30, 100)).toBe(-1);
