@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Home,
@@ -34,7 +34,9 @@ import { LibraryView } from "./components/LibraryView";
 import { LikedView } from "./components/LikedView";
 import { DownloadedView } from "./components/DownloadedView";
 import { SettingsView } from "./components/SettingsView";
-import { StatsView } from "./components/StatsView";
+import { SoundView } from "./components/SoundView";
+import { HomeShelves } from "./components/HomeShelves";
+import { CommandPalette } from "./components/CommandPalette";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { PlaylistView } from "./components/PlaylistView";
@@ -149,9 +151,9 @@ export default function App() {
   const { go: setActiveNav, openPlaylist, setNowPlayingOpen: setExpanded, pickPlaylist } = useUiStore.getState();
   const [creatingPlaylist, setCreatingPlaylist] = useState(false);
   const [newPlaylistTitle, setNewPlaylistTitle] = useState("");
-  const [drawerTab, setDrawerTab] = useState<"queue" | "eq" | "fx" | null>(
-    null
-  );
+  const drawerTab = useUiStore((s) => s.drawerTab);
+  const { setDrawer: setDrawerTab, toggleDrawer, setPaletteOpen } = useUiStore.getState();
+  const privateSession = usePlayerStore((s) => s.privateSession);
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? window.innerWidth < 900 : false
   );
@@ -203,6 +205,13 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+K / Cmd+K works everywhere, also while typing.
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        const ui = useUiStore.getState();
+        ui.setPaletteOpen(!ui.paletteOpen);
+        return;
+      }
       const el = document.activeElement as HTMLElement | null;
       const tag = (el?.tagName || "").toLowerCase();
       if (
@@ -257,9 +266,9 @@ export default function App() {
       } else if (e.key.toLowerCase() === "f") {
         setExpanded(!useUiStore.getState().nowPlayingOpen);
       } else if (e.key.toLowerCase() === "e") {
-        setDrawerTab((prev) => (prev === "eq" ? null : "eq"));
+        useUiStore.getState().toggleDrawer("eq");
       } else if (e.key.toLowerCase() === "q") {
-        setDrawerTab((prev) => (prev === "queue" ? null : "queue"));
+        useUiStore.getState().toggleDrawer("queue");
       } else if (e.key.toLowerCase() === "x") {
         s.toggleShuffle();
       } else if (e.key.toLowerCase() === "r") {
@@ -267,7 +276,7 @@ export default function App() {
       } else if (e.key.toLowerCase() === "s") {
         useUiStore.getState().go("stats");
       } else if (e.key === "Escape") {
-        setDrawerTab(null);
+        useUiStore.getState().setDrawer(null);
         useUiStore.getState().closeMenu();
         setShortcutsOpen(false);
       }
@@ -275,6 +284,8 @@ export default function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [setExpanded]);
+
+  const showShortcuts = useCallback(() => setShortcutsOpen(true), [setShortcutsOpen]);
 
   async function startRadio(customSeed?: string) {
     const seed =
@@ -578,6 +589,25 @@ export default function App() {
               );
             })}
 
+            <button
+              className="btn-glass pill"
+              style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
+              onClick={() => setPaletteOpen(true)}
+              title="Quick search (Ctrl+K)"
+            >
+              <Search size={13} /> Quick Search
+            </button>
+            {privateSession && (
+              <button
+                className="btn-glass btn-glass-active pill"
+                style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.74rem", flexShrink: 0 }}
+                onClick={() => usePlayerStore.getState().togglePrivateSession()}
+                title="Nothing you play is remembered. Click to turn off."
+              >
+                Private Session
+              </button>
+            )}
+
             {!isMobile && (
               <div
                 style={{
@@ -840,7 +870,7 @@ export default function App() {
             ) : activeNav === "settings" ? (
               <SettingsView />
             ) : activeNav === "stats" ? (
-              <StatsView />
+              <SoundView />
             ) : activeNav === "smart" ? (
               <SmartPlaylistsView />
             ) : activeNav === "playlist" ? (
@@ -870,6 +900,8 @@ export default function App() {
                     shortcuts.
                   </p>
                 </header>
+
+                <HomeShelves />
 
                 <section style={{ marginBottom: "clamp(16px, 2vh, 26px)" }}>
                   <div
@@ -1405,9 +1437,7 @@ export default function App() {
         <PlayerBar
           onExpand={() => setExpanded(true)}
           hideMorph={expanded}
-          onToggleDrawer={(tab) =>
-            setDrawerTab((prev) => (prev === tab ? null : tab))
-          }
+          onToggleDrawer={toggleDrawer}
         />
       )}
 
@@ -1416,9 +1446,7 @@ export default function App() {
           <NowPlayingModal
             onClose={() => setExpanded(false)}
             isMobile={isMobile}
-            onToggleDrawer={(tab) =>
-              setDrawerTab((prev) => (prev === tab ? null : tab))
-            }
+            onToggleDrawer={toggleDrawer}
           />
         )}
       </AnimatePresence>
@@ -1452,6 +1480,7 @@ export default function App() {
       )}
 
       <TrackContextMenu />
+      <CommandPalette onShowShortcuts={showShortcuts} />
 
       <AnimatePresence>
         {shortcutsOpen && (
@@ -1519,6 +1548,7 @@ export default function App() {
                 ["X", "Toggle Shuffle"],
                 ["R", "Cycle Repeat (Off / All / One)"],
                 ["S", "Your Sound Stats"],
+                ["Ctrl / ⌘ + K", "Quick Search"],
                 ["?", "Toggle Shortcuts Cheat Sheet"],
               ].map(([key, desc]) => (
                 <div

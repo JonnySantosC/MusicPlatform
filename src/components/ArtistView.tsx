@@ -10,6 +10,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
 import { startRadio } from "../radio";
 import { TrackRow } from "./TrackRow";
+import { PinButton } from "./PinButton";
 
 type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
 
@@ -122,6 +123,7 @@ export function ArtistView() {
           <button className="btn-glass pill" onClick={() => void startRadio(`${name} mix`, name)} disabled={blocked}>
             <Radio size={15} /> Radio
           </button>
+          <PinButton pin={{ type: "artist", id: name }} />
           <button className={`btn-glass pill ${blocked ? "btn-glass-active" : ""}`} onClick={toggleBlock}>
             <Ban size={15} /> {blocked ? "Allow Again" : "Don't Play This Artist"}
           </button>

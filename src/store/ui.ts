@@ -14,6 +14,16 @@ export type View =
   | "smart"
   | "settings";
 
+export type SoundTab = "overview" | "history" | "recap";
+export type DrawerTab = "queue" | "eq" | "fx";
+
+/** The last search, so leaving the page and coming back keeps the results. */
+export interface SearchState {
+  query: string;
+  source: "youtube" | "archive";
+  results: Track[];
+}
+
 export interface TrackMenu {
   track: Track;
   x: number;
@@ -40,6 +50,12 @@ interface UiState {
   /** Song waiting for the "add to playlist" window. */
   pickerTrack: Track | null;
   downloadJob: DownloadJob | null;
+  soundTab: SoundTab;
+  drawerTab: DrawerTab | null;
+  paletteOpen: boolean;
+  search: SearchState;
+  /** Bumped to ask the search page to run `search.query` again. */
+  searchRequest: number;
 
   go: (view: View) => void;
   openPlaylist: (playlistId: string) => void;
@@ -49,6 +65,12 @@ interface UiState {
   closeMenu: () => void;
   pickPlaylist: (track: Track | null) => void;
   setDownloadJob: (job: DownloadJob | null) => void;
+  openSound: (tab: SoundTab) => void;
+  setDrawer: (tab: DrawerTab | null) => void;
+  toggleDrawer: (tab: DrawerTab) => void;
+  setPaletteOpen: (open: boolean) => void;
+  setSearch: (patch: Partial<SearchState>) => void;
+  searchFor: (query: string) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -59,6 +81,25 @@ export const useUiStore = create<UiState>((set) => ({
   menu: null,
   pickerTrack: null,
   downloadJob: null,
+  soundTab: "overview",
+  drawerTab: null,
+  paletteOpen: false,
+  search: { query: "", source: "youtube", results: [] },
+  searchRequest: 0,
+
+  openSound: (soundTab) => set({ view: "stats", soundTab, menu: null, nowPlayingOpen: false }),
+  setDrawer: (drawerTab) => set({ drawerTab }),
+  toggleDrawer: (tab) => set((s) => ({ drawerTab: s.drawerTab === tab ? null : tab })),
+  setPaletteOpen: (paletteOpen) => set({ paletteOpen, menu: null }),
+  setSearch: (patch) => set((s) => ({ search: { ...s.search, ...patch } })),
+  searchFor: (query) =>
+    set((s) => ({
+      view: "search",
+      menu: null,
+      nowPlayingOpen: false,
+      search: { query, source: "youtube", results: [] },
+      searchRequest: s.searchRequest + 1,
+    })),
 
   go: (view) => set({ view, menu: null }),
   openPlaylist: (playlistId) => set({ view: "playlist", playlistId, menu: null, nowPlayingOpen: false }),

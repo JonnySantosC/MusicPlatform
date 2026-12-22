@@ -13,6 +13,7 @@ import {
   Moon,
   FastForward,
   HardDriveDownload,
+  EyeOff,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
@@ -36,6 +37,8 @@ export function SettingsView() {
     preloadNext,
     autoOfflineLikes,
     toggleAutoOfflineLikes,
+    privateSession,
+    togglePrivateSession,
     toggleShowSpectrum,
     toggleShowLyrics,
     toggleShowQueuePreview,
@@ -68,6 +71,8 @@ export function SettingsView() {
       preloadNext: s.preloadNext,
       autoOfflineLikes: s.autoOfflineLikes,
       toggleAutoOfflineLikes: s.toggleAutoOfflineLikes,
+      privateSession: s.privateSession,
+      togglePrivateSession: s.togglePrivateSession,
       toggleShowSpectrum: s.toggleShowSpectrum,
       toggleShowLyrics: s.toggleShowLyrics,
       toggleShowQueuePreview: s.toggleShowQueuePreview,
@@ -356,6 +361,13 @@ export function SettingsView() {
             sub="Continue with similar tracks when queue ends"
             active={autoplayRadio}
             onClick={toggleAutoplayRadio}
+          />
+          <SettingToggle
+            icon={<EyeOff size={16} />}
+            label="Private Session"
+            sub="Nothing you play or search is remembered until you turn it off or close Aura"
+            active={privateSession}
+            onClick={togglePrivateSession}
           />
           <SettingToggle
             icon={<HardDriveDownload size={16} />}

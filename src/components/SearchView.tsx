@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Search,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
+import { useUiStore } from "../store/ui";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pushToast } from "../utils/toast";
@@ -32,14 +33,23 @@ type DurationFilter =
   | "unknown"
   | "downloaded";
 
+// The last "search for this" request already handled (the page can remount).
+let handledRequest = 0;
+
+const offlineFlags = (list: Track[]) =>
+  Object.fromEntries(list.map((t) => [t.id, t.source === "youtube" && Boolean(t.cached)]));
+
 export function SearchView() {
-  const [query, setQuery] = useState("");
-  const [sourceMode, setSourceMode] = useState<"youtube" | "archive">("youtube");
+  const { query, source: sourceMode, results } = useUiStore((s) => s.search);
+  const searchRequest = useUiStore((s) => s.searchRequest);
+  const setSearch = useUiStore((s) => s.setSearch);
+  const setQuery = (value: string) => setSearch({ query: value });
+  const setSourceMode = (value: "youtube" | "archive") => setSearch({ source: value });
+  const recentSearches = usePlayerStore((s) => s.recentSearches);
   const [durationFilter, setDurationFilter] = useState<DurationFilter>("all");
-  const [results, setResults] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cachedIds, setCachedIds] = useState<Record<string, boolean>>({});
+  const [cachedIds, setCachedIds] = useState<Record<string, boolean>>(() => offlineFlags(results));
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
 
@@ -63,15 +73,15 @@ export function SearchView() {
     }))
   );
 
-  async function handleSearch(e: React.SyntheticEvent) {
-    e.preventDefault();
-    const q = query.trim();
+  async function runSearch(raw: string) {
+    const q = raw.trim();
     if (!q) return;
+    const source = useUiStore.getState().search.source;
     setLoading(true);
     setError(null);
     try {
       const endpoint =
-        sourceMode === "archive"
+        source === "archive"
           ? `/api/archive/search?q=${encodeURIComponent(q)}`
           : `/api/search?q=${encodeURIComponent(q)}`;
       const res = await fetch(endpoint);
@@ -80,19 +90,29 @@ export function SearchView() {
         throw new Error(data?.error || "Search failed");
       }
       const list: Track[] = data.results || [];
-      setResults(list);
-
-      const flags: Record<string, boolean> = {};
-      for (const t of list) {
-        flags[t.id] = t.source === "youtube" && Boolean(t.cached);
-      }
-      setCachedIds(flags);
+      setSearch({ results: list });
+      setCachedIds(offlineFlags(list));
+      usePlayerStore.getState().addSearch(q);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed. Try again.");
-      setResults([]);
+      setSearch({ results: [] });
     } finally {
       setLoading(false);
     }
+  }
+
+  // Searches asked for elsewhere, such as from the command bar.
+  useEffect(() => {
+    if (searchRequest === handledRequest) return;
+    handledRequest = searchRequest;
+    queueMicrotask(() => void runSearch(useUiStore.getState().search.query));
+    // runSearch only uses stores and setters, so the request number is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchRequest]);
+
+  function handleSearch(e: React.SyntheticEvent) {
+    e.preventDefault();
+    void runSearch(query);
   }
 
   async function handleDownload(track: Track) {
@@ -223,6 +243,29 @@ export function SearchView() {
           {loading ? <Loader2 size={17} className="spin" /> : "Search"}
         </button>
       </form>
+
+      {!results.length && !loading && recentSearches.length > 0 && (
+        <section style={{ marginBottom: "16px" }} aria-label="Recent searches">
+          <div className="eyebrow" style={{ marginBottom: "8px" }}>Recent searches</div>
+          <div className="pill-row">
+            {recentSearches.map((q) => (
+              <button
+                key={q}
+                className="btn-glass pill"
+                onClick={() => {
+                  setQuery(q);
+                  void runSearch(q);
+                }}
+              >
+                <Search size={13} /> {q}
+              </button>
+            ))}
+            <button className="btn-glass pill" onClick={() => usePlayerStore.getState().clearSearches()}>
+              Clear
+            </button>
+          </div>
+        </section>
+      )}
 
       {results.length > 0 && (
         <div

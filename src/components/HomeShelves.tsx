@@ -1,0 +1,105 @@
+// Top of Home: pinned favourites, My Flow and the time-of-day mix.
+import { useMemo, useState } from "react";
+import { Infinity as InfinityIcon, ListMusic, Loader2, Play, Shuffle, Sunrise, User } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { usePlayerStore, type Track } from "../store/player";
+import { useUiStore } from "../store/ui";
+import { daylist, knownTracks } from "../store/library";
+import { artistKey } from "../store/blocking";
+import { shuffled } from "../utils/list";
+import { audioEngine } from "../audio/audioEngine";
+import { playFlow } from "../flow";
+
+export function HomeShelves() {
+  const library = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      favorites: s.favorites,
+      favoriteTracks: s.favoriteTracks,
+      playlists: s.playlists,
+      recentlyPlayed: s.recentlyPlayed,
+      offlineTracks: s.offlineTracks,
+      playCounts: s.playCounts,
+      playHistory: s.playHistory,
+    }))
+  );
+  const pins = usePlayerStore((s) => s.pins);
+  const [now] = useState(() => Date.now());
+  const [busy, setBusy] = useState(false);
+  const day = useMemo(() => daylist(library, now), [library, now]);
+  const known = useMemo(() => [...knownTracks(library).values()], [library]);
+
+  const shelf = pins.flatMap((pin) => {
+    if (pin.type === "playlist") {
+      const playlist = library.playlists.find((p) => p.id === pin.id);
+      if (!playlist) return [];
+      return [{ key: `p:${pin.id}`, name: playlist.name, cover: playlist.tracks[0]?.coverUrl, round: false,
+        open: () => useUiStore.getState().openPlaylist(pin.id) }];
+    }
+    const cover = known.find((t) => artistKey(t.artist) === artistKey(pin.id))?.coverUrl;
+    return [{ key: `a:${pin.id}`, name: pin.id, cover, round: true,
+      open: () => useUiStore.getState().openArtist(pin.id) }];
+  });
+
+  const play = (list: Track[]) => {
+    void audioEngine.unlock();
+    usePlayerStore.getState().playMix(list);
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "clamp(16px, 2vh, 26px)" }}>
+      {shelf.length > 0 && (
+        <section aria-label="Pinned">
+          <div className="eyebrow" style={{ marginBottom: "8px" }}>Pinned</div>
+          <div className="pin-row">
+            {shelf.map((item) => (
+              <button key={item.key} className="btn-glass pin-card" onClick={item.open}>
+                <span className={`pin-cover ${item.round ? "pin-cover-round" : ""}`}>
+                  {item.cover ? <img src={item.cover} alt="" /> : item.round ? <User size={18} /> : <ListMusic size={18} />}
+                </span>
+                <span className="ellipsis">{item.name}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="mix-cards">
+        <section className="glass-panel mix-card mix-card-flow">
+          <InfinityIcon size={26} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2>My Flow</h2>
+            <p>An endless mix of your favourites and new finds.</p>
+          </div>
+          <button
+            className="pill pill-primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await playFlow();
+              setBusy(false);
+            }}
+          >
+            {busy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play My Flow
+          </button>
+        </section>
+
+        {day.tracks.length >= 3 && (
+          <section className={`glass-panel mix-card mix-card-${day.part}`} aria-label="Daylist">
+            <Sunrise size={26} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2>{day.name}</h2>
+              <p>{day.tracks.length} songs you reach for around now.</p>
+            </div>
+            <button className="pill pill-primary" onClick={() => play(day.tracks)}>
+              <Play size={15} fill="#0a0a0f" /> Play
+            </button>
+            <button className="btn-glass pill" aria-label={`Shuffle ${day.name}`} onClick={() => play(shuffled(day.tracks))}>
+              <Shuffle size={15} />
+            </button>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}

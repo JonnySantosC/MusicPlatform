@@ -1,10 +1,12 @@
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
 import { artistKey, type BlockedSong } from "./blocking";
-import type { EQPreset, PlayHistoryEntry, Playlist, Track } from "./player";
+import type { EQPreset, Pin, PlayHistoryEntry, Playlist, Track } from "./player";
 
 export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
-export const MAX_HISTORY = 500;
+export const MAX_HISTORY = 3000;
+export const MAX_PINS = 12;
+export const MAX_SEARCHES = 8;
 export const MAX_EQ_PRESETS = 20;
 export const MAX_EQ_NAME = 30;
 export const MAX_LYRIC_OFFSET = 30;
@@ -162,6 +164,20 @@ const toArtists = (v: unknown) =>
       .map((name) => ({ id: artistKey(name), name }))
   ).map((a) => a.name);
 
+function toPins(v: unknown): Pin[] {
+  if (!Array.isArray(v)) return [];
+  const pins = v.filter(
+    (p): p is Pin =>
+      isObj(p) && (p.type === "playlist" || p.type === "artist") && typeof p.id === "string" && p.id !== ""
+  );
+  return uniqueById(pins.map((p) => ({ type: p.type, id: p.id }))).slice(0, MAX_PINS);
+}
+
+const toSearches = (v: unknown) =>
+  [...new Set((v as unknown[]).filter((q): q is string => typeof q === "string" && q.trim() !== ""))]
+    .map((q) => q.slice(0, 100))
+    .slice(0, MAX_SEARCHES);
+
 /**
  * Returns only the fields that are present and valid. Missing or invalid fields
  * are left out, so the caller's defaults (or current values) stay in place.
@@ -211,6 +227,8 @@ export function sanitizePersisted(data: unknown) {
     lyricOffsets: record(data.lyricOffsets, toLyricOffsets),
     blockedSongs: record(data.blockedSongs, toBlockedSongs),
     blockedArtists: list(data.blockedArtists, toArtists),
+    pins: list(data.pins, toPins),
+    recentSearches: list(data.recentSearches, toSearches),
     localFolder: str(data.localFolder),
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),

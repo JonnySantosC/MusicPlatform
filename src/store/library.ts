@@ -1,6 +1,7 @@
 // Read-only views over everything the player has seen. Used by Smart Playlists
 // and the Downloaded page.
 import type { PlayHistoryEntry, Playlist, Track } from "./player";
+import { artistKey, artistName } from "./blocking";
 
 export interface LibrarySource {
   tracks: Track[];
@@ -98,4 +99,103 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
       tracks: pick([...known.keys()].filter((id) => !lib.playCounts[id])),
     },
   ];
+}
+
+export type DayPart = "morning" | "afternoon" | "evening" | "night";
+
+export function dayPart(time: number): DayPart {
+  const hour = new Date(time).getHours();
+  if (hour >= 5 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 17) return "afternoon";
+  return hour >= 17 && hour < 22 ? "evening" : "night";
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** Spotify-style "daylist": what you usually play around this time of day. */
+export function daylist(lib: LibrarySource, now: number) {
+  const part = dayPart(now);
+  const counts = new Map<string, number>();
+  for (const h of lib.playHistory) {
+    if (dayPart(h.at) === part) counts.set(h.id, (counts.get(h.id) ?? 0) + 1);
+  }
+  const known = knownTracks(lib);
+  const usual = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const ids = [...new Set([...usual, ...[...lib.favorites].reverse()])];
+  return {
+    name: `${WEEKDAYS[new Date(now).getDay()]} ${part}`,
+    part,
+    tracks: ids.map((id) => known.get(id)).filter((t): t is Track => Boolean(t)).slice(0, 30),
+  };
+}
+
+/** Artists you play most, then artists you like, newest likes first. */
+export function topArtists(lib: LibrarySource, limit: number): string[] {
+  const plays = new Map<string, { name: string; count: number }>();
+  const add = (artist: string, count: number) => {
+    const key = artistKey(artist);
+    if (!key || key === "unknown artist") return;
+    const entry = plays.get(key) ?? { name: artistName(artist), count: 0 };
+    entry.count += count;
+    plays.set(key, entry);
+  };
+  for (const info of Object.values(lib.playCounts)) add(info.artist, info.count);
+  for (const track of [...lib.favoriteTracks].reverse()) add(track.artist, 1);
+  return [...plays.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map((a) => a.name);
+}
+
+const TYPICAL_SONG_SECONDS = 210;
+
+/** A Wrapped / Replay style summary of everything played since `since`. */
+export function recap(lib: LibrarySource, since: number) {
+  const known = knownTracks(lib);
+  const songCounts = new Map<string, number>();
+  const days = new Map<string, number>();
+  const parts: Record<DayPart, number> = { morning: 0, afternoon: 0, evening: 0, night: 0 };
+
+  if (since <= 0) {
+    // "All time" uses the play counts, which are never trimmed.
+    for (const [id, info] of Object.entries(lib.playCounts)) songCounts.set(id, info.count);
+  }
+  for (const h of lib.playHistory) {
+    if (h.at < since) continue;
+    if (since > 0) songCounts.set(h.id, (songCounts.get(h.id) ?? 0) + 1);
+    const day = new Date(h.at).toDateString();
+    days.set(day, (days.get(day) ?? 0) + 1);
+    parts[dayPart(h.at)] += 1;
+  }
+
+  let plays = 0;
+  let seconds = 0;
+  const artists = new Map<string, { name: string; plays: number }>();
+  const songs = [...songCounts.entries()].map(([id, count]) => {
+    const info = lib.playCounts[id];
+    const track = known.get(id) ?? null;
+    const title = track?.title ?? info?.title ?? "Unknown song";
+    const artist = track?.artist ?? info?.artist ?? "Unknown Artist";
+    plays += count;
+    seconds += count * (track?.duration || TYPICAL_SONG_SECONDS);
+    const key = artistKey(artist);
+    const entry = artists.get(key) ?? { name: artistName(artist), plays: 0 };
+    entry.plays += count;
+    artists.set(key, entry);
+    return { id, title, artist: artistName(artist), plays: count, track };
+  });
+
+  const busiest = [...days.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
+  const favouritePart = (Object.keys(parts) as DayPart[]).sort((a, b) => parts[b] - parts[a])[0];
+
+  return {
+    plays,
+    minutes: Math.round(seconds / 60),
+    songCount: songs.length,
+    artistCount: artists.size,
+    songs: songs.sort((a, b) => b.plays - a.plays).slice(0, 25),
+    artists: [...artists.values()].sort((a, b) => b.plays - a.plays).slice(0, 5),
+    busiest: busiest ? { day: busiest[0], plays: busiest[1] } : null,
+    favouritePart: parts[favouritePart] ? favouritePart : null,
+  };
 }

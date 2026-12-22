@@ -13,6 +13,7 @@ import { pushToast, pushUndo } from "../utils/toast";
 import { cancelDownloadMany, downloadMany } from "../offline";
 import { fetchRadio } from "../radio";
 import { ConfirmButton } from "./ConfirmButton";
+import { PinButton } from "./PinButton";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
 
@@ -203,6 +204,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
             {enhancing ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
             {enhancing ? "Enhancing..." : "Enhance"}
           </button>
+          <PinButton pin={{ type: "playlist", id: playlist.id }} />
           <ConfirmButton
             onConfirm={remove}
             confirmLabel="Delete?"

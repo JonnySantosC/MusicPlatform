@@ -7,6 +7,8 @@ import {
   MAX_EQ_NAME,
   MAX_EQ_PRESETS,
   MAX_LYRIC_OFFSET,
+  MAX_PINS,
+  MAX_SEARCHES,
 } from "./sanitize";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 
@@ -30,6 +32,12 @@ export interface Playlist {
 export interface EQPreset {
   name: string;
   bands: number[];
+}
+
+/** A favourite playlist or artist kept at the top of Home. */
+export interface Pin {
+  type: "playlist" | "artist";
+  id: string;
 }
 
 export interface PlayHistoryEntry {
@@ -75,6 +83,10 @@ export interface PlayerState {
   recentlyPlayed: Track[];
   eqBands: number[];
   eqPreset: string;
+  pins: Pin[];
+  recentSearches: string[];
+  /** While on, nothing you play is remembered. Not saved. */
+  privateSession: boolean;
   /** Songs and artists that shuffle, mixes and autoplay leave out. */
   blockedSongs: Record<string, BlockedSong>;
   blockedArtists: string[];
@@ -145,6 +157,13 @@ export interface PlayerState {
   deletePlaylist: (playlistId: string) => void;
   /** Puts a deleted playlist back where it was. */
   restorePlaylist: (playlist: Playlist, index: number) => void;
+  /** Pins or unpins. Returns false when there is no room for another. */
+  togglePin: (pin: Pin) => boolean;
+  addSearch: (query: string) => void;
+  clearSearches: () => void;
+  togglePrivateSession: () => void;
+  removeHistoryEntry: (entry: PlayHistoryEntry) => void;
+  clearHistory: () => void;
   setPlaylistTracks: (playlistId: string, tracks: Track[]) => void;
   /** Queues a generated mix, leaving out blocked songs. False if none are left. */
   playMix: (list: Track[]) => boolean;
@@ -189,7 +208,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
-  "blockedSongs", "blockedArtists",
+  "blockedSongs", "blockedArtists", "pins", "recentSearches",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -363,6 +382,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   customEqPresets: persisted.customEqPresets ?? [],
   blockedSongs: persisted.blockedSongs ?? {},
   blockedArtists: persisted.blockedArtists ?? [],
+  pins: persisted.pins ?? [],
+  recentSearches: persisted.recentSearches ?? [],
+  privateSession: false,
   lyricOffsets: persisted.lyricOffsets ?? {},
   sleepEndsAt: null,
   sleepFadeSeconds: persisted.sleepFadeSeconds ?? 5,
@@ -556,7 +578,34 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       };
     }),
 
-  recordPlay: (track) =>
+  togglePin: (pin) => {
+    const { pins } = get();
+    const without = pins.filter((p) => !(p.type === pin.type && p.id === pin.id));
+    if (without.length < pins.length) set({ pins: without });
+    else if (pins.length >= MAX_PINS) return false;
+    else set({ pins: [...pins, pin] });
+    return true;
+  },
+  addSearch: (query) => {
+    const clean = query.trim().slice(0, 100);
+    if (!clean || get().privateSession) return;
+    set((s) => ({
+      recentSearches: [
+        clean,
+        ...s.recentSearches.filter((q) => q.toLowerCase() !== clean.toLowerCase()),
+      ].slice(0, MAX_SEARCHES),
+    }));
+  },
+  clearSearches: () => set({ recentSearches: [] }),
+  togglePrivateSession: () => set((s) => ({ privateSession: !s.privateSession })),
+  removeHistoryEntry: (entry) =>
+    set((s) => ({
+      playHistory: s.playHistory.filter((h) => !(h.id === entry.id && h.at === entry.at)),
+    })),
+  clearHistory: () => set({ playHistory: [], recentlyPlayed: [] }),
+
+  recordPlay: (track) => {
+    if (get().privateSession) return;
     set((s) => ({
       playCounts: {
         ...s.playCounts,
@@ -571,7 +620,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         ...s.playHistory.filter((h) => !(h.id === track.id && Date.now() - h.at < 60000)),
       ].slice(0, MAX_HISTORY),
       recentlyPlayed: [track, ...s.recentlyPlayed.filter((t) => t.id !== track.id)].slice(0, 12),
-    })),
+    }));
+  },
 
   createPlaylist: (name) => {
     const id = makePlaylistId();

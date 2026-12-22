@@ -1,0 +1,132 @@
+import { useMemo, useState } from "react";
+import { EyeOff, Trash2, X } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { usePlayerStore, type PlayHistoryEntry, type Track } from "../store/player";
+import { knownTracks } from "../store/library";
+import { audioEngine } from "../audio/audioEngine";
+import { pushUndo } from "../utils/toast";
+import { ConfirmButton } from "./ConfirmButton";
+import { TrackRow } from "./TrackRow";
+
+const PAGE = 100;
+
+function dayLabel(at: number, now: number) {
+  const day = new Date(at).toDateString();
+  if (day === new Date(now).toDateString()) return "Today";
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (day === yesterday.toDateString()) return "Yesterday";
+  return new Date(at).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+}
+
+export function HistoryView() {
+  const library = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      favorites: s.favorites,
+      favoriteTracks: s.favoriteTracks,
+      playlists: s.playlists,
+      recentlyPlayed: s.recentlyPlayed,
+      offlineTracks: s.offlineTracks,
+      playCounts: s.playCounts,
+      playHistory: s.playHistory,
+    }))
+  );
+  const privateSession = usePlayerStore((s) => s.privateSession);
+  const [now] = useState(() => Date.now());
+  const [limit, setLimit] = useState(PAGE);
+  const known = useMemo(() => knownTracks(library), [library]);
+
+  // Newest first, split by day.
+  const days: { label: string; entries: PlayHistoryEntry[] }[] = [];
+  for (const entry of library.playHistory.slice(0, limit)) {
+    const label = dayLabel(entry.at, now);
+    if (days.at(-1)?.label !== label) days.push({ label, entries: [] });
+    days.at(-1)!.entries.push(entry);
+  }
+
+  function play(track: Track) {
+    void audioEngine.unlock();
+    usePlayerStore.getState().playTrackNow(track);
+  }
+
+  function remove(entry: PlayHistoryEntry) {
+    usePlayerStore.getState().removeHistoryEntry(entry);
+    pushUndo("Removed from history", () =>
+      usePlayerStore.setState((s) => ({
+        playHistory: [...s.playHistory, entry].sort((a, b) => b.at - a.at),
+      }))
+    );
+  }
+
+  function clearAll() {
+    const { playHistory, recentlyPlayed } = usePlayerStore.getState();
+    usePlayerStore.getState().clearHistory();
+    pushUndo("History cleared", () => usePlayerStore.setState({ playHistory, recentlyPlayed }));
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <div className="pill-row" style={{ alignItems: "center" }}>
+        <button
+          className={`btn-glass pill ${privateSession ? "btn-glass-active" : ""}`}
+          aria-pressed={privateSession}
+          onClick={() => usePlayerStore.getState().togglePrivateSession()}
+        >
+          <EyeOff size={15} /> Private Session {privateSession ? "On" : "Off"}
+        </button>
+        {library.playHistory.length > 0 && (
+          <ConfirmButton onConfirm={clearAll} confirmLabel="Clear all?" className="btn-glass pill">
+            <Trash2 size={15} /> Clear History
+          </ConfirmButton>
+        )}
+        <span style={{ fontSize: "0.78rem", opacity: 0.65 }}>Clearing keeps your play counts.</span>
+      </div>
+
+      {library.playHistory.length === 0 ? (
+        <div className="glass-panel notice">Songs you play show up here.</div>
+      ) : (
+        days.map(({ label, entries }) => (
+          <section key={label}>
+            <h2 className="section-title">{label}</h2>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {entries.map((entry) => {
+                const track = known.get(entry.id);
+                const time = new Date(entry.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+                const removeButton = (
+                  <button
+                    className="btn-glass"
+                    aria-label={`Remove ${track?.title ?? "this play"} from history`}
+                    title="Remove from history"
+                    style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0 }}
+                    onClick={() => remove(entry)}
+                  >
+                    <X size={15} />
+                  </button>
+                );
+                return track ? (
+                  <TrackRow key={`${entry.id}-${entry.at}`} track={track} detail={time} onPlay={() => play(track)}>
+                    {removeButton}
+                  </TrackRow>
+                ) : (
+                  <div key={`${entry.id}-${entry.at}`} className="glass-panel song-row" style={{ cursor: "default" }}>
+                    <div style={{ flex: 1, minWidth: 0, opacity: 0.7 }} className="ellipsis">
+                      {library.playCounts[entry.id]?.title ?? "A song that is no longer available"} · {time}
+                    </div>
+                    {removeButton}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))
+      )}
+
+      {library.playHistory.length > limit && (
+        <button className="btn-glass pill" style={{ alignSelf: "center" }} onClick={() => setLimit(limit + PAGE)}>
+          Show more
+        </button>
+      )}
+    </div>
+  );
+}

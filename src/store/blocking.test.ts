@@ -106,3 +106,41 @@ describe("undo helpers", () => {
     expect(store().playlists.map((p) => p.name)).toEqual(["one", "two"]);
   });
 });
+
+describe("private session and history", () => {
+  it("remembers nothing while private", () => {
+    store().togglePrivateSession();
+    store().recordPlay(song("a"));
+    store().addSearch("secret");
+    expect(store().playCounts).toEqual({});
+    expect(store().playHistory).toEqual([]);
+    expect(store().recentSearches).toEqual([]);
+    store().togglePrivateSession();
+    store().recordPlay(song("a"));
+    expect(store().playHistory).toHaveLength(1);
+  });
+
+  it("removes one entry and clears the list but keeps play counts", () => {
+    store().recordPlay(song("a"));
+    store().recordPlay(song("b"));
+    store().removeHistoryEntry(store().playHistory[0]);
+    expect(store().playHistory.map((h) => h.id)).toEqual(["a"]);
+    store().clearHistory();
+    expect(store().playHistory).toEqual([]);
+    expect(store().playCounts.b.count).toBe(1);
+  });
+
+  it("keeps recent searches short and without repeats", () => {
+    for (let i = 0; i < 12; i++) store().addSearch(`q${i}`);
+    store().addSearch("Q11 ");
+    expect(store().recentSearches).toHaveLength(8);
+    expect(store().recentSearches.slice(0, 2)).toEqual(["Q11", "q10"]);
+  });
+
+  it("pins up to twelve and unpins", () => {
+    for (let i = 0; i < 12; i++) expect(store().togglePin({ type: "artist", id: `a${i}` })).toBe(true);
+    expect(store().togglePin({ type: "artist", id: "extra" })).toBe(false);
+    store().togglePin({ type: "artist", id: "a0" });
+    expect(store().pins).toHaveLength(11);
+  });
+});
