@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { changesFromOtherWindow, pickNextIndex, usePlayerStore, type Track } from "./player";
+import { sanitizePersisted } from "./sanitize";
+import { smartPlaylists } from "./library";
+
+const song = (id: string): Track => ({
+  id,
+  title: `Song ${id}`,
+  artist: "Artist",
+  coverUrl: "",
+  audioUrl: `/api/stream/${id}`,
+  source: "youtube",
+});
+
+const initial = usePlayerStore.getState();
+const store = () => usePlayerStore.getState();
+
+beforeEach(() => usePlayerStore.setState(initial, true));
+
+describe("queue", () => {
+  it("drops duplicate songs and starts on the chosen one", () => {
+    store().replaceQueueAndPlay([song("a"), song("b"), song("a"), song("c")], 3);
+    expect(store().tracks.map((t) => t.id)).toEqual(["a", "b", "c"]);
+    expect(store().tracks[store().currentIndex].id).toBe("c");
+  });
+
+  it("does not claim to play an empty queue", () => {
+    store().setIsPlaying(true);
+    expect(store().isPlaying).toBe(false);
+  });
+
+  it("stops at the end unless repeat is on", () => {
+    store().replaceQueueAndPlay([song("a"), song("b")], 1);
+    store().nextTrack();
+    expect(store().isPlaying).toBe(false);
+
+    store().replaceQueueAndPlay([song("a"), song("b")], 1);
+    store().cycleRepeat();
+    store().nextTrack();
+    expect(store().currentIndex).toBe(0);
+  });
+
+  it("never picks the current song again when shuffling", () => {
+    const state = {
+      tracks: [song("a"), song("b"), song("c")],
+      currentIndex: 2,
+      shuffle: true,
+      repeat: "off" as const,
+      favorites: ["a"],
+      playCounts: {},
+    };
+    for (let i = 0; i < 200; i++) {
+      for (const smartShuffle of [true, false]) {
+        const next = pickNextIndex({ ...state, smartShuffle });
+        expect([0, 1]).toContain(next);
+      }
+    }
+  });
+});
+
+describe("saved data", () => {
+  it("rejects values of the wrong type and clamps numbers", () => {
+    const clean = sanitizePersisted({
+      volume: "abc",
+      playbackRate: 99,
+      eqBands: [1, 2, 3, "x", 5, 6, 7, 8, 9, 10],
+      tracks: [song("a"), null, { id: 5 }, song("a")],
+      repeat: "sometimes",
+      playlists: "nope",
+      favorites: ["a", 3, "a"],
+    });
+    expect(clean.volume).toBeUndefined();
+    expect(clean.playbackRate).toBe(2);
+    expect(clean.eqBands).toBeUndefined();
+    expect(clean.tracks?.map((t) => t.id)).toEqual(["a"]);
+    expect(clean.repeat).toBeUndefined();
+    expect(clean.playlists).toBeUndefined();
+    expect(clean.favorites).toEqual(["a"]);
+  });
+
+  it("round-trips a backup", () => {
+    store().replaceQueueAndPlay([song("a"), song("b")], 1);
+    store().toggleFavorite(song("a"));
+    store().createPlaylistWithTracks("Mine", [song("b")]);
+    store().markDownloaded(song("a"));
+    const backup = store().exportData();
+
+    usePlayerStore.setState(initial, true);
+    expect(store().importData(backup)).toBe(true);
+    expect(store().tracks.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(store().currentIndex).toBe(1);
+    expect(store().favorites).toEqual(["a"]);
+    expect(store().playlists[0].name).toBe("Mine");
+    expect(Object.keys(store().offlineTracks)).toEqual(["a"]);
+  });
+
+  it("takes likes from another window but keeps its own queue", () => {
+    store().replaceQueueAndPlay([song("mine")], 0);
+    const other = JSON.stringify({ tracks: [song("theirs")], volume: 0.1, favorites: ["x"] });
+    expect(changesFromOtherWindow(other, store())).toEqual({ favorites: ["x"] });
+    expect(changesFromOtherWindow("broken", store())).toBeNull();
+  });
+
+  it("refuses files that are not backups", () => {
+    expect(store().importData("not json")).toBe(false);
+    expect(store().importData('{"hello":1}')).toBe(false);
+  });
+});
+
+describe("smart playlists", () => {
+  it("builds lists from listening history", () => {
+    const now = Date.now();
+    const lists = smartPlaylists(
+      {
+        tracks: [song("a"), song("b"), song("c")],
+        favorites: ["b", "c"],
+        favoriteTracks: [song("b"), song("c")],
+        playlists: [],
+        recentlyPlayed: [],
+        offlineTracks: {},
+        playCounts: {
+          a: { count: 3, title: "A", artist: "x" },
+          b: { count: 1, title: "B", artist: "x" },
+        },
+        playHistory: [
+          { id: "a", at: now - 1000 },
+          { id: "a", at: now - 90_000 },
+          { id: "b", at: now - 40 * 24 * 60 * 60 * 1000 },
+        ],
+      },
+      now
+    );
+    const ids = Object.fromEntries(lists.map((l) => [l.id, l.tracks.map((t) => t.id)]));
+    expect(ids["on-repeat"]).toEqual(["a"]);
+    expect(ids["rediscover"]).toEqual(["b", "c"]);
+    expect(ids["recently-liked"]).toEqual(["c", "b"]);
+    expect(ids["never-played"]).toEqual(["c"]);
+  });
+});

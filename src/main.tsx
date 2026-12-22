@@ -1,15 +1,9 @@
+// Must stay first: it has to run before any audio element is created.
+import "./prodApiPatch";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
-
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // ignore in dev if sw is bypassed
-    });
-  });
-}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

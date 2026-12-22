@@ -1,14 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   HardDrive,
   Trash2,
   RefreshCw,
   Loader2,
-  Music,
   CheckCircle2,
+  Play,
+  Shuffle,
+  HardDriveDownload,
 } from "lucide-react";
-import { usePlayerStore } from "../store/player";
+import { useShallow } from "zustand/react/shallow";
+import { usePlayerStore, type Track } from "../store/player";
+import { knownTracks, youtubeTrack } from "../store/library";
+import { audioEngine } from "../audio/audioEngine";
+import { removeOffline } from "../offline";
 import { pushToast } from "../utils/toast";
+import { ConfirmButton } from "./ConfirmButton";
+import { TrackRow } from "./TrackRow";
 
 interface CachedFile {
   id: string;
@@ -25,8 +33,22 @@ function formatMB(bytes: number) {
 export function DownloadedView() {
   const offlineOnly = usePlayerStore((s) => s.offlineOnly);
   const toggleOfflineOnly = usePlayerStore((s) => s.toggleOfflineOnly);
-  const [cachedFiles, setCachedFiles] = useState<CachedFile[]>([]);
-  const [loading, setLoading] = useState(false);
+  const autoOfflineLikes = usePlayerStore((s) => s.autoOfflineLikes);
+  const toggleAutoOfflineLikes = usePlayerStore((s) => s.toggleAutoOfflineLikes);
+  const library = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      favorites: s.favorites,
+      favoriteTracks: s.favoriteTracks,
+      playlists: s.playlists,
+      recentlyPlayed: s.recentlyPlayed,
+      offlineTracks: s.offlineTracks,
+      playCounts: s.playCounts,
+      playHistory: s.playHistory,
+    }))
+  );
+  const [files, setFiles] = useState<CachedFile[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   async function loadList() {
@@ -36,41 +58,57 @@ export function DownloadedView() {
       const res = await fetch("/api/offline/list");
       if (!res.ok) throw new Error("list failed");
       const data = await res.json();
-      setCachedFiles(Array.isArray(data.files) ? data.files : []);
+      setFiles(Array.isArray(data.files) ? data.files : []);
     } catch {
-      setCachedFiles([]);
+      setFiles([]);
       setError("Could not load offline downloads.");
     } finally {
       setLoading(false);
     }
   }
 
+  // Reload when a download finishes elsewhere (e.g. auto-download).
+  const downloadCount = Object.keys(library.offlineTracks).length;
   useEffect(() => {
     void loadList();
-  }, []);
+  }, [downloadCount]);
+
+  const rows = useMemo(() => {
+    const known = knownTracks(library);
+    return files.map((file) => ({
+      file,
+      track: {
+        ...(known.get(file.id) ?? youtubeTrack(file.id)),
+        cached: true,
+      } as Track,
+    }));
+  }, [files, library]);
 
   async function handleDelete(id: string) {
-    try {
-      const res = await fetch(`/api/offline/delete/${id}`);
-      if (!res.ok) throw new Error("delete failed");
+    if (await removeOffline(id)) {
       pushToast("Removed offline download", "info");
       await loadList();
-    } catch {
+    } else {
       pushToast("Could not delete offline file.", "warn");
     }
   }
 
-  const totalBytes = cachedFiles.reduce((acc, f) => acc + f.size, 0);
+  function playAll(shuffle: boolean, start = 0) {
+    const list = rows.map((r) => r.track);
+    if (shuffle) {
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+    }
+    void audioEngine.unlock();
+    usePlayerStore.getState().replaceQueueAndPlay(list, start);
+  }
+
+  const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
 
   return (
-    <div
-      style={{
-        maxWidth: "960px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "20px",
-      }}
-    >
+    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "20px" }}>
       <div
         style={{
           display: "flex",
@@ -94,28 +132,36 @@ export function DownloadedView() {
             Downloaded Offline
           </h1>
           <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-            Stored in <code>.offline-cache</code> ({formatMB(totalBytes)}).
+            {files.length} song{files.length === 1 ? "" : "s"} ({formatMB(totalBytes)}) ready to
+            play without internet.
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            onClick={toggleAutoOfflineLikes}
+            aria-pressed={autoOfflineLikes}
+            className={`btn-glass ${autoOfflineLikes ? "btn-glass-active" : ""}`}
+            style={pill}
+          >
+            <HardDriveDownload size={14} />
+            Auto-download Liked: {autoOfflineLikes ? "ON" : "OFF"}
+          </button>
           <button
             onClick={toggleOfflineOnly}
             aria-pressed={offlineOnly}
-            style={{
-              ...pillBtn,
-              background: offlineOnly
-                ? "rgba(110,231,183,0.25)"
-                : "rgba(255,255,255,0.08)",
-              borderColor: offlineOnly
-                ? "rgba(110,231,183,0.8)"
-                : "rgba(255,255,255,0.2)",
-            }}
+            className={`btn-glass ${offlineOnly ? "btn-glass-active" : ""}`}
+            style={pill}
           >
             <CheckCircle2 size={14} />
             Offline Only: {offlineOnly ? "ON" : "OFF"}
           </button>
-          <button onClick={loadList} style={iconBtn} aria-label="Refresh downloads">
+          <button
+            onClick={loadList}
+            className="btn-glass"
+            style={{ width: 32, height: 32, borderRadius: 9 }}
+            aria-label="Refresh downloads"
+          >
             {loading ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
           </button>
         </div>
@@ -135,79 +181,59 @@ export function DownloadedView() {
         </div>
       )}
 
-      {cachedFiles.length === 0 && !loading ? (
-        <div
-          className="glass-panel"
-          style={{ padding: "28px", borderRadius: "18px", opacity: 0.75 }}
-        >
-          No downloaded tracks yet. Click the Download icon on any search result
-          or right-click a track to keep it offline.
-        </div>
+      {rows.length === 0 ? (
+        !loading && (
+          <div className="glass-panel" style={{ padding: "28px", borderRadius: "18px", opacity: 0.75 }}>
+            No downloaded tracks yet. Click the Download icon on any search result or
+            right-click a track to keep it offline.
+          </div>
+        )
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          {cachedFiles.map((f) => (
-            <div
-              key={f.fileName}
-              className="glass-panel"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: "10px 14px",
-                borderRadius: "14px",
-                fontSize: "0.86rem",
-              }}
+        <>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button
+              onClick={() => playAll(false)}
+              style={{ ...pill, border: "none", background: "#fff", color: "#0a0a0f", fontWeight: 700 }}
             >
-              <Music size={16} style={{ opacity: 0.78 }} />
-              <span
-                style={{
-                  flex: 1,
-                  fontFamily: "monospace",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
+              <Play size={14} fill="#0a0a0f" /> Play All
+            </button>
+            <button onClick={() => playAll(true)} className="btn-glass" style={pill}>
+              <Shuffle size={14} /> Shuffle
+            </button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            {rows.map(({ file, track }, index) => (
+              <TrackRow
+                key={file.fileName}
+                track={track}
+                detail={formatMB(file.size)}
+                onPlay={() => playAll(false, index)}
               >
-                {f.fileName}
-              </span>
-              <span style={{ opacity: 0.72 }}>{formatMB(f.size)}</span>
-              <button
-                onClick={() => handleDelete(f.id)}
-                style={iconBtn}
-                aria-label="Delete cached file"
-                title="Delete cached file"
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          ))}
-        </div>
+                <ConfirmButton
+                  onConfirm={() => handleDelete(file.id)}
+                  confirmLabel="Delete?"
+                  className="btn-glass"
+                  style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0 }}
+                  aria-label={`Delete download of ${track.title}`}
+                  title="Delete download"
+                >
+                  <Trash2 size={15} />
+                </ConfirmButton>
+              </TrackRow>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-const iconBtn: React.CSSProperties = {
-  background: "rgba(255,255,255,0.1)",
-  border: "1px solid rgba(255,255,255,0.18)",
-  color: "white",
-  width: 32,
-  height: 32,
-  borderRadius: 9,
-  display: "grid",
-  placeItems: "center",
-  cursor: "pointer",
-};
-
-const pillBtn: React.CSSProperties = {
+const pill: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: "6px",
-  padding: "7px 12px",
+  padding: "8px 14px",
   borderRadius: "999px",
-  border: "1px solid rgba(255,255,255,0.2)",
-  color: "white",
   fontSize: "0.78rem",
   fontWeight: 600,
-  cursor: "pointer",
 };

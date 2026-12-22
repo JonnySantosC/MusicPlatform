@@ -17,6 +17,7 @@ import {
   Plus,
   Loader2,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
@@ -60,7 +61,30 @@ export function PlayerBar({
     toggleFavorite,
     nextTrack,
     prevTrack,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      currentIndex: s.currentIndex,
+      isPlaying: s.isPlaying,
+      buffering: s.buffering,
+      bufferingText: s.bufferingText,
+      progress: s.progress,
+      duration: s.duration,
+      volume: s.volume,
+      enableBeat: s.enableBeat,
+      shuffle: s.shuffle,
+      repeat: s.repeat,
+      favorites: s.favorites,
+      setIsPlaying: s.setIsPlaying,
+      setVolume: s.setVolume,
+      toggleBeat: s.toggleBeat,
+      toggleShuffle: s.toggleShuffle,
+      cycleRepeat: s.cycleRepeat,
+      toggleFavorite: s.toggleFavorite,
+      nextTrack: s.nextTrack,
+      prevTrack: s.prevTrack,
+    }))
+  );
 
   const [dragTime, setDragTime] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -155,7 +179,7 @@ export function PlayerBar({
                 </div>
                 <button
                   onClick={() => toggleFavorite(track)}
-                  className={`btn-glass ${isFav ? "btn-glass-active" : ""}`}
+                  className={`btn-glass player-bar-extra ${isFav ? "btn-glass-active" : ""}`}
                   aria-label="Favorite"
                   style={{
                     ...iconBtnStyle,
@@ -166,7 +190,7 @@ export function PlayerBar({
                 </button>
                 <button
                   onClick={() => setPickerOpen(true)}
-                  className="btn-glass"
+                  className="btn-glass player-bar-extra"
                   aria-label="Add to playlist"
                   style={iconBtnStyle}
                 >
@@ -295,12 +319,15 @@ export function PlayerBar({
                 aria-label="Seek"
                 onPointerDown={() => setDragTime(progress)}
                 onChange={(e) => setDragTime(Number(e.target.value))}
+                onPointerCancel={() => setDragTime(null)}
+                onBlur={() => setDragTime(null)}
                 onPointerUp={(e) => {
                   const next = Number((e.target as HTMLInputElement).value);
                   setDragTime(null);
                   audioEngine.seek(next);
                 }}
                 onKeyUp={(e) => {
+                  if (dragTime === null) return;
                   const next = Number((e.target as HTMLInputElement).value);
                   setDragTime(null);
                   audioEngine.seek(next);
@@ -319,9 +346,26 @@ export function PlayerBar({
               gap: "clamp(6px, 0.7vw, 10px)",
             }}
           >
+            {/* Phones and narrow windows hide the centre controls. */}
+            <div className="player-bar-compact">
+              <button
+                onClick={() => {
+                  void audioEngine.unlock();
+                  setIsPlaying(!isPlaying);
+                }}
+                className="btn-glass"
+                style={iconBtnStyle}
+                aria-label={isPlaying ? "Pause" : "Play"}
+              >
+                {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+              </button>
+              <button onClick={nextTrack} className="btn-glass" style={iconBtnStyle} aria-label="Next track">
+                <SkipForward size={16} />
+              </button>
+            </div>
             <button
               onClick={() => onToggleDrawer("fx")}
-              className="btn-glass"
+              className="btn-glass player-bar-extra"
               style={iconBtnStyle}
               aria-label="Spatial and reverb effects"
               title="Spatial / Reverb FX"
@@ -339,7 +383,7 @@ export function PlayerBar({
             </button>
             <button
               onClick={toggleBeat}
-              className={`btn-glass ${enableBeat ? "btn-glass-active" : ""}`}
+              className={`btn-glass player-bar-extra ${enableBeat ? "btn-glass-active" : ""}`}
               aria-pressed={enableBeat}
               style={{
                 display: "flex",
@@ -354,7 +398,7 @@ export function PlayerBar({
             >
               <Activity size={14} /> Beat
             </button>
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <div className="player-bar-extra" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Volume2 size={17} style={{ opacity: 0.85 }} />
               <input
                 type="range"

@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Moon,
   FastForward,
+  HardDriveDownload,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
@@ -33,6 +34,8 @@ export function SettingsView() {
     playbackRate,
     sleepFadeSeconds,
     preloadNext,
+    autoOfflineLikes,
+    toggleAutoOfflineLikes,
     toggleShowSpectrum,
     toggleShowLyrics,
     toggleShowQueuePreview,
@@ -63,6 +66,8 @@ export function SettingsView() {
       playbackRate: s.playbackRate,
       sleepFadeSeconds: s.sleepFadeSeconds,
       preloadNext: s.preloadNext,
+      autoOfflineLikes: s.autoOfflineLikes,
+      toggleAutoOfflineLikes: s.toggleAutoOfflineLikes,
       toggleShowSpectrum: s.toggleShowSpectrum,
       toggleShowLyrics: s.toggleShowLyrics,
       toggleShowQueuePreview: s.toggleShowQueuePreview,
@@ -352,6 +357,13 @@ export function SettingsView() {
             active={autoplayRadio}
             onClick={toggleAutoplayRadio}
           />
+          <SettingToggle
+            icon={<HardDriveDownload size={16} />}
+            label="Auto-Download Liked Songs"
+            sub="Keeps your hearts playable without internet"
+            active={autoOfflineLikes}
+            onClick={toggleAutoOfflineLikes}
+          />
         </div>
 
         <div
@@ -374,8 +386,8 @@ export function SettingsView() {
             <span>Fluid Sensitivity ({fluidSensitivity.toFixed(2)}x)</span>
             <input
               type="range"
-              min={0.5}
-              max={2}
+              min={0.4}
+              max={2.2}
               step={0.05}
               value={fluidSensitivity}
               aria-label="Fluid sensitivity"
@@ -457,6 +469,7 @@ export function SettingsView() {
               <option value={1}>1.0x</option>
               <option value={1.25}>1.25x</option>
               <option value={1.5}>1.5x</option>
+              <option value={2}>2.0x</option>
             </select>
           </label>
         </div>
@@ -478,6 +491,8 @@ export function SettingsView() {
           <div style={{ fontWeight: 600 }}>Apply & Refresh UI</div>
           <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
             Reloads the page while keeping your playlists and favorites.
+            <br />
+            Version {__AURA_BUILD_ID__} — the browser and the installed app should show the same one.
           </div>
         </div>
         <button

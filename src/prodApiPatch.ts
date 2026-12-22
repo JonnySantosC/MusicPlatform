@@ -1,8 +1,12 @@
-const isDevVite =
-  typeof window !== "undefined" && window.location.port === "5173";
+// Only the packaged Tauri desktop app loads its pages from somewhere other than
+// the API. The browser and the installed web app use same-origin "/api/...".
+const isTauriShell =
+  typeof window !== "undefined" &&
+  (window.location.protocol === "tauri:" ||
+    window.location.hostname === "tauri.localhost");
 
 const API_ORIGIN = "http://127.0.0.1:4173";
-const API_BASE = isDevVite ? "" : API_ORIGIN;
+const API_BASE = isTauriShell ? API_ORIGIN : "";
 
 function rewriteUrl(raw: string): string {
   if (!raw) return raw;
@@ -35,7 +39,7 @@ function isApiUrl(url: string): boolean {
   return url.includes("/api/");
 }
 
-if (typeof window !== "undefined") {
+if (API_BASE) {
   const originalFetch = window.fetch.bind(window);
 
   window.fetch = async (
@@ -75,7 +79,7 @@ if (typeof window !== "undefined") {
         ? target.toString()
         : target.url;
 
-    if (!API_BASE || !isApiUrl(targetUrl)) {
+    if (!isApiUrl(targetUrl)) {
       return originalFetch(target, init);
     }
 
@@ -84,6 +88,7 @@ if (typeof window !== "undefined") {
       try {
         return await originalFetch(target, init);
       } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") throw err;
         lastError = err;
         await new Promise((resolve) => window.setTimeout(resolve, 250));
       }

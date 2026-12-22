@@ -16,6 +16,7 @@ import { useShallow } from "zustand/react/shallow";
 import { EQ_PRESETS, usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
+import { ConfirmButton } from "./ConfirmButton";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
 
@@ -43,6 +44,8 @@ export function QueueEQDrawer({
     reverbMix,
     stereoPan,
     sleepEndsAt,
+    sleepAtTrackEnd,
+    sleepAfterTrack,
     setQueueOrder,
     removeFromQueue,
     clearQueue,
@@ -71,6 +74,8 @@ export function QueueEQDrawer({
       reverbMix: s.reverbMix,
       stereoPan: s.stereoPan,
       sleepEndsAt: s.sleepEndsAt,
+      sleepAtTrackEnd: s.sleepAtTrackEnd,
+      sleepAfterTrack: s.sleepAfterTrack,
       setQueueOrder: s.setQueueOrder,
       removeFromQueue: s.removeFromQueue,
       clearQueue: s.clearQueue,
@@ -191,11 +196,12 @@ export function QueueEQDrawer({
             </button>
 
             {tracks.length > 0 && (
-              <button
-                onClick={() => {
+              <ConfirmButton
+                onConfirm={() => {
                   clearQueue();
                   pushToast("Queue cleared", "info");
                 }}
+                confirmLabel="Clear all?"
                 className="btn-glass"
                 style={{
                   ...miniPillBtn,
@@ -205,7 +211,7 @@ export function QueueEQDrawer({
                 }}
               >
                 Clear
-              </button>
+              </ConfirmButton>
             )}
           </div>
 
@@ -278,6 +284,7 @@ export function QueueEQDrawer({
             >
               <Moon size={14} /> Sleep Timer{" "}
               {remainingMinutes !== null ? `(${remainingMinutes}m left)` : ""}
+              {sleepAtTrackEnd ? "(end of song)" : ""}
             </div>
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
               {[15, 30, 60].map((m) => (
@@ -293,7 +300,17 @@ export function QueueEQDrawer({
                   {m}m
                 </button>
               ))}
-              {sleepEndsAt && (
+              <button
+                onClick={() => {
+                  sleepAfterTrack();
+                  pushToast("Pausing when this song ends", "info");
+                }}
+                className={`btn-glass ${sleepAtTrackEnd ? "btn-glass-active" : ""}`}
+                style={miniPillBtn}
+              >
+                End of song
+              </button>
+              {(sleepEndsAt || sleepAtTrackEnd) && (
                 <button
                   onClick={clearSleepTimer}
                   className="btn-glass"

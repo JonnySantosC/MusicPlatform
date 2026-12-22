@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Download, RefreshCw, WifiOff } from "lucide-react";
+import { Download, RefreshCw, WifiOff, ServerOff } from "lucide-react";
+import { usePlayerStore } from "../store/player";
 import { pushToast } from "../utils/toast";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -7,10 +8,21 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+/** In `npm run dev`, a service worker only gets in the way: remove it. */
+async function removeServiceWorkers() {
+  const regs = await navigator.serviceWorker.getRegistrations();
+  if (!regs.length) return;
+  await Promise.all(regs.map((r) => r.unregister()));
+  const keys = await caches.keys();
+  await Promise.all(keys.map((k) => caches.delete(k)));
+  if (navigator.serviceWorker.controller) window.location.reload();
+}
+
 export function PwaManager() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [updateReady, setUpdateReady] = useState(false);
+  const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
+  const [serverDown, setServerDown] = useState(false);
   const [offline, setOffline] = useState(
     typeof navigator !== "undefined" ? !navigator.onLine : false
   );
@@ -30,7 +42,7 @@ export function PwaManager() {
     };
     const onOffline = () => {
       setOffline(true);
-      pushToast("Offline mode — cached music still works", "warn");
+      pushToast("Offline mode — downloaded music still works", "warn");
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
@@ -46,48 +58,107 @@ export function PwaManager() {
     };
   }, []);
 
+  // Service worker: register once, and move to a new build as soon as we can.
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    if (import.meta.env.DEV) {
+      removeServiceWorkers().catch(() => {});
+      return;
+    }
 
-    let registration: ServiceWorkerRegistration | null = null;
+    // False only on the very first visit, until the first worker takes over.
+    let controlled = Boolean(navigator.serviceWorker.controller);
+    let asked = false;
     let reloaded = false;
+    let registration: ServiceWorkerRegistration | null = null;
 
-    const onControllerChange = () => {
+    const reload = () => {
       if (reloaded) return;
       reloaded = true;
       window.location.reload();
     };
 
-    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    const onControllerChange = () => {
+      if (!controlled) {
+        controlled = true;
+        return;
+      }
+      // The other window (browser or app) may have applied the update, so
+      // check here too that no music gets cut off.
+      if (!asked && usePlayerStore.getState().isPlaying) setApplyUpdate(() => reload);
+      else reload();
+    };
 
-    navigator.serviceWorker
-      .register("/sw.js")
-      .then((reg) => {
-        registration = reg;
-        if (reg.waiting) setUpdateReady(true);
-        reg.addEventListener("updatefound", () => {
-          const installing = reg.installing;
-          if (!installing) return;
-          installing.addEventListener("statechange", () => {
-            if (
-              installing.state === "installed" &&
-              navigator.serviceWorker.controller
-            ) {
-              setUpdateReady(true);
-            }
-          });
-        });
-      })
-      .catch(() => {
-        // service worker optional in dev
+    // Nothing playing: update silently. Music playing: ask first.
+    const offer = (worker: ServiceWorker) => {
+      if (!navigator.serviceWorker.controller) return;
+      const activate = () => worker.postMessage({ type: "SKIP_WAITING" });
+      if (!usePlayerStore.getState().isPlaying) return activate();
+      setApplyUpdate(() => () => {
+        asked = true;
+        activate();
       });
+    };
+
+    const watch = (reg: ServiceWorkerRegistration) => {
+      registration = reg;
+      if (reg.waiting) offer(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener("statechange", () => {
+          if (installing.state === "installed") offer(installing);
+        });
+      });
+    };
+
+    const checkForUpdate = () => {
+      if (document.visibilityState === "visible") {
+        registration?.update().catch(() => {});
+      }
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then(watch)
+      .catch(() => {});
+
+    const timer = window.setInterval(checkForUpdate, 60_000);
+    document.addEventListener("visibilitychange", checkForUpdate);
 
     return () => {
-      navigator.serviceWorker.removeEventListener(
-        "controllerchange",
-        onControllerChange
-      );
-      void registration;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkForUpdate);
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+    };
+  }, []);
+
+  // Tell the user plainly when the local server is not running.
+  useEffect(() => {
+    let failures = 0;
+    let stopped = false;
+
+    const ping = async () => {
+      try {
+        const res = await fetch("/api/health", { signal: AbortSignal.timeout(4000) });
+        if (!res.ok) throw new Error("unhealthy");
+        failures = 0;
+      } catch {
+        failures += 1;
+      }
+      if (!stopped) setServerDown(failures >= 2);
+    };
+
+    void ping();
+    const early = window.setTimeout(ping, 3000);
+    const timer = window.setInterval(ping, 15_000);
+    window.addEventListener("focus", ping);
+    return () => {
+      stopped = true;
+      window.clearTimeout(early);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", ping);
     };
   }, []);
 
@@ -100,18 +171,7 @@ export function PwaManager() {
     }
   }
 
-  function handleUpdate() {
-    navigator.serviceWorker.getRegistration().then((reg) => {
-      if (reg?.waiting) {
-        reg.waiting.postMessage({ type: "SKIP_WAITING" });
-        setUpdateReady(false);
-      } else {
-        window.location.reload();
-      }
-    });
-  }
-
-  if (!deferredPrompt && !updateReady && !offline) return null;
+  if (!deferredPrompt && !applyUpdate && !offline && !serverDown) return null;
 
   return (
     <div
@@ -126,59 +186,43 @@ export function PwaManager() {
         alignItems: "flex-end",
       }}
     >
-      {updateReady && (
+      {applyUpdate && (
         <button
-          onClick={handleUpdate}
+          onClick={applyUpdate}
           className="btn-glass btn-glass-active"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "7px",
-            padding: "8px 14px",
-            borderRadius: "999px",
-            fontSize: "0.8rem",
-            fontWeight: 700,
-          }}
+          style={pill}
         >
-          <RefreshCw size={14} /> New Update Available — Reload
+          <RefreshCw size={14} /> New version ready — Reload
         </button>
       )}
 
       {deferredPrompt && (
-        <button
-          onClick={handleInstall}
-          className="btn-glass btn-glass-active"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "7px",
-            padding: "8px 14px",
-            borderRadius: "999px",
-            fontSize: "0.8rem",
-            fontWeight: 700,
-          }}
-        >
+        <button onClick={handleInstall} className="btn-glass btn-glass-active" style={pill}>
           <Download size={14} /> Install Aura Music App
         </button>
       )}
 
+      {serverDown && (
+        <div className="liquid-glass-ios" role="status" style={{ ...pill, color: "#ff9aab" }}>
+          <ServerOff size={14} /> Aura server is not running — run “npm run app”
+        </div>
+      )}
+
       {offline && (
-        <div
-          className="liquid-glass-ios"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "7px",
-            padding: "7px 12px",
-            borderRadius: "999px",
-            fontSize: "0.78rem",
-            fontWeight: 600,
-            color: "#fbbf24",
-          }}
-        >
+        <div className="liquid-glass-ios" style={{ ...pill, color: "#fbbf24" }}>
           <WifiOff size={14} /> Offline Mode
         </div>
       )}
     </div>
   );
 }
+
+const pill: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: "7px",
+  padding: "8px 14px",
+  borderRadius: "999px",
+  fontSize: "0.8rem",
+  fontWeight: 700,
+};

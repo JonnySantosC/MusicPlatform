@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { X, Plus, Check, ListMusic } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 
 interface Props {
@@ -14,7 +15,14 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
     createPlaylist,
     addTrackToPlaylist,
     removeTrackFromPlaylist,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      playlists: s.playlists,
+      createPlaylist: s.createPlaylist,
+      addTrackToPlaylist: s.addTrackToPlaylist,
+      removeTrackFromPlaylist: s.removeTrackFromPlaylist,
+    }))
+  );
   const [name, setName] = useState("");
 
   useEffect(() => {

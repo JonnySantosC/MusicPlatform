@@ -18,20 +18,18 @@ const desktopGradientDefaults = [
   "rgb(40, 40, 90)",
 ];
 
-const easeInOutSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
 const FLOW_SPEED = 0.8;
 
 const calculateTransform = (layer: FlowingLayer, elapsed: number) => {
   const progress =
     ((elapsed + layer.startTime) % layer.duration) / layer.duration;
-  const eased = easeInOutSine(progress);
 
   const x = layer.startX + Math.sin(progress * Math.PI * 2) * 0.15;
   const y = layer.startY + Math.cos(progress * Math.PI * 2) * 0.12;
   const scale = layer.startScale + Math.sin(progress * Math.PI * 2) * 0.08;
   const rotation = Math.sin(progress * Math.PI * 2) * 0.08;
 
-  return { x, y, scale, rotation, eased };
+  return { x, y, scale, rotation };
 };
 
 export interface FluidBackgroundProps {

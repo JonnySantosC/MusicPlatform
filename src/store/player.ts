@@ -1,4 +1,10 @@
 import { create } from "zustand";
+import {
+  MAX_HISTORY,
+  makePlaylistId,
+  sanitizePersisted,
+  uniqueById,
+} from "./sanitize";
 
 export interface Track {
   id: string;
@@ -31,20 +37,11 @@ export const EQ_PRESETS: Record<string, number[]> = {
   "Lo-Fi": [4, 5, 3, 1, -2, -3, -4, -5, -6, -7],
 };
 
-const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
 const PERSIST_KEY = "aura-music-store-v10";
 const LEGACY_KEY = "aura-music-store";
-const MAX_HISTORY = 500;
+const CORRUPT_KEY = `${PERSIST_KEY}-unreadable-backup`;
 
-function makePlaylistId() {
-  return `pl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function filterDemoTracks(list: Track[]): Track[] {
-  return list.filter((t) => t && !REMOVED_DEMO_IDS.has(t.id));
-}
-
-interface PlayerState {
+export interface PlayerState {
   tracks: Track[];
   currentIndex: number;
   isPlaying: boolean;
@@ -85,7 +82,16 @@ interface PlayerState {
   miniPlayerMode: boolean;
   preloadNext: boolean;
   restartEpoch: number;
+  /** Songs saved for offline listening, so they keep their title and artwork. */
+  offlineTracks: Record<string, Track>;
+  autoOfflineLikes: boolean;
+  /** Sleep timer option: pause when the current song finishes. */
+  sleepAtTrackEnd: boolean;
 
+  markDownloaded: (track: Track) => void;
+  unmarkDownloaded: (id: string) => void;
+  toggleAutoOfflineLikes: () => void;
+  sleepAfterTrack: () => void;
   setCurrentIndex: (index: number) => void;
   setIsPlaying: (playing: boolean) => void;
   setBuffering: (buffering: boolean, text?: string) => void;
@@ -151,7 +157,33 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
+  "offlineTracks", "autoOfflineLikes",
 ];
+
+// The browser and the installed app can be open together. Each keeps its own
+// queue and playback; likes, playlists, history and settings are shared.
+const PER_WINDOW_KEYS: (keyof PlayerState)[] = [
+  "tracks", "currentIndex", "volume", "shuffle", "repeat", "playbackRate",
+];
+
+/** What another window saved that this one does not have yet. */
+export function changesFromOtherWindow(
+  raw: string,
+  current: PlayerState
+): Partial<PlayerState> | null {
+  let saved: Partial<PlayerState>;
+  try {
+    saved = sanitizePersisted(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+  const patch: Record<string, unknown> = {};
+  for (const key of PERSIST_KEYS) {
+    if (PER_WINDOW_KEYS.includes(key) || saved[key] === undefined) continue;
+    if (JSON.stringify(saved[key]) !== JSON.stringify(current[key])) patch[key] = saved[key];
+  }
+  return Object.keys(patch).length ? (patch as Partial<PlayerState>) : null;
+}
 
 function pickPersistent(state: PlayerState) {
   const out: Record<string, unknown> = {};
@@ -159,86 +191,35 @@ function pickPersistent(state: PlayerState) {
   return out as Partial<PlayerState>;
 }
 
-function sanitizeHistory(list: unknown): PlayHistoryEntry[] {
-  if (!Array.isArray(list)) return [];
-  const out: PlayHistoryEntry[] = [];
-  for (const item of list) {
-    if (!item || typeof item !== "object") continue;
-    const id = (item as { id?: unknown }).id;
-    const at = (item as { at?: unknown }).at;
-    if (typeof id === "string" && typeof at === "number" && !REMOVED_DEMO_IDS.has(id)) {
-      out.push({ id, at });
-    }
-    if (out.length >= MAX_HISTORY) break;
-  }
-  return out;
-}
-
 function loadInitialPersisted(): Partial<PlayerState> {
   if (typeof window === "undefined") return {};
-  let raw: string | null;
+  let raw: string | null = null;
   try {
-    raw = window.localStorage.getItem(PERSIST_KEY);
-    if (!raw) raw = window.localStorage.getItem(LEGACY_KEY);
+    raw =
+      window.localStorage.getItem(PERSIST_KEY) ??
+      window.localStorage.getItem(LEGACY_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    const data = parsed && parsed.state ? parsed.state : parsed;
-    if (!data || typeof data !== "object") return {};
+    const clean = sanitizePersisted(parsed?.state ?? parsed) as Partial<PlayerState>;
 
-    const tracks = filterDemoTracks(data.tracks ?? []);
-    const favorites: string[] = (data.favorites ?? []).filter(
-      (id: string) => !REMOVED_DEMO_IDS.has(id)
-    );
-    const playlists: Playlist[] = (data.playlists ?? []).map((p: Playlist) => ({
-      id: p.id || makePlaylistId(),
-      name: p.name || "Playlist",
-      tracks: filterDemoTracks(Array.isArray(p.tracks) ? p.tracks : []),
-    }));
-
-    let favoriteTracks: Track[] = Array.isArray(data.favoriteTracks)
-      ? filterDemoTracks(data.favoriteTracks)
-      : [];
-
-    if (favoriteTracks.length === 0 && favorites.length > 0) {
+    // Older saves stored only liked ids: rebuild the Track objects.
+    if (!clean.favoriteTracks?.length && clean.favorites?.length) {
       const map = new Map<string, Track>();
-      [...tracks, ...playlists.flatMap((p) => p.tracks)].forEach((t) =>
-        map.set(t.id, t)
+      [...(clean.tracks ?? []), ...(clean.playlists ?? []).flatMap((p) => p.tracks)].forEach(
+        (t) => map.set(t.id, t)
       );
-      favoriteTracks = favorites
+      clean.favoriteTracks = clean.favorites
         .map((id) => map.get(id))
         .filter((t): t is Track => Boolean(t));
     }
-
-    return {
-      ...data,
-      tracks,
-      favorites,
-      favoriteTracks,
-      playlists,
-      playCounts: data.playCounts ?? {},
-      playHistory: sanitizeHistory(data.playHistory),
-      recentlyPlayed: filterDemoTracks(data.recentlyPlayed ?? []),
-      eqBands: Array.isArray(data.eqBands) && data.eqBands.length === 10
-        ? data.eqBands
-        : [...EQ_PRESETS.Flat],
-      eqPreset: data.eqPreset ?? "Flat",
-      showSpectrum: data.showSpectrum ?? true,
-      showLyrics: data.showLyrics ?? true,
-      showQueuePreview: data.showQueuePreview ?? true,
-      iosLiquidGlass: data.iosLiquidGlass ?? true,
-      glassClarity: data.glassClarity ?? 78,
-      compactMode: data.compactMode ?? false,
-      playbackRate: data.playbackRate ?? 1,
-      reverbMix: data.reverbMix ?? 0.14,
-      stereoPan: data.stereoPan ?? 0,
-      preloadNext: data.preloadNext ?? true,
-      sleepFadeSeconds: data.sleepFadeSeconds ?? 5,
-      crossfadeSeconds: data.crossfadeSeconds ?? 0,
-      fluidSensitivity: data.fluidSensitivity ?? 1,
-      autoplayRadio: data.autoplayRadio ?? true,
-      smartShuffle: data.smartShuffle ?? true,
-    };
+    return clean;
   } catch {
+    // Keep a copy instead of silently overwriting it with an empty library.
+    try {
+      if (raw) window.localStorage.setItem(CORRUPT_KEY, raw);
+    } catch {
+      // storage full or blocked
+    }
     return {};
   }
 }
@@ -265,11 +246,7 @@ function pickSmartShuffleIndex(state: {
   });
 
   const total = weights.reduce((a, b) => a + b, 0);
-  if (total <= 0) {
-    let n = currentIndex;
-    while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
-    return n;
-  }
+  if (total <= 0) return randomOtherIndex(tracks.length, currentIndex);
 
   let r = Math.random() * total;
   for (let i = 0; i < weights.length; i++) {
@@ -278,9 +255,38 @@ function pickSmartShuffleIndex(state: {
     if (r <= 0) return i;
   }
 
-  let n = currentIndex;
-  while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
-  return n;
+  return randomOtherIndex(tracks.length, currentIndex);
+}
+
+function randomOtherIndex(length: number, current: number) {
+  const n = Math.floor(Math.random() * (length - 1));
+  return n >= current ? n + 1 : n;
+}
+
+/**
+ * The queue position that should play after the current one, or null when the
+ * queue has ended. Used by the Next button and by crossfade, so both shuffle
+ * the same way.
+ */
+export function pickNextIndex(state: {
+  tracks: Track[];
+  currentIndex: number;
+  shuffle: boolean;
+  smartShuffle: boolean;
+  repeat: "off" | "all" | "one";
+  favorites: string[];
+  playCounts: Record<string, { count: number }>;
+}): number | null {
+  const { tracks, currentIndex, shuffle, smartShuffle, repeat } = state;
+  if (!tracks.length) return null;
+  if (shuffle && tracks.length > 1) {
+    return smartShuffle
+      ? pickSmartShuffleIndex(state)
+      : randomOtherIndex(tracks.length, currentIndex);
+  }
+  const next = currentIndex + 1;
+  if (next < tracks.length) return next;
+  return repeat === "all" ? 0 : null;
 }
 
 const persisted = loadInitialPersisted();
@@ -330,6 +336,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   miniPlayerMode: false,
   preloadNext: persisted.preloadNext ?? true,
   restartEpoch: 0,
+  offlineTracks: persisted.offlineTracks ?? {},
+  autoOfflineLikes: persisted.autoOfflineLikes ?? false,
+  sleepAtTrackEnd: false,
+
+  markDownloaded: (track) =>
+    set((s) => ({ offlineTracks: { ...s.offlineTracks, [track.id]: track } })),
+  unmarkDownloaded: (id) =>
+    set((s) => {
+      const next = { ...s.offlineTracks };
+      delete next[id];
+      return { offlineTracks: next };
+    }),
+  toggleAutoOfflineLikes: () => set((s) => ({ autoOfflineLikes: !s.autoOfflineLikes })),
+  sleepAfterTrack: () => set({ sleepAtTrackEnd: true, sleepEndsAt: null }),
 
   setCurrentIndex: (index) => {
     const tracks = get().tracks;
@@ -337,7 +357,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const safe = ((index % tracks.length) + tracks.length) % tracks.length;
     set({ currentIndex: safe, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
   },
-  setIsPlaying: (isPlaying) => set({ isPlaying }),
+  // With nothing queued there is nothing to play.
+  setIsPlaying: (isPlaying) => set((s) => ({ isPlaying: isPlaying && s.tracks.length > 0 })),
   setBuffering: (buffering, text = "") => set({ buffering, bufferingText: text }),
   setProgress: (progress) => set({ progress }),
   setDuration: (duration) => set({ duration }),
@@ -356,35 +377,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     })),
 
   nextTrack: () => {
-    const { tracks, currentIndex, shuffle, smartShuffle, repeat } = get();
-    if (!tracks.length) return;
-    if (repeat === "one") {
+    const state = get();
+    if (!state.tracks.length) return;
+    if (state.repeat === "one") {
       set((s) => ({ progress: 0, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
-    if (shuffle && tracks.length > 1) {
-      const n = smartShuffle
-        ? pickSmartShuffleIndex({
-            tracks,
-            currentIndex,
-            favorites: get().favorites,
-            playCounts: get().playCounts,
-          })
-        : (() => {
-            let k = currentIndex;
-            while (k === currentIndex) k = Math.floor(Math.random() * tracks.length);
-            return k;
-          })();
-      set({ currentIndex: n, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
-      return;
-    }
-    const next = currentIndex + 1;
-    if (next >= tracks.length) {
-      if (repeat === "all") {
-        set({ currentIndex: 0, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
-      } else {
-        set({ isPlaying: false, progress: 0, buffering: false });
-      }
+    const next = pickNextIndex(state);
+    if (next === null) {
+      set({ isPlaying: false, progress: 0, buffering: false });
       return;
     }
     set({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
@@ -424,8 +425,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   replaceQueueAndPlay: (list, startIndex = 0) => {
     if (!list.length) return;
-    const safeIndex = Math.min(Math.max(0, startIndex), list.length - 1);
-    set({ tracks: [...list], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
+    const startId = list[Math.min(Math.max(0, startIndex), list.length - 1)].id;
+    const tracks = uniqueById(list);
+    const currentIndex = Math.max(0, tracks.findIndex((t) => t.id === startId));
+    set({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
   },
 
   playNext: (track) => {
@@ -520,7 +523,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   createPlaylistWithTracks: (name, list) => {
     const id = makePlaylistId();
-    set((s) => ({ playlists: [...s.playlists, { id, name, tracks: [...list] }] }));
+    set((s) => ({ playlists: [...s.playlists, { id, name, tracks: uniqueById(list) }] }));
     return id;
   },
 
@@ -582,8 +585,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (preset) set({ eqBands: [...preset], eqPreset: name });
   },
 
-  startSleepTimer: (minutes) => set({ sleepEndsAt: Date.now() + minutes * 60000 }),
-  clearSleepTimer: () => set({ sleepEndsAt: null }),
+  startSleepTimer: (minutes) =>
+    set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false }),
+  clearSleepTimer: () => set({ sleepEndsAt: null, sleepAtTrackEnd: false }),
   setSleepFadeSeconds: (sec) => set({ sleepFadeSeconds: Math.max(0, Math.min(20, sec)) }),
   setLocalFolder: (localFolder) => set({ localFolder }),
 
@@ -608,40 +612,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   importData: (json) => {
     try {
       const parsed = JSON.parse(json);
-      if (!parsed || typeof parsed !== "object") return false;
-      const data = parsed.state ? parsed.state : parsed;
-      const patch: Partial<PlayerState> = {};
-      for (const k of PERSIST_KEYS) {
-        if (k in data) patch[k] = data[k];
+      const patch = sanitizePersisted(parsed?.state ?? parsed) as Partial<PlayerState>;
+      // A file with nothing we recognise is not an Aura backup.
+      if (!patch.tracks && !patch.playlists && !patch.favorites && !patch.playCounts) {
+        return false;
       }
-      if (Array.isArray(patch.tracks)) {
-        patch.tracks = filterDemoTracks(patch.tracks);
-      }
-      if (Array.isArray(patch.recentlyPlayed)) {
-        patch.recentlyPlayed = filterDemoTracks(patch.recentlyPlayed);
-      }
-      if (Array.isArray(patch.playHistory)) {
-        patch.playHistory = sanitizeHistory(patch.playHistory);
-      }
-      if (Array.isArray(patch.playlists)) {
-        patch.playlists = patch.playlists.map((p: Playlist) => ({
-          ...p,
-          id: p.id || makePlaylistId(),
-          tracks: filterDemoTracks(Array.isArray(p.tracks) ? p.tracks : []),
-        }));
-      }
-      if (Array.isArray(patch.favorites)) {
-        patch.favorites = patch.favorites.filter((id: string) => !REMOVED_DEMO_IDS.has(id));
-      }
-      if (Array.isArray(patch.favoriteTracks)) {
-        patch.favoriteTracks = filterDemoTracks(patch.favoriteTracks);
-      }
-      if (patch.playCounts && typeof patch.playCounts === "object") {
-        for (const id of REMOVED_DEMO_IDS) delete (patch.playCounts as Record<string, unknown>)[id];
-      }
-      if (Array.isArray(patch.eqBands) && patch.eqBands.length !== 10) {
-        delete patch.eqBands;
-      }
+      const tracks = patch.tracks ?? get().tracks;
+      const index = patch.currentIndex ?? get().currentIndex;
+      patch.currentIndex = Math.min(Math.max(0, index), Math.max(0, tracks.length - 1));
       set(patch);
       return true;
     } catch {
@@ -678,9 +656,16 @@ if (typeof window !== "undefined") {
     }
   };
 
+  let applyingOtherWindow = false;
+
   usePlayerStore.subscribe((state) => {
     latestState = state;
     const curRefs = pickPersistent(state);
+    // Already on disk: writing it again would bounce between the windows.
+    if (applyingOtherWindow) {
+      lastRefs = curRefs;
+      return;
+    }
     let changed = false;
     for (const k of PERSIST_KEYS) {
       if (curRefs[k] !== lastRefs[k]) {
@@ -693,6 +678,15 @@ if (typeof window !== "undefined") {
     if (saveTimer === null) {
       saveTimer = window.setTimeout(writeNow, 350);
     }
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== PERSIST_KEY || !event.newValue) return;
+    const patch = changesFromOtherWindow(event.newValue, usePlayerStore.getState());
+    if (!patch) return;
+    applyingOtherWindow = true;
+    usePlayerStore.setState(patch);
+    applyingOtherWindow = false;
   });
 
   window.addEventListener("beforeunload", () => {

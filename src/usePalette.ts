@@ -59,6 +59,9 @@ function boostSaturation(rgb: [number, number, number], factor = 1.15): string {
   return `rgb(${Math.round((r2 + m) * 255)}, ${Math.round((g2 + m) * 255)}, ${Math.round((b2 + m) * 255)})`;
 }
 
+// Covers already analysed this session.
+const paletteCache = new Map<string, string[]>();
+
 export function usePalette(coverUrl?: string | null): string[] {
   const [colors, setColors] = useState<string[]>(FALLBACK);
 
@@ -68,40 +71,51 @@ export function usePalette(coverUrl?: string | null): string[] {
       return;
     }
 
+    const known = paletteCache.get(coverUrl);
+    if (known) {
+      setColors(known);
+      return;
+    }
+
     let cancelled = false;
+    const extract = () =>
+      Vibrant.from(coverUrl)
+        .getPalette()
+        .then((palette) => {
+          if (cancelled) return;
 
-    Vibrant.from(coverUrl)
-      .getPalette()
-      .then((palette) => {
-        if (cancelled) return;
+          const swatches: Swatch[] = [
+            palette.Vibrant,
+            palette.DarkVibrant,
+            palette.LightVibrant,
+            palette.Muted,
+            palette.DarkMuted,
+            palette.LightMuted,
+          ];
 
-        const swatches: Swatch[] = [
-          palette.Vibrant,
-          palette.DarkVibrant,
-          palette.LightVibrant,
-          palette.Muted,
-          palette.DarkMuted,
-          palette.LightMuted,
-        ];
+          const picks = swatches
+            .filter((s): s is { rgb: [number, number, number] } => Boolean(s?.rgb))
+            .slice(0, 4)
+            .map((s) => boostSaturation(s.rgb));
 
-        const picks = swatches
-          .filter((s): s is { rgb: [number, number, number] } => Boolean(s?.rgb))
-          .slice(0, 4)
-          .map((s) => boostSaturation(s.rgb));
+          const next = picks.length >= 4 ? picks : FALLBACK;
+          paletteCache.set(coverUrl, next);
+          if (paletteCache.size > 100) {
+            paletteCache.delete(paletteCache.keys().next().value as string);
+          }
+          setColors(next);
+        })
+        .catch((error) => {
+          console.warn("Palette extraction failed:", error);
+          if (!cancelled) setColors(FALLBACK);
+        });
 
-        if (picks.length >= 4) {
-          setColors(picks);
-        } else {
-          setColors(FALLBACK);
-        }
-      })
-      .catch((error) => {
-        console.warn("Palette extraction failed:", error);
-        if (!cancelled) setColors(FALLBACK);
-      });
+    // Skipping through songs should not analyse every cover on the way.
+    const timer = window.setTimeout(extract, 180);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [coverUrl]);
 

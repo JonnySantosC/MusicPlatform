@@ -6,6 +6,8 @@ import {
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
+import { useShallow } from "zustand/react/shallow";
+import { downloadOffline, removeOffline } from "../offline";
 
 interface Props {
   track: Track;
@@ -14,16 +16,36 @@ interface Props {
   onClose: () => void;
   onAddToPlaylist: (track: Track) => void;
   onRemove?: () => void;
-  isOfflineDownloaded?: boolean;
-  onToggleOffline?: () => void;
 }
 
 export function TrackContextMenu({
   track, x, y, onClose, onAddToPlaylist, onRemove,
-  isOfflineDownloaded, onToggleOffline,
 }: Props) {
   const { favorites, toggleFavorite, playTrackNow, playNext, addToQueue } =
-    usePlayerStore();
+    usePlayerStore(
+      useShallow((s) => ({
+        favorites: s.favorites,
+        toggleFavorite: s.toggleFavorite,
+        playTrackNow: s.playTrackNow,
+        playNext: s.playNext,
+        addToQueue: s.addToQueue,
+      }))
+    );
+  const isDownloaded = usePlayerStore((s) => Boolean(s.offlineTracks[track.id]));
+
+  async function handleToggleOffline() {
+    if (isDownloaded) {
+      const ok = await removeOffline(track.id);
+      pushToast(ok ? "Removed from offline" : "Could not remove it.", ok ? "info" : "warn");
+      return;
+    }
+    pushToast("Downloading...", "info");
+    const ok = await downloadOffline(track);
+    pushToast(
+      ok ? `Downloaded "${track.title}" offline` : "Download failed. Try again.",
+      ok ? "success" : "warn"
+    );
+  }
 
   const isFav = favorites.includes(track.id);
 
@@ -93,11 +115,11 @@ export function TrackContextMenu({
         onClick={() => { toggleFavorite(track); onClose(); }}
       />
 
-      {onToggleOffline && track.source === "youtube" && (
+      {track.source === "youtube" && (
         <MenuItem
           icon={<Download size={14} />}
-          label={isOfflineDownloaded ? "Remove Offline" : "Download Offline"}
-          onClick={() => { onToggleOffline(); onClose(); }}
+          label={isDownloaded ? "Remove Offline" : "Download Offline"}
+          onClick={() => { void handleToggleOffline(); onClose(); }}
         />
       )}
 

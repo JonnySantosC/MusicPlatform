@@ -19,6 +19,8 @@ import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pushToast } from "../utils/toast";
+import { downloadOffline, removeOffline } from "../offline";
+import { ConfirmButton } from "./ConfirmButton";
 
 type DurationFilter =
   | "all"
@@ -80,48 +82,42 @@ export function SearchView() {
 
       const flags: Record<string, boolean> = {};
       for (const t of list) {
-        flags[t.id] =
-          typeof t.cached === "boolean"
-            ? t.cached
-            : t.source !== "youtube";
+        flags[t.id] = t.source === "youtube" && Boolean(t.cached);
       }
       setCachedIds(flags);
-    } catch {
-      setError("Search failed. Try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Search failed. Try again.");
       setResults([]);
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleDownloadToggle(track: Track) {
-    if (track.source !== "youtube") return;
-    if (cachedIds[track.id]) {
-      try {
-        const r = await fetch(`/api/offline/delete/${track.id}`);
-        if (!r.ok) throw new Error("delete failed");
-        setCachedIds((p) => ({ ...p, [track.id]: false }));
-        pushToast(`Removed "${track.title}" from offline`, "info");
-      } catch {
-        pushToast("Could not remove offline track.", "warn");
-      }
-      return;
-    }
+  async function handleDownload(track: Track) {
     setDownloadingId(track.id);
-    try {
-      const res = await fetch(`/api/offline/download/${track.id}`);
-      if (!res.ok) throw new Error("download failed");
+    if (await downloadOffline(track)) {
       setCachedIds((p) => ({ ...p, [track.id]: true }));
       pushToast(`Downloaded "${track.title}" offline`, "success");
-    } catch {
+    } else {
       pushToast("Download failed. Try again.", "warn");
-    } finally {
-      setDownloadingId(null);
+    }
+    setDownloadingId(null);
+  }
+
+  async function handleRemoveDownload(track: Track) {
+    if (await removeOffline(track.id)) {
+      setCachedIds((p) => ({ ...p, [track.id]: false }));
+      pushToast(`Removed "${track.title}" from offline`, "info");
+    } else {
+      pushToast("Could not remove offline track.", "warn");
     }
   }
 
+  // Playable without internet: files on this computer and saved downloads.
+  const isOffline = (r: Track) => r.source === "local" || Boolean(cachedIds[r.id]);
+
   const visibleResults = results.filter((r) => {
-    const isCached = Boolean(cachedIds[r.id]) || r.source !== "youtube";
+    const isCached = isOffline(r);
     if (offlineOnly && !isCached) return false;
     const dur = r.duration || 0;
     if (durationFilter === "unknown") return dur <= 0;
@@ -333,7 +329,11 @@ export function SearchView() {
                 </div>
                 <div style={{ opacity: 0.75, fontSize: "0.82rem" }}>
                   {track.artist} ·{" "}
-                  {isCached ? "Downloaded Offline" : "Online Stream"}
+                  {track.source === "local"
+                    ? "On this computer"
+                    : isCached
+                    ? "Downloaded Offline"
+                    : "Online Stream"}
                   {track.duration
                     ? ` · ${mins}:${secs.toString().padStart(2, "0")}`
                     : ""}
@@ -424,33 +424,34 @@ export function SearchView() {
                   <Heart size={15} fill={isFav ? "#ff6b9d" : "none"} />
                 </button>
 
-                {track.source === "youtube" && (
-                  <button
-                    onClick={() => handleDownloadToggle(track)}
-                    disabled={downloadingId === track.id}
-                    className="btn-glass"
-                    style={{
-                      ...actionIconBtn,
-                      color: isCached ? "#6ee7b7" : "#ffffff",
-                    }}
-                    aria-label={
-                      isCached ? "Remove offline download" : "Download offline"
-                    }
-                    title={
-                      isCached
-                        ? "Remove offline download"
-                        : "Download offline"
-                    }
-                  >
-                    {downloadingId === track.id ? (
-                      <Loader2 size={15} className="spin" />
-                    ) : isCached ? (
+                {track.source === "youtube" &&
+                  (isCached ? (
+                    <ConfirmButton
+                      onConfirm={() => handleRemoveDownload(track)}
+                      confirmLabel="Remove?"
+                      className="btn-glass"
+                      style={{ ...actionIconBtn, color: "#6ee7b7" }}
+                      aria-label="Remove offline download"
+                      title="Remove offline download"
+                    >
                       <Trash2 size={15} />
-                    ) : (
-                      <Download size={15} />
-                    )}
-                  </button>
-                )}
+                    </ConfirmButton>
+                  ) : (
+                    <button
+                      onClick={() => handleDownload(track)}
+                      disabled={downloadingId === track.id}
+                      className="btn-glass"
+                      style={actionIconBtn}
+                      aria-label="Download offline"
+                      title="Download offline"
+                    >
+                      {downloadingId === track.id ? (
+                        <Loader2 size={15} className="spin" />
+                      ) : (
+                        <Download size={15} />
+                      )}
+                    </button>
+                  ))}
               </div>
             </motion.div>
           );

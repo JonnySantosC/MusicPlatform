@@ -15,13 +15,12 @@ import {
   Mic2,
   Plus,
   Volume2,
-  Download,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
-import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
+import { SpectrumVisualizer } from "./SpectrumVisualizer";
 
 interface NowPlayingModalProps {
   onClose: () => void;
@@ -33,8 +32,6 @@ type LyricLine = {
   time: number | null;
   text: string;
 };
-
-const FLUID_STORAGE_KEY = "aura:fluidSensitivity";
 
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -76,89 +73,6 @@ function parseLyrics(raw: string): LyricLine[] {
   return out;
 }
 
-function asBoolString(value: unknown): boolean | null {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "number") return value > 0;
-  if (typeof value === "string") {
-    const v = value.trim().toLowerCase();
-    if (["on", "true", "1", "yes", "enabled", "show"].includes(v)) return true;
-    if (["off", "false", "0", "no", "disabled", "hidden", "none"].includes(v))
-      return false;
-  }
-  return null;
-}
-
-function findToggle(
-  state: Record<string, unknown>,
-  positiveKeys: string[],
-  negativeKeys: string[],
-  fallbackRegex?: RegExp,
-  excludeRegex?: RegExp
-): boolean | null {
-  for (const k of positiveKeys) {
-    if (k in state) {
-      const b = asBoolString(state[k]);
-      if (b !== null) return b;
-    }
-  }
-  for (const k of negativeKeys) {
-    if (k in state) {
-      const b = asBoolString(state[k]);
-      if (b !== null) return !b;
-    }
-  }
-  if (fallbackRegex) {
-    for (const [k, val] of Object.entries(state)) {
-      if (excludeRegex && excludeRegex.test(k)) continue;
-      if (!fallbackRegex.test(k)) continue;
-      if (typeof val === "function") continue;
-      const b = asBoolString(val);
-      if (b !== null) return b;
-    }
-  }
-  return null;
-}
-
-function readLocalToggle(
-  positiveKeys: string[],
-  negativeKeys: string[]
-): boolean | null {
-  if (typeof window === "undefined") return null;
-  try {
-    for (const k of positiveKeys) {
-      const raw = window.localStorage.getItem(k) ?? window.localStorage.getItem(`aura:${k}`);
-      if (raw !== null) {
-        const b = asBoolString(raw);
-        if (b !== null) return b;
-      }
-    }
-    for (const k of negativeKeys) {
-      const raw = window.localStorage.getItem(k) ?? window.localStorage.getItem(`aura:${k}`);
-      if (raw !== null) {
-        const b = asBoolString(raw);
-        if (b !== null) return !b;
-      }
-    }
-  } catch {}
-  return null;
-}
-
-function readStoredFluid(storeValue: number | undefined): number {
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.localStorage.getItem(FLUID_STORAGE_KEY);
-      if (raw !== null) {
-        const num = Number(raw);
-        if (Number.isFinite(num) && num > 0) return num;
-      }
-    } catch {}
-  }
-  if (typeof storeValue === "number" && Number.isFinite(storeValue) && storeValue > 0) {
-    return storeValue;
-  }
-  return 1.0;
-}
-
 export function NowPlayingModal({
   onClose,
   isMobile,
@@ -176,6 +90,11 @@ export function NowPlayingModal({
     favorites,
     fluidSensitivity,
     playbackRate,
+    spectrumBarsOn,
+    lyricsColumnOn,
+    miniQueueStripOn,
+    compactMode,
+    setFluidSensitivity,
     setIsPlaying,
     setCurrentIndex,
     setPlaybackRate,
@@ -198,6 +117,11 @@ export function NowPlayingModal({
       favorites: s.favorites,
       fluidSensitivity: s.fluidSensitivity,
       playbackRate: s.playbackRate,
+      spectrumBarsOn: s.showSpectrum,
+      lyricsColumnOn: s.showLyrics,
+      miniQueueStripOn: s.showQueuePreview,
+      compactMode: s.compactMode,
+      setFluidSensitivity: s.setFluidSensitivity,
       setIsPlaying: s.setIsPlaying,
       setCurrentIndex: s.setCurrentIndex,
       setPlaybackRate: s.setPlaybackRate,
@@ -210,170 +134,14 @@ export function NowPlayingModal({
     }))
   );
 
-  const entireStore = usePlayerStore() as unknown as Record<string, unknown>;
-  const [settingsTick, setSettingsTick] = useState(0);
-
-  useEffect(() => {
-    const onSettings = () => setSettingsTick((v) => v + 1);
-    window.addEventListener("aura:settings-change", onSettings);
-    window.addEventListener("storage", onSettings);
-    return () => {
-      window.removeEventListener("aura:settings-change", onSettings);
-      window.removeEventListener("storage", onSettings);
-    };
-  }, []);
-
-  // 16-Band Spectrum Bars toggle (separate from Fluid Beat Reactivity / enableBeat)
-  const spectrumBarsOn = useMemo(() => {
-    // "settingsTick" is an invalidation signal: it is bumped by cross-tab
-    // "storage" events and "aura:settings-change" so this recomputes even
-    // when the store object itself did not change. Reference it explicitly.
-    void settingsTick;
-
-    const pos = [
-      "showSpectrumBars",
-      "spectrumBars",
-      "showSpectrum",
-      "show16Bars",
-      "showBars",
-      "show16Bands",
-      "showBands",
-      "spectrumBands",
-      "visualizerBars",
-      "showVisualizer",
-      "enableVisualizer",
-      "enableSpectrum",
-      "enableSpectrumBars",
-      "showAnalyzer",
-      "analyzer",
-      "showFrequencyBars",
-      "showEqBars",
-      "barsVisible",
-    ];
-    const neg = [
-      "hideSpectrumBars",
-      "disableSpectrumBars",
-      "hideBars",
-      "disableBars",
-      "hideVisualizer",
-      "disableVisualizer",
-      "spectrumBarsOff",
-      "barsOff",
-    ];
-
-    const fromStore = findToggle(
-      entireStore,
-      pos,
-      neg,
-      /(spectrum|visual|viz|bar|band|analyzer|freq)/i,
-      /(beat|reactive|fluid|pulse)/i
-    );
-    if (fromStore !== null) return fromStore;
-
-    const fromLocal = readLocalToggle(pos, neg);
-    if (fromLocal !== null) return fromLocal;
-
-    return false;
-  }, [entireStore, settingsTick]);
-
-  // Lyrics Column in Fullscreen toggle
-  const lyricsColumnOn = useMemo(() => {
-    // Invalidates on external settings events (see spectrumBarsOn note).
-    void settingsTick;
-
-    const pos = [
-      "showLyricsColumn",
-      "lyricsColumn",
-      "lyricsInFullscreen",
-      "fullscreenLyrics",
-      "showLyrics",
-    ];
-    const neg = ["hideLyrics", "disableLyrics", "lyricsOff"];
-
-    const fromStore = findToggle(entireStore, pos, neg);
-    if (fromStore !== null) return fromStore;
-
-    const fromLocal = readLocalToggle(pos, neg);
-    if (fromLocal !== null) return fromLocal;
-
-    return true;
-  }, [entireStore, settingsTick]);
-
-  // Fullscreen Mini Queue Strip toggle
-  const miniQueueStripOn = useMemo(() => {
-    // Invalidates on external settings events (see spectrumBarsOn note).
-    void settingsTick;
-
-    const pos = [
-      "showMiniQueueStrip",
-      "miniQueueStrip",
-      "fullscreenMiniQueue",
-      "showMiniQueue",
-      "miniQueue",
-    ];
-    const neg = ["hideMiniQueue", "disableMiniQueue", "miniQueueOff"];
-
-    const fromStore = findToggle(entireStore, pos, neg);
-    if (fromStore !== null) return fromStore;
-
-    const fromLocal = readLocalToggle(pos, neg);
-    if (fromLocal !== null) return fromLocal;
-
-    return true;
-  }, [entireStore, settingsTick]);
-
-  const compactMode = Boolean(entireStore.compactMode);
   const currentTrack: Track | null = tracks[currentIndex] ?? null;
   const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
-
-  // Fluid sensitivity (multiplier scale, e.g. 2.20x)
-  const [localFluid, setLocalFluid] = useState<number>(() =>
-    readStoredFluid(fluidSensitivity)
-  );
-
-  useEffect(() => {
-    const nextVal = readStoredFluid(fluidSensitivity);
-    setLocalFluid(nextVal);
-  }, [fluidSensitivity]);
-
-  useEffect(() => {
-    const onFluid = () => setLocalFluid(readStoredFluid(usePlayerStore.getState().fluidSensitivity));
-    window.addEventListener("aura:fluid-change", onFluid);
-    window.addEventListener("storage", onFluid);
-    return () => {
-      window.removeEventListener("aura:fluid-change", onFluid);
-      window.removeEventListener("storage", onFluid);
-    };
-  }, []);
 
   const [lyricsLines, setLyricsLines] = useState<LyricLine[]>([]);
   const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(
-    typeof document !== "undefined" ? Boolean(document.fullscreenElement) : false
-  );
-  const [isTauriOrStandalone, setIsTauriOrStandalone] = useState(false);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
   const lastTrackIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const update = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-      const tauri =
-        typeof window !== "undefined" &&
-        ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
-      const standalone =
-        typeof window !== "undefined" &&
-        Boolean(
-          window.matchMedia &&
-            window.matchMedia("(display-mode: standalone)").matches
-        );
-      setIsTauriOrStandalone(tauri || standalone);
-    };
-    update();
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, []);
 
   // Load lyrics (prefer syncedLyrics / timestamped LRC)
   useEffect(() => {
@@ -544,30 +312,6 @@ export function NowPlayingModal({
     }
   }, [progress, duration, lyricsLines, isPlaying, currentTrack?.id]);
 
-  const bars = useMemo(
-    () => Array.from({ length: 16 }, (_, i) => 24 + ((i * 17) % 52)),
-    []
-  );
-
-  const handleFluidChange = (value: number) => {
-    const safe = Math.max(0.2, Math.min(3.5, value));
-    setLocalFluid(safe);
-    try {
-      window.localStorage.setItem(FLUID_STORAGE_KEY, String(safe));
-    } catch {}
-
-    usePlayerStore.setState({ fluidSensitivity: safe });
-    const st = usePlayerStore.getState() as unknown as {
-      setFluidSensitivity?: (v: number) => void;
-      setFluid?: (v: number) => void;
-    };
-    st.setFluidSensitivity?.(safe);
-    st.setFluid?.(safe);
-    window.dispatchEvent(new CustomEvent("aura:fluid-change", { detail: safe }));
-    window.dispatchEvent(new CustomEvent("aura:settings-change"));
-  };
-
-  const hideInstallButton = isFullscreen || isTauriOrStandalone;
   const showLyrics = lyricsColumnOn && lyricsLines.length > 0;
 
   const miniQueueItems = useMemo(() => {
@@ -698,11 +442,11 @@ export function NowPlayingModal({
               Fluid
               <input
                 type="range"
-                min={0.2}
-                max={3.5}
+                min={0.4}
+                max={2.2}
                 step={0.05}
-                value={localFluid}
-                onChange={(e) => handleFluidChange(Number(e.target.value))}
+                value={fluidSensitivity}
+                onChange={(e) => setFluidSensitivity(Number(e.target.value))}
                 style={{ width: "72px" }}
               />
               <span
@@ -713,29 +457,10 @@ export function NowPlayingModal({
                   fontVariantNumeric: "tabular-nums",
                 }}
               >
-                {localFluid.toFixed(2)}x
+                {fluidSensitivity.toFixed(2)}x
               </span>
             </label>
 
-            {!hideInstallButton && (
-              <button
-                className="btn-glass btn-glass-active install-app-button"
-                onClick={() =>
-                  pushToast("Use your browser menu to install Aura Music", "info")
-                }
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "7px 14px",
-                  borderRadius: "999px",
-                  fontSize: "0.78rem",
-                  fontWeight: 700,
-                }}
-              >
-                <Download size={14} /> Install Aura Music App
-              </button>
-            )}
           </div>
         </div>
 
@@ -918,41 +643,8 @@ export function NowPlayingModal({
               </div>
             </div>
 
-            {/* 16-Band Spectrum Bars: strictly controlled by its Settings toggle */}
-            {spectrumBarsOn && (
-              <div
-                className="liquid-glass-ios"
-                style={{
-                  height: "64px",
-                  borderRadius: "16px",
-                  padding: "8px 12px",
-                  display: "flex",
-                  alignItems: "flex-end",
-                  justifyContent: "space-between",
-                  gap: "4px",
-                }}
-              >
-                {bars.map((h, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      flex: 1,
-                      height: isPlaying ? `${h}%` : "22%",
-                      borderRadius: "999px 999px 4px 4px",
-                      background:
-                        "linear-gradient(180deg, #8b5cf6 0%, #3b82f6 55%, #22d3ee 100%)",
-                      transition: "height 180ms ease",
-                      animation: isPlaying
-                        ? `viz-bounce ${
-                            0.7 + (i % 5) * 0.14
-                          }s ease-in-out infinite alternate`
-                        : "none",
-                      opacity: isPlaying ? 0.95 : 0.55,
-                    }}
-                  />
-                ))}
-              </div>
-            )}
+            {/* Live 16-band analyser (Settings toggle, desktop only) */}
+            {spectrumBarsOn && <SpectrumVisualizer isMobile={isMobile} />}
 
             <div
               style={{

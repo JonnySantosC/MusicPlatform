@@ -1,4 +1,4 @@
-import { usePlayerStore, type Track } from "../store/player";
+import { pickNextIndex, usePlayerStore, type Track } from "../store/player";
 import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
 import { pushToast } from "../utils/toast";
 
@@ -184,14 +184,23 @@ class AudioEngine {
       if (this.crossfadeActive) return;
 
       const state = usePlayerStore.getState();
+      if (state.sleepAtTrackEnd) {
+        state.clearSleepTimer();
+        state.setIsPlaying(false);
+        publishAudioLevel(0, 0, 0);
+        pushToast("Sleep timer ended — playback paused", "info");
+        return;
+      }
       if (state.repeat === "one") {
         el.currentTime = 0;
         void el.play();
         return;
       }
 
+      // With shuffle on, the last queue position is not the end of the music.
+      const shuffling = state.shuffle && state.tracks.length > 1;
       const isLast = state.currentIndex >= state.tracks.length - 1;
-      if (isLast && state.repeat === "off") {
+      if (!shuffling && isLast && state.repeat === "off") {
         if (state.autoplayRadio && state.tracks.length > 0) {
           const lastTrack = state.tracks[state.currentIndex];
           const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
@@ -297,25 +306,12 @@ class AudioEngine {
 
   private maybeStartCrossfade(fadeSec: number) {
     const state = usePlayerStore.getState();
-    if (state.repeat === "one") return;
-    const { tracks, currentIndex, shuffle, repeat } = state;
-    if (tracks.length <= 1) return;
+    if (state.repeat === "one" || state.sleepAtTrackEnd) return;
+    if (state.tracks.length <= 1) return;
 
-    let nextIndex: number | null = null;
-    if (shuffle) {
-      let n = currentIndex;
-      while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
-      nextIndex = n;
-    } else {
-      const candidate = currentIndex + 1;
-      if (candidate < tracks.length) {
-        nextIndex = candidate;
-      } else if (repeat === "all") {
-        nextIndex = 0;
-      }
-    }
+    const nextIndex = pickNextIndex(state);
     if (nextIndex === null) return;
-    const nextTrack = tracks[nextIndex];
+    const nextTrack = state.tracks[nextIndex];
     if (!nextTrack || nextTrack.audioUrl === this.currentLoadedUrl) return;
 
     this.startCrossfade(nextTrack, nextIndex, fadeSec);
@@ -621,7 +617,7 @@ class AudioEngine {
 
       const state = usePlayerStore.getState();
       if (!state.isPlaying || this.activeDeck.paused) {
-        this.spectrumSmooth = this.spectrumSmooth.map((v) => v * 0.82);
+        for (let b = 0; b < this.spectrumSmooth.length; b++) this.spectrumSmooth[b] *= 0.82;
         publishAudioLevel(0, 0, 0, this.spectrumSmooth);
         return;
       }
@@ -693,7 +689,7 @@ class AudioEngine {
         Math.min(1, shapedLevel * Math.min(1.35, sens)),
         Math.min(1, shapedBass * Math.min(1.35, sens)),
         Math.min(1, onset * sens),
-        [...this.spectrumSmooth]
+        this.spectrumSmooth // the bridge takes its own copy
       );
     };
     this.rafId = requestAnimationFrame(tick);
@@ -759,13 +755,10 @@ class AudioEngine {
 
       state.recordPlay(track);
 
-      if (state.preloadNext) {
-        const nextIdx = state.shuffle ? -1 : state.currentIndex + 1;
-        let nextTrack =
-          nextIdx >= 0 && nextIdx < state.tracks.length ? state.tracks[nextIdx] : null;
-        if (!nextTrack && state.repeat === "all" && state.tracks.length > 0) {
-          nextTrack = state.tracks[0];
-        }
+      // The next song is only predictable when shuffle is off.
+      if (state.preloadNext && !state.shuffle) {
+        const nextIndex = pickNextIndex(state);
+        const nextTrack = nextIndex === null ? null : state.tracks[nextIndex];
         if (nextTrack && nextTrack.audioUrl && nextTrack.audioUrl !== track.audioUrl) {
           const standby = this.standbyDeck;
           try {
@@ -903,6 +896,8 @@ if (typeof window !== "undefined") {
 let prevStore = usePlayerStore.getState();
 usePlayerStore.subscribe((state) => {
   if (state.volume !== prevStore.volume) audioEngine.setVolume(state.volume);
+  // Cancelling a sleep timer mid fade-out must bring the volume back.
+  if (prevStore.sleepEndsAt && !state.sleepEndsAt) audioEngine.setVolume(state.volume);
   if (state.eqBands !== prevStore.eqBands) audioEngine.setEQ(state.eqBands);
   if (state.reverbMix !== prevStore.reverbMix) audioEngine.setReverbMix(state.reverbMix);
   if (state.stereoPan !== prevStore.stereoPan) audioEngine.setStereoPan(state.stereoPan);

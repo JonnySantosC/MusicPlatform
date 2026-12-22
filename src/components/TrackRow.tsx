@@ -1,0 +1,60 @@
+import type { ReactNode } from "react";
+import { Play } from "lucide-react";
+import type { Track } from "../store/player";
+
+/** One song in a list: artwork, title, artist, play button and extra actions. */
+export function TrackRow({
+  track,
+  detail,
+  onPlay,
+  children,
+}: {
+  track: Track;
+  detail?: string;
+  onPlay: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className="glass-panel"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "12px",
+        padding: "10px 14px",
+        borderRadius: "14px",
+      }}
+    >
+      <img
+        src={track.coverUrl}
+        alt=""
+        loading="lazy"
+        style={{ width: 46, height: 46, borderRadius: 10, objectFit: "cover", flexShrink: 0 }}
+      />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={ellipsis({ fontWeight: 700 })}>{track.title}</div>
+        <div style={ellipsis({ fontSize: "0.8rem", opacity: 0.72 })}>
+          {track.artist}
+          {detail ? ` · ${detail}` : ""}
+        </div>
+      </div>
+      <button
+        onClick={onPlay}
+        className="btn-glass"
+        aria-label={`Play ${track.title}`}
+        title="Play"
+        style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0 }}
+      >
+        <Play size={15} />
+      </button>
+      {children}
+    </div>
+  );
+}
+
+const ellipsis = (extra: React.CSSProperties): React.CSSProperties => ({
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  ...extra,
+});

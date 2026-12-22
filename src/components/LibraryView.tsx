@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   FolderOpen,
   Play,
@@ -19,6 +20,7 @@ import {
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
+import { ImportPlaylist } from "./ImportPlaylist";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -42,7 +44,27 @@ export function LibraryView() {
     exportData,
     importData,
     createPlaylistWithTracks,
-  } = usePlayerStore();
+  } = usePlayerStore(
+    useShallow((s) => ({
+      tracks: s.tracks,
+      playCounts: s.playCounts,
+      playHistory: s.playHistory,
+      favoriteTracks: s.favoriteTracks,
+      playlists: s.playlists,
+      localFolder: s.localFolder,
+      normalizeAudio: s.normalizeAudio,
+      crossfadeSeconds: s.crossfadeSeconds,
+      setLocalFolder: s.setLocalFolder,
+      addLocalTracks: s.addLocalTracks,
+      playTrackNow: s.playTrackNow,
+      addToQueue: s.addToQueue,
+      toggleNormalizeAudio: s.toggleNormalizeAudio,
+      setCrossfadeSeconds: s.setCrossfadeSeconds,
+      exportData: s.exportData,
+      importData: s.importData,
+      createPlaylistWithTracks: s.createPlaylistWithTracks,
+    }))
+  );
 
   const [scanLoading, setScanLoading] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
@@ -50,11 +72,15 @@ export function LibraryView() {
   const [mixLoading, setMixLoading] = useState(false);
   // Snapshot once per mount — impure calls are only allowed in initializers.
   const [statsNow] = useState(() => Date.now());
-  const [lanUrl] = useState(() =>
-    typeof window !== "undefined"
-      ? `http://${window.location.hostname}:5173`
-      : "http://localhost:5173"
-  );
+  const [lanUrl, setLanUrl] = useState<string | null>(null);
+
+  // Only the server knows this computer's Wi-Fi address.
+  useEffect(() => {
+    fetch("/api/info")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setLanUrl(data?.lanUrl ?? null))
+      .catch(() => {});
+  }, []);
 
   async function handleScanFolder() {
     const dir = localFolder.trim();
@@ -67,9 +93,12 @@ export function LibraryView() {
       if (!res.ok) throw new Error(data.error || "Scan failed");
       const found: Track[] = data.tracks || [];
       addLocalTracks(found);
-      setScanMessage(`Added ${found.length} local tracks from folder.`);
+      setScanMessage(
+        `Added ${found.length} local tracks from folder.` +
+          (data.truncated ? " The folder has more; scan a sub-folder to add the rest." : "")
+      );
     } catch (err) {
-      setScanMessage(`Error: ${String(err)}`);
+      setScanMessage(`Error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setScanLoading(false);
     }
@@ -181,6 +210,8 @@ export function LibraryView() {
           Scan local lossless files, view listening stats, and backup your data. Liked Music, Playlists, and Downloads live in the sidebar.
         </p>
       </div>
+
+      <ImportPlaylist />
 
       {/* Listening Stats — Aura Wrapped */}
       <section
@@ -472,9 +503,9 @@ export function LibraryView() {
           }}
         >
           <Smartphone size={15} />
-          Phone on same Wi-Fi: open{" "}
+          {lanUrl ? "Phone on same Wi-Fi: open " : "To use your phone on the same Wi-Fi, start with "}
           <code style={{ background: "rgba(0,0,0,0.45)", padding: "2px 8px", borderRadius: "6px" }}>
-            {lanUrl}
+            {lanUrl ?? "npm run app:lan"}
           </code>
         </div>
       </section>

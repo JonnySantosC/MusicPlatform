@@ -1,0 +1,141 @@
+// One command that keeps the browser and the installed app on the latest code.
+//
+//   node scripts/app.mjs              build, (re)start the server, open the browser
+//   node scripts/app.mjs --no-build   just start the server (used at Windows startup)
+//   node scripts/app.mjs --no-open    do not open a browser window
+//   node scripts/app.mjs --lan        also allow phones on the same Wi-Fi
+//   node scripts/app.mjs --stop       stop the server
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const args = new Set(process.argv.slice(2));
+// 5173 is the address the app was installed from, so the desktop icon, your
+// playlists and your likes (stored per address) all stay.
+const PORT = Number(process.env.PORT || 5173);
+const APP_URL = `http://localhost:${PORT}`;
+const LOG_FILE = path.join(root, ".aura-server.log");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function fail(message) {
+  console.error(`\n[aura] ${message}\n`);
+  process.exit(1);
+}
+
+async function health() {
+  for (const host of ["127.0.0.1", "[::1]"]) {
+    try {
+      const res = await fetch(`http://${host}:${PORT}/api/health`, {
+        signal: AbortSignal.timeout(1500),
+      });
+      const data = await res.json();
+      if (data?.service === "aura-music-api") return data;
+    } catch {}
+  }
+  return null;
+}
+
+function portBusy(host) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port: PORT });
+    const done = (busy) => {
+      socket.destroy();
+      resolve(busy);
+    };
+    socket.setTimeout(800, () => done(false));
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+  });
+}
+
+const anyPortBusy = async () => (await portBusy("127.0.0.1")) || (await portBusy("::1"));
+
+async function stopServer() {
+  const running = await health();
+  if (!running) return false;
+  if (!running.pid) {
+    fail(
+      `An older Aura server is still running on port ${PORT}.\n` +
+        `Close the terminal window that runs "npm run dev" (or restart the PC), then try again.`
+    );
+  }
+  try {
+    process.kill(running.pid);
+  } catch {}
+  for (let i = 0; i < 40; i++) {
+    if (!(await anyPortBusy())) return true;
+    await sleep(125);
+  }
+  fail(`Could not stop the server on port ${PORT} (process ${running.pid}).`);
+}
+
+function build() {
+  const tsc = path.join(root, "node_modules", "typescript", "bin", "tsc");
+  const vite = path.join(root, "node_modules", "vite", "bin", "vite.js");
+  if (!fs.existsSync(tsc) || !fs.existsSync(vite)) {
+    fail('Packages are missing. Run "npm install" first.');
+  }
+  for (const [label, argv] of [
+    ["Checking the code", [tsc, "-b"]],
+    ["Building the app", [vite, "build"]],
+  ]) {
+    console.log(`[aura] ${label}...`);
+    const res = spawnSync(process.execPath, argv, { cwd: root, stdio: "inherit" });
+    if (res.status !== 0) fail(`${label} failed. The previous version is left untouched.`);
+  }
+}
+
+async function startServer() {
+  if (await anyPortBusy()) {
+    fail(`Port ${PORT} is being used by another program. Close it and try again.`);
+  }
+  const log = fs.openSync(LOG_FILE, "w");
+  const child = spawn(process.execPath, [path.join(root, "server", "prod.mjs")], {
+    cwd: root,
+    detached: true,
+    windowsHide: true,
+    stdio: ["ignore", log, log],
+    env: { ...process.env, PORT: String(PORT), AURA_LAN: args.has("--lan") ? "1" : "0" },
+  });
+  child.unref();
+  fs.closeSync(log);
+
+  for (let i = 0; i < 60; i++) {
+    const running = await health();
+    if (running?.pid === child.pid) return;
+    if (child.exitCode !== null) break;
+    await sleep(250);
+  }
+  const tail = fs.readFileSync(LOG_FILE, "utf8").split("\n").slice(-15).join("\n");
+  fail(`The server did not start. Last log lines:\n${tail}`);
+}
+
+function openBrowser() {
+  const [command, argv] =
+    process.platform === "win32"
+      ? ["cmd", ["/c", "start", "", APP_URL]]
+      : process.platform === "darwin"
+      ? ["open", [APP_URL]]
+      : ["xdg-open", [APP_URL]];
+  const child = spawn(command, argv, { stdio: "ignore", detached: true, windowsHide: true });
+  child.on("error", () => console.log(`[aura] Open ${APP_URL} in your browser.`));
+  child.unref();
+}
+
+if (args.has("--stop")) {
+  if (await stopServer()) console.log("[aura] Server stopped.");
+} else {
+  const needsBuild = !args.has("--no-build") || !fs.existsSync(path.join(root, "dist", "index.html"));
+  if (needsBuild) build();
+  await stopServer();
+  await startServer();
+  console.log(`\n[aura] Aura Music is running at ${APP_URL}`);
+  console.log("[aura] The browser and the installed app now show the same version.");
+  console.log('[aura] You can close this window. Stop it any time with "npm run app:stop".');
+  if (args.has("--lan")) console.log("[aura] Phone address: see Library > Phone on same Wi-Fi.");
+  if (!args.has("--no-open")) openBrowser();
+}

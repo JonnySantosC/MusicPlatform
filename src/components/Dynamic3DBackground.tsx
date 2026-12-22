@@ -39,6 +39,12 @@ export function Dynamic3DBackground({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const paletteRef = useRef<[number, number, number][]>([]);
   const pointerRef = useRef({ x: 0, y: 0 });
+  // Read through a ref so play/pause and settings never restart the animation.
+  const liveRef = useRef({ enableBeat, fluidSensitivity, isPlaying });
+
+  useEffect(() => {
+    liveRef.current = { enableBeat, fluidSensitivity, isPlaying };
+  }, [enableBeat, fluidSensitivity, isPlaying]);
 
   useEffect(() => {
     const source = colors && colors.length > 0 ? colors : DEFAULT_COLORS;
@@ -123,6 +129,7 @@ export function Dynamic3DBackground({
       lastTime = now;
 
       const audio = getAudioLevel();
+      const { enableBeat, fluidSensitivity, isPlaying } = liveRef.current;
       const sens = fluidSensitivity ?? 1;
       const targetBass = enableBeat && isPlaying ? audio.bass * sens : 0;
       const targetOnset = enableBeat && isPlaying ? audio.onset * sens : 0;
@@ -255,7 +262,7 @@ export function Dynamic3DBackground({
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, [enableBeat, fluidSensitivity, isPlaying]);
+  }, []);
 
   return (
     <canvas

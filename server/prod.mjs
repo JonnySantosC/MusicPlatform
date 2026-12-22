@@ -1,50 +1,79 @@
+// Production server: the API plus the built web app, on one address.
 import http from "node:http";
-import { createAuraApiMiddleware } from "./backend.mjs";
+import path from "node:path";
+import { createAuraApiMiddleware, killAllChildren } from "./backend.mjs";
+import { isAllowedRequest } from "./security.mjs";
+import { createStaticHandler } from "./static.mjs";
 
-const HOST = process.env.HOST || "127.0.0.1";
+const LAN = process.env.AURA_LAN === "1";
 const PORT = Number(process.env.PORT || 4173);
+// "localhost" can mean IPv4 or IPv6, so listen on both.
+const HOSTS = process.env.HOST ? [process.env.HOST] : LAN ? ["0.0.0.0"] : ["127.0.0.1", "::1"];
 
-const apiMiddleware = createAuraApiMiddleware();
+const apiMiddleware = createAuraApiMiddleware({ lan: LAN });
+const serveStatic = createStaticHandler(process.env.AURA_DIST || path.resolve(process.cwd(), "dist"));
 
-const server = http.createServer((req, res) => {
+function notFound(res) {
+  res.statusCode = 404;
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.end("Not found");
+}
+
+async function handle(req, res) {
   const origin = req.headers.origin;
 
-  // Echo the exact origin (Tauri Windows uses http://tauri.localhost)
-  // so credentials / preflights are always accepted.
-  res.setHeader("Access-Control-Allow-Origin", origin || "*");
-  res.setHeader("Vary", "Origin");
-  res.setHeader(
-    "Access-Control-Allow-Methods",
-    "GET,POST,PUT,PATCH,DELETE,OPTIONS"
-  );
-  const reqHeaders = req.headers["access-control-request-headers"];
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    typeof reqHeaders === "string" && reqHeaders ? reqHeaders : "*"
-  );
-  res.setHeader("Access-Control-Expose-Headers", "*");
+  // CORS is only granted to Aura's own pages (Tauri uses a different origin).
+  if (origin && isAllowedRequest(req)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Range, Content-Type");
+    res.setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
+  }
 
   if (req.method === "OPTIONS") {
-    res.statusCode = 204;
+    res.statusCode = isAllowedRequest(req) ? 204 : 403;
     res.end();
     return;
   }
 
-  if (!req.originalUrl) req.originalUrl = req.url || "/";
-
-  try {
-    apiMiddleware(req, res, () => {
-      res.statusCode = 404;
-      res.setHeader("Content-Type", "text/plain; charset=utf-8");
-      res.end("Not found");
-    });
-  } catch (err) {
-    res.statusCode = 500;
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.end(JSON.stringify({ error: String(err) }));
+  if (!(req.url || "").startsWith("/api/")) {
+    if (!(await serveStatic(req, res))) notFound(res);
+    return;
   }
-});
 
-server.listen(PORT, HOST, () => {
-  console.log(`[aura-server] listening on http://${HOST}:${PORT}`);
-});
+  await apiMiddleware(req, res, () => notFound(res));
+}
+
+function onRequest(req, res) {
+  handle(req, res).catch((err) => {
+    console.error("[aura-server]", err);
+    if (!res.headersSent) res.statusCode = 500;
+    res.end();
+  });
+}
+
+let listening = 0;
+let failed = 0;
+for (const host of HOSTS) {
+  const server = http.createServer(onRequest);
+  server.on("error", (err) => {
+    failed += 1;
+    // A machine without IPv6 is fine as long as IPv4 works (and vice versa).
+    if (err.code === "EADDRINUSE" || failed === HOSTS.length) {
+      console.error(`[aura-server] cannot listen on port ${PORT}: ${err.message}`);
+      process.exit(1);
+    }
+  });
+  server.listen(PORT, host, () => {
+    listening += 1;
+    if (listening === 1) console.log(`[aura-server] Aura Music is at http://localhost:${PORT}`);
+  });
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(signal, () => {
+    killAllChildren();
+    process.exit(0);
+  });
+}

@@ -9,7 +9,22 @@ export default defineConfig([
   // dist = build output, src-tauri = Rust/Tauri toolchain (target/ contains
   // machine-generated codegen assets that are not our source and cannot be
   // parsed by ESLint). gen/ holds Tauri's generated schemas.
-  globalIgnores(['dist', 'src-tauri', 'server']),
+  globalIgnores(['dist', 'src-tauri']),
+  {
+    // The local server, scripts and service worker run outside the React app.
+    files: ['**/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.node },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+    },
+  },
+  {
+    files: ['public/sw.js'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.serviceworker },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

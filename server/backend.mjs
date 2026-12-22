@@ -4,7 +4,10 @@ import path from "node:path";
 import crypto from "node:crypto";
 import https from "node:https";
 import http from "node:http";
+import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
+import { isAllowedRequest, isPrivateIPv4 } from "./security.mjs";
+import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
 const OFFLINE_DIR = path.resolve(process.cwd(), ".offline-cache");
@@ -16,7 +19,18 @@ const AUDIO_EXTS = new Set([
 ]);
 const CACHE_EXTS = [".m4a", ".mp4", ".mp3", ".webm", ".opus"];
 
+const MAX_SCAN_FILES = 2000;
+const MAX_IMPORT_TRACKS = 500;
+
 const downloadPromises = new Map();
+const activeChildren = new Set();
+
+// yt-dlp is heavy, so cap how many run at once.
+const searchLimit = createLimiter(3);
+const streamLimit = createLimiter(3, { newestFirst: true });
+const offlineLimit = createLimiter(2);
+const searchCache = createTtlCache({ ttlMs: 5 * 60 * 1000, max: 100 });
+const lyricsCache = createTtlCache({ ttlMs: 60 * 60 * 1000, max: 300 });
 const allowedLocalRoots = new Set();
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -66,7 +80,7 @@ function resolveFFmpeg() {
     }
   }
   try {
-    const res = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" });
+    const res = spawnSync("ffmpeg", ["-version"], { stdio: "ignore", windowsHide: true });
     if (res.status === 0) {
       ffmpegResolved = { available: true, localDir: null };
       return ffmpegResolved;
@@ -80,12 +94,34 @@ function killTree(pid) {
   if (!pid) return;
   try {
     if (process.platform === "win32") {
-      spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
+      spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
     } else {
-      process.kill(pid, "SIGKILL");
+      // Negative pid = the whole process group, so ffmpeg dies with yt-dlp.
+      process.kill(-pid, "SIGKILL");
     }
   } catch {}
 }
+
+function spawnYtDlp(args) {
+  const proc = spawn(resolveYtDlp(), args, {
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32",
+    windowsHide: true,
+  });
+  activeChildren.add(proc);
+  const forget = () => activeChildren.delete(proc);
+  proc.on("close", forget);
+  proc.on("error", forget);
+  return proc;
+}
+
+/** Stop every yt-dlp still running (used when the server exits). */
+export function killAllChildren() {
+  for (const proc of activeChildren) killTree(proc.pid);
+  activeChildren.clear();
+}
+
+process.once("exit", killAllChildren);
 
 async function ensureDir(dir) {
   await fsp.mkdir(dir, { recursive: true }).catch(() => {});
@@ -147,7 +183,8 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
   const inFlight = downloadPromises.get(key);
   if (inFlight) return inFlight;
 
-  const promise = (async () => {
+  const limit = targetDir === STREAM_DIR ? streamLimit : offlineLimit;
+  const promise = limit(async () => {
     await ensureDir(targetDir);
     const existing2 = await findInDirAsync(targetDir, id);
     if (existing2) return existing2;
@@ -174,7 +211,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
         ];
 
     return await new Promise((resolve, reject) => {
-      const proc = spawn(resolveYtDlp(), args, { stdio: ["ignore", "pipe", "pipe"] });
+      const proc = spawnYtDlp(args);
       let stderr = "";
       let settled = false;
 
@@ -210,17 +247,16 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
         }
       });
     });
-  })();
+  });
 
   downloadPromises.set(key, promise);
   promise.finally(() => downloadPromises.delete(key)).catch(() => {});
   return promise;
 }
 
-function ytDlpSearch(query, count = 12) {
+function runYtDlpJson(args, timeoutMs, maxBytes) {
   return new Promise((resolve, reject) => {
-    const args = [`ytsearch${count}:${query}`, "--flat-playlist", "--dump-single-json", "--no-warnings"];
-    const proc = spawn(resolveYtDlp(), args, { stdio: ["ignore", "pipe", "pipe"] });
+    const proc = spawnYtDlp(args);
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -235,11 +271,12 @@ function ytDlpSearch(query, count = 12) {
 
     const timer = setTimeout(() => {
       killTree(proc.pid);
-      finish(new Error("Search timed out"));
-    }, 20000);
+      finish(new Error("yt-dlp timed out"));
+    }, timeoutMs);
 
+    proc.stdout.setEncoding("utf8");
     proc.stdout.on("data", (d) => {
-      if (stdout.length < 2_000_000) stdout += d.toString();
+      if (stdout.length < maxBytes) stdout += d;
     });
     proc.stderr.on("data", (d) => {
       if (stderr.length < 4000) stderr += d.toString();
@@ -252,14 +289,80 @@ function ytDlpSearch(query, count = 12) {
         return;
       }
       try {
-        const parsed = JSON.parse(stdout);
-        const entries = (parsed.entries ?? []).filter((e) => e && e.id);
-        finish(null, entries);
+        finish(null, JSON.parse(stdout));
       } catch (err) {
         finish(err);
       }
     });
   });
+}
+
+/** Keep playable entries only, one per video id. */
+function uniqueEntries(entries) {
+  const seen = new Set();
+  return (entries ?? []).filter((e) => {
+    if (!e || !e.id || !SAFE_ID_RE.test(e.id) || seen.has(e.id)) return false;
+    seen.add(e.id);
+    return true;
+  });
+}
+
+function ytDlpSearch(query, count = 12) {
+  return searchCache(`${count}:${query.toLowerCase()}`, () =>
+    searchLimit(async () => {
+      const parsed = await runYtDlpJson(
+        [`ytsearch${count}:${query}`, "--flat-playlist", "--dump-single-json", "--no-warnings"],
+        20000,
+        2_000_000
+      );
+      return uniqueEntries(parsed.entries);
+    })
+  );
+}
+
+/** Accept only real YouTube / YouTube Music playlist links. */
+export function playlistIdFromUrl(raw) {
+  let url;
+  try {
+    url = new URL(String(raw).trim());
+  } catch {
+    return null;
+  }
+  const hosts = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
+  if (!["http:", "https:"].includes(url.protocol) || !hosts.includes(url.hostname)) return null;
+  const list = url.searchParams.get("list");
+  return list && /^[A-Za-z0-9_-]{2,64}$/.test(list) ? list : null;
+}
+
+async function ytDlpPlaylist(listId) {
+  return searchLimit(async () => {
+    const parsed = await runYtDlpJson(
+      [
+        "--flat-playlist", "--dump-single-json", "--no-warnings",
+        "--playlist-end", String(MAX_IMPORT_TRACKS),
+        `https://www.youtube.com/playlist?list=${listId}`,
+      ],
+      90000,
+      20_000_000
+    );
+    const entries = uniqueEntries(parsed.entries).filter(
+      (e) => !["[Private video]", "[Deleted video]"].includes(e.title)
+    );
+    return { title: parsed.title || "Imported playlist", entries };
+  });
+}
+
+async function toTrack(e, fallbackArtist) {
+  return {
+    id: e.id,
+    title: e.title || "Untitled",
+    artist: e.uploader || e.channel || fallbackArtist,
+    duration: e.duration ?? 0,
+    coverUrl: `/api/cover/${e.id}`,
+    audioUrl: `/api/stream/${e.id}`,
+    source: "youtube",
+    cached: Boolean(await findInDirAsync(OFFLINE_DIR, e.id)),
+  };
 }
 
 async function resolveArchiveAudioUrl(identifier) {
@@ -302,6 +405,19 @@ function proxyImage(targetUrl, res) {
     res.statusCode = 502;
     res.end();
   });
+}
+
+const coverPath = (id) => path.join(OFFLINE_DIR, `${id}.jpg`);
+
+/** Keep the artwork next to a download so it still shows without internet. */
+async function saveOfflineCover(id) {
+  try {
+    const res = await fetch(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return;
+    await fsp.writeFile(coverPath(id), Buffer.from(await res.arrayBuffer()));
+  } catch {}
 }
 
 async function serveAudioFile(filePath, mime, req, res) {
@@ -400,9 +516,10 @@ async function scanLocalFolder(dir) {
 
   const mm = await import("music-metadata");
   const files = [];
+  let truncated = false;
 
   const walk = async (current, depth) => {
-    if (depth > 8 || files.length >= 500) return;
+    if (depth > 8 || truncated) return;
     let entries;
     try {
       entries = await fsp.readdir(current, { withFileTypes: true });
@@ -414,6 +531,10 @@ async function scanLocalFolder(dir) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) await walk(full, depth + 1);
       else if (entry.isFile() && AUDIO_EXTS.has(path.extname(entry.name).toLowerCase())) {
+        if (files.length >= MAX_SCAN_FILES) {
+          truncated = true;
+          return;
+        }
         files.push(full);
       }
     }
@@ -421,29 +542,27 @@ async function scanLocalFolder(dir) {
 
   await walk(root, 0);
 
-  const tracks = [];
-  for (const file of files) {
-    const ext = path.extname(file).toLowerCase();
+  const tracks = await mapWithConcurrency(files, 6, async (file) => {
     const id = "local-" + crypto.createHash("sha1").update(file).digest("hex").slice(0, 16);
-    let title = path.basename(file, ext);
+    let title = path.basename(file, path.extname(file));
     let artist = "Local File";
     let duration = 0;
     try {
-      const meta = await mm.parseFile(file);
+      const meta = await mm.parseFile(file, { skipCovers: true });
       if (meta.common.title) title = meta.common.title;
-      if (meta.common.artist || meta.common.albumArtist) {
-        artist = meta.common.artist || meta.common.albumArtist || artist;
+      if (meta.common.artist || meta.common.albumartist) {
+        artist = meta.common.artist || meta.common.albumartist || artist;
       }
       if (meta.format.duration) duration = meta.format.duration;
     } catch {}
-    tracks.push({
+    return {
       id, title, artist, duration,
       coverUrl: `/api/local/cover?path=${encodeURIComponent(file)}`,
       audioUrl: `/api/local/stream?path=${encodeURIComponent(file)}`,
       source: "local",
-    });
-  }
-  return tracks;
+    };
+  });
+  return { tracks, truncated };
 }
 
 function cleanTrackTitle(raw) {
@@ -456,6 +575,53 @@ function cleanTrackTitle(raw) {
     .trim();
 }
 
+async function fetchLyrics(artist, title, duration) {
+  const headers = { "User-Agent": "AuraMusic/1.0 (private-use)" };
+  const getJson = async (url) => {
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`lrclib ${res.status}`);
+    return res.json();
+  };
+  const best = (arr) =>
+    Array.isArray(arr) ? arr.find((x) => x?.syncedLyrics) ?? arr[0] ?? null : null;
+
+  const base = "https://lrclib.net/api";
+  const enc = encodeURIComponent;
+
+  // All three lookups run at once: the worst case is one timeout, not three.
+  const lookups = [
+    artist && title
+      ? getJson(
+          `${base}/get?artist_name=${enc(artist)}&track_name=${enc(title)}${
+            duration > 5 ? `&duration=${Math.round(duration)}` : ""
+          }`
+        )
+      : Promise.resolve(null),
+    getJson(`${base}/search?track_name=${enc(title)}&artist_name=${enc(artist)}`).then(best),
+    getJson(`${base}/search?q=${enc(`${artist} ${title}`.trim())}`).then(best),
+  ];
+  const settled = await Promise.allSettled(lookups);
+  const hits = settled.map((r) => (r.status === "fulfilled" ? r.value : null)).filter(Boolean);
+
+  if (!hits.length && settled.some((r) => r.status === "rejected")) {
+    throw new Error("Lyrics service unreachable");
+  }
+  return {
+    syncedLyrics: hits.find((h) => h.syncedLyrics)?.syncedLyrics ?? null,
+    plainLyrics: hits.find((h) => h.plainLyrics)?.plainLyrics ?? null,
+  };
+}
+
+function lanAddress() {
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const net of list ?? []) {
+      if (net.family === "IPv4" && !net.internal && isPrivateIPv4(net.address)) return net.address;
+    }
+  }
+  return null;
+}
+
 function sendJson(res, status, obj) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -463,18 +629,57 @@ function sendJson(res, status, obj) {
 }
 
 function sendError(res, status, publicMessage, err) {
+  if (err instanceof BusyError) {
+    sendJson(res, 429, { error: "Too many requests at once. Try again in a moment." });
+    return;
+  }
   if (err) console.error("[aura-api]", err);
   sendJson(res, status, { error: publicMessage });
 }
 
-export function createAuraApiMiddleware() {
+export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } = {}) {
   return async function auraApi(req, res, next) {
     try {
-      await rootsReady;
       const url = new URL(req.url || "", "http://localhost");
 
+      // Everything that is not an API call (the app's own files) passes through.
+      if (!url.pathname.startsWith("/api/")) {
+        if (typeof next === "function") next();
+        else sendError(res, 404, "Not found");
+        return;
+      }
+      if (!isAllowedRequest(req)) {
+        sendError(res, 403, "Blocked: this request did not come from Aura Music.");
+        return;
+      }
+      await rootsReady;
+
       if (url.pathname === "/api/health") {
-        sendJson(res, 200, { ok: true, service: "aura-music-api" });
+        sendJson(res, 200, { ok: true, service: "aura-music-api", pid: process.pid });
+        return;
+      }
+
+      if (url.pathname === "/api/info") {
+        const ip = lan ? lanAddress() : null;
+        sendJson(res, 200, {
+          lanUrl: ip ? `http://${ip}:${req.socket.localPort}` : null,
+        });
+        return;
+      }
+
+      if (url.pathname === "/api/import/playlist") {
+        const listId = playlistIdFromUrl(url.searchParams.get("url") || "");
+        if (!listId) {
+          sendError(res, 400, "Paste a YouTube or YouTube Music playlist link (it contains list=...).");
+          return;
+        }
+        try {
+          const { title, entries } = await ytDlpPlaylist(listId);
+          const tracks = await Promise.all(entries.map((e) => toTrack(e, "Unknown Artist")));
+          sendJson(res, 200, { name: title, tracks });
+        } catch (err) {
+          sendError(res, 502, "Could not read that playlist. Check that it is public.", err);
+        }
         return;
       }
 
@@ -483,18 +688,7 @@ export function createAuraApiMiddleware() {
         if (!q) { sendError(res, 400, "Missing query"); return; }
         try {
           const entries = await ytDlpSearch(q, 12);
-          const results = await Promise.all(
-            entries.map(async (e) => ({
-              id: e.id,
-              title: e.title || "Untitled",
-              artist: e.uploader || e.channel || "Unknown Artist",
-              duration: e.duration ?? 0,
-              coverUrl: `/api/cover/${e.id}`,
-              audioUrl: `/api/stream/${e.id}`,
-              source: "youtube",
-              cached: Boolean(await findInDirAsync(OFFLINE_DIR, e.id)),
-            }))
-          );
+          const results = await Promise.all(entries.map((e) => toTrack(e, "Unknown Artist")));
           sendJson(res, 200, { results });
         } catch (err) {
           sendError(res, 500, "Search failed. Try again.", err);
@@ -506,18 +700,7 @@ export function createAuraApiMiddleware() {
         const seed = url.searchParams.get("seed")?.trim() || "chill electronic music";
         try {
           const entries = await ytDlpSearch(`${seed} mix radio`, 12);
-          const results = await Promise.all(
-            entries.map(async (e) => ({
-              id: e.id,
-              title: e.title || "Untitled",
-              artist: e.uploader || e.channel || "Radio",
-              duration: e.duration ?? 0,
-              coverUrl: `/api/cover/${e.id}`,
-              audioUrl: `/api/stream/${e.id}`,
-              source: "youtube",
-              cached: Boolean(await findInDirAsync(OFFLINE_DIR, e.id)),
-            }))
-          );
+          const results = await Promise.all(entries.map((e) => toTrack(e, "Radio")));
           sendJson(res, 200, { results });
         } catch (err) {
           sendError(res, 500, "Radio mix failed. Try again.", err);
@@ -545,7 +728,7 @@ export function createAuraApiMiddleware() {
                 coverUrl: `https://archive.org/services/img/${d.identifier}`,
                 audioUrl,
                 source: "archive",
-                cached: true,
+                cached: false,
               };
             })
           );
@@ -559,7 +742,14 @@ export function createAuraApiMiddleware() {
       if (url.pathname.startsWith("/api/cover/")) {
         const id = url.pathname.replace("/api/cover/", "").split("?")[0];
         if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid cover id"); return; }
-        proxyImage(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`, res);
+        try {
+          const image = await fsp.readFile(coverPath(id));
+          res.setHeader("Content-Type", "image/jpeg");
+          res.setHeader("Cache-Control", "public, max-age=86400");
+          res.end(image);
+        } catch {
+          proxyImage(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`, res);
+        }
         return;
       }
 
@@ -620,6 +810,7 @@ export function createAuraApiMiddleware() {
           const files = [];
           for (const e of entries) {
             if (!e.isFile() || e.name.startsWith(".")) continue;
+            if (!CACHE_EXTS.includes(path.extname(e.name).toLowerCase())) continue;
             const full = path.join(OFFLINE_DIR, e.name);
             try {
               const st = await fsp.stat(full);
@@ -654,6 +845,7 @@ export function createAuraApiMiddleware() {
               } catch {}
             })
           );
+          await fsp.unlink(coverPath(id)).catch(() => {});
           sendJson(res, 200, { deleted });
         } catch (err) {
           sendError(res, 500, "Could not delete offline track.", err);
@@ -674,6 +866,7 @@ export function createAuraApiMiddleware() {
           } else {
             dest = await downloadToDir(id, OFFLINE_DIR, 120000);
           }
+          await saveOfflineCover(id);
           const st = await fsp.stat(dest);
           sendJson(res, 200, { id, size: st.size });
         } catch (err) {
@@ -690,8 +883,7 @@ export function createAuraApiMiddleware() {
         const dir = url.searchParams.get("dir")?.trim();
         if (!dir) { sendError(res, 400, "Missing folder path"); return; }
         try {
-          const tracks = await scanLocalFolder(dir);
-          sendJson(res, 200, { tracks });
+          sendJson(res, 200, await scanLocalFolder(dir));
         } catch (err) {
           sendError(res, 400, "Folder not found or unreadable.", err);
         }
@@ -750,56 +942,14 @@ export function createAuraApiMiddleware() {
           }
         }
 
-        const headers = { "User-Agent": "AuraMusic/1.0 (private-use)" };
         try {
-          let syncedLyrics = null;
-          let plainLyrics = null;
-
-          if (artist && queryTitle) {
-            const getUrl = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(
-              artist
-            )}&track_name=${encodeURIComponent(queryTitle)}${
-              duration > 5 ? `&duration=${Math.round(duration)}` : ""
-            }`;
-            const getRes = await fetch(getUrl, { headers, signal: AbortSignal.timeout(8000) });
-            if (getRes.ok) {
-              const d = await getRes.json();
-              syncedLyrics = d?.syncedLyrics ?? null;
-              plainLyrics = d?.plainLyrics ?? null;
-            }
-          }
-
-          if (!syncedLyrics) {
-            const searchUrl = `https://lrclib.net/api/search?track_name=${encodeURIComponent(
-              queryTitle
-            )}&artist_name=${encodeURIComponent(artist)}`;
-            const sRes = await fetch(searchUrl, { headers, signal: AbortSignal.timeout(8000) });
-            if (sRes.ok) {
-              const arr = await sRes.json();
-              const hit = arr?.find((x) => x?.syncedLyrics) ?? arr?.[0] ?? null;
-              if (hit) {
-                syncedLyrics = hit.syncedLyrics ?? null;
-                plainLyrics = plainLyrics ?? hit.plainLyrics ?? null;
-              }
-            }
-          }
-
-          if (!syncedLyrics) {
-            const qUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(
-              `${artist} ${queryTitle}`.trim()
-            )}`;
-            const qRes = await fetch(qUrl, { headers, signal: AbortSignal.timeout(8000) });
-            if (qRes.ok) {
-              const arr = await qRes.json();
-              const hit = arr?.find((x) => x?.syncedLyrics) ?? arr?.[0] ?? null;
-              if (hit) {
-                syncedLyrics = hit.syncedLyrics ?? null;
-                plainLyrics = plainLyrics ?? hit.plainLyrics ?? null;
-              }
-            }
-          }
-
-          sendJson(res, 200, { syncedLyrics, plainLyrics });
+          const lyrics = await lyricsCache(
+            `${artist}|${queryTitle}|${Math.round(duration || 0)}`.toLowerCase(),
+            () => fetchLyrics(artist, queryTitle, duration),
+            // Remember "no lyrics" only briefly, in case they get added.
+            (v) => (v.syncedLyrics || v.plainLyrics ? 60 : 10) * 60 * 1000
+          );
+          sendJson(res, 200, lyrics);
         } catch (err) {
           sendError(res, 502, "Lyrics unavailable.", err);
         }

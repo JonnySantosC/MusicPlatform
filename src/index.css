@@ -108,29 +108,14 @@ input[type="range"]:hover::-webkit-slider-thumb {
   transform: scale(1.22);
 }
 
-/* Hide Install button in fullscreen, Tauri, standalone, or marked */
-@media (display-mode: standalone) {
-  .install-app-button {
-    display: none !important;
-  }
-}
-body.app-hide-install [data-aura-install-hidden="true"],
-body.app-hide-install .install-app-button,
-body.app-fullscreen .install-app-button,
-body.app-tauri .install-app-button {
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
 /* Standard glass card */
 .glass-panel {
   background:
     radial-gradient(120% 80% at 15% 0%, rgba(255, 255, 255, 0.14), transparent 45%),
     linear-gradient(145deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%),
     rgba(28, 32, 54, calc(var(--glass-alpha) + 0.04));
-  backdrop-filter: blur(calc(var(--glass-blur) * 0.85)) saturate(185%) brightness(1.1);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.85)) saturate(185%) brightness(1.1);
+  backdrop-filter: blur(calc(var(--glass-blur) * 0.85)) saturate(185%) brightness(1.1);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
@@ -153,9 +138,9 @@ body.app-tauri .install-app-button {
     ),
     linear-gradient(180deg, rgba(16, 20, 38, 0.1), rgba(16, 20, 38, 0.04)),
     rgba(255, 255, 255, calc(var(--glass-alpha) * 0.45));
-  backdrop-filter: blur(calc(var(--glass-blur) * 1.12))
-    saturate(calc(var(--glass-sat) + 25%)) brightness(1.16) contrast(1.04);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.12))
+    saturate(calc(var(--glass-sat) + 25%)) brightness(1.16) contrast(1.04);
+  backdrop-filter: blur(calc(var(--glass-blur) * 1.12))
     saturate(calc(var(--glass-sat) + 25%)) brightness(1.16) contrast(1.04);
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
@@ -174,8 +159,8 @@ body.no-ios-glass .liquid-glass-ios {
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.015) 100%),
     rgba(28, 32, 54, calc(var(--glass-alpha) + 0.16));
-  backdrop-filter: blur(calc(var(--glass-blur) * 0.65)) saturate(150%) brightness(1.04);
   -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.65)) saturate(150%) brightness(1.04);
+  backdrop-filter: blur(calc(var(--glass-blur) * 0.65)) saturate(150%) brightness(1.04);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
@@ -192,8 +177,8 @@ body.no-ios-glass .liquid-glass-ios {
       rgba(255, 255, 255, 0.12) 100%
     ),
     rgba(255, 255, 255, calc(var(--glass-alpha) * 0.4));
-  backdrop-filter: blur(18px) saturate(200%) brightness(1.1);
   -webkit-backdrop-filter: blur(18px) saturate(200%) brightness(1.1);
+  backdrop-filter: blur(18px) saturate(200%) brightness(1.1);
   border: 1px solid rgba(255, 255, 255, 0.3);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
@@ -278,8 +263,8 @@ body.no-ios-glass .liquid-glass-ios {
     rgba(8, 10, 22, 0.18) 0%,
     rgba(6, 7, 16, 0.62) 100%
   );
-  backdrop-filter: blur(10px) saturate(145%);
   -webkit-backdrop-filter: blur(10px) saturate(145%);
+  backdrop-filter: blur(10px) saturate(145%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -398,8 +383,8 @@ body.no-ios-glass .liquid-glass-ios {
   cursor: pointer;
   flex-shrink: 0;
   max-width: 210px;
-  backdrop-filter: blur(14px) saturate(160%);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
   transition: background 150ms ease, border-color 150ms ease;
 }
 .mini-queue-pill:hover {
@@ -428,8 +413,8 @@ body.no-ios-glass .liquid-glass-ios {
 .now-playing-lyrics {
   background: transparent !important;
   border: none !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   width: 100%;
   max-width: clamp(300px, 26vw, 620px);
   height: clamp(260px, 62vh, 820px);
@@ -503,11 +488,26 @@ body.no-ios-glass .liquid-glass-ios {
   height: 100%;
 }
 
+.player-bar-compact {
+  display: none;
+  gap: 6px;
+}
+
 @media (max-width: 1050px) {
   .player-bar-grid {
     grid-template-columns: 1fr auto;
   }
   .player-bar-center {
+    display: none !important;
+  }
+  .player-bar-compact {
+    display: flex;
+  }
+}
+
+/* Phones: keep play, next, queue and full screen. The full screen player has the rest. */
+@media (max-width: 620px) {
+  .player-bar-extra {
     display: none !important;
   }
 }

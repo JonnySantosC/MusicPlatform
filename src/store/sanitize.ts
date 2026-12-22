@@ -1,0 +1,179 @@
+// Everything read from localStorage or a backup file passes through here, so a
+// damaged or hand-edited value can never reach the player or the audio graph.
+import type { PlayHistoryEntry, Playlist, Track } from "./player";
+
+export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
+export const MAX_HISTORY = 500;
+
+type Obj = Record<string, unknown>;
+
+const isObj = (v: unknown): v is Obj =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
+const num = (v: unknown, min: number, max: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+
+export function makePlaylistId() {
+  return `pl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function uniqueById<T extends { id: string }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
+export function toTrack(v: unknown): Track | null {
+  if (!isObj(v)) return null;
+  const id = str(v.id);
+  const audioUrl = str(v.audioUrl);
+  if (!id || !audioUrl || REMOVED_DEMO_IDS.has(id)) return null;
+
+  const track: Track = {
+    id,
+    audioUrl,
+    title: str(v.title) || "Untitled",
+    artist: str(v.artist) || "Unknown Artist",
+    coverUrl: str(v.coverUrl) ?? "",
+  };
+  const duration = num(v.duration, 0, Number.MAX_SAFE_INTEGER);
+  if (duration !== undefined) track.duration = duration;
+  if (v.source === "youtube" || v.source === "local" || v.source === "archive") {
+    track.source = v.source;
+  }
+  // Internet Archive items are streamed, never stored (older versions said so).
+  const cached = bool(v.cached);
+  if (cached !== undefined) track.cached = track.source === "archive" ? false : cached;
+  return track;
+}
+
+export function toTracks(v: unknown): Track[] {
+  if (!Array.isArray(v)) return [];
+  return uniqueById(v.map(toTrack).filter((t): t is Track => t !== null));
+}
+
+function toHistory(v: unknown): PlayHistoryEntry[] {
+  if (!Array.isArray(v)) return [];
+  const out: PlayHistoryEntry[] = [];
+  for (const item of v) {
+    if (!isObj(item)) continue;
+    const id = str(item.id);
+    const at = num(item.at, 0, Number.MAX_SAFE_INTEGER);
+    if (id && at !== undefined && !REMOVED_DEMO_IDS.has(id)) out.push({ id, at });
+    if (out.length >= MAX_HISTORY) break;
+  }
+  return out;
+}
+
+function toPlaylists(v: unknown): Playlist[] {
+  if (!Array.isArray(v)) return [];
+  return uniqueById(
+    v.filter(isObj).map((p) => ({
+      id: str(p.id) || makePlaylistId(),
+      name: str(p.name) || "Playlist",
+      tracks: toTracks(p.tracks),
+    }))
+  );
+}
+
+type PlayCounts = Record<string, { count: number; title: string; artist: string }>;
+
+function toPlayCounts(v: unknown): PlayCounts {
+  const out: PlayCounts = {};
+  if (!isObj(v)) return out;
+  for (const [id, info] of Object.entries(v)) {
+    if (!isObj(info) || REMOVED_DEMO_IDS.has(id)) continue;
+    const count = num(info.count, 0, Number.MAX_SAFE_INTEGER);
+    if (!count) continue;
+    out[id] = {
+      count,
+      title: str(info.title) || "Untitled",
+      artist: str(info.artist) || "Unknown Artist",
+    };
+  }
+  return out;
+}
+
+function toTrackRecord(v: unknown): Record<string, Track> {
+  const out: Record<string, Track> = {};
+  if (!isObj(v)) return out;
+  for (const track of toTracks(Object.values(v))) out[track.id] = track;
+  return out;
+}
+
+/**
+ * Returns only the fields that are present and valid. Missing or invalid fields
+ * are left out, so the caller's defaults (or current values) stay in place.
+ */
+export function sanitizePersisted(data: unknown) {
+  if (!isObj(data)) return {};
+
+  const list = <T>(v: unknown, convert: (x: unknown) => T) =>
+    Array.isArray(v) ? convert(v) : undefined;
+  const record = <T>(v: unknown, convert: (x: unknown) => T) =>
+    isObj(v) ? convert(v) : undefined;
+
+  const eqBands =
+    Array.isArray(data.eqBands) &&
+    data.eqBands.length === 10 &&
+    data.eqBands.every((b) => typeof b === "number" && Number.isFinite(b))
+      ? data.eqBands.map((b) => Math.min(12, Math.max(-12, b as number)))
+      : undefined;
+
+  const repeat: "off" | "all" | "one" | undefined =
+    data.repeat === "off" || data.repeat === "all" || data.repeat === "one"
+      ? data.repeat
+      : undefined;
+
+  const currentIndex = num(data.currentIndex, 0, Number.MAX_SAFE_INTEGER);
+
+  const clean = {
+    tracks: list(data.tracks, toTracks),
+    currentIndex: currentIndex === undefined ? undefined : Math.floor(currentIndex),
+    volume: num(data.volume, 0, 1),
+    enableBeat: bool(data.enableBeat),
+    fluidSensitivity: num(data.fluidSensitivity, 0.4, 2.2),
+    normalizeAudio: bool(data.normalizeAudio),
+    crossfadeSeconds: num(data.crossfadeSeconds, 0, 10),
+    autoplayRadio: bool(data.autoplayRadio),
+    shuffle: bool(data.shuffle),
+    smartShuffle: bool(data.smartShuffle),
+    repeat,
+    favorites: list(data.favorites, (v) =>
+      [...new Set((v as unknown[]).filter((id): id is string => typeof id === "string"))].filter(
+        (id) => !REMOVED_DEMO_IDS.has(id)
+      )
+    ),
+    favoriteTracks: list(data.favoriteTracks, toTracks),
+    playlists: list(data.playlists, toPlaylists),
+    playCounts: record(data.playCounts, toPlayCounts),
+    playHistory: list(data.playHistory, toHistory),
+    recentlyPlayed: list(data.recentlyPlayed, toTracks),
+    eqBands,
+    eqPreset: str(data.eqPreset),
+    localFolder: str(data.localFolder),
+    offlineOnly: bool(data.offlineOnly),
+    showSpectrum: bool(data.showSpectrum),
+    showLyrics: bool(data.showLyrics),
+    showQueuePreview: bool(data.showQueuePreview),
+    iosLiquidGlass: bool(data.iosLiquidGlass),
+    glassClarity: num(data.glassClarity, 0, 100),
+    compactMode: bool(data.compactMode),
+    playbackRate: num(data.playbackRate, 0.5, 2),
+    reverbMix: num(data.reverbMix, 0, 1),
+    stereoPan: num(data.stereoPan, -1, 1),
+    preloadNext: bool(data.preloadNext),
+    sleepFadeSeconds: num(data.sleepFadeSeconds, 0, 20),
+    offlineTracks: record(data.offlineTracks, toTrackRecord),
+    autoOfflineLikes: bool(data.autoOfflineLikes),
+  };
+
+  return Object.fromEntries(
+    Object.entries(clean).filter(([, value]) => value !== undefined)
+  ) as { [K in keyof typeof clean]?: NonNullable<(typeof clean)[K]> };
+}

@@ -1,88 +1,86 @@
-# React + TypeScript + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
 # Aura Music
 
-Private online/offline music player with 3D beat-reactive visuals, synced lyrics, playlists, local FLAC/MP3 scanning, and explicit offline downloads.
+A personal music player that streams and downloads from YouTube Music, plays your
+local files and the Internet Archive, with lyrics, EQ, effects, smart playlists
+and offline listening. React + Vite, a small Node server, and an optional Tauri
+desktop shell.
 
-## Requirements
-- Node.js 20+
-- `yt-dlp` in `bin/yt-dlp.exe` (Windows) or `bin/yt-dlp` / PATH (macOS/Linux)
-- Optional `ffmpeg` in `bin/` or PATH for highest-quality remuxed `.m4a`
+## Setup
+
+1. Install [Node.js](https://nodejs.org) 22 LTS (20.19 or newer works).
+2. Get `yt-dlp` and `ffmpeg`: put `yt-dlp.exe` and `ffmpeg.exe` in a `bin`
+   folder here, or install them so they are on your PATH.
+3. `npm install`
+
+## Everyday use: browser and installed app
+
+```bash
+npm run app
+```
+
+This checks the code, builds it, restarts the server at
+<http://localhost:5173> and opens the browser. The installed desktop app uses the
+same address, so **both always show the same version**. Run it again after every
+code change or `git pull`. An open window updates by itself; if music is playing
+it shows a **Reload** button. The version is shown at the bottom of Settings.
+
+| Command | What it does |
+| --- | --- |
+| `npm run app` | Build and (re)start |
+| `npm run app:lan` | Same, and allow phones on your Wi-Fi |
+| `npm run app:stop` | Stop the server |
+| `npm run app:autostart` | Start the server each time you sign in to Windows |
+| `npm run app:autostart:remove` | Undo that |
+
+The server must be running for search, streaming and local files. Run
+`npm run app:autostart` once so it always is. Server log: `.aura-server.log`.
 
 ## Development
+
 ```bash
-npm install
 npm run dev
+```
+
+Hot reload at <http://localhost:5173>. This stops the `npm run app` server first;
+run `npm run app` again when you are done.
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+`npm run build` type-checks everything before building. GitHub Actions runs the
+same three commands on every push.
+
+## Desktop build (Tauri, optional)
+
+The Tauri app is a separate program with its own copy of the interface, so it
+only changes when you rebuild it. Put `yt-dlp.exe`, `ffmpeg.exe` and
+`ffprobe.exe` in `src-tauri/binaries`, then:
+
+```bash
+npm run sidecar
+npm run tauri build
+```
+
+Its library is stored separately from the browser's. Move it across with
+Library > Export / Import backup.
+
+## Where your data lives
+
+| Data | Place |
+| --- | --- |
+| Likes, playlists, history, settings | The browser's storage for `localhost:5173` |
+| Downloaded songs | `.offline-cache/` |
+| Temporary streams | `.stream-cache/` |
+| Allowed local music folders | `.local-roots.json` |
+
+The browser and the installed app share a library when the app was installed from
+that same browser (for example both Edge, or both Chrome).
+
+## Security
+
+The server only listens on this PC (`app:lan` and `dev` also listen on your
+network) and refuses requests from other websites. There is no password, so only
+use LAN mode on a network you trust.

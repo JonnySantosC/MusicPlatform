@@ -23,6 +23,7 @@ import {
   Save,
   Keyboard,
   TrendingUp,
+  Wand2,
   X,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -40,6 +41,9 @@ import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
+import { SmartPlaylistsView } from "./components/SmartPlaylistsView";
+import { ConfirmButton } from "./components/ConfirmButton";
+import { startAutoOffline } from "./offline";
 import {
   usePlayerStore,
   type Playlist,
@@ -63,6 +67,7 @@ type NavId =
   | "library"
   | "playlist"
   | "stats"
+  | "smart"
   | "settings";
 
 /**
@@ -184,9 +189,6 @@ export default function App() {
     y: number;
   } | null>(null);
 
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isStandaloneOrTauri, setIsStandaloneOrTauri] = useState(false);
-
   const currentTrack = tracks[currentIndex] ?? null;
   const activePlaylist =
     playlists.find((p) => p.id === selectedPlaylistId) ?? null;
@@ -221,94 +223,13 @@ export default function App() {
     );
   }, [glassClarity, iosLiquidGlass, compactMode, enableBeat, fluidSensitivity]);
 
-  // Broadcast settings changes for modals/drawers and keep localStorage synced
-  useEffect(() => {
-    const unsub = usePlayerStore.subscribe((state) => {
-      try {
-        const s = state as unknown as Record<string, unknown>;
-        if (typeof s.fluidSensitivity === "number") {
-          window.localStorage.setItem(
-            "aura:fluidSensitivity",
-            String(s.fluidSensitivity)
-          );
-        }
-        window.dispatchEvent(new CustomEvent("aura:settings-change"));
-      } catch {}
-    });
-    return () => unsub();
-  }, []);
-
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 900);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  useEffect(() => {
-    const updateEnv = () => {
-      const docFullscreen = Boolean(document.fullscreenElement);
-      const tauri =
-        typeof window !== "undefined" &&
-        ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
-      const standalone =
-        typeof window !== "undefined" &&
-        Boolean(
-          window.matchMedia &&
-            window.matchMedia("(display-mode: standalone)").matches
-        );
-      setIsFullscreen(docFullscreen || expanded);
-      setIsStandaloneOrTauri(tauri || standalone);
-    };
-
-    updateEnv();
-    document.addEventListener("fullscreenchange", updateEnv);
-    window.addEventListener("resize", updateEnv);
-    return () => {
-      document.removeEventListener("fullscreenchange", updateEnv);
-      window.removeEventListener("resize", updateEnv);
-    };
-  }, [expanded]);
-
-  useEffect(() => {
-    const shouldHide = isFullscreen || isStandaloneOrTauri || expanded;
-
-    document.body.classList.toggle("app-fullscreen", isFullscreen);
-    document.body.classList.toggle("app-tauri", isStandaloneOrTauri);
-    document.body.classList.toggle("app-hide-install", shouldHide);
-
-    const hideInstallButtons = () => {
-      const nodes = document.querySelectorAll<HTMLElement>(
-        "button, a, [role='button']"
-      );
-      nodes.forEach((el) => {
-        const text = (el.textContent || "").toLowerCase();
-        if (
-          text.includes("install aura music") ||
-          text.includes("install app")
-        ) {
-          if (shouldHide) {
-            el.style.setProperty("display", "none", "important");
-            el.setAttribute("data-aura-install-hidden", "true");
-          } else if (
-            el.getAttribute("data-aura-install-hidden") === "true"
-          ) {
-            el.style.removeProperty("display");
-            el.removeAttribute("data-aura-install-hidden");
-          }
-        }
-      });
-    };
-
-    hideInstallButtons();
-    const observer = new MutationObserver(hideInstallButtons);
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-
-    return () => observer.disconnect();
-  }, [isFullscreen, isStandaloneOrTauri, expanded]);
+  useEffect(() => startAutoOffline(), []);
 
   useEffect(() => {
     document.body.classList.toggle("app-playing", isPlaying);
@@ -722,6 +643,7 @@ export default function App() {
               { id: "liked", label: "Liked Music", icon: Heart },
               { id: "downloaded", label: "Downloaded", icon: Download },
               { id: "library", label: "Library", icon: Library },
+              { id: "smart", label: "Smart Playlists", icon: Wand2 },
               { id: "stats", label: "Your Sound", icon: TrendingUp },
               { id: "settings", label: "Settings", icon: Settings },
             ].map(({ id, label, icon: Icon }) => {
@@ -1026,6 +948,8 @@ export default function App() {
               <SettingsView />
             ) : activeNav === "stats" ? (
               <StatsView />
+            ) : activeNav === "smart" ? (
+              <SmartPlaylistsView />
             ) : activeNav === "playlist" && activePlaylist ? (
               <div
                 style={{
@@ -1145,13 +1069,14 @@ export default function App() {
                         ? "Enhancing..."
                         : "Enhance"}
                     </button>
-                    <button
-                      onClick={() => {
+                    <ConfirmButton
+                      onConfirm={() => {
                         deletePlaylist(activePlaylist.id);
                         setSelectedPlaylistId(null);
                         setActiveNav("home");
                         pushToast("Playlist deleted", "info");
                       }}
+                      confirmLabel="Delete?"
                       className="btn-glass"
                       aria-label="Delete playlist"
                       style={{
@@ -1163,7 +1088,7 @@ export default function App() {
                       title="Delete playlist"
                     >
                       <Trash2 size={16} />
-                    </button>
+                    </ConfirmButton>
                   </div>
                 </header>
 
