@@ -16,11 +16,13 @@ import {
   ListMusic,
   Plus,
   Loader2,
+  Cast,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
+import { castSupported, toggleCasting } from "../cast";
 
 function formatTime(sec: number) {
   if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -61,6 +63,7 @@ export function PlayerBar({
     toggleFavorite,
     nextTrack,
     prevTrack,
+    castDevice,
   } = usePlayerStore(
     useShallow((s) => ({
       tracks: s.tracks,
@@ -83,6 +86,7 @@ export function PlayerBar({
       toggleFavorite: s.toggleFavorite,
       nextTrack: s.nextTrack,
       prevTrack: s.prevTrack,
+      castDevice: s.castDevice,
     }))
   );
 
@@ -172,6 +176,8 @@ export function PlayerBar({
                         <Loader2 size={12} className="spin" />
                         {bufferingText || "Buffering..."}
                       </span>
+                    ) : castDevice ? (
+                      `${track.artist} · Casting to ${castDevice}`
                     ) : (
                       track.artist
                     )}
@@ -381,6 +387,20 @@ export function PlayerBar({
             >
               <ListMusic size={16} />
             </button>
+            {castSupported() && (
+              <button
+                onClick={() => {
+                  void audioEngine.unlock();
+                  void toggleCasting();
+                }}
+                className={`btn-glass player-bar-extra ${castDevice ? "btn-glass-active" : ""}`}
+                style={iconBtnStyle}
+                aria-label={castDevice ? "Stop casting" : "Cast to a TV or speaker"}
+                title={castDevice ? `Stop casting to ${castDevice}` : "Cast to a TV or speaker"}
+              >
+                <Cast size={16} />
+              </button>
+            )}
             <button
               onClick={toggleBeat}
               className={`btn-glass player-bar-extra ${enableBeat ? "btn-glass-active" : ""}`}

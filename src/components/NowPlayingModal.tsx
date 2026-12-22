@@ -138,6 +138,12 @@ export function NowPlayingModal({
   const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
 
   const [lyricsLines, setLyricsLines] = useState<LyricLine[]>([]);
+  const lyricOffset = usePlayerStore((s) =>
+    currentTrack ? s.lyricOffsets[currentTrack.id] ?? 0 : 0
+  );
+  const setLyricOffset = usePlayerStore((s) => s.setLyricOffset);
+  const castDevice = usePlayerStore((s) => s.castDevice);
+  const synced = lyricsLines.some((l) => l.time !== null);
   const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
   const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -258,7 +264,7 @@ export function NowPlayingModal({
     const hasTimestamps = lyricsLines.some((l) => l.time !== null);
 
     // Reset right when a new song starts / progress is near 0
-    if (!isPlaying || duration <= 0 || progress <= 0.25) {
+    if (duration <= 0 || progress <= 0.25) {
       if (progress <= 0.25) {
         setActiveLyricIndex(-1);
         if (container) container.scrollTop = 0;
@@ -270,7 +276,7 @@ export function NowPlayingModal({
 
     if (hasTimestamps) {
       // Wait for real timestamp; slight offset so lyric highlights when singer starts
-      const t = progress + 0.15;
+      const t = progress + 0.15 + lyricOffset;
       for (let i = 0; i < lyricsLines.length; i++) {
         const lineTime = lyricsLines[i].time;
         if (lineTime !== null && lineTime <= t) {
@@ -310,7 +316,7 @@ export function NowPlayingModal({
         child.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }
-  }, [progress, duration, lyricsLines, isPlaying, currentTrack?.id]);
+  }, [progress, duration, lyricsLines, currentTrack?.id, lyricOffset]);
 
   const showLyrics = lyricsColumnOn && lyricsLines.length > 0;
 
@@ -616,6 +622,7 @@ export function NowPlayingModal({
                 }}
               >
                 {currentTrack?.artist || "Aura Music"}
+                {castDevice ? ` · Casting to ${castDevice}` : ""}
               </div>
             </div>
 
@@ -832,6 +839,34 @@ export function NowPlayingModal({
 
           {showLyrics && (
             <div className="now-playing-lyrics">
+              {synced && currentTrack && (
+                <div className="lyrics-timing" role="group" aria-label="Lyrics timing">
+                  <button
+                    className="btn-glass"
+                    onClick={() => setLyricOffset(currentTrack.id, lyricOffset - 0.5)}
+                    title="Lyrics are running early: show them later"
+                  >
+                    Later
+                  </button>
+                  <span aria-live="polite">
+                    {lyricOffset === 0
+                      ? "Lyrics timing"
+                      : `${Math.abs(lyricOffset)} s ${lyricOffset > 0 ? "sooner" : "later"}`}
+                  </span>
+                  <button
+                    className="btn-glass"
+                    onClick={() => setLyricOffset(currentTrack.id, lyricOffset + 0.5)}
+                    title="Lyrics are running late: show them sooner"
+                  >
+                    Sooner
+                  </button>
+                  {lyricOffset !== 0 && (
+                    <button className="btn-glass" onClick={() => setLyricOffset(currentTrack.id, 0)}>
+                      Reset
+                    </button>
+                  )}
+                </div>
+              )}
               <div ref={lyricsScrollRef} className="lyrics-scroll">
                 {lyricsLines.map((line, i) => {
                   const active = i === activeLyricIndex;
@@ -841,7 +876,7 @@ export function NowPlayingModal({
                       key={`${line.text}-${i}`}
                       onClick={() => {
                         if (seekable) {
-                          audioEngine.seek(Math.max(0, (line.time ?? 0) - 0.15));
+                          audioEngine.seek(Math.max(0, (line.time ?? 0) - 0.15 - lyricOffset));
                         }
                       }}
                       title={

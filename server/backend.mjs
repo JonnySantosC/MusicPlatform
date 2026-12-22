@@ -4,9 +4,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import https from "node:https";
 import http from "node:http";
-import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
-import { isAllowedRequest, isPrivateIPv4 } from "./security.mjs";
+import { createCastShare, lanAddress } from "./cast.mjs";
+import { isAllowedRequest } from "./security.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -613,15 +613,6 @@ async function fetchLyrics(artist, title, duration) {
   };
 }
 
-function lanAddress() {
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const net of list ?? []) {
-      if (net.family === "IPv4" && !net.internal && isPrivateIPv4(net.address)) return net.address;
-    }
-  }
-  return null;
-}
-
 function sendJson(res, status, obj) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -638,6 +629,8 @@ function sendError(res, status, publicMessage, err) {
 }
 
 export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } = {}) {
+  const cast = createCastShare({ serveFile: serveAudioFile });
+
   return async function auraApi(req, res, next) {
     try {
       const url = new URL(req.url || "", "http://localhost");
@@ -664,6 +657,40 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
         sendJson(res, 200, {
           lanUrl: ip ? `http://${ip}:${req.socket.localPort}` : null,
         });
+        return;
+      }
+
+      // A link a TV or speaker can open for one song.
+      if (url.pathname === "/api/cast/link") {
+        // Only this computer may hand out links.
+        if (!isLoopback(req)) { sendError(res, 403, "Start casting from the computer that runs Aura."); return; }
+        const id = url.searchParams.get("id");
+        const local = url.searchParams.get("path");
+        let file;
+        try {
+          if (id !== null) {
+            if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid id"); return; }
+            file = await findInDirAsync(OFFLINE_DIR, id);
+            if (!file) {
+              file = await downloadToDir(id, STREAM_DIR, 60000);
+              // Newest first, so the cache cleanup keeps what is on the TV.
+              const now = new Date();
+              await fsp.utimes(file, now, now).catch(() => {});
+            }
+          } else if (local && isAllowedLocalPath(local) && AUDIO_EXTS.has(path.extname(local).toLowerCase())) {
+            file = path.resolve(local);
+            await fsp.access(file);
+          } else {
+            sendError(res, 403, "That file cannot be cast.");
+            return;
+          }
+          const contentType = getMime(path.extname(file));
+          const link = await cast.share(file, contentType);
+          if (!link) { sendError(res, 409, "Connect this computer to your home network to cast."); return; }
+          sendJson(res, 200, { url: link, contentType });
+        } catch (err) {
+          sendError(res, 502, "Could not prepare that song for casting.", err);
+        }
         return;
       }
 

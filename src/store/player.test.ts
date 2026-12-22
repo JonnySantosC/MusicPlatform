@@ -107,6 +107,60 @@ describe("saved data", () => {
   });
 });
 
+describe("saved EQ sounds", () => {
+  it("saves, applies, overwrites and deletes", () => {
+    store().setEQBand(0, 5);
+    expect(store().saveEQPreset("  My bass  ")).toBeNull();
+    expect(store().eqPreset).toBe("My bass");
+
+    store().applyEQPreset("Flat");
+    store().applyEQPreset("My bass");
+    expect(store().eqBands[0]).toBe(5);
+
+    store().setEQBand(0, 7);
+    store().saveEQPreset("my BASS");
+    expect(store().customEqPresets.map((p) => p.bands[0])).toEqual([7]);
+
+    store().deleteEQPreset("my BASS");
+    expect(store().customEqPresets).toEqual([]);
+    expect(store().eqPreset).toBe("Custom");
+  });
+
+  it("refuses empty and built-in names", () => {
+    expect(store().saveEQPreset("   ")).toMatch(/name/i);
+    expect(store().saveEQPreset("rock")).toMatch(/built-in/);
+    expect(store().saveEQPreset("Custom")).toMatch(/built-in/);
+  });
+
+  it("survives a backup and drops broken entries", () => {
+    store().saveEQPreset("Mine");
+    store().setLyricOffset("song", 1.5);
+    store().replaceQueueAndPlay([song("a")]);
+    const backup = store().exportData();
+    usePlayerStore.setState(initial, true);
+    store().importData(backup);
+    expect(store().customEqPresets[0].name).toBe("Mine");
+    expect(store().lyricOffsets).toEqual({ song: 1.5 });
+
+    const clean = sanitizePersisted({
+      customEqPresets: [{ name: "x", bands: [1] }, null, { name: "", bands: [] }],
+      lyricOffsets: { a: 999, b: "soon", c: 0 },
+    });
+    expect(clean.customEqPresets).toEqual([]);
+    expect(clean.lyricOffsets).toEqual({ a: 30 });
+  });
+});
+
+describe("lyric timing", () => {
+  it("forgets a song once it is back to zero and stays in range", () => {
+    store().setLyricOffset("a", -0.5);
+    store().setLyricOffset("b", 100);
+    expect(store().lyricOffsets).toEqual({ a: -0.5, b: 30 });
+    store().setLyricOffset("a", 0);
+    expect(store().lyricOffsets).toEqual({ b: 30 });
+  });
+});
+
 describe("smart playlists", () => {
   it("builds lists from listening history", () => {
     const now = Date.now();

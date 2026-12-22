@@ -1,9 +1,13 @@
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
-import type { PlayHistoryEntry, Playlist, Track } from "./player";
+import type { EQPreset, PlayHistoryEntry, Playlist, Track } from "./player";
 
 export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
 export const MAX_HISTORY = 500;
+export const MAX_EQ_PRESETS = 20;
+export const MAX_EQ_NAME = 30;
+export const MAX_LYRIC_OFFSET = 30;
+const MAX_LYRIC_SONGS = 1000;
 
 type Obj = Record<string, unknown>;
 
@@ -106,6 +110,35 @@ function toTrackRecord(v: unknown): Record<string, Track> {
   return out;
 }
 
+const toBands = (v: unknown) =>
+  Array.isArray(v) && v.length === 10 && v.every((b) => typeof b === "number" && Number.isFinite(b))
+    ? (v as number[]).map((b) => Math.min(12, Math.max(-12, b)))
+    : undefined;
+
+function toEqPresets(v: unknown): EQPreset[] {
+  if (!Array.isArray(v)) return [];
+  const out: EQPreset[] = [];
+  for (const item of v) {
+    if (!isObj(item)) continue;
+    const name = str(item.name)?.trim().slice(0, MAX_EQ_NAME);
+    const bands = toBands(item.bands);
+    if (!name || !bands || out.some((p) => p.name.toLowerCase() === name.toLowerCase())) continue;
+    out.push({ name, bands });
+    if (out.length >= MAX_EQ_PRESETS) break;
+  }
+  return out;
+}
+
+function toLyricOffsets(v: unknown): Record<string, number> {
+  if (!isObj(v)) return {};
+  const entries: [string, number][] = [];
+  for (const [id, raw] of Object.entries(v)) {
+    const seconds = num(raw, -MAX_LYRIC_OFFSET, MAX_LYRIC_OFFSET);
+    if (seconds) entries.push([id, seconds]);
+  }
+  return Object.fromEntries(entries.slice(-MAX_LYRIC_SONGS));
+}
+
 /**
  * Returns only the fields that are present and valid. Missing or invalid fields
  * are left out, so the caller's defaults (or current values) stay in place.
@@ -118,12 +151,7 @@ export function sanitizePersisted(data: unknown) {
   const record = <T>(v: unknown, convert: (x: unknown) => T) =>
     isObj(v) ? convert(v) : undefined;
 
-  const eqBands =
-    Array.isArray(data.eqBands) &&
-    data.eqBands.length === 10 &&
-    data.eqBands.every((b) => typeof b === "number" && Number.isFinite(b))
-      ? data.eqBands.map((b) => Math.min(12, Math.max(-12, b as number)))
-      : undefined;
+  const eqBands = toBands(data.eqBands);
 
   const repeat: "off" | "all" | "one" | undefined =
     data.repeat === "off" || data.repeat === "all" || data.repeat === "one"
@@ -156,6 +184,8 @@ export function sanitizePersisted(data: unknown) {
     recentlyPlayed: list(data.recentlyPlayed, toTracks),
     eqBands,
     eqPreset: str(data.eqPreset),
+    customEqPresets: list(data.customEqPresets, toEqPresets),
+    lyricOffsets: record(data.lyricOffsets, toLyricOffsets),
     localFolder: str(data.localFolder),
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),

@@ -54,6 +54,9 @@ export function QueueEQDrawer({
     toggleSmartShuffle,
     setEQBand,
     applyEQPreset,
+    customEqPresets,
+    saveEQPreset,
+    deleteEQPreset,
     setReverbMix,
     setStereoPan,
     startSleepTimer,
@@ -84,6 +87,9 @@ export function QueueEQDrawer({
       toggleSmartShuffle: s.toggleSmartShuffle,
       setEQBand: s.setEQBand,
       applyEQPreset: s.applyEQPreset,
+      customEqPresets: s.customEqPresets,
+      saveEQPreset: s.saveEQPreset,
+      deleteEQPreset: s.deleteEQPreset,
       setReverbMix: s.setReverbMix,
       setStereoPan: s.setStereoPan,
       startSleepTimer: s.startSleepTimer,
@@ -94,6 +100,18 @@ export function QueueEQDrawer({
   );
 
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [presetName, setPresetName] = useState("");
+
+  function handleSavePreset(e: React.SyntheticEvent) {
+    e.preventDefault();
+    const problem = saveEQPreset(presetName);
+    if (problem) {
+      pushToast(problem, "warn");
+      return;
+    }
+    pushToast(`Saved "${presetName.trim()}"`, "success");
+    setPresetName("");
+  }
 
   useEffect(() => {
     if (!sleepEndsAt) return;
@@ -477,7 +495,51 @@ export function QueueEQDrawer({
                 {name}
               </button>
             ))}
+            {customEqPresets.map(({ name }) => (
+              <span key={name} style={{ display: "inline-flex", gap: "2px", alignItems: "center" }}>
+                <button
+                  onClick={() => applyEQPreset(name)}
+                  className={`btn-glass ${eqPreset === name ? "btn-glass-active" : ""}`}
+                  style={miniPillBtn}
+                >
+                  {name}
+                </button>
+                <ConfirmButton
+                  onConfirm={() => deleteEQPreset(name)}
+                  confirmLabel="Delete?"
+                  className="btn-glass"
+                  aria-label={`Delete preset ${name}`}
+                  title={`Delete preset ${name}`}
+                  style={tinyIconBtn}
+                >
+                  <X size={12} />
+                </ConfirmButton>
+              </span>
+            ))}
           </div>
+
+          <form onSubmit={handleSavePreset} style={{ display: "flex", gap: "6px" }}>
+            <input
+              value={presetName}
+              onChange={(e) => setPresetName(e.target.value)}
+              maxLength={30}
+              aria-label="Name for this sound"
+              placeholder="Name this sound..."
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: "7px 12px",
+                borderRadius: "999px",
+                border: "1px solid rgba(255,255,255,0.18)",
+                background: "rgba(0,0,0,0.35)",
+                color: "white",
+                fontSize: "0.78rem",
+              }}
+            />
+            <button type="submit" className="btn-glass" style={miniPillBtn} disabled={!presetName.trim()}>
+              Save
+            </button>
+          </form>
 
           <div
             style={{

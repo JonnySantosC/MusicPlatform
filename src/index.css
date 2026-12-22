@@ -426,6 +426,28 @@ body.no-ios-glass .liquid-glass-ios {
   justify-self: end;
 }
 
+/* Pinned to the top: the tall lyrics padding would otherwise push it out of view. */
+.lyrics-timing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0 8px;
+  font-size: 0.74rem;
+  opacity: 0.85;
+}
+.lyrics-timing button {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  color: #ffffff;
+}
+
 .lyrics-scroll {
   flex: 1;
   overflow-y: auto;

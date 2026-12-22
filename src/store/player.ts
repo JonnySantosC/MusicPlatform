@@ -4,6 +4,9 @@ import {
   makePlaylistId,
   sanitizePersisted,
   uniqueById,
+  MAX_EQ_NAME,
+  MAX_EQ_PRESETS,
+  MAX_LYRIC_OFFSET,
 } from "./sanitize";
 
 export interface Track {
@@ -21,6 +24,11 @@ export interface Playlist {
   id: string;
   name: string;
   tracks: Track[];
+}
+
+export interface EQPreset {
+  name: string;
+  bands: number[];
 }
 
 export interface PlayHistoryEntry {
@@ -66,6 +74,12 @@ export interface PlayerState {
   recentlyPlayed: Track[];
   eqBands: number[];
   eqPreset: string;
+  /** Sounds the listener saved under their own names. */
+  customEqPresets: EQPreset[];
+  /** Seconds each song's synced lyrics are shifted; positive shows them sooner. */
+  lyricOffsets: Record<string, number>;
+  /** Name of the TV or speaker being cast to, or null. Not saved. */
+  castDevice: string | null;
   sleepEndsAt: number | null;
   sleepFadeSeconds: number;
   localFolder: string;
@@ -128,6 +142,11 @@ export interface PlayerState {
   playPlaylist: (playlistId: string, startIndex?: number) => void;
   setEQBand: (bandIndex: number, value: number) => void;
   applyEQPreset: (name: string) => void;
+  /** Saves the current bands. Returns why it could not, or null on success. */
+  saveEQPreset: (name: string) => string | null;
+  deleteEQPreset: (name: string) => void;
+  setLyricOffset: (trackId: string, seconds: number) => void;
+  setCastDevice: (name: string | null) => void;
   startSleepTimer: (minutes: number) => void;
   clearSleepTimer: () => void;
   setSleepFadeSeconds: (sec: number) => void;
@@ -157,7 +176,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
-  "offlineTracks", "autoOfflineLikes",
+  "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -320,6 +339,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   recentlyPlayed: persisted.recentlyPlayed ?? [],
   eqBands: persisted.eqBands ?? [...EQ_PRESETS.Flat],
   eqPreset: persisted.eqPreset ?? "Flat",
+  customEqPresets: persisted.customEqPresets ?? [],
+  lyricOffsets: persisted.lyricOffsets ?? {},
+  castDevice: null,
   sleepEndsAt: null,
   sleepFadeSeconds: persisted.sleepFadeSeconds ?? 5,
   localFolder: persisted.localFolder ?? "",
@@ -581,9 +603,41 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }),
 
   applyEQPreset: (name) => {
-    const preset = EQ_PRESETS[name];
+    const preset = EQ_PRESETS[name] ?? get().customEqPresets.find((p) => p.name === name)?.bands;
     if (preset) set({ eqBands: [...preset], eqPreset: name });
   },
+
+  saveEQPreset: (rawName) => {
+    const name = rawName.trim().slice(0, MAX_EQ_NAME);
+    if (!name) return "Type a name first.";
+    const lower = name.toLowerCase();
+    const reserved = ["custom", ...Object.keys(EQ_PRESETS).map((n) => n.toLowerCase())];
+    if (reserved.includes(lower)) return "That name is taken by a built-in preset.";
+    const others = get().customEqPresets.filter((p) => p.name.toLowerCase() !== lower);
+    if (others.length >= MAX_EQ_PRESETS) return "Delete a saved sound first (20 is the most).";
+    set({
+      customEqPresets: [...others, { name, bands: [...get().eqBands] }],
+      eqPreset: name,
+    });
+    return null;
+  },
+
+  deleteEQPreset: (name) =>
+    set((s) => ({
+      customEqPresets: s.customEqPresets.filter((p) => p.name !== name),
+      eqPreset: s.eqPreset === name ? "Custom" : s.eqPreset,
+    })),
+
+  setLyricOffset: (trackId, seconds) =>
+    set((s) => {
+      const lyricOffsets = { ...s.lyricOffsets };
+      const value = Math.round(Math.max(-MAX_LYRIC_OFFSET, Math.min(MAX_LYRIC_OFFSET, seconds)) * 10) / 10;
+      if (value) lyricOffsets[trackId] = value;
+      else delete lyricOffsets[trackId];
+      return { lyricOffsets };
+    }),
+
+  setCastDevice: (castDevice) => set({ castDevice }),
 
   startSleepTimer: (minutes) =>
     set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false }),

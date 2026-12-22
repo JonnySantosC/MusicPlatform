@@ -6,6 +6,14 @@ const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 type DeckName = "A" | "B";
 
+/** Somewhere other than this computer's speakers, such as a cast device. */
+export interface RemoteOutput {
+  load(track: Track, startAt: number): void;
+  setPlaying(playing: boolean): void;
+  seek(seconds: number): void;
+  setVolume(volume: number): void;
+}
+
 class AudioEngine {
   private deckA: HTMLAudioElement;
   private deckB: HTMLAudioElement;
@@ -47,6 +55,10 @@ class AudioEngine {
   private crossfadeActive = false;
   private crossfadeTimer: number | null = null;
   private crossfadeToken = 0;
+
+  private remote: RemoteOutput | null = null;
+  private remoteLoadedUrl = "";
+  private remoteFinished = false;
 
   constructor() {
     this.deckA = this.createDeck("A");
@@ -155,75 +167,163 @@ class AudioEngine {
         }
       }
 
-      if (isActive) {
-        const now = Date.now();
-        if (now - this.sleepCheckedAt > 400) {
-          this.sleepCheckedAt = now;
-          if (state.sleepEndsAt && now < state.sleepEndsAt) {
-            const remainingMs = state.sleepEndsAt - now;
-            const fadeMs = (state.sleepFadeSeconds || 0) * 1000;
-            if (fadeMs > 0 && remainingMs <= fadeMs && this.masterGain && this.ctx) {
-              const ratio = Math.max(0.001, remainingMs / fadeMs);
-              this.masterGain.gain.setTargetAtTime(state.volume * ratio, this.ctx.currentTime, 0.1);
-            }
-          }
-          if (state.sleepEndsAt && now >= state.sleepEndsAt) {
-            state.clearSleepTimer();
-            state.setIsPlaying(false);
-            this.pauseAllDecks();
-            this.setVolume(state.volume);
-            publishAudioLevel(0, 0, 0);
-            pushToast("Sleep timer ended — playback paused", "info");
-          }
-        }
-      }
+      if (isActive) this.checkSleepTimer();
     });
 
     el.addEventListener("ended", () => {
       if (name !== this.activeDeckName) return;
       if (this.crossfadeActive) return;
-
-      const state = usePlayerStore.getState();
-      if (state.sleepAtTrackEnd) {
-        state.clearSleepTimer();
-        state.setIsPlaying(false);
-        publishAudioLevel(0, 0, 0);
-        pushToast("Sleep timer ended — playback paused", "info");
-        return;
-      }
-      if (state.repeat === "one") {
+      this.onTrackEnded(() => {
         el.currentTime = 0;
         void el.play();
-        return;
-      }
-
-      // With shuffle on, the last queue position is not the end of the music.
-      const shuffling = state.shuffle && state.tracks.length > 1;
-      const isLast = state.currentIndex >= state.tracks.length - 1;
-      if (!shuffling && isLast && state.repeat === "off") {
-        if (state.autoplayRadio && state.tracks.length > 0) {
-          const lastTrack = state.tracks[state.currentIndex];
-          const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
-          fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
-            .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
-            .then((data) => {
-              if (data.results?.length) {
-                usePlayerStore.getState().replaceQueueAndPlay(data.results, 0);
-              } else {
-                state.setIsPlaying(false);
-              }
-            })
-            .catch(() => state.setIsPlaying(false));
-        } else {
-          state.setIsPlaying(false);
-        }
-        return;
-      }
-
-      state.nextTrack();
+      });
     });
 
     return el;
+  }
+
+  /** What happens after a song finishes, here or on the cast device. */
+  private onTrackEnded(replay: () => void) {
+    const state = usePlayerStore.getState();
+    if (state.sleepAtTrackEnd) {
+      state.clearSleepTimer();
+      state.setIsPlaying(false);
+      publishAudioLevel(0, 0, 0);
+      pushToast("Sleep timer ended — playback paused", "info");
+      return;
+    }
+    if (state.repeat === "one") {
+      replay();
+      return;
+    }
+
+    // With shuffle on, the last queue position is not the end of the music.
+    const shuffling = state.shuffle && state.tracks.length > 1;
+    const isLast = state.currentIndex >= state.tracks.length - 1;
+    if (!shuffling && isLast && state.repeat === "off") {
+      if (state.autoplayRadio && state.tracks.length > 0) {
+        const lastTrack = state.tracks[state.currentIndex];
+        const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
+        fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
+          .then((data) => {
+            if (data.results?.length) {
+              usePlayerStore.getState().replaceQueueAndPlay(data.results, 0);
+            } else {
+              state.setIsPlaying(false);
+            }
+          })
+          .catch(() => state.setIsPlaying(false));
+      } else {
+        state.setIsPlaying(false);
+      }
+      return;
+    }
+
+    state.nextTrack();
+  }
+
+  private checkSleepTimer() {
+    const now = Date.now();
+    if (now - this.sleepCheckedAt <= 400) return;
+    this.sleepCheckedAt = now;
+    const state = usePlayerStore.getState();
+    if (!state.sleepEndsAt) return;
+
+    if (now < state.sleepEndsAt) {
+      const remainingMs = state.sleepEndsAt - now;
+      const fadeMs = (state.sleepFadeSeconds || 0) * 1000;
+      if (fadeMs > 0 && remainingMs <= fadeMs && this.masterGain && this.ctx) {
+        const ratio = Math.max(0.001, remainingMs / fadeMs);
+        this.masterGain.gain.setTargetAtTime(state.volume * ratio, this.ctx.currentTime, 0.1);
+      }
+      return;
+    }
+    state.clearSleepTimer();
+    state.setIsPlaying(false);
+    this.pauseAllDecks();
+    this.setVolume(state.volume);
+    publishAudioLevel(0, 0, 0);
+    pushToast("Sleep timer ended — playback paused", "info");
+  }
+
+  private position() {
+    return this.remote ? usePlayerStore.getState().progress : this.activeDeck.currentTime;
+  }
+
+  /** Move playback to a cast device, or back to this computer with null. */
+  public setRemoteOutput(output: RemoteOutput | null) {
+    const state = usePlayerStore.getState();
+    this.remote = output;
+    this.remoteLoadedUrl = "";
+    this.remoteFinished = false;
+    this.clearWatchdog();
+    this.cancelCrossfade();
+    this.pauseAllDecks();
+    publishAudioLevel(0, 0, 0);
+    state.setBuffering(false, "");
+
+    if (output) {
+      void this.syncPlayback();
+      return;
+    }
+
+    // Come back paused at the same spot, so nothing starts playing by surprise.
+    const track = state.tracks[state.currentIndex];
+    const position = state.progress;
+    if (track && this.currentLoadedUrl !== track.audioUrl) {
+      this.currentLoadedUrl = track.audioUrl;
+      this.standbyLoadedUrl = "";
+      this.activeDeck.src = track.audioUrl;
+      this.activeDeck.load();
+    }
+    state.setIsPlaying(false);
+    if (track) this.seek(position);
+  }
+
+  /** Called regularly while the cast device is playing. */
+  public remoteTick() {
+    this.checkSleepTimer();
+  }
+
+  public remoteEnded() {
+    this.remoteFinished = true;
+    usePlayerStore.getState().setProgress(0);
+    this.onTrackEnded(() => void this.syncPlayback());
+  }
+
+  private syncRemote(remote: RemoteOutput, track: Track) {
+    const state = usePlayerStore.getState();
+    const newTrack = this.remoteLoadedUrl !== track.audioUrl;
+    // A finished song is sent again only when it is asked to play again.
+    if (newTrack || (this.remoteFinished && state.isPlaying)) {
+      const resumingFromHere = !this.remoteLoadedUrl && this.currentLoadedUrl === track.audioUrl;
+      this.remoteLoadedUrl = track.audioUrl;
+      this.remoteFinished = false;
+      if (!resumingFromHere) state.recordPlay(track);
+      remote.load(track, state.progress);
+    } else {
+      remote.setPlaying(state.isPlaying);
+    }
+    this.updateMediaSession(track);
+  }
+
+  private updateMediaSession(track: Track) {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      const absCover = track.coverUrl.startsWith("http")
+        ? track.coverUrl
+        : new URL(track.coverUrl, window.location.origin).href;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: track.artist,
+        album: "Aura Music",
+        artwork: [{ src: absCover, sizes: "512x512", type: "image/jpeg" }],
+      });
+      navigator.mediaSession.playbackState = usePlayerStore.getState().isPlaying
+        ? "playing"
+        : "paused";
+    } catch {}
   }
 
   private get activeDeck(): HTMLAudioElement {
@@ -513,10 +613,10 @@ class AudioEngine {
         usePlayerStore.getState().nextTrack()
       );
       navigator.mediaSession.setActionHandler("seekbackward", () =>
-        this.seek(Math.max(0, this.activeDeck.currentTime - 10))
+        this.seek(Math.max(0, this.position() - 10))
       );
       navigator.mediaSession.setActionHandler("seekforward", () =>
-        this.seek(Math.min(this.activeDeck.duration || 0, this.activeDeck.currentTime + 10))
+        this.seek(this.position() + 10) // seek() stops at the end
       );
       navigator.mediaSession.setActionHandler("seekto", (d) => {
         if (typeof d.seekTime === "number") this.seek(d.seekTime);
@@ -728,6 +828,13 @@ class AudioEngine {
       return;
     }
 
+    if (this.remote) {
+      this.pauseAllDecks();
+      this.clearWatchdog();
+      this.syncRemote(this.remote, track);
+      return;
+    }
+
     this.ensureGraph();
     const token = ++this.playToken;
     const deck = this.activeDeck;
@@ -774,20 +881,7 @@ class AudioEngine {
       }
     }
 
-    if ("mediaSession" in navigator) {
-      try {
-        const absCover = track.coverUrl.startsWith("http")
-          ? track.coverUrl
-          : new URL(track.coverUrl, window.location.origin).href;
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title,
-          artist: track.artist,
-          album: "Aura Music",
-          artwork: [{ src: absCover, sizes: "512x512", type: "image/jpeg" }],
-        });
-        navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
-      } catch {}
-    }
+    this.updateMediaSession(track);
 
     this.setVolume(state.volume);
     this.setEQ(state.eqBands);
@@ -823,6 +917,10 @@ class AudioEngine {
     const max = state.duration > 0 ? state.duration : seconds;
     const clamped = Math.max(0, Math.min(max, seconds));
     state.setProgress(clamped);
+    if (this.remote) {
+      this.remote.seek(clamped);
+      return;
+    }
     this.pendingSeek = clamped;
     this.isSeeking = true;
     this.cancelCrossfade();
@@ -846,6 +944,7 @@ class AudioEngine {
 
   public setVolume(v: number) {
     const clamped = Math.max(0, Math.min(1, v));
+    this.remote?.setVolume(clamped);
     this.deckA.volume = 1;
     this.deckB.volume = 1;
     if (this.masterGain && this.ctx) {

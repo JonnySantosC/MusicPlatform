@@ -18,6 +18,9 @@ const args = new Set(process.argv.slice(2));
 const PORT = Number(process.env.PORT || 5173);
 const APP_URL = `http://localhost:${PORT}`;
 const LOG_FILE = path.join(root, ".aura-server.log");
+const DIST = path.join(root, "dist");
+// New builds go here first, so a failed build never damages the running app.
+const NEXT = path.join(root, "dist-next");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -81,11 +84,23 @@ function build() {
   }
   for (const [label, argv] of [
     ["Checking the code", [tsc, "-b"]],
-    ["Building the app", [vite, "build"]],
+    ["Building the app", [vite, "build", "--outDir", NEXT, "--emptyOutDir"]],
   ]) {
     console.log(`[aura] ${label}...`);
     const res = spawnSync(process.execPath, argv, { cwd: root, stdio: "inherit" });
     if (res.status !== 0) fail(`${label} failed. The previous version is left untouched.`);
+  }
+}
+
+/** Put the finished build in place (with the server stopped). */
+function publish() {
+  fs.rmSync(DIST, { recursive: true, force: true });
+  try {
+    fs.renameSync(NEXT, DIST);
+  } catch {
+    // Windows can refuse a rename while a virus scanner holds a file: copy instead.
+    fs.cpSync(NEXT, DIST, { recursive: true });
+    fs.rmSync(NEXT, { recursive: true, force: true });
   }
 }
 
@@ -129,9 +144,10 @@ function openBrowser() {
 if (args.has("--stop")) {
   if (await stopServer()) console.log("[aura] Server stopped.");
 } else {
-  const needsBuild = !args.has("--no-build") || !fs.existsSync(path.join(root, "dist", "index.html"));
+  const needsBuild = !args.has("--no-build") || !fs.existsSync(path.join(DIST, "index.html"));
   if (needsBuild) build();
   await stopServer();
+  if (needsBuild) publish();
   await startServer();
   console.log(`\n[aura] Aura Music is running at ${APP_URL}`);
   console.log("[aura] The browser and the installed app now show the same version.");

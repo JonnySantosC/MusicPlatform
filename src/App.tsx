@@ -1507,7 +1507,7 @@ export default function App() {
                             cursor: "pointer",
                           }}
                         >
-                          <Play size={16} fill="#0a0a0f" />
+                          {isPlaying ? <Pause size={16} fill="#0a0a0f" /> : <Play size={16} fill="#0a0a0f" />}
                           {isPlaying ? "Pause" : "Play Now"}
                         </button>
 
