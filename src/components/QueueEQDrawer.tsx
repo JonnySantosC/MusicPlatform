@@ -11,6 +11,8 @@ import {
   Radio,
   Sparkles,
   Shuffle,
+  CheckSquare,
+  RefreshCw,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { EQ_PRESETS, usePlayerStore } from "../store/player";
@@ -21,6 +23,8 @@ import { MoreButton } from "./SongActions";
 import { useUiStore } from "../store/ui";
 import { cancelAlarm, setAlarm } from "../alarm";
 import { songMenu } from "../songMenu";
+import { useSelection } from "../useSelection";
+import { BulkBar } from "./BulkBar";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
 
@@ -35,6 +39,7 @@ export function QueueEQDrawer({
   onTabChange,
   onClose,
 }: QueueEQDrawerProps) {
+  const pick = useSelection();
   const {
     tracks,
     currentIndex,
@@ -184,7 +189,7 @@ export function QueueEQDrawer({
             style={{
               display: "flex",
               alignItems: "center",
-              justifyContent: "space-between",
+              flexWrap: "wrap",
               gap: "8px",
               padding: "8px 10px",
               borderRadius: "12px",
@@ -218,6 +223,32 @@ export function QueueEQDrawer({
             >
               <Shuffle size={13} /> Shuffle: {shuffle ? "ON" : "OFF"}
             </button>
+
+            {tracks.length - currentIndex > 2 && (
+              <button
+                className="btn-glass"
+                style={{ ...miniPillBtn, display: "flex", alignItems: "center", gap: "6px" }}
+                title="Shuffle the songs still to come again"
+                onClick={() => {
+                  const before = tracks;
+                  usePlayerStore.getState().reshuffleUpNext();
+                  pushUndo("Reshuffled what is next", () => usePlayerStore.getState().setQueueOrder(before));
+                }}
+              >
+                <RefreshCw size={13} /> Reshuffle
+              </button>
+            )}
+
+            {tracks.length > 0 && (
+              <button
+                className={`btn-glass ${pick.selecting ? "btn-glass-active" : ""}`}
+                aria-pressed={pick.selecting}
+                style={{ ...miniPillBtn, display: "flex", alignItems: "center", gap: "6px" }}
+                onClick={pick.selecting ? pick.stop : pick.start}
+              >
+                <CheckSquare size={13} /> {pick.selecting ? "Done" : "Select"}
+              </button>
+            )}
 
             {tracks.length > 0 && (
               <ConfirmButton
@@ -391,6 +422,19 @@ export function QueueEQDrawer({
               minHeight: 0,
             }}
           >
+            {pick.selecting && (
+              <BulkBar
+                chosen={tracks.filter((t) => pick.has(t.id))}
+                total={tracks.length}
+                onAll={(all) => pick.set(all ? tracks.map((t) => t.id) : [])}
+                onRemove={() => {
+                  const before = { tracks, currentIndex };
+                  usePlayerStore.getState().removeFromQueueMany(new Set(tracks.filter((t) => pick.has(t.id)).map((t) => t.id)));
+                  pushUndo("Removed from the queue", () => usePlayerStore.setState(before));
+                  pick.stop();
+                }}
+              />
+            )}
             {tracks.length === 0 ? (
               <div
                 style={{
@@ -401,6 +445,21 @@ export function QueueEQDrawer({
               >
                 Queue is empty.
               </div>
+            ) : pick.selecting ? (
+              <ul className="queue-pick">
+                {tracks.map((track) => (
+                  <li key={track.id}>
+                    <label className="queue-row queue-pick-row">
+                      <input type="checkbox" checked={pick.has(track.id)} onChange={() => pick.toggle(track.id)} />
+                      <img src={track.coverUrl} alt="" loading="lazy" />
+                      <span>
+                        <b className="ellipsis">{track.title}</b>
+                        <small className="ellipsis">{track.artist}</small>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <Reorder.Group
                 axis="y"

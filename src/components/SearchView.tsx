@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 import {
   Search,
   Play,
@@ -26,6 +25,7 @@ import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { videoLink } from "../links";
 import { fetchWithin } from "../utils/apiFetch";
+import { followingPage } from "../searchPages";
 
 type DurationFilter =
   | "all"
@@ -42,10 +42,12 @@ const offlineFlags = (list: Track[]) =>
   Object.fromEntries(list.map((t) => [t.id, t.source === "youtube" && Boolean(t.cached)]));
 
 /** Kept outside the page, so leaving it and coming back cannot revive an old one. */
-const newestSearch: { id: number; abort?: AbortController } = { id: 0 };
+const newestSearch: { id: number; abort?: AbortController; loadingMore?: boolean } = { id: 0 };
 
 export function SearchView() {
-  const { query, source: sourceMode, results, lossless = false } = useUiStore((s) => s.search);
+  const { query, source: sourceMode, results, lossless = false, next } = useUiStore((s) => s.search);
+  const [more, setMore] = useState<"idle" | "loading" | "failed">(() => (newestSearch.loadingMore ? "loading" : "idle"));
+  const end = useRef<HTMLDivElement | null>(null);
   const searchRequest = useUiStore((s) => s.searchRequest);
   const setSearch = useUiStore((s) => s.setSearch);
   const setQuery = (value: string) => setSearch({ query: value });
@@ -87,6 +89,9 @@ export function SearchView() {
     newestSearch.abort?.abort();
     const abort = new AbortController();
     newestSearch.abort = abort;
+    newestSearch.loadingMore = false;
+    setMore("idle");
+    setSearch({ next: undefined });
     const { source, lossless } = useUiStore.getState().search;
     setLoading(true);
     setError(null);
@@ -105,7 +110,7 @@ export function SearchView() {
         throw new Error(data?.error || "Search failed");
       }
       const list: Track[] = data.results || [];
-      setSearch({ results: list });
+      setSearch({ results: list, next: data.more ? followingPage(endpoint) : undefined });
       setCachedIds(offlineFlags(list));
       if (!link) usePlayerStore.getState().addSearch(q);
       else if (list[0]) usePlayerStore.getState().playTrackNow(list[0]);
@@ -117,6 +122,52 @@ export function SearchView() {
       if (mine === newestSearch.id) setLoading(false);
     }
   }
+
+  /** Adds the next results to the ones on screen. */
+  async function loadMore() {
+    const endpoint = useUiStore.getState().search.next;
+    if (!endpoint || newestSearch.loadingMore) return;
+    const mine = newestSearch.id;
+    newestSearch.loadingMore = true;
+    setMore("loading");
+    try {
+      const res = await fetchWithin(60_000, endpoint, { signal: newestSearch.abort?.signal });
+      const data = await res.json();
+      if (mine !== newestSearch.id) return; // a new search has started
+      if (!res.ok) throw new Error(data?.error || "Search failed");
+      const shown = useUiStore.getState().search.results;
+      const known = new Set(shown.map((t) => t.id));
+      const added = ((data.results || []) as Track[]).filter((t) => !known.has(t.id));
+      setSearch({
+        results: [...shown, ...added],
+        // Stop once a page brings nothing new.
+        next: added.length && data.more ? followingPage(endpoint) : undefined,
+      });
+      setCachedIds((flags) => ({ ...offlineFlags(added), ...flags }));
+      setMore("idle");
+    } catch {
+      if (mine === newestSearch.id) setMore("failed");
+    } finally {
+      if (mine === newestSearch.id) newestSearch.loadingMore = false;
+    }
+  }
+
+  // Reaching the end of the list brings the next results by itself.
+  const autoLoad = Boolean(next) && more === "idle" && !offlineOnly && durationFilter !== "downloaded";
+  useEffect(() => {
+    const mark = end.current;
+    if (!autoLoad || !mark || !("IntersectionObserver" in window)) return;
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void loadMore();
+      },
+      { root: mark.closest("main"), rootMargin: "0px 0px 500px 0px" }
+    );
+    watcher.observe(mark);
+    return () => watcher.disconnect();
+    // loadMore reads from the store, so these are all that matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoLoad, next]);
 
   // Searches asked for elsewhere, such as from the command bar.
   useEffect(() => {
@@ -364,12 +415,9 @@ export function SearchView() {
           const mins = track.duration ? Math.floor(track.duration / 60) : 0;
           const secs = track.duration ? Math.floor(track.duration % 60) : 0;
           return (
-            <motion.div
+            <div
               key={track.id}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.02 }}
-              className="glass-panel"
+              className="glass-panel search-row"
               {...songMenu(track)}
               style={{
                 display: "flex",
@@ -378,9 +426,12 @@ export function SearchView() {
                 padding: "10px 14px",
                 borderRadius: "14px",
                 border: "1px solid rgba(255,255,255,0.12)",
+                animationDelay: `${(index % 20) * 25}ms`,
               }}
             >
               <img
+                loading="lazy"
+                decoding="async"
                 src={track.coverUrl}
                 alt={track.title}
                 style={{
@@ -537,10 +588,26 @@ export function SearchView() {
                   ))}
                 <MoreButton track={track} />
               </div>
-            </motion.div>
+            </div>
           );
         })}
       </div>
+
+      {results.length > 0 && !loading && (
+        <div ref={end} className="search-end" aria-live="polite">
+          {more === "loading" ? (
+            <>
+              <Disc3 size={18} className="spin" /> Loading more...
+            </>
+          ) : next ? (
+            <button className="btn-glass pill" onClick={() => void loadMore()}>
+              {more === "failed" ? "Could not load more. Try again" : "Load more results"}
+            </button>
+          ) : (
+            <span>That is all {results.length} results.</span>
+          )}
+        </div>
+      )}
 
       {pickerTrack && (
         <PlaylistPickerModal

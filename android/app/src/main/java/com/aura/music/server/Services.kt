@@ -154,17 +154,18 @@ class Archive(private val web: Web) {
             ?: flac.firstOrNull()
     }
 
-    fun search(query: String, lossless: Boolean): JSONArray {
+    /** One page of results, and whether the archive had a whole page to give. */
+    fun search(query: String, lossless: Boolean, page: Int = 1): Pair<JSONArray, Boolean> {
         val terms = "($query) AND mediatype:(audio)" + if (lossless) " AND format:(Flac)" else ""
         val reply = web.get(
-            "https://archive.org/advancedsearch.php?q=${encode(terms)}&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=10&output=json" +
+            "https://archive.org/advancedsearch.php?q=${encode(terms)}&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=15&page=$page&output=json" +
                 if (lossless) "&sort%5B%5D=downloads+desc" else "",
             emptyMap(),
         )
         check(reply.status == 200) { "archive ${reply.status}" }
         val docs = JSONObject(reply.text()).getJSONObject("response").getJSONArray("docs").objects()
         val found = pool.invokeAll(docs.map { doc -> Callable { runCatching { item(doc, lossless) }.getOrNull() } })
-        return JSONArray(found.mapNotNull { it.get() })
+        return JSONArray(found.mapNotNull { it.get() }) to (docs.size == 15)
     }
 
     private fun item(doc: JSONObject, lossless: Boolean): JSONObject? {

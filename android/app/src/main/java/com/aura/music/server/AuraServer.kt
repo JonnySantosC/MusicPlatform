@@ -13,6 +13,11 @@ import java.io.InputStream
  * the phone can reach that address too, so the API also requires the secret
  * cookie that only Aura's own web view has.
  */
+/** Search results come a page at a time, up to this many in all. */
+private const val SEARCH_PAGE = 20
+private const val SEARCH_MOST = 100
+private const val ARCHIVE_PAGES = 6
+
 /** What the web view may do with Aura's pages (the same as server/headers.mjs). */
 private val PAGE_HEADERS = mapOf(
     "Content-Security-Policy" to listOf(
@@ -84,7 +89,11 @@ class AuraServer(
             route.startsWith("discover/") -> discover(session, route.removePrefix("discover/"))
             route == "search" -> {
                 val q = query("q").ifEmpty { throw ApiError(400, "Missing query") }
-                json(JSONObject().put("results", youtube.tracks(youtube.search(q), "Unknown Artist")))
+                val limit = (query("limit").toIntOrNull() ?: SEARCH_PAGE).coerceIn(SEARCH_PAGE, SEARCH_MOST)
+                val found = youtube.search(q, limit)
+                // A pasted link has one answer. Otherwise more is likely if this helping added to the last.
+                val more = videoId(q) == null && limit < SEARCH_MOST && found.size > limit - SEARCH_PAGE
+                json(JSONObject().put("results", youtube.tracks(found, "Unknown Artist")).put("more", more))
             }
             route == "radio" -> {
                 val seed = query("seed").ifEmpty { "chill electronic music" }
@@ -139,7 +148,11 @@ class AuraServer(
                 json(JSONObject().put("deleted", deleted))
             }
             route == "archive/search" ->
-                json(JSONObject().put("results", archive.search(query("q").ifEmpty { "music" }, query("lossless") == "1")))
+            {
+                val page = (query("page").toIntOrNull() ?: 1).coerceIn(1, ARCHIVE_PAGES)
+                val (results, full) = archive.search(query("q").ifEmpty { "music" }, query("lossless") == "1", page)
+                json(JSONObject().put("results", results).put("more", full && page < ARCHIVE_PAGES))
+            }
             route == "lyrics" -> {
                 if (songFrom(query("artist"), query("title")).title.isEmpty()) throw ApiError(400, "Missing title")
                 json(lyrics.find(query("artist"), query("title"), query("duration").toDoubleOrNull() ?: 0.0))

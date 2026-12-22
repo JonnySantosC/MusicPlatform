@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
   Download, FileDown, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
-  Shuffle, Sparkles, Trash2, X,
+  Shuffle, Sparkles, Trash2, X, CheckSquare,
 } from "lucide-react";
 import { usePlayerStore, type Playlist, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isBlocked } from "../store/blocking";
-import { shuffled, totalTime } from "../utils/list";
+import { arrange, shuffled, totalTime, type SongSort } from "../utils/list";
+import { useSelection } from "../useSelection";
+import { BulkBar } from "./BulkBar";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
 import { cancelDownloadMany, downloadMany } from "../offline";
@@ -18,17 +20,6 @@ import { saveBlob } from "../utils/save";
 import { PinButton } from "./PinButton";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
-
-type Sort = "custom" | "title" | "artist" | "duration";
-
-function arrange(tracks: Track[], query: string, sort: Sort) {
-  const q = query.trim().toLowerCase();
-  const found = q ? tracks.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q)) : tracks;
-  if (sort === "custom") return found;
-  return [...found].sort((a, b) =>
-    sort === "duration" ? (a.duration ?? 0) - (b.duration ?? 0) : a[sort].localeCompare(b[sort])
-  );
-}
 
 export function PlaylistView() {
   const playlistId = useUiStore((s) => s.playlistId);
@@ -42,16 +33,27 @@ export function PlaylistView() {
 
 function Contents({ playlist }: { playlist: Playlist }) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("custom");
+  const [sort, setSort] = useState<SongSort>("custom");
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState("");
   const [enhancing, setEnhancing] = useState(false);
   const job = useUiStore((s) => (s.downloadJob?.key === playlist.id ? s.downloadJob : null));
   const offlineTracks = usePlayerStore((s) => s.offlineTracks);
+  const pick = useSelection();
 
   const tracks = playlist.tracks;
   const view = arrange(tracks, query, sort);
-  const draggable = sort === "custom" && !query.trim();
+  const draggable = sort === "custom" && !query.trim() && !pick.selecting;
+  const chosen = view.filter((t) => pick.has(t.id));
+
+  function removeChosen() {
+    const ids = new Set(chosen.map((t) => t.id));
+    usePlayerStore.getState().setPlaylistTracks(playlist.id, tracks.filter((t) => !ids.has(t.id)));
+    pushUndo(`Removed ${ids.size} song${ids.size === 1 ? "" : "s"}`, () =>
+      usePlayerStore.getState().setPlaylistTracks(playlist.id, tracks)
+    );
+    pick.stop();
+  }
   const downloadable = tracks.filter((t) => t.source === "youtube");
   const allDownloaded = downloadable.length > 0 && downloadable.every((t) => offlineTracks[t.id]);
   const covers = [...new Set(tracks.map((t) => t.coverUrl).filter(Boolean))].slice(0, 4);
@@ -114,7 +116,8 @@ function Contents({ playlist }: { playlist: Playlist }) {
       number={index + 1}
       draggable={draggable}
       downloaded={Boolean(offlineTracks[track.id])}
-      onPlay={() => play(view, index)}
+      ticked={pick.selecting ? pick.has(track.id) : undefined}
+      onPlay={() => (pick.selecting ? pick.toggle(track.id) : play(view, index))}
       onMove={(step) => usePlayerStore.getState().reorderPlaylistTracks(playlist.id, index, index + step)}
     />
   );
@@ -176,6 +179,14 @@ function Contents({ playlist }: { playlist: Playlist }) {
           </button>
           <button className="btn-glass pill" onClick={() => play(shuffled(view))} disabled={!view.length}>
             <Shuffle size={15} /> Shuffle
+          </button>
+          <button
+            className={`btn-glass pill ${pick.selecting ? "btn-glass-active" : ""}`}
+            aria-pressed={pick.selecting}
+            onClick={pick.selecting ? pick.stop : pick.start}
+            disabled={!tracks.length}
+          >
+            <CheckSquare size={15} /> {pick.selecting ? "Done" : "Select"}
           </button>
           <button
             className="btn-glass pill"
@@ -244,7 +255,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
           />
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
+            onChange={(e) => setSort(e.target.value as SongSort)}
             aria-label="Sort playlist"
             className="text-input"
           >
@@ -254,6 +265,16 @@ function Contents({ playlist }: { playlist: Playlist }) {
             <option value="duration">Length</option>
           </select>
         </div>
+      )}
+
+      {pick.selecting && (
+        <BulkBar
+          chosen={chosen}
+          total={view.length}
+          withQueue
+          onAll={(all) => pick.set(all ? view.map((t) => t.id) : [])}
+          onRemove={removeChosen}
+        />
       )}
 
       {tracks.length === 0 ? (
@@ -281,13 +302,15 @@ function Contents({ playlist }: { playlist: Playlist }) {
 }
 
 function Row({
-  playlistId, track, number, draggable, downloaded, onPlay, onMove,
+  playlistId, track, number, draggable, downloaded, ticked, onPlay, onMove,
 }: {
   playlistId: string;
   track: Track;
   number: number;
   draggable: boolean;
   downloaded: boolean;
+  /** Set while choosing several songs. */
+  ticked?: boolean;
   onPlay: () => void;
   onMove: (step: number) => void;
 }) {
@@ -302,7 +325,16 @@ function Row({
       onClick={onPlay}
       {...songMenu(track, { playlistId })}
     >
-      {draggable ? (
+      {ticked !== undefined ? (
+        <input
+          type="checkbox"
+          className="row-number"
+          checked={ticked}
+          aria-label={`Select ${track.title}`}
+          onClick={(e) => e.stopPropagation()}
+          onChange={onPlay}
+        />
+      ) : draggable ? (
         <button
           className="drag-handle"
           aria-label={`Move ${track.title}. Use the up and down arrows.`}

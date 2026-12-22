@@ -240,3 +240,52 @@ describe("restoring a backup", () => {
     expect(track.coverUrl).toBe("");
   });
 });
+
+describe("several songs at once", () => {
+  const ids = () => store().tracks.map((t) => t.id);
+  const playingId = () => store().tracks[store().currentIndex]?.id;
+
+  it("lines songs up after the current one, in the order given", () => {
+    store().replaceQueueAndPlay([song("a"), song("b"), song("c"), song("d")], 1);
+    store().playNextMany([song("d"), song("a"), song("b"), song("e")]);
+    expect(ids()).toEqual(["b", "d", "a", "e", "c"]);
+    expect(playingId()).toBe("b");
+  });
+
+  it("removes songs and keeps the playing one playing", () => {
+    store().replaceQueueAndPlay([song("a"), song("b"), song("c"), song("d")], 2);
+    store().removeFromQueueMany(new Set(["a", "d"]));
+    expect(ids()).toEqual(["b", "c"]);
+    expect(playingId()).toBe("c");
+    expect(store().isPlaying).toBe(true);
+  });
+
+  it("moves on when the playing song is removed, and stops at the end", () => {
+    store().replaceQueueAndPlay([song("a"), song("b"), song("c"), song("d")], 1);
+    store().removeFromQueueMany(new Set(["b", "c"]));
+    expect(playingId()).toBe("d");
+    expect(store().isPlaying).toBe(true);
+    store().removeFromQueueMany(new Set(["d"]));
+    expect(ids()).toEqual(["a"]);
+    expect(store().isPlaying).toBe(false);
+    store().removeFromQueueMany(new Set(["a"]));
+    expect(ids()).toEqual([]);
+    expect(store().currentIndex).toBe(0);
+  });
+
+  it("reshuffles only what is still to come", () => {
+    const list = ["a", "b", "c", "d", "e", "f"].map(song);
+    store().replaceQueueAndPlay(list, 2);
+    store().reshuffleUpNext();
+    expect(ids().slice(0, 3)).toEqual(["a", "b", "c"]);
+    expect(ids().slice(3).sort()).toEqual(["d", "e", "f"]);
+    expect(playingId()).toBe("c");
+  });
+
+  it("adds songs to a playlist once each", () => {
+    const id = store().createPlaylist("Mine");
+    store().addTracksToPlaylist(id, [song("a"), song("b")]);
+    store().addTracksToPlaylist(id, [song("b"), song("c")]);
+    expect(store().playlists.find((p) => p.id === id)!.tracks.map((t) => t.id)).toEqual(["a", "b", "c"]);
+  });
+});

@@ -13,3 +13,15 @@ export function totalTime(tracks: { duration?: number }[]) {
   if (!minutes) return "";
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
 }
+
+export type SongSort = "custom" | "title" | "artist" | "duration";
+
+/** The songs matching what was typed, in the chosen order. */
+export function arrange<T extends { title: string; artist: string; duration?: number }>(songs: T[], query: string, sort: SongSort) {
+  const q = query.trim().toLowerCase();
+  const found = q ? songs.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q)) : songs;
+  if (sort === "custom") return found;
+  return [...found].sort((a, b) =>
+    sort === "duration" ? (a.duration ?? 0) - (b.duration ?? 0) : a[sort].localeCompare(b[sort])
+  );
+}

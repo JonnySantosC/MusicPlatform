@@ -746,6 +746,104 @@ body.no-ios-glass .liquid-glass-ios {
   content-visibility: auto;
   contain-intrinsic-size: auto 68px;
 }
+.search-end {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  margin-top: 6px;
+  font-size: 0.82rem;
+  opacity: 0.8;
+}
+.song-row input[type="checkbox"],
+.queue-pick-row input,
+.bulk-bar input {
+  accent-color: #a78bfa;
+}
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 0.8rem;
+  animation: rise 0.2s ease;
+}
+.bulk-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  cursor: pointer;
+}
+.bulk-bar select {
+  max-width: 180px;
+  padding: 6px 8px;
+}
+.queue-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.queue-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+.queue-pick-row img {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.queue-pick-row span {
+  flex: 1;
+  min-width: 0;
+}
+.queue-pick-row b,
+.queue-pick-row small {
+  display: block;
+}
+.queue-pick-row b {
+  font-size: 0.82rem;
+}
+.queue-pick-row small {
+  font-size: 0.72rem;
+  opacity: 0.68;
+}
+.library-mix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 18px;
+}
+.library-mix > div {
+  flex: 1;
+  min-width: 220px;
+}
+/* New search results rise into place one after another. */
+.search-row {
+  animation: rise 0.3s ease backwards;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
 .queue-row {
   content-visibility: auto;
   contain-intrinsic-size: auto 56px;
@@ -1305,28 +1403,37 @@ a.pill {
   font-size: 0.88rem;
 }
 
-/* ---------- Full screen with the music visualizer ---------- */
-.app-layout,
-footer,
-.bottom-nav {
-  transition: opacity 0.6s ease;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+  animation-timing-function: ease;
 }
+
+/* Glass inside glass shows no blur of its own, but still costs a full blur
+   every frame: with dozens on screen that is what made moving things stutter. */
+.glass-panel .btn-glass,
+.liquid-glass-ios .btn-glass,
+.glass-panel .glass-panel,
+.liquid-glass-ios .glass-panel,
+.glass-panel .liquid-glass-ios,
+.liquid-glass-ios .liquid-glass-ios {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------- Full screen with the music visualizer ---------- */
+/* The two screens are cross-faded by the browser (see transition.ts). Fading
+   the app itself would switch its frosted glass off until the fade ended. */
 body.immersive .app-layout,
 body.immersive footer,
 body.immersive .bottom-nav {
-  opacity: 0 !important;
   visibility: hidden;
-  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
 }
 body.immersive .now-playing-shell {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background: radial-gradient(ellipse at 50% 50%, rgba(4, 5, 12, 0.5) 0%, rgba(4, 5, 12, 0.2) 55%, rgba(4, 5, 12, 0.5) 100%);
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
-  transition: background 0.6s ease;
-}
-.now-playing-shell > * {
-  transition: opacity 0.5s ease;
 }
 body.immersive .now-playing-shell.visuals-only {
   background: transparent;

@@ -333,13 +333,20 @@ function uniqueEntries(entries) {
   });
 }
 
+/** Search results come a page at a time, up to this many in all. */
+const SEARCH_PAGE = 20;
+const SEARCH_MOST = 100;
+const ARCHIVE_PAGE = 15;
+const ARCHIVE_PAGES = 6;
+
 function ytDlpSearch(query, count = 12) {
   return searchCache(`${count}:${query.toLowerCase()}`, () =>
     searchLimit(async () => {
       const parsed = await runYtDlpJson(
         [`ytsearch${count}:${query}`, "--flat-playlist", "--dump-single-json", "--no-warnings"],
-        20000,
-        2_000_000
+        // Longer lists are fetched by YouTube in several helpings.
+        20000 + count * 200,
+        6_000_000
       );
       return uniqueEntries(parsed.entries);
     })
@@ -783,9 +790,12 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         if (!q) { sendError(res, 400, "Missing query"); return; }
         try {
           const video = videoIdFromUrl(q);
-          const entries = video ? await ytDlpVideo(video) : await ytDlpSearch(q, 12);
+          const asked = Math.trunc(Number(url.searchParams.get("limit")) || SEARCH_PAGE);
+          const limit = Math.min(SEARCH_MOST, Math.max(SEARCH_PAGE, asked));
+          const entries = video ? await ytDlpVideo(video) : await ytDlpSearch(q, limit);
           const results = await Promise.all(entries.map((e) => toTrack(e, "Unknown Artist")));
-          sendJson(res, 200, { results });
+          // More is likely if this helping added to the one before it.
+          sendJson(res, 200, { results, more: !video && limit < SEARCH_MOST && entries.length > limit - SEARCH_PAGE });
         } catch (err) {
           sendError(res, 500, "Search failed. Try again.", err);
         }
@@ -808,18 +818,18 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
       if (url.pathname === "/api/archive/search") {
         const q = url.searchParams.get("q")?.trim() || "music";
         const lossless = url.searchParams.get("lossless") === "1";
+        const page = Math.min(ARCHIVE_PAGES, Math.max(1, Math.trunc(Number(url.searchParams.get("page")) || 1)));
         try {
           const api = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
             `(${q}) AND mediatype:(audio)${lossless ? " AND format:(Flac)" : ""}`
-          )}&fl[]=identifier&fl[]=title&fl[]=creator&rows=10&output=json${
+          )}&fl[]=identifier&fl[]=title&fl[]=creator&rows=${ARCHIVE_PAGE}&page=${page}&output=json${
             // Most-played first finds the real recordings among the uploads.
             lossless ? "&sort[]=downloads+desc" : ""
           }`;
           const r = await fetch(api, { signal: AbortSignal.timeout(12000) });
           const data = await r.json();
-          const docs = (data?.response?.docs ?? []).slice(0, 10);
-          const resolved = await Promise.all(
-            docs.map(async (d) => {
+          const docs = (data?.response?.docs ?? []).slice(0, ARCHIVE_PAGE);
+          const resolved = await mapWithConcurrency(docs, 6, async (d) => {
               const audio = await resolveArchiveAudio(d.identifier, lossless);
               if (!audio) return null;
               return {
@@ -832,9 +842,8 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
                 source: "archive",
                 cached: false,
               };
-            })
-          );
-          sendJson(res, 200, { results: resolved.filter(Boolean) });
+          });
+          sendJson(res, 200, { results: resolved.filter(Boolean), more: page < ARCHIVE_PAGES && docs.length === ARCHIVE_PAGE });
         } catch (err) {
           sendError(res, 502, "Internet Archive search failed.", err);
         }

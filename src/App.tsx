@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Home,
@@ -204,7 +204,7 @@ export default function App() {
 
   // In full screen the app steps aside so the animation is clear behind the player.
   const hasTrack = Boolean(currentTrack);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.classList.toggle("immersive", expanded && hasTrack && !miniPlayerMode && backgroundStyle === "spiral");
   }, [expanded, hasTrack, miniPlayerMode, backgroundStyle]);
 
@@ -1197,8 +1197,7 @@ export default function App() {
                 )}
 
                 {currentTrack ? (
-                  <motion.section
-                    layout
+                  <section
                     className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
                     style={{
                       borderRadius: "clamp(16px, 1.5vw, 24px)",
@@ -1319,7 +1318,7 @@ export default function App() {
                         <MoreButton track={currentTrack} size={38} />
                       </div>
                     </div>
-                  </motion.section>
+                  </section>
                 ) : (
                   <section
                     className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
@@ -1405,7 +1404,6 @@ export default function App() {
       {!miniPlayerMode && (
         <PlayerBar
           onExpand={() => setExpanded(true)}
-          hideMorph={expanded}
           onToggleDrawer={toggleDrawer}
         />
       )}
@@ -1459,10 +1457,12 @@ export default function App() {
 
       <AnimatePresence>
         {shortcutsOpen && (
+          // Only the shade fades here: fading the whole layer would switch the
+          // card's frosted glass off until the end.
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ backgroundColor: "rgba(0,0,0,0)" }}
+            animate={{ backgroundColor: "rgba(0,0,0,0.62)" }}
+            exit={{ backgroundColor: "rgba(0,0,0,0)" }}
             onClick={() => setShortcutsOpen(false)}
             role="dialog"
             aria-modal="true"
@@ -1471,7 +1471,6 @@ export default function App() {
               position: "fixed",
               inset: 0,
               zIndex: 110,
-              background: "rgba(0,0,0,0.62)",
               display: "grid",
               placeItems: "center",
               padding: "18px",
@@ -1479,8 +1478,9 @@ export default function App() {
           >
             <motion.div
               onClick={(e) => e.stopPropagation()}
-              initial={{ scale: 0.94, y: 14 }}
-              animate={{ scale: 1, y: 0 }}
+              initial={{ opacity: 0, scale: 0.94, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96 }}
               className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
               style={{
                 width: "100%",

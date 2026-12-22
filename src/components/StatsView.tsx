@@ -1,6 +1,5 @@
 import { fetchRadio } from "../radio";
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import {
   Headphones,
   Music2,
@@ -136,7 +135,15 @@ export function StatsView() {
           ).length
         : 0;
 
+    // All time: songs whose length is not known count as an average one.
+    const lengths = entries.map(([id]) => trackById.get(id)?.duration ?? 0).filter((d) => d > 0);
+    const usual = lengths.length ? lengths.reduce((a, b) => a + b, 0) / lengths.length : 210;
+    const seconds = entries.reduce((sum, [id, v]) => sum + v.count * (trackById.get(id)?.duration || usual), 0);
+    const since = playHistory.reduce((first, h) => Math.min(first, h.at), Infinity);
+
     return {
+      minutes: Math.round(seconds / 60),
+      since: Number.isFinite(since) ? since : null,
       totalPlays,
       uniqueTracks: entries.length,
       topTracks,
@@ -215,10 +222,7 @@ export function StatsView() {
   const maxHour = Math.max(1, ...stats.hourHistogram);
 
   return (
-    <motion.section
-      initial="hidden"
-      animate="show"
-      variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06 } } }}
+    <section
       style={{
         maxWidth: "980px",
         display: "flex",
@@ -271,18 +275,20 @@ export function StatsView() {
               : "No data",
           },
           {
+            icon: Clock,
+            label: "Time Listened",
+            value: stats.minutes < 60 ? `${stats.minutes} min` : `${Math.round(stats.minutes / 60)} hr`,
+            sub: stats.since ? `about, since ${new Date(stats.since).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "about, all time",
+          },
+          {
             icon: Flame,
             label: "Day Streak",
             value: stats.streak > 0 ? `${stats.streak}d` : "—",
             sub: stats.streak > 0 ? "Keep it going" : "Play today to start one",
           },
         ].map((card) => (
-          <motion.div
+          <div
             key={card.label}
-            variants={{
-              hidden: { opacity: 0, y: 16 },
-              show: { opacity: 1, y: 0 },
-            }}
             className="glass-panel"
             style={{
               borderRadius: "16px",
@@ -319,13 +325,12 @@ export function StatsView() {
               {card.value}
             </div>
             <div style={{ fontSize: "0.74rem", opacity: 0.7 }}>{card.sub}</div>
-          </motion.div>
+          </div>
         ))}
       </div>
 
       {/* Weekly trend */}
-      <motion.div
-        variants={{ hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } }}
+      <div
         className="glass-panel"
         style={{
           borderRadius: "16px",
@@ -355,11 +360,10 @@ export function StatsView() {
           {stats.thisWeek} plays this week vs {stats.lastWeek} last week —{" "}
           {trendUp ? "you are on a roll" : "spin something and turn it around"}
         </div>
-      </motion.div>
+      </div>
 
       {/* Listening clock */}
-      <motion.div
-        variants={{ hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } }}
+      <div
         className="glass-panel"
         style={{ borderRadius: "16px", padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}
       >
@@ -439,7 +443,7 @@ export function StatsView() {
           <span>6 PM</span>
           <span>11 PM</span>
         </div>
-      </motion.div>
+      </div>
 
       {/* Top tracks + top artists */}
       <div
@@ -450,8 +454,7 @@ export function StatsView() {
           gap: "14px",
         }}
       >
-        <motion.div
-          variants={{ hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } }}
+        <div
           className="glass-panel"
           style={{
             borderRadius: "16px",
@@ -579,10 +582,9 @@ export function StatsView() {
               )}
             </div>
           ))}
-        </motion.div>
+        </div>
 
-        <motion.div
-          variants={{ hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } }}
+        <div
           className="glass-panel"
           style={{
             borderRadius: "16px",
@@ -673,8 +675,8 @@ export function StatsView() {
               </button>
             </div>
           ))}
-        </motion.div>
+        </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

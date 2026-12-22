@@ -1,3 +1,4 @@
+import { shuffled } from "../utils/list";
 import { pushToast } from "../utils/toast";
 import { create } from "zustand";
 import type { FlowTune } from "../picking";
@@ -175,6 +176,12 @@ export interface PlayerState {
   removeFromQueue: (index: number) => void;
   /** Puts a removed song back, without changing what is playing. */
   insertInQueue: (track: Track, index: number) => void;
+  /** Lines several songs up to play after the current one, in this order. */
+  playNextMany: (list: Track[]) => void;
+  removeFromQueueMany: (ids: Set<string>) => void;
+  /** Deals the songs still to come again. */
+  reshuffleUpNext: () => void;
+  addTracksToPlaylist: (playlistId: string, list: Track[]) => void;
   clearQueue: () => void;
   toggleFavorite: (track: Track) => void;
   recordPlay: (track: Track) => void;
@@ -666,6 +673,52 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       buffering: false,
     });
   },
+
+  playNextMany: (list) => {
+    const { tracks, currentIndex } = get();
+    const current = tracks[currentIndex];
+    const moving = uniqueById(list).filter((t) => t.id !== current?.id);
+    if (!moving.length) return;
+    if (!current) {
+      set({ tracks: moving, currentIndex: 0 });
+      return;
+    }
+    const ids = new Set(moving.map((t) => t.id));
+    const rest = tracks.filter((t) => !ids.has(t.id));
+    const at = rest.findIndex((t) => t.id === current.id);
+    set({ tracks: [...rest.slice(0, at + 1), ...moving, ...rest.slice(at + 1)], currentIndex: at });
+  },
+
+  removeFromQueueMany: (ids) => {
+    const { tracks, currentIndex, repeat, isPlaying } = get();
+    const kept = tracks.filter((t) => !ids.has(t.id));
+    if (kept.length === tracks.length) return;
+    const current = tracks[currentIndex];
+    if (current && !ids.has(current.id)) {
+      set({ tracks: kept, currentIndex: kept.findIndex((t) => t.id === current.id) });
+      return;
+    }
+    // The song playing goes too: carry on with the next one that stays.
+    const index = tracks.slice(0, currentIndex).filter((t) => !ids.has(t.id)).length;
+    const atEnd = index >= kept.length;
+    set({
+      tracks: kept,
+      currentIndex: !atEnd ? index : repeat === "all" ? 0 : Math.max(0, kept.length - 1),
+      progress: 0,
+      isPlaying: isPlaying && kept.length > 0 && (!atEnd || repeat === "all"),
+      buffering: false,
+    });
+  },
+
+  reshuffleUpNext: () => {
+    const { tracks, currentIndex } = get();
+    set({ tracks: [...tracks.slice(0, currentIndex + 1), ...shuffled(tracks.slice(currentIndex + 1))] });
+  },
+
+  addTracksToPlaylist: (playlistId, list) =>
+    set((s) => ({
+      playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, tracks: uniqueById([...p.tracks, ...list]) } : p)),
+    })),
 
   insertInQueue: (track, index) => {
     const { tracks, currentIndex } = get();

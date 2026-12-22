@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { arrange, type SongSort } from "../utils/list";
 import { Heart, Play, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
@@ -26,7 +28,11 @@ export function LikedView() {
   );
 
   // Keep list in sync if an old ID-only favorite exists without a Track object
-  const likedTracks = favoriteTracks.filter((t) => favorites.includes(t.id));
+  const allLiked = favoriteTracks.filter((t) => favorites.includes(t.id));
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SongSort>("custom");
+  // What is on screen is also what plays.
+  const likedTracks = arrange(allLiked, query, sort);
 
   return (
     <div
@@ -51,12 +57,36 @@ export function LikedView() {
           Liked Music
         </h1>
         <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-          {likedTracks.length} favorited track
-          {likedTracks.length === 1 ? "" : "s"}.
+          {allLiked.length} favorited track
+          {allLiked.length === 1 ? "" : "s"}.
         </p>
       </div>
 
-      {likedTracks.length === 0 ? (
+      {allLiked.length > 1 && (
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Find in Liked Music"
+            placeholder="Find in Liked Music..."
+            className="text-input"
+            style={{ flex: 1, minWidth: "180px" }}
+          />
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SongSort)}
+            aria-label="Sort Liked Music"
+            className="text-input"
+          >
+            <option value="custom">Date liked</option>
+            <option value="title">Title</option>
+            <option value="artist">Artist</option>
+            <option value="duration">Length</option>
+          </select>
+        </div>
+      )}
+
+      {allLiked.length === 0 ? (
         <div
           className="glass-panel"
           style={{ padding: "28px", borderRadius: "18px", opacity: 0.75 }}
@@ -66,10 +96,11 @@ export function LikedView() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {!likedTracks.length && <div className="glass-panel notice">No liked songs match "{query}".</div>}
           {likedTracks.map((track, idx) => (
             <div
               key={track.id}
-              className="glass-panel"
+              className="glass-panel track-row"
               {...songMenu(track)}
               style={{
                 display: "flex",
@@ -82,6 +113,7 @@ export function LikedView() {
               <img
                 src={track.coverUrl}
                 alt=""
+                loading="lazy"
                 style={{
                   width: 46,
                   height: 46,

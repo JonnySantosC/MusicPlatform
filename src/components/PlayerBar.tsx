@@ -31,13 +31,11 @@ import { songMenu } from "../songMenu";
 interface PlayerBarProps {
   onExpand: () => void;
   onToggleDrawer: (tab: "queue" | "eq" | "fx") => void;
-  hideMorph?: boolean;
 }
 
 export function PlayerBar({
   onExpand,
   onToggleDrawer,
-  hideMorph = false,
 }: PlayerBarProps) {
   const {
     tracks,
@@ -113,12 +111,10 @@ export function PlayerBar({
           >
             {track ? (
               <>
-      <motion.img
-  layoutId={hideMorph ? undefined : "album-cover-morph"}
+      <img
   src={track.coverUrl}
   alt={track.title}
   onClick={onExpand}
-  transition={{ type: "spring", stiffness: 320, damping: 30 }}
   style={{
     width: "clamp(44px, 3.8vw, 62px)",
     height: "clamp(44px, 3.8vw, 62px)",

@@ -1,5 +1,6 @@
 // Links the web app to the Android app around it: lock screen controls, the
 // back button, saving files and the DJ's voice. Does nothing in a browser.
+import { settle } from "./transition";
 import { usePlayerStore } from "./store/player";
 import { useUiStore } from "./store/ui";
 import { artistName } from "./store/blocking";
@@ -45,6 +46,7 @@ export function handleMedia(command: string) {
 
 /** Closes whatever is on top. Returns false when there is nothing to close. */
 export function goBack() {
+  settle();
   const ui = useUiStore.getState();
   if (ui.carOpen) ui.setCarOpen(false);
   else if (ui.menu) ui.closeMenu();

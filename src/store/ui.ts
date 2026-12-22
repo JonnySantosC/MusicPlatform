@@ -1,5 +1,6 @@
 // What is on screen. Nothing here is saved.
 import { create } from "zustand";
+import { crossfade } from "../transition";
 import type { Track } from "./player";
 
 export type View =
@@ -27,6 +28,8 @@ export interface SearchState {
   results: Track[];
   /** Internet Archive: only offer FLAC files. */
   lossless?: boolean;
+  /** Where the next results come from, while there are more. */
+  next?: string;
 }
 
 export interface TrackMenu {
@@ -108,7 +111,17 @@ interface UiState {
   setCarOpen: (open: boolean) => void;
 }
 
-export const useUiStore = create<UiState>((set) => ({
+/** The things that decide which screen is showing. */
+const SCREEN = ["view", "playlistId", "artist", "albumId", "showId", "soundTab", "discoverTab", "nowPlayingOpen"] as const;
+
+export const useUiStore = create<UiState>((set, get) => {
+  /** Applies a change, cross-fading if it shows a different screen. */
+  const show = (patch: Partial<UiState>) => {
+    const now = get();
+    if (SCREEN.some((key) => key in patch && patch[key] !== now[key])) crossfade(() => set(patch));
+    else set(patch);
+  };
+  return {
   view: "home",
   playlistId: null,
   artist: null,
@@ -126,8 +139,8 @@ export const useUiStore = create<UiState>((set) => ({
   showId: null,
 
   openDiscover: (discoverTab, showId = null) =>
-    set({ view: "discover", discoverTab, showId, menu: null, nowPlayingOpen: false }),
-  openAlbum: (albumId) => set({ view: "album", albumId, menu: null, nowPlayingOpen: false }),
+    show({ view: "discover", discoverTab, showId, menu: null, nowPlayingOpen: false }),
+  openAlbum: (albumId) => show({ view: "album", albumId, menu: null, nowPlayingOpen: false }),
   pipWindow: null,
   jam: null,
   jamOpen: false,
@@ -152,26 +165,27 @@ export const useUiStore = create<UiState>((set) => ({
 
   setPipWindow: (pipWindow) => set({ pipWindow }),
 
-  openSound: (soundTab) => set({ view: "stats", soundTab, menu: null, nowPlayingOpen: false }),
+  openSound: (soundTab) => show({ view: "stats", soundTab, menu: null, nowPlayingOpen: false }),
   setDrawer: (drawerTab) => set({ drawerTab }),
   toggleDrawer: (tab) => set((s) => ({ drawerTab: s.drawerTab === tab ? null : tab })),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen, menu: null }),
   setSearch: (patch) => set((s) => ({ search: { ...s.search, ...patch } })),
   searchFor: (query) =>
-    set((s) => ({
+    show({
       view: "search",
       menu: null,
       nowPlayingOpen: false,
       search: { query, source: "youtube", results: [] },
-      searchRequest: s.searchRequest + 1,
-    })),
+      searchRequest: get().searchRequest + 1,
+    }),
 
-  go: (view) => set({ view, menu: null }),
-  openPlaylist: (playlistId) => set({ view: "playlist", playlistId, menu: null, nowPlayingOpen: false }),
-  openArtist: (artist) => set({ view: "artist", artist, menu: null, nowPlayingOpen: false }),
-  setNowPlayingOpen: (nowPlayingOpen) => set({ nowPlayingOpen }),
+  go: (view) => show({ view, menu: null }),
+  openPlaylist: (playlistId) => show({ view: "playlist", playlistId, menu: null, nowPlayingOpen: false }),
+  openArtist: (artist) => show({ view: "artist", artist, menu: null, nowPlayingOpen: false }),
+  setNowPlayingOpen: (nowPlayingOpen) => show({ nowPlayingOpen }),
   openMenu: (menu) => set({ menu }),
   closeMenu: () => set({ menu: null }),
   pickPlaylist: (pickerTrack) => set({ pickerTrack }),
   setDownloadJob: (downloadJob) => set({ downloadJob }),
-}));
+};
+});

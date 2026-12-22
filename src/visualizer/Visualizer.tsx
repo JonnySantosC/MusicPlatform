@@ -114,6 +114,7 @@ export function Visualizer(props: Props) {
     let last = performance.now();
     let drawn = 0;
     let lost = false;
+    let wasFull = live.current.full;
     // Time spent hidden does not count as slowness.
     const onVisible = () => {
       last = performance.now();
@@ -126,6 +127,12 @@ export function Visualizer(props: Props) {
       const { isPlaying, react, full, colors: target, scene, colorChoice, intensity } = live.current;
       // Behind the app 30 frames a second is plenty, and 20 while paused.
       const interval = motion.full > 0.05 || full ? 1000 / 60 : isPlaying ? 1000 / 30 : 1000 / 20;
+      // Opening or closing the full screen makes a few uneven frames: they
+      // must not be taken for a slow computer.
+      if (full !== wasFull) {
+        wasFull = full;
+        pace = { ...pace, waited: 0, total: 0, frames: 0 };
+      }
       if (now - drawn < interval - 3) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       const verdict = judge(pace, now - last, interval);
@@ -141,9 +148,12 @@ export function Visualizer(props: Props) {
       motion = step(motion, getAudioLevel(), { dt, full, playing: isPlaying, react, calm, strength: STRENGTH[intensity] });
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      let scale = dpr * (full ? 0.9 : 0.6) * pace.quality;
+      // Sharpness only drops once the picture has settled behind the app:
+      // changing it mid-way is a visible jump.
+      const large = full || motion.full > 0.02;
+      let scale = dpr * (large ? 0.9 : 0.6) * pace.quality;
       // Large, sharp screens are drawn smaller and stretched.
-      const most = full ? 2.1e6 : 0.9e6;
+      const most = large ? 2.1e6 : 0.9e6;
       scale *= Math.min(1, Math.sqrt(most / (window.innerWidth * window.innerHeight * scale * scale)));
       const width = Math.max(1, Math.round(window.innerWidth * scale));
       const height = Math.max(1, Math.round(window.innerHeight * scale));

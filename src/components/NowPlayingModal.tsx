@@ -1,3 +1,4 @@
+import { canCrossfade, crossfade } from "../transition";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -113,13 +114,14 @@ export function NowPlayingModal({
     <>
       <motion.div
         className={`now-playing-shell ${visualsOnly ? "visuals-only" : ""}`}
-        initial={{ opacity: 0 }}
+        // Where the browser cross-fades the two screens itself, a second fade
+        // here would only get in its way.
+        initial={canCrossfade() ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.22 }}
+        exit={{ opacity: 0, transition: { duration: canCrossfade() ? 0 : 0.22 } }}
       >
         {visualsOnly && currentTrack && (
-          <VisualsOverlay track={currentTrack} lyrics={lyrics} onExit={() => setVisualsOnly(false)} />
+          <VisualsOverlay track={currentTrack} lyrics={lyrics} onExit={() => crossfade(() => setVisualsOnly(false))} />
         )}
         <div
           style={{
@@ -190,7 +192,7 @@ export function NowPlayingModal({
           >
             {spiral && (
               <button
-                onClick={() => setVisualsOnly(true)}
+                onClick={() => crossfade(() => setVisualsOnly(true))}
                 className="btn-glass"
                 title="Show only the animation"
                 style={{
