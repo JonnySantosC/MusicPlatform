@@ -1,25 +1,33 @@
 # Aura Music
 
 A personal music player that streams and downloads from YouTube Music, plays your
-local files and the Internet Archive, with lyrics, EQ, effects, smart playlists
-and offline listening. React + Vite, a small Node server, and an optional Tauri
-desktop shell.
+local files and the Internet Archive, with lyrics, EQ, effects, smart playlists,
+radio, podcasts and offline listening. React + Vite, a small Node server, an
+Android app, a Windows installer and an optional Tauri desktop shell.
 
 ## Features
 
 - **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
-  pages, search history, Internet Archive.
-- **For you:** My Flow (endless personal mix), a time-of-day mix, daily mixes,
-  smart playlists, radio from any song.
-- **Your library:** playlists with drag reorder, find, sort, download all and
-  YouTube Music import; pins; undo for removals.
+  and album pages, search history, Internet Archive.
+- **Discover:** top charts by country, new releases from artists you play,
+  internet radio, podcasts you can follow and resume.
+- **For you:** My Flow (endless personal mix), Discover Weekly, a time-of-day mix,
+  daily mixes, smart playlists, radio from any song, a spoken DJ, playlists from
+  a written description.
+- **Your library:** playlists with drag reorder, find, sort, download all;
+  import from YouTube Music, Spotify CSV, M3U or a text list, export to CSV; pins;
+  undo for removals.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
   session.
 - **Listening:** crossfade, EQ with your own presets, reverb, speed, mono audio,
   Sing mode (turns the voice down on stereo songs), synced lyrics with timing
-  adjustment and share cards, floating mini player, sleep timer, resume where
-  you left off.
-- **Your Sound:** stats, history and a recap you can save as a picture.
+  adjustment, translation and share cards, floating mini player, sleep timer,
+  wake-up alarm, resume where you left off.
+- **Together:** Jam lets people on your Wi-Fi add songs from their phones.
+- **About the music:** song credits, concerts, lossless files from the Internet
+  Archive with a quality badge.
+- **Your Sound:** stats, history, a recap you can save as a picture, and optional
+  ListenBrainz scrobbling.
 
 Press `?` in the app for keyboard shortcuts.
 
@@ -29,6 +37,58 @@ Press `?` in the app for keyboard shortcuts.
 2. Get `yt-dlp` and `ffmpeg`: put `yt-dlp.exe` and `ffmpeg.exe` in a `bin`
    folder here, or install them so they are on your PATH.
 3. `npm install`
+
+## Install on another Windows PC
+
+```bash
+npm run installer
+```
+
+This makes `release/AuraMusic-Setup.exe` (needs [NSIS](https://nsis.sourceforge.io)
+on the machine building it; GitHub Actions also builds it, under Actions > Apps >
+AuraMusic-Windows). Copy it to the other PC and run it. It brings its own Node and
+yt-dlp, so nothing else is needed. The file is not signed, so Windows SmartScreen
+asks first: **More info > Run anyway**. Each PC keeps its own library.
+
+## Android app
+
+A standalone app: it runs its own server on the phone, so no PC is needed.
+
+```bash
+npm run build
+```
+
+```bash
+cd android
+gradle :app:assembleRelease
+```
+
+You need JDK 17, the Android SDK and Gradle 8.14. Set `AURA_KEYSTORE` (path to
+your `.jks` file, alias `aura`) and `AURA_KEYSTORE_PASSWORD` to sign with your own
+key. **Keep that key:** Android only installs an update over the app if it was
+signed with the same one. GitHub Actions signs with it too if you add the
+repository secrets `AURA_KEYSTORE_BASE64` and `AURA_KEYSTORE_PASSWORD`.
+
+Copy `app-arm64-v8a-release.apk` to the phone, open it and allow installs from
+that source. The phone app also has a home screen widget. Jam is only on the PC.
+
+## Free services
+
+Nothing here needs a paid account.
+
+| Feature | Source |
+| --- | --- |
+| Charts, albums, new releases, podcast search | Apple iTunes (no key) |
+| Internet radio | radio-browser.info (no key) |
+| Song credits | MusicBrainz (no key) |
+| Lossless audio | Internet Archive (no key) |
+| Lyric translation | The browser's translator, or MyMemory (daily limit) |
+| Prompted playlists, DJ lines | Built-in rules; better with a free Gemini key |
+| Concerts | Search links; dates in the app with a free Ticketmaster key |
+| Scrobbling | A free ListenBrainz token |
+
+Keys go in Settings and stay on your device. Dolby Atmos is not included: no free
+source offers it.
 
 ## Everyday use: browser and installed app
 
