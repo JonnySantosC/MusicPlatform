@@ -21,7 +21,9 @@ class AuraServer(
     private val device: DeviceMusic?,
     private val token: String?,
     private val web: Web = UrlWeb(),
+    private val streams: Streams = SafeStreams(),
 ) : NanoHTTPD("127.0.0.1", port) {
+    private val discover = Discover(web)
     val youtube = Youtube(downloader, dataDir)
     private val lyrics = Lyrics(web)
     private val translator = Translator(web)
@@ -65,6 +67,7 @@ class AuraServer(
 
         return when {
             route == "info" -> json(JSONObject().put("lanUrl", JSONObject.NULL))
+            route.startsWith("discover/") -> discover(session, route.removePrefix("discover/"))
             route == "search" -> {
                 val q = query("q").ifEmpty { throw ApiError(400, "Missing query") }
                 json(JSONObject().put("results", youtube.tracks(youtube.search(q), "Unknown Artist")))
@@ -161,6 +164,64 @@ class AuraServer(
             route.startsWith("jam/") -> throw ApiError(409, "A Jam runs on the computer version of Aura.")
             else -> throw ApiError(404, "Not found")
         }
+    }
+
+    private fun discover(session: IHTTPSession, what: String): Response {
+        fun param(name: String) = session.parameters[name]?.firstOrNull()?.trim().orEmpty().take(100)
+        val id = param("id")
+        val validId = Regex("^[A-Za-z0-9-]{1,64}$").matches(id)
+        return when {
+            what == "charts" -> {
+                val country = param("country").takeIf { Regex("^[a-z]{2}$").matches(it) } ?: "us"
+                json(JSONObject().put("songs", discover.charts(country)))
+            }
+            what == "albums" -> {
+                val artist = param("artist").ifEmpty { throw ApiError(400, "Missing artist") }
+                json(JSONObject().put("albums", discover.albums(artist)))
+            }
+            what == "album" && validId -> json(discover.albumDetail(id))
+            what == "new" -> {
+                val artists = session.parameters["artist"].orEmpty().map { it.trim().take(100) }.filter { it.isNotEmpty() }
+                json(JSONObject().put("albums", discover.newReleases(artists)))
+            }
+            what == "radio" -> {
+                val country = param("country").takeIf { Regex("^[A-Z]{2}$").matches(it) } ?: ""
+                json(JSONObject().put("stations", discover.stations(param("q"), param("tag").take(40), country)))
+            }
+            what == "radio/play" && validId ->
+                relay(session, discover.stationAddress(id) ?: throw ApiError(404, "Station not found"))
+            what == "podcasts" -> {
+                val q = param("q").ifEmpty { throw ApiError(400, "Missing query") }
+                json(JSONObject().put("shows", discover.podcasts(q)))
+            }
+            what == "podcast" && validId -> json(discover.feed(id, streams).first)
+            what == "podcast/play" && validId -> {
+                val guid = session.parameters["guid"]?.firstOrNull().orEmpty()
+                val episode = discover.feed(id, streams).second.episodes.firstOrNull { it.guid == guid }
+                    ?: throw ApiError(404, "Episode not found")
+                relay(session, episode.url)
+            }
+            else -> throw ApiError(404, "Not found")
+        }
+    }
+
+    /** Passes a radio station or episode through to the player. */
+    private fun relay(session: IHTTPSession, address: String): Response {
+        val range = session.headers["range"]?.let { mapOf("Range" to it) } ?: emptyMap()
+        val upstream = streams.open(address, range)
+        check(upstream.status < 400) { "stream ${upstream.status}" }
+        // Never let a stream be shown as a web page from Aura's own address.
+        val type = upstream.headers["content-type"].orEmpty()
+        val mime = if (Regex("^(audio|video|application/(ogg|octet-stream))", RegexOption.IGNORE_CASE).containsMatchIn(type)) type else "audio/mpeg"
+        val status = if (upstream.status == 206) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        val length = upstream.headers["content-length"]?.toLongOrNull()
+        val response = if (length != null) newFixedLengthResponse(status, mime, upstream.body, length)
+        else newChunkedResponse(status, mime, upstream.body)
+        upstream.headers["content-range"]?.let { response.addHeader("Content-Range", it) }
+        upstream.headers["accept-ranges"]?.let { response.addHeader("Accept-Ranges", it) }
+        response.addHeader("Cache-Control", "no-store")
+        response.addHeader("X-Content-Type-Options", "nosniff")
+        return response
     }
 
     private fun translate(session: IHTTPSession): Response {

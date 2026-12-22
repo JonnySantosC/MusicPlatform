@@ -807,7 +807,8 @@ class AudioEngine {
       if (state.preloadNext && !state.shuffle) {
         const nextIndex = pickNextIndex(state);
         const nextTrack = nextIndex === null ? null : state.tracks[nextIndex];
-        if (nextTrack && nextTrack.audioUrl && nextTrack.audioUrl !== track.audioUrl) {
+        // Live radio is not preloaded: it would start playing from stale audio.
+        if (nextTrack && nextTrack.source !== "radio" && nextTrack.audioUrl && nextTrack.audioUrl !== track.audioUrl) {
           const standby = this.standbyDeck;
           try {
             standby.src = nextTrack.audioUrl;

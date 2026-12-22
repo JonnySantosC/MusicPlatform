@@ -1,6 +1,10 @@
 package com.aura.music
 
 import com.aura.music.server.AuraServer
+import com.aura.music.server.SafeStreams
+import com.aura.music.server.Upstream
+import com.aura.music.server.isPublic
+import com.aura.music.server.parseFeed
 import com.aura.music.server.HttpReply
 import com.aura.music.server.cleanTitle
 import com.aura.music.server.playlistId
@@ -140,6 +144,27 @@ class ServerTest {
         assertEquals(409, get("/api/jam/status").status)
         assertEquals(403, get("/api/local/scan?dir=device").status)
         assertEquals(400, get("/api/concerts?artist=A").status)
+    }
+
+    @Test
+    fun reads_podcast_feeds_and_guards_outside_addresses() {
+        val feed = parseFeed(
+            """<?xml version="1.0"?><rss xmlns:itunes="x"><channel><title>Show</title><description>&lt;b&gt;About&lt;/b&gt;</description>
+            <item><title>Old</title><guid>g1</guid><pubDate>Mon, 01 Jan 2024 10:00:00 +0000</pubDate><itunes:duration>1:02:03</itunes:duration><enclosure url="https://cdn.example/1.mp3"/></item>
+            <item><title>New</title><guid>g2</guid><pubDate>Tue, 02 Jan 2024 10:00:00 +0000</pubDate><enclosure url="https://cdn.example/2.mp3"/></item>
+            <item><title>No audio</title></item></channel></rss>""".toByteArray(),
+        )
+        assertEquals(listOf("New", "Old"), feed.episodes.map { it.title })
+        assertEquals(3723L, feed.episodes[1].seconds)
+        assertEquals("About", feed.description)
+
+        for (ip in listOf("127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.1.1", "100.100.0.1", "0.0.0.0", "::1", "fd00::1")) {
+            assertEquals(ip, false, isPublic(java.net.InetAddress.getByName(ip)))
+        }
+        assertTrue(isPublic(java.net.InetAddress.getByName("8.8.8.8")))
+        val refused = runCatching { SafeStreams().open("http://127.0.0.1:1/x", emptyMap()) }
+        assertTrue(refused.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { SafeStreams().open("file:///etc/passwd", emptyMap()) }.isFailure)
     }
 
     @Test

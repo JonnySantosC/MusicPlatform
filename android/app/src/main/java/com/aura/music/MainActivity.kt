@@ -171,6 +171,7 @@ class MainActivity : Activity() {
         if (::bridge.isInitialized) bridge.close()
         web?.destroy()
         web = null
+        NowWidget.refresh(applicationContext, null)
         super.onDestroy()
     }
 

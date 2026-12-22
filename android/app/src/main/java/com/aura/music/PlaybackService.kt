@@ -131,6 +131,7 @@ class PlaybackService : Service() {
 
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         else startForeground(ID, notification)
+        NowWidget.refresh(this, artwork)
     }
 
     private fun action(icon: Int, title: String, command: String, code: Int): Notification.Action {
