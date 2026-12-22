@@ -25,6 +25,7 @@
     "lucide-react": "^1.94.0",
     "music-metadata": "^13.6.1",
     "node-vibrant": "^4.0.4",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

@@ -4,9 +4,10 @@ import path from "node:path";
 import crypto from "node:crypto";
 import https from "node:https";
 import http from "node:http";
-import os from "node:os";
-import { spawn, spawnSync } from "node:child_process";
-import { isAllowedRequest, isPrivateIPv4 } from "./security.mjs";
+import { execFile, spawn, spawnSync } from "node:child_process";
+import { isAllowedRequest } from "./security.mjs";
+import { lanAddress } from "./net.mjs";
+import { createJam, readJson } from "./jam.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -102,8 +103,24 @@ function killTree(pid) {
   } catch {}
 }
 
+// Newer yt-dlp needs a JavaScript engine to read YouTube and only looks for
+// Deno by itself. Point it at the Node.js that is already running Aura.
+let runtimeArgs = [];
+let runtimeChecked = null;
+function checkJsRuntime() {
+  runtimeChecked ??= new Promise((resolve) => {
+    // A packaged build (process.pkg) has no separate node program to point at.
+    if (process.pkg) return resolve();
+    execFile(resolveYtDlp(), ["--help"], { windowsHide: true, timeout: 30000, maxBuffer: 4_000_000 }, (err, stdout) => {
+      if (String(stdout).includes("--js-runtimes")) runtimeArgs = ["--js-runtimes", `node:${process.execPath}`];
+      resolve();
+    });
+  });
+  return runtimeChecked;
+}
+
 function spawnYtDlp(args) {
-  const proc = spawn(resolveYtDlp(), args, {
+  const proc = spawn(resolveYtDlp(), [...runtimeArgs, ...args], {
     stdio: ["ignore", "pipe", "pipe"],
     detached: process.platform !== "win32",
     windowsHide: true,
@@ -198,18 +215,15 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
       "-o", outTemplate, `https://www.youtube.com/watch?v=${id}`,
     ];
 
-    const args = ff.available
-      ? [
-          ...(ff.localDir ? ["--ffmpeg-location", ff.localDir] : []),
-          "-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best[ext=mp4]/best",
-          "--remux-video", "m4a", ...common,
-        ]
-      : [
-          "-f",
-          "bestaudio[ext=m4a]/bestaudio[ext=webm]/best[ext=mp4][protocol^=https]/best[protocol^=https]",
-          ...common,
-        ];
+    const args = [
+      ...(ff.localDir ? ["--ffmpeg-location", ff.localDir] : []),
+      // Opus (about 160 kbit/s) is the best sound YouTube offers without paying.
+      "-f",
+      "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best[ext=mp4][protocol^=https]/best[protocol^=https]",
+      ...common,
+    ];
 
+    await checkJsRuntime();
     return await new Promise((resolve, reject) => {
       const proc = spawnYtDlp(args);
       let stderr = "";
@@ -254,7 +268,8 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
   return promise;
 }
 
-function runYtDlpJson(args, timeoutMs, maxBytes) {
+async function runYtDlpJson(args, timeoutMs, maxBytes) {
+  await checkJsRuntime();
   return new Promise((resolve, reject) => {
     const proc = spawnYtDlp(args);
     let stdout = "";
@@ -613,15 +628,6 @@ async function fetchLyrics(artist, title, duration) {
   };
 }
 
-function lanAddress() {
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const net of list ?? []) {
-      if (net.family === "IPv4" && !net.internal && isPrivateIPv4(net.address)) return net.address;
-    }
-  }
-  return null;
-}
-
 function sendJson(res, status, obj) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -638,6 +644,8 @@ function sendError(res, status, publicMessage, err) {
 }
 
 export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } = {}) {
+  const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
+
   return async function auraApi(req, res, next) {
     try {
       const url = new URL(req.url || "", "http://localhost");
@@ -664,6 +672,29 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
         sendJson(res, 200, {
           lanUrl: ip ? `http://${ip}:${req.socket.localPort}` : null,
         });
+        return;
+      }
+
+      // Running a Jam is for this computer only; guests use the Jam's own port.
+      if (url.pathname.startsWith("/api/jam/")) {
+        if (!isLoopback(req)) { sendError(res, 403, "Start the Jam on the computer that runs Aura."); return; }
+        const action = url.pathname.slice("/api/jam/".length);
+        if (action === "status") { sendJson(res, 200, jam.status()); return; }
+        if (req.method !== "POST") { sendError(res, 405, "Use POST."); return; }
+        if (action === "start") {
+          const started = await jam.start();
+          if (!started) { sendError(res, 409, "Connect this computer to your Wi-Fi to start a Jam."); return; }
+          sendJson(res, 200, started);
+          return;
+        }
+        if (action === "stop") { jam.stop(); sendJson(res, 200, { ok: true }); return; }
+        if (action === "sync") {
+          const report = await readJson(req, 20000).catch(() => ({}));
+          const additions = jam.sync(report);
+          sendJson(res, 200, { active: additions !== null, additions: additions ?? [] });
+          return;
+        }
+        sendError(res, 404, "Not found");
         return;
       }
 

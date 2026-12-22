@@ -24,6 +24,7 @@ import {
   TrendingUp,
   Wand2,
   X,
+  Users,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { Background } from "./Background";
@@ -38,6 +39,8 @@ import { SoundView } from "./components/SoundView";
 import { HomeShelves } from "./components/HomeShelves";
 import { CommandPalette } from "./components/CommandPalette";
 import { FloatingPlayer } from "./components/FloatingPlayer";
+import { JamPanel } from "./components/JamPanel";
+import { resumeJam } from "./jam";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { PlaylistView } from "./components/PlaylistView";
@@ -200,6 +203,8 @@ export default function App() {
   }, []);
 
   useEffect(() => startAutoOffline(), []);
+  useEffect(() => void resumeJam(), []);
+  const jamRunning = useUiStore((s) => s.jam !== null);
 
   // The tab and taskbar show what is playing.
   const nowTitle = tracks[currentIndex]?.title;
@@ -608,6 +613,14 @@ export default function App() {
               title="Quick search (Ctrl+K)"
             >
               <Search size={13} /> Quick Search
+            </button>
+            <button
+              className={`btn-glass pill ${jamRunning ? "btn-glass-active" : ""}`}
+              style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
+              onClick={() => useUiStore.getState().setJamOpen(true)}
+              title="Let friends on your Wi-Fi add songs"
+            >
+              <Users size={13} /> {jamRunning ? "Jam On" : "Jam"}
             </button>
             {privateSession && (
               <button
@@ -1494,6 +1507,7 @@ export default function App() {
       <TrackContextMenu />
       <CommandPalette onShowShortcuts={showShortcuts} />
       <FloatingPlayer />
+      <JamPanel />
 
       <AnimatePresence>
         {shortcutsOpen && (

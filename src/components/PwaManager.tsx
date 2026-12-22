@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, RefreshCw, WifiOff, ServerOff } from "lucide-react";
 import { usePlayerStore } from "../store/player";
+import { useUiStore } from "../store/ui";
 import { pushToast } from "../utils/toast";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -85,15 +86,18 @@ export function PwaManager() {
       }
       // The other window (browser or app) may have applied the update, so
       // check here too that no music gets cut off.
-      if (!asked && usePlayerStore.getState().isPlaying) setApplyUpdate(() => reload);
+      if (!asked && busy()) setApplyUpdate(() => reload);
       else reload();
     };
+
+    // A reload would interrupt music, or a Jam that guests are using.
+    const busy = () => usePlayerStore.getState().isPlaying || useUiStore.getState().jam !== null;
 
     // Nothing playing: update silently. Music playing: ask first.
     const offer = (worker: ServiceWorker) => {
       if (!navigator.serviceWorker.controller) return;
       const activate = () => worker.postMessage({ type: "SKIP_WAITING" });
-      if (!usePlayerStore.getState().isPlaying) return activate();
+      if (!busy()) return activate();
       setApplyUpdate(() => () => {
         asked = true;
         activate();

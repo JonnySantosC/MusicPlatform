@@ -58,6 +58,9 @@ interface UiState {
   searchRequest: number;
   /** The floating mini player's window, while it is open. */
   pipWindow: Window | null;
+  /** The running Jam, with the newest guest songs first. */
+  jam: { url: string; added: { name: string; title: string }[] } | null;
+  jamOpen: boolean;
 
   go: (view: View) => void;
   openPlaylist: (playlistId: string) => void;
@@ -74,6 +77,9 @@ interface UiState {
   setSearch: (patch: Partial<SearchState>) => void;
   searchFor: (query: string) => void;
   setPipWindow: (win: Window | null) => void;
+  setJam: (jam: UiState["jam"]) => void;
+  addJamSong: (song: { name: string; title: string }) => void;
+  setJamOpen: (open: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -90,6 +96,13 @@ export const useUiStore = create<UiState>((set) => ({
   search: { query: "", source: "youtube", results: [] },
   searchRequest: 0,
   pipWindow: null,
+  jam: null,
+  jamOpen: false,
+
+  setJam: (jam) => set({ jam }),
+  addJamSong: (song) =>
+    set((s) => (s.jam ? { jam: { ...s.jam, added: [song, ...s.jam.added].slice(0, 20) } } : s)),
+  setJamOpen: (jamOpen) => set({ jamOpen, menu: null }),
 
   setPipWindow: (pipWindow) => set({ pipWindow }),
 
