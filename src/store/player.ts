@@ -11,6 +11,7 @@ import {
   MAX_SEARCHES,
 } from "./sanitize";
 import { loadResume } from "../resume";
+import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 
 export interface Track {
@@ -96,7 +97,12 @@ export interface PlayerState {
   pins: Pin[];
   followedShows: FollowedShow[];
   /** The animation behind the app. */
-  backgroundStyle: "spiral" | "classic";
+  backgroundStyle: "spiral" | "classic" | "off";
+  visualScene: SceneChoice;
+  visualColor: ColorChoice;
+  visualIntensity: Intensity;
+  /** The line being sung, shown over the animation in "Visuals Only". */
+  visualLyrics: boolean;
   recentSearches: string[];
   /** While on, nothing you play is remembered. Not saved. */
   privateSession: boolean;
@@ -126,6 +132,7 @@ export interface PlayerState {
   stereoPan: number;
   miniPlayerMode: boolean;
   preloadNext: boolean;
+  skipSilence: boolean;
   restartEpoch: number;
   /** Songs saved for offline listening, so they keep their title and artwork. */
   offlineTracks: Record<string, Track>;
@@ -177,7 +184,8 @@ export interface PlayerState {
   /** Pins or unpins. Returns false when there is no room for another. */
   togglePin: (pin: Pin) => boolean;
   toggleFollow: (show: FollowedShow) => void;
-  setBackgroundStyle: (style: "spiral" | "classic") => void;
+  setBackgroundStyle: (style: "spiral" | "classic" | "off") => void;
+  setVisuals: (patch: Partial<Pick<PlayerState, "visualScene" | "visualColor" | "visualIntensity" | "visualLyrics">>) => void;
   addSearch: (query: string) => void;
   clearSearches: () => void;
   togglePrivateSession: () => void;
@@ -218,6 +226,7 @@ export interface PlayerState {
   setStereoPan: (pan: number) => void;
   toggleMiniPlayerMode: () => void;
   togglePreloadNext: () => void;
+  toggleSkipSilence: () => void;
 }
 
 const PERSIST_KEYS: (keyof PlayerState)[] = [
@@ -227,9 +236,10 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "playCounts", "playHistory", "recentlyPlayed", "eqBands", "eqPreset",
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
-  "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
+  "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
+  "visualScene", "visualColor", "visualIntensity", "visualLyrics",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -350,6 +360,27 @@ export function pickNextIndex(state: NextState): number | null {
   return null;
 }
 
+/**
+ * The same choice as pickNextIndex, made once and remembered until the queue,
+ * the current song or the shuffle settings change. With shuffle on, this lets
+ * the next song be fetched before it is needed.
+ */
+let chosen: { key: unknown[]; next: number | null } | null = null;
+
+export function upNextIndex(state: NextState): number | null {
+  const key = [
+    state.tracks, state.currentIndex, state.shuffle, state.smartShuffle,
+    state.repeat, state.blockedSongs, state.blockedArtists,
+  ];
+  // A snooze can run out, so the remembered song is checked again.
+  const stale =
+    !chosen ||
+    chosen.key.some((value, i) => value !== key[i]) ||
+    (chosen.next !== null && isBlocked(state.tracks[chosen.next], state));
+  if (stale) chosen = { key, next: pickNextIndex(state) };
+  return chosen!.next;
+}
+
 /** Move on right away when the song playing has just been blocked. */
 function skipIfBlocked() {
   const s = usePlayerStore.getState();
@@ -407,6 +438,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   pins: persisted.pins ?? [],
   followedShows: persisted.followedShows ?? [],
   backgroundStyle: persisted.backgroundStyle ?? "spiral",
+  visualScene: persisted.visualScene ?? "spiral",
+  visualColor: persisted.visualColor ?? "cover",
+  visualIntensity: persisted.visualIntensity ?? "normal",
+  visualLyrics: persisted.visualLyrics ?? true,
   recentSearches: persisted.recentSearches ?? [],
   privateSession: false,
   singMode: false,
@@ -427,6 +462,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   stereoPan: persisted.stereoPan ?? 0,
   miniPlayerMode: false,
   preloadNext: persisted.preloadNext ?? true,
+  skipSilence: persisted.skipSilence ?? true,
   restartEpoch: 0,
   offlineTracks: persisted.offlineTracks ?? {},
   autoOfflineLikes: persisted.autoOfflineLikes ?? false,
@@ -476,7 +512,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set((s) => ({ progress: 0, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
-    const next = pickNextIndex(state);
+    const next = upNextIndex(state);
     if (next === null) {
       set({ isPlaying: false, progress: 0, buffering: false });
       return;
@@ -612,6 +648,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     else set({ pins: [...pins, pin] });
     return true;
   },
+  setVisuals: (patch) => set(patch),
   setBackgroundStyle: (backgroundStyle) => set({ backgroundStyle }),
   toggleFollow: (show) =>
     set((s) => ({
@@ -869,6 +906,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setStereoPan: (pan) => set({ stereoPan: Math.max(-1, Math.min(1, pan)) }),
   toggleMiniPlayerMode: () => set((s) => ({ miniPlayerMode: !s.miniPlayerMode })),
   togglePreloadNext: () => set((s) => ({ preloadNext: !s.preloadNext })),
+  toggleSkipSilence: () => set((s) => ({ skipSilence: !s.skipSilence })),
 }));
 
 // Manual, throttled persistence that only saves when persisted fields change.

@@ -24,6 +24,21 @@ fun playlistId(raw: String): String? {
 }
 
 /** yt-dlp entries without repeats or anything unsafe to use in a file name. */
+/** The id in a link to one YouTube video, or null. */
+fun videoId(raw: String): String? {
+    val uri = try { URI(raw.trim()) } catch (_: Exception) { return null }
+    val hosts = listOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
+    if (uri.scheme !in listOf("http", "https") || uri.host !in hosts) return null
+    val path = uri.path.orEmpty()
+    val id = if (uri.host == "youtu.be") {
+        path.removePrefix("/").substringBefore('/')
+    } else {
+        uri.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("v=") }?.substring(2)
+            ?: Regex("^/(?:shorts|live)/([^/]+)").find(path)?.groupValues?.get(1)
+    }
+    return id?.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }
+}
+
 fun entries(json: JSONObject): List<JSONObject> {
     val list = json.optJSONArray("entries") ?: return emptyList()
     val seen = HashSet<String>()
@@ -46,6 +61,7 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
     private val locks = ConcurrentHashMap<String, Any>()
 
     fun search(query: String, count: Int = 12): List<JSONObject> {
+        videoId(query)?.let { return video(it) }
         val key = "$count:${query.lowercase()}"
         searches[key]?.let { (at, found) -> if (System.currentTimeMillis() - at < 5 * 60_000) return found }
         val found = slot(searchSlots) {
@@ -56,6 +72,15 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
         if (searches.size > 60) searches.clear()
         searches[key] = System.currentTimeMillis() to found
         return found
+    }
+
+    /** The details of the one video a pasted link points at. */
+    private fun video(id: String): List<JSONObject> = slot(searchSlots) {
+        val json = JSONObject(downloader.run(listOf(
+            "--dump-single-json", "--no-playlist", "--skip-download", "--no-warnings",
+            "https://www.youtube.com/watch?v=$id",
+        )))
+        entries(JSONObject().put("entries", JSONArray().put(json)))
     }
 
     fun playlist(id: String): Pair<String, List<JSONObject>> = slot(searchSlots) {
@@ -88,7 +113,11 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
     /** The audio file for a song, downloading it first if needed. */
     fun fetch(id: String, dir: File): File {
         require(SAFE_ID.matches(id)) { "Invalid id" }
-        find(dir, id)?.let { return it }
+        find(dir, id)?.let {
+            // Marked as just used, so songs played often stay in the cache.
+            if (dir == streamDir) it.setLastModified(System.currentTimeMillis())
+            return it
+        }
         // Two requests for the same song share one download.
         synchronized(locks.getOrPut("${dir.name}/$id") { Any() }) {
             find(dir, id)?.let { return it }
@@ -101,7 +130,7 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
                     "https://www.youtube.com/watch?v=$id",
                 ))
             }
-            if (dir == streamDir) prune(dir, keep = 20)
+            if (dir == streamDir) prune(dir, keep = 30)
             return find(dir, id) ?: throw IllegalStateException("Download produced no file")
         }
     }

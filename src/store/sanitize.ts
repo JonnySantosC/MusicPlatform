@@ -1,3 +1,4 @@
+import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
 import { artistKey, type BlockedSong } from "./blocking";
@@ -21,6 +22,9 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 const num = (v: unknown, min: number, max: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+
+/** The value, if it is one of the choices. */
+const oneOf = <T extends string>(value: unknown, choices: readonly T[]) => choices.find((c) => c === value);
 
 export function makePlaylistId() {
   return `pl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -246,8 +250,11 @@ export function sanitizePersisted(data: unknown) {
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
     followedShows: list(data.followedShows, toShows),
-    backgroundStyle:
-      data.backgroundStyle === "spiral" || data.backgroundStyle === "classic" ? (data.backgroundStyle as "spiral" | "classic") : undefined,
+    backgroundStyle: oneOf(data.backgroundStyle, ["spiral", "classic", "off"] as const),
+    visualScene: oneOf(data.visualScene, SCENE_CHOICES.map(([id]) => id)),
+    visualColor: oneOf(data.visualColor, COLOR_CHOICES.map(([id]) => id)),
+    visualIntensity: oneOf(data.visualIntensity, INTENSITY_CHOICES.map(([id]) => id)),
+    visualLyrics: bool(data.visualLyrics),
     recentSearches: list(data.recentSearches, toSearches),
     monoAudio: bool(data.monoAudio),
     localFolder: str(data.localFolder),
@@ -262,6 +269,7 @@ export function sanitizePersisted(data: unknown) {
     reverbMix: num(data.reverbMix, 0, 1),
     stereoPan: num(data.stereoPan, -1, 1),
     preloadNext: bool(data.preloadNext),
+    skipSilence: bool(data.skipSilence),
     sleepFadeSeconds: num(data.sleepFadeSeconds, 0, 20),
     offlineTracks: record(data.offlineTracks, toTrackRecord),
     autoOfflineLikes: bool(data.autoOfflineLikes),

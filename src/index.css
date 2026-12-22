@@ -420,24 +420,20 @@ body.no-ios-glass .liquid-glass-ios {
   height: clamp(260px, 62vh, 820px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
   overflow: hidden;
   position: relative;
   justify-self: end;
 }
 
-/* Pinned to the top: the tall lyrics padding would otherwise push it out of view. */
+/* A row of its own under the words, never on top of them. */
 .lyrics-timing {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
+  flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 4px 0 8px;
+  gap: 6px 8px;
+  padding: 10px 0 2px;
   font-size: 0.74rem;
   opacity: 0.85;
 }
@@ -449,12 +445,13 @@ body.no-ios-glass .liquid-glass-ios {
 }
 
 .lyrics-scroll {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: clamp(10px, 1.2vh, 20px);
-  padding: 34vh 6px 34vh 4px;
+  padding: 0 6px 0 4px;
   scrollbar-width: none;
   -ms-overflow-style: none;
   mask-image: linear-gradient(
@@ -476,8 +473,29 @@ body.no-ios-glass .liquid-glass-ios {
     transparent 100%
   );
 }
+/* Room above the first line and below the last, so either can sit in the middle. */
+.lyrics-scroll::before,
+.lyrics-scroll::after {
+  content: "";
+  flex: 0 0 40%;
+}
 .lyrics-scroll::-webkit-scrollbar {
   display: none;
+}
+.lyric-line {
+  font-size: clamp(0.95rem, 1.15vw, 1.22rem);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.42);
+  line-height: 1.35;
+  transition: color 200ms ease, font-size 200ms ease, opacity 200ms ease;
+}
+.lyric-line.seekable {
+  cursor: pointer;
+}
+.lyric-line.active {
+  font-size: clamp(1.15rem, 1.6vw, 1.65rem);
+  font-weight: 800;
+  color: #ffffff;
 }
 
 @media (max-width: 1180px) {
@@ -493,11 +511,8 @@ body.no-ios-glass .liquid-glass-ios {
   .now-playing-lyrics {
     width: 100%;
     max-width: 640px;
-    height: 240px;
+    height: 300px;
     justify-self: center;
-  }
-  .lyrics-scroll {
-    padding: 14vh 4px 14vh 4px;
   }
 }
 
@@ -1299,23 +1314,102 @@ body.immersive .now-playing-shell {
 }
 body.immersive .now-playing-shell.visuals-only {
   background: transparent;
+}
+.now-playing-shell.visuals-only:not(:has(.visuals-overlay.with-controls)) {
   cursor: none;
 }
-.now-playing-shell.visuals-only > *:not(.visuals-hint) {
+.now-playing-shell.visuals-only > *:not(.visuals-overlay) {
   opacity: 0 !important;
   pointer-events: none;
 }
-.visuals-hint {
+.visuals-overlay {
   position: absolute;
-  left: 50%;
-  bottom: 28px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 0.8rem;
-  animation: visuals-hint 3.5s ease forwards;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 18px;
+  padding: 24px clamp(16px, 4vw, 48px) 28px;
+  text-align: center;
+}
+.visuals-title {
+  position: absolute;
+  top: 24px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0;
+  animation: visuals-title 6s ease forwards;
   pointer-events: none;
 }
-@keyframes visuals-hint {
-  0%, 60% { opacity: 0.85; }
+.visuals-title strong {
+  font-size: clamp(1.1rem, 2.4vw, 1.8rem);
+}
+.visuals-title span {
+  opacity: 0.75;
+}
+.visuals-overlay.with-controls .visuals-title {
+  animation: none;
+  opacity: 1;
+}
+@keyframes visuals-title {
+  0% { opacity: 0; }
+  10%, 75% { opacity: 1; }
   100% { opacity: 0; }
+}
+.visuals-lyrics {
+  max-width: 1100px;
+  pointer-events: none;
+}
+.visuals-line {
+  font-size: clamp(1.4rem, 3.6vw, 3rem);
+  font-weight: 800;
+  line-height: 1.25;
+  animation: visuals-line 0.35s ease;
+}
+.visuals-next {
+  min-height: 1.4em;
+  margin-top: 8px;
+  font-size: clamp(0.95rem, 1.8vw, 1.4rem);
+  opacity: 0.5;
+}
+@keyframes visuals-line {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.visuals-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.35s ease, max-height 0.35s ease;
+}
+.visuals-controls .pill-row {
+  justify-content: center;
+}
+.visuals-overlay.with-controls .visuals-controls {
+  max-height: 320px;
+  opacity: 1;
+}
+.visuals-round {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
+/* Rows off screen are not drawn until scrolled to, so long lists stay quick. */
+.track-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+}
+.song-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
 }

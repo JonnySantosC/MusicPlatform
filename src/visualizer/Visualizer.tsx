@@ -1,11 +1,16 @@
 import { useEffect, useRef } from "react";
 import { getAudioLevel, subscribeAudioLevel } from "../aura-background/renderer/audioLevelBridge";
-import { FRAGMENT, VERTEX } from "./shader";
+import { fragmentFor, VERTEX } from "./shader";
+import { paletteAt, STRENGTH, type ColorChoice, type Intensity, type Scene } from "./options";
 import { judge, startMotion, startPace, step } from "./motion";
-import { fromHsl, toHsl, type Color } from "./colors";
+import type { Color } from "./colors";
 
 interface Props {
+  /** Colours taken from the cover picture. */
   colors: [Color, Color];
+  scene: Scene;
+  colorChoice: ColorChoice;
+  intensity: Intensity;
   isPlaying: boolean;
   react: boolean;
   /** Full screen: brighter, busier and more reactive. */
@@ -13,11 +18,11 @@ interface Props {
   onUnavailable: () => void;
 }
 
-function createProgram(gl: WebGLRenderingContext) {
+function createProgram(gl: WebGLRenderingContext, fragment: string) {
   const program = gl.createProgram()!;
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
+    [gl.FRAGMENT_SHADER, fragment],
   ] as const) {
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, source);
@@ -28,11 +33,19 @@ function createProgram(gl: WebGLRenderingContext) {
     }
     gl.attachShader(program, shader);
   }
+  gl.bindAttribLocation(program, 0, "position");
   gl.linkProgram(program);
   return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
-export function SpiralVisualizer(props: Props) {
+const UNIFORMS = ["Resolution", "Center", "Time", "Flow", "Spin", "Level", "Bass", "Beat", "Full", "ColorA", "ColorB"];
+
+interface Ready {
+  program: WebGLProgram;
+  at: Record<string, WebGLUniformLocation | null>;
+}
+
+export function Visualizer(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // Read through a ref so a new song or setting never restarts the animation.
   const live = useRef(props);
@@ -54,19 +67,24 @@ export function SpiralVisualizer(props: Props) {
       return;
     }
 
-    let uniforms: Record<string, WebGLUniformLocation | null> = {};
+    // Each scene is built the first time it is shown, then kept.
+    let built = new Map<Scene, Ready | null>();
+    const build = (scene: Scene) => {
+      let ready = built.get(scene);
+      if (ready === undefined) {
+        const program = createProgram(gl, fragmentFor(scene));
+        ready = program ? { program, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, `u${n}`)])) } : null;
+        built.set(scene, ready);
+      }
+      return ready;
+    };
     const setUp = () => {
-      const program = createProgram(gl);
-      if (!program) return false;
-      gl.useProgram(program);
+      built = new Map();
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      const position = gl.getAttribLocation(program, "position");
-      gl.enableVertexAttribArray(position);
-      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-      const names = ["Resolution", "Center", "Time", "Flow", "Spin", "Level", "Bass", "Beat", "Full", "ColorA", "ColorB"];
-      uniforms = Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, `u${n}`)]));
-      return true;
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      return Boolean(build("spiral"));
     };
     if (!setUp()) {
       live.current.onUnavailable();
@@ -100,7 +118,7 @@ export function SpiralVisualizer(props: Props) {
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       if (lost) return;
-      const { isPlaying, react, full, colors: target } = live.current;
+      const { isPlaying, react, full, colors: target, scene, colorChoice, intensity } = live.current;
       // Behind the app 30 frames a second is plenty, and 20 while paused.
       const interval = motion.full > 0.05 || full ? 1000 / 60 : isPlaying ? 1000 / 30 : 1000 / 20;
       if (now - drawn < interval - 3) return;
@@ -115,7 +133,7 @@ export function SpiralVisualizer(props: Props) {
       last = now;
       drawn = now;
 
-      motion = step(motion, getAudioLevel(), { dt, full, playing: isPlaying, react, calm });
+      motion = step(motion, getAudioLevel(), { dt, full, playing: isPlaying, react, calm, strength: STRENGTH[intensity] });
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       let scale = dpr * (full ? 0.9 : 0.6) * pace.quality;
@@ -135,15 +153,15 @@ export function SpiralVisualizer(props: Props) {
       for (let i = 0; i < 2; i++) {
         for (let c = 0; c < 3; c++) colors[i][c] += (target[i][c] - colors[i][c]) * blend;
       }
-      const drift = Math.sin(motion.time * 0.11) * 14;
-      const [a, b] = colors.map((color) => {
-        const [h, s, l] = toHsl(color);
-        return fromHsl(h + drift, s, l);
-      });
+      const [a, b] = paletteAt(colorChoice, colors, motion.time);
 
       center.x += (pointer.x * 0.07 - center.x) * 0.04;
       center.y += (pointer.y * 0.07 - center.y) * 0.04;
 
+      const ready = build(scene) ?? build("spiral");
+      if (!ready) return;
+      gl.useProgram(ready.program);
+      const uniforms = ready.at;
       gl.uniform2f(uniforms.Resolution, width, height);
       gl.uniform2f(uniforms.Center, center.x, center.y);
       gl.uniform1f(uniforms.Time, motion.time);
@@ -185,7 +203,8 @@ export function SpiralVisualizer(props: Props) {
   return (
     <canvas
       ref={canvasRef}
-      className="spiral-visualizer"
+      className="visualizer-canvas"
+      data-scene={props.scene}
       aria-hidden="true"
       style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh", pointerEvents: "none", opacity: 0.4 }}
     />

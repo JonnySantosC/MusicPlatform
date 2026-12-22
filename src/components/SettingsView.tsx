@@ -12,12 +12,15 @@ import {
   RefreshCw,
   Moon,
   FastForward,
+  SkipForward,
   HardDriveDownload,
   EyeOff,
   Ear,
 } from "lucide-react";
 import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
+import { Choices } from "./Choices";
+import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 
@@ -39,6 +42,8 @@ export function SettingsView() {
     playbackRate,
     sleepFadeSeconds,
     preloadNext,
+    skipSilence,
+    toggleSkipSilence,
     autoOfflineLikes,
     toggleAutoOfflineLikes,
     privateSession,
@@ -77,6 +82,8 @@ export function SettingsView() {
       playbackRate: s.playbackRate,
       sleepFadeSeconds: s.sleepFadeSeconds,
       preloadNext: s.preloadNext,
+      skipSilence: s.skipSilence,
+      toggleSkipSilence: s.toggleSkipSilence,
       autoOfflineLikes: s.autoOfflineLikes,
       toggleAutoOfflineLikes: s.toggleAutoOfflineLikes,
       privateSession: s.privateSession,
@@ -99,6 +106,10 @@ export function SettingsView() {
       togglePreloadNext: s.togglePreloadNext,
     }))
   );
+  const visuals = usePlayerStore(
+    useShallow((s) => ({ visualScene: s.visualScene, visualColor: s.visualColor, visualIntensity: s.visualIntensity }))
+  );
+  const setVisuals = usePlayerStore((s) => s.setVisuals);
 
   function reloadPage() {
     window.location.reload();
@@ -266,6 +277,13 @@ export function SettingsView() {
             active={preloadNext}
             onClick={togglePreloadNext}
           />
+          <SettingToggle
+            icon={<SkipForward size={16} />}
+            label="Skip Silent Endings"
+            sub="Start the next song when one ends in silence"
+            active={skipSilence}
+            onClick={toggleSkipSilence}
+          />
         </div>
       </section>
 
@@ -404,24 +422,19 @@ export function SettingsView() {
             marginTop: "4px",
           }}
         >
-          <div role="group" aria-label="Background animation" className="pill-row" style={{ alignItems: "center", fontSize: "0.84rem" }}>
-            <span>Background animation</span>
-            {(
-              [
-                ["spiral", "Spiral Light"],
-                ["classic", "Classic"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                className={`btn-glass pill ${backgroundStyle === id ? "btn-glass-active" : ""}`}
-                aria-pressed={backgroundStyle === id}
-                onClick={() => setBackgroundStyle(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Choices
+            label="Background animation"
+            options={[["spiral", "Music Visualizer"], ["classic", "Classic"], ["off", "Off"]]}
+            value={backgroundStyle}
+            onPick={setBackgroundStyle}
+          />
+          {backgroundStyle === "spiral" && (
+            <>
+              <Choices label="Style" options={SCENE_CHOICES} value={visuals.visualScene} onPick={(visualScene) => setVisuals({ visualScene })} />
+              <Choices label="Colors" options={COLOR_CHOICES} value={visuals.visualColor} onPick={(visualColor) => setVisuals({ visualColor })} />
+              <Choices label="Reaction" options={INTENSITY_CHOICES} value={visuals.visualIntensity} onPick={(visualIntensity) => setVisuals({ visualIntensity })} />
+            </>
+          )}
 
           <label
             style={{

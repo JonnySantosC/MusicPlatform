@@ -1,5 +1,6 @@
-import { pickNextIndex, usePlayerStore, type Track } from "../store/player";
+import { pickNextIndex, upNextIndex, usePlayerStore, type Track } from "../store/player";
 import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { loudness, watchEnding } from "./silence";
 import { pushToast } from "../utils/toast";
 import { loadResume, saveResume } from "../resume";
 import { createVocalReducer } from "./vocalReducer";
@@ -55,6 +56,8 @@ class AudioEngine {
   private crossfadeActive = false;
   private crossfadeTimer: number | null = null;
   private crossfadeToken = 0;
+  private quietSince: number | null = null;
+  private tailData = new Float32Array(2048);
 
   constructor() {
     this.deckA = this.createDeck("A");
@@ -99,6 +102,7 @@ class AudioEngine {
         this.retryCount = 0;
         this.consecutiveFailures = 0;
         usePlayerStore.getState().setBuffering(false, "");
+        this.preloadNext();
       }
     });
 
@@ -167,6 +171,9 @@ class AudioEngine {
           this.maybeStartCrossfade(fadeSec);
         }
       }
+
+      // Checked here, not in the animation loop, so it also works in the background.
+      if (isActive) this.skipSilentEnding(el, cur, dur);
 
       if (isActive) {
         const now = Date.now();
@@ -334,7 +341,7 @@ class AudioEngine {
     if (state.repeat === "one" || state.sleepAtTrackEnd) return;
     if (state.tracks.length <= 1) return;
 
-    const nextIndex = pickNextIndex(state);
+    const nextIndex = upNextIndex(state);
     if (nextIndex === null) return;
     const nextTrack = state.tracks[nextIndex];
     if (!nextTrack || nextTrack.audioUrl === this.currentLoadedUrl) return;
@@ -803,21 +810,6 @@ class AudioEngine {
 
       state.recordPlay(track);
 
-      // The next song is only predictable when shuffle is off.
-      if (state.preloadNext && !state.shuffle) {
-        const nextIndex = pickNextIndex(state);
-        const nextTrack = nextIndex === null ? null : state.tracks[nextIndex];
-        // Live radio is not preloaded: it would start playing from stale audio.
-        if (nextTrack && nextTrack.source !== "radio" && nextTrack.audioUrl && nextTrack.audioUrl !== track.audioUrl) {
-          const standby = this.standbyDeck;
-          try {
-            standby.src = nextTrack.audioUrl;
-            standby.load();
-            this.standbyLoadedUrl = nextTrack.audioUrl;
-          } catch {}
-        }
-      }
-
       if (state.isPlaying) {
         state.setBuffering(true, "Loading stream...");
       }
@@ -863,6 +855,43 @@ class AudioEngine {
       this.setVolume(state.volume);
       state.setBuffering(false, "");
       publishAudioLevel(0, 0, 0);
+    }
+  }
+
+  /** Fetches the song after this one, so it starts at once. */
+  private preloadNext() {
+    const state = usePlayerStore.getState();
+    if (!state.preloadNext || this.crossfadeActive || state.repeat === "one") return;
+    const index = upNextIndex(state);
+    const next = index === null ? null : state.tracks[index];
+    // Live radio is not preloaded: it would start playing from stale audio.
+    if (!next?.audioUrl || next.source === "radio") return;
+    if (next.audioUrl === this.currentLoadedUrl || next.audioUrl === this.standbyLoadedUrl) return;
+    const standby = this.standbyDeck;
+    try {
+      standby.src = next.audioUrl;
+      standby.load();
+      this.standbyLoadedUrl = next.audioUrl;
+    } catch {}
+  }
+
+  private skipSilentEnding(el: HTMLAudioElement, position: number, duration: number) {
+    const state = usePlayerStore.getState();
+    const track = state.tracks[state.currentIndex];
+    const listening =
+      state.skipSilence && state.isPlaying && !el.paused && !this.isSeeking && !this.crossfadeActive &&
+      track?.source !== "radio" && this.analyser && this.ctx?.state === "running";
+    if (!listening) {
+      this.quietSince = null;
+      return;
+    }
+    this.analyser!.getFloatTimeDomainData(this.tailData);
+    const ending = watchEnding(this.quietSince, loudness(this.tailData), position, duration);
+    this.quietSince = ending.since;
+    // Jumping to the end lets the usual end-of-song rules decide what is next.
+    if (ending.skip) {
+      this.quietSince = null;
+      el.currentTime = duration;
     }
   }
 

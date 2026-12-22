@@ -173,7 +173,7 @@ async function cleanupPartialFiles(dir, id) {
   } catch {}
 }
 
-async function pruneStreamCache(maxFiles = 12, maxBytes = 250 * 1024 * 1024) {
+async function pruneStreamCache(maxFiles = 40, maxBytes = 600 * 1024 * 1024) {
   try {
     const entries = await fsp.readdir(STREAM_DIR, { withFileTypes: true });
     const files = [];
@@ -353,6 +353,36 @@ export function playlistIdFromUrl(raw) {
   if (!["http:", "https:"].includes(url.protocol) || !hosts.includes(url.hostname)) return null;
   const list = url.searchParams.get("list");
   return list && /^[A-Za-z0-9_-]{2,64}$/.test(list) ? list : null;
+}
+
+/** The id in a link to one YouTube video, or null. */
+export function videoIdFromUrl(raw) {
+  let url;
+  try {
+    url = new URL(String(raw).trim());
+  } catch {
+    return null;
+  }
+  const hosts = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
+  if (!["http:", "https:"].includes(url.protocol) || !hosts.includes(url.hostname)) return null;
+  const id = url.hostname === "youtu.be"
+    ? url.pathname.slice(1).split("/")[0]
+    : url.searchParams.get("v") ?? /^\/(?:shorts|live)\/([^/]+)/.exec(url.pathname)?.[1] ?? "";
+  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+/** The details of the one video a pasted link points at. */
+function ytDlpVideo(id) {
+  return searchCache(`video:${id}`, () =>
+    searchLimit(async () => {
+      const parsed = await runYtDlpJson(
+        ["--dump-single-json", "--no-playlist", "--skip-download", "--no-warnings", `https://www.youtube.com/watch?v=${id}`],
+        25000,
+        8_000_000
+      );
+      return uniqueEntries([parsed]);
+    })
+  );
 }
 
 async function ytDlpPlaylist(listId) {
@@ -730,7 +760,8 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
         const q = url.searchParams.get("q")?.trim();
         if (!q) { sendError(res, 400, "Missing query"); return; }
         try {
-          const entries = await ytDlpSearch(q, 12);
+          const video = videoIdFromUrl(q);
+          const entries = video ? await ytDlpVideo(video) : await ytDlpSearch(q, 12);
           const results = await Promise.all(entries.map((e) => toTrack(e, "Unknown Artist")));
           sendJson(res, 200, { results });
         } catch (err) {
@@ -842,7 +873,11 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
         if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid stream id"); return; }
         try {
           let filePath = await findInDirAsync(OFFLINE_DIR, id);
-          if (!filePath) filePath = await findInDirAsync(STREAM_DIR, id);
+          if (!filePath) {
+            filePath = await findInDirAsync(STREAM_DIR, id);
+            // Marked as just used, so songs played often stay in the cache.
+            if (filePath) await fsp.utimes(filePath, new Date(), new Date()).catch(() => {});
+          }
           if (!filePath) filePath = await downloadToDir(id, STREAM_DIR, 25000);
           await serveAudioFile(filePath, getMime(path.extname(filePath)), req, res);
         } catch (err) {

@@ -19,14 +19,19 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   undo for removals.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
   session.
-- **Visuals:** "Spiral Light", a music-reactive background in the colours of the
-  cover (gold without one), quiet behind the app and bright in full screen, with
-  a "Visuals Only" view. Settings > Background animation > Classic brings back
-  the earlier one.
-- **Listening:** crossfade, EQ with your own presets, reverb, speed, mono audio,
-  Sing mode (turns the voice down on stereo songs), synced lyrics with timing
-  adjustment, translation and share cards, floating mini player, sleep timer,
-  wake-up alarm, resume where you left off.
+- **Visuals:** a music-reactive background with four styles (Spiral Light,
+  Aurora, Pulse Rings, Starlight, or a different one per song), colours from the
+  cover, rainbow, gold or blue, and calm to lively reaction. It is quiet behind
+  the app and bright in full screen. "Visuals Only" (or V) fills the whole screen
+  with the line being sung over it. Settings > Background animation also has the
+  earlier "Classic" look and "Off".
+- **Listening:** crossfade, silent endings skipped, EQ with your own presets,
+  reverb, speed, mono audio, Sing mode (turns the voice down on stereo songs),
+  synced lyrics with timing adjustment, translation and share cards, floating
+  mini player, sleep timer, wake-up alarm, resume where you left off.
+- **Quick ways in:** paste a YouTube link into search to play it; on Android,
+  Share from YouTube to Aura; right-click the installed app's icon for Search,
+  Liked Music, Library and Discover.
 - **Together:** Jam lets people on your Wi-Fi add songs from their phones.
 - **About the music:** song credits, concerts, lossless files from the Internet
   Archive with a quality badge.

@@ -10,6 +10,7 @@ import com.aura.music.server.HttpReply
 import com.aura.music.server.cleanTitle
 import com.aura.music.server.playlistId
 import com.aura.music.server.splitArtist
+import com.aura.music.server.videoId
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -121,6 +122,18 @@ class ServerTest {
         // Downloaded once, however many times it is read.
         assertEquals(1, downloader.calls.count { "-o" in it })
         assertEquals(400, get("/api/stream/..%2Fx").status)
+    }
+
+    @Test
+    fun a_pasted_link_finds_that_one_song() {
+        assertEquals("dQw4w9WgXcQ", videoId("https://youtu.be/dQw4w9WgXcQ?si=x"))
+        assertEquals("dQw4w9WgXcQ", videoId("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RD1"))
+        assertNull(videoId("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ"))
+        assertNull(videoId("some song"))
+        val results = get("/api/search?q=" + java.net.URLEncoder.encode("https://youtu.be/AbCdEfGhIjK", "UTF-8")).json().getJSONArray("results")
+        assertEquals(1, results.length())
+        // The id keeps its capital letters.
+        assertEquals("/api/stream/AbCdEfGhIjK", results.getJSONObject(0).getString("audioUrl"))
     }
 
     @Test

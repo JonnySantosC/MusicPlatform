@@ -4,6 +4,8 @@ import { usePlayerStore } from "./store/player";
 import { useUiStore } from "./store/ui";
 import { artistName } from "./store/blocking";
 import { audioEngine } from "./audio/audioEngine";
+import { videoLink } from "./links";
+import { pushToast } from "./utils/toast";
 
 export interface AndroidBridge {
   log(message: string): void;
@@ -19,6 +21,7 @@ declare global {
     /** Provided by the Android app. */
     AuraAndroid?: AndroidBridge;
     auraMedia?: (command: string) => void;
+    auraShare?: (text: string) => void;
     auraBack?: () => boolean;
     auraMusicPermission?: (granted: boolean) => void;
     auraSelfTest?: () => Promise<void>;
@@ -52,6 +55,21 @@ export function goBack() {
   else if (ui.view !== "home") ui.go("home");
   else return false;
   return true;
+}
+
+/** A song shared from another app, such as YouTube. */
+export async function playShared(text: string) {
+  const link = videoLink(text);
+  if (!link) return pushToast("Aura can only open links to a YouTube song.", "warn");
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(link)}`);
+    const track = res.ok ? (await res.json()).results?.[0] : null;
+    if (!track) throw new Error("nothing");
+    void audioEngine.unlock();
+    usePlayerStore.getState().playTrackNow(track);
+  } catch {
+    pushToast("Could not open that link.", "warn");
+  }
 }
 
 function report() {
@@ -102,6 +120,7 @@ export function startAndroidBridge() {
   if (!isAndroidApp()) return () => {};
   window.auraMedia = handleMedia;
   window.auraBack = goBack;
+  window.auraShare = (text) => void playShared(text);
   window.auraSelfTest = selfTest;
   window.AuraAndroid!.log("APP_READY");
 
@@ -121,5 +140,6 @@ export function startAndroidBridge() {
     unsubscribe();
     delete window.auraMedia;
     delete window.auraBack;
+    delete window.auraShare;
   };
 }

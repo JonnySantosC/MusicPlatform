@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import http from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAuraApiMiddleware, playlistIdFromUrl } from "../server/backend.mjs";
+import { createAuraApiMiddleware, playlistIdFromUrl, videoIdFromUrl } from "../server/backend.mjs";
 import { isAllowedRequest } from "../server/security.mjs";
 import { createLimiter, createTtlCache } from "../server/limit.mjs";
 
@@ -68,6 +68,14 @@ describe("helpers", () => {
     expect(playlistIdFromUrl("file:///etc/passwd?list=abc")).toBeNull();
     expect(playlistIdFromUrl("https://youtube.com.evil.example/?list=abc")).toBeNull();
     expect(playlistIdFromUrl("--exec rm")).toBeNull();
+  });
+
+  it("reads single video links and nothing else", () => {
+    expect(videoIdFromUrl("https://youtu.be/dQw4w9WgXcQ?si=x")).toBe("dQw4w9WgXcQ");
+    expect(videoIdFromUrl("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RD1")).toBe("dQw4w9WgXcQ");
+    expect(videoIdFromUrl("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ")).toBeNull();
+    expect(videoIdFromUrl("https://youtu.be/--exec")).toBeNull();
+    expect(videoIdFromUrl("some song")).toBeNull();
   });
 
   it("never runs more than the limit at once", async () => {

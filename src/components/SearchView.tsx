@@ -24,6 +24,7 @@ import { downloadOffline, removeOffline } from "../offline";
 import { ConfirmButton } from "./ConfirmButton";
 import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
+import { videoLink } from "../links";
 
 type DurationFilter =
   | "all"
@@ -79,9 +80,12 @@ export function SearchView() {
     const { source, lossless } = useUiStore.getState().search;
     setLoading(true);
     setError(null);
+    // A pasted link plays that song straight away.
+    const link = videoLink(q);
     try {
-      const endpoint =
-        source === "archive"
+      const endpoint = link
+        ? `/api/search?q=${encodeURIComponent(link)}`
+        : source === "archive"
           ? `/api/archive/search?q=${encodeURIComponent(q)}${lossless ? "&lossless=1" : ""}`
           : `/api/search?q=${encodeURIComponent(q)}`;
       const res = await fetch(endpoint);
@@ -92,7 +96,8 @@ export function SearchView() {
       const list: Track[] = data.results || [];
       setSearch({ results: list });
       setCachedIds(offlineFlags(list));
-      usePlayerStore.getState().addSearch(q);
+      if (!link) usePlayerStore.getState().addSearch(q);
+      else if (list[0]) usePlayerStore.getState().playTrackNow(list[0]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed. Try again.");
       setSearch({ results: [] });

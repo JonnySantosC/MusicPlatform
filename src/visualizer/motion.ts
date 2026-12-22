@@ -26,10 +26,10 @@ const follow = (value: number, target: number, dt: number, attack: number, relea
 export function step(
   m: Motion,
   audio: Audio,
-  { dt, full, playing, react, calm }: { dt: number; full: boolean; playing: boolean; react: boolean; calm: boolean }
+  { dt, full, playing, react, calm, strength: chosen = 1 }: { dt: number; full: boolean; playing: boolean; react: boolean; calm: boolean; strength?: number }
 ): Motion {
   // The quiet background reacts less than the full screen view.
-  const strength = react && playing ? 0.45 + 0.55 * m.full : 0;
+  const strength = react && playing ? (0.45 + 0.55 * m.full) * chosen : 0;
   const clamp = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
   const level = follow(m.level, clamp(audio.level) * strength, dt, 0.06, 0.4);
   const bass = follow(m.bass, clamp(audio.bass) * strength, dt, 0.04, 0.3);
@@ -37,7 +37,7 @@ export function step(
   // About a second to move between the two looks.
   const blended = m.full + ((full ? 1 : 0) - m.full) * (1 - Math.exp(-dt / 0.38));
 
-  const pace = (calm ? 0.2 : 1) * (playing ? 1 : 0.45) * (0.65 + 0.55 * blended);
+  const pace = (calm ? 0.2 : 1) * (playing ? 1 : 0.45) * (0.65 + 0.55 * blended) * (0.55 + 0.45 * chosen);
   return {
     time: m.time + dt * pace * (0.8 + level * 0.9),
     flow: m.flow + dt * pace * (0.07 + level * 0.2 + bass * 0.12),

@@ -18,7 +18,7 @@ export function TrackRow({
 }) {
   return (
     <div
-      className="glass-panel"
+      className="glass-panel track-row"
       {...songMenu(track)}
       style={{
         display: "flex",

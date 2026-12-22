@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FluidBackground } from "./aura-background";
 import { Dynamic3DBackground } from "./components/Dynamic3DBackground";
 import { usePalette } from "./usePalette";
-import { SpiralVisualizer } from "./visualizer/SpiralVisualizer";
+import { Visualizer } from "./visualizer/Visualizer";
 import { visualizerColors } from "./visualizer/colors";
+import { sceneFor } from "./visualizer/options";
+import { usePlayerStore } from "./store/player";
 
 interface BackgroundProps {
   coverUrl?: string | null;
@@ -11,8 +13,8 @@ interface BackgroundProps {
   enableBeat?: boolean;
   fluidSensitivity?: number;
   isMobileLayout?: boolean;
-  /** "spiral" is the music visualizer, "classic" the earlier background. */
-  style?: "spiral" | "classic";
+  /** "spiral" is the music visualizer, "classic" the earlier background, "off" a still one. */
+  style?: "spiral" | "classic" | "off";
   full?: boolean;
 }
 
@@ -30,6 +32,10 @@ export function Background({
   // A device without WebGL gets the classic background.
   const [unavailable, setUnavailable] = useState(false);
   const spiral = style === "spiral" && !unavailable;
+  const songId = usePlayerStore((s) => s.tracks[s.currentIndex]?.id ?? "");
+  const sceneChoice = usePlayerStore((s) => s.visualScene);
+  const colorChoice = usePlayerStore((s) => s.visualColor);
+  const intensity = usePlayerStore((s) => s.visualIntensity);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -53,9 +59,18 @@ export function Background({
         overflow: "hidden",
       }}
     >
-      {spiral ? (
-        <SpiralVisualizer
+      {style === "off" ? (
+        // Nothing moves: easiest on the battery and on slow computers.
+        <div
+          className="still-background"
+          style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse at 30% 20%, ${colors[0]} 0%, transparent 60%), radial-gradient(ellipse at 75% 85%, ${colors[1]} 0%, transparent 60%)`, opacity: 0.28 }}
+        />
+      ) : spiral ? (
+        <Visualizer
           colors={tones}
+          scene={sceneFor(sceneChoice, songId)}
+          colorChoice={colorChoice}
+          intensity={intensity}
           isPlaying={isPlaying}
           react={enableBeat}
           full={full}

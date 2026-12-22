@@ -1,11 +1,12 @@
-// "Spiral Light": glowing braided ribbons of dashed light twisting down a
-// tunnel, with sparks drifting out of it. One full-screen fragment shader.
+// The visualizer's scenes. Each is one full-screen fragment shader.
+import type { Scene } from "./options";
+
 export const VERTEX = `
 attribute vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }
 `;
 
-export const FRAGMENT = `
+const HEADER = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -36,6 +37,18 @@ float noise(vec2 p) {
   return mix(mix(hash(n), hash(n + 1.0), f.x), mix(hash(n + 57.0), hash(n + 58.0), f.x), f.y);
 }
 
+// Brightness, soft clipping and darker corners, shared by the scenes.
+vec4 finish(vec3 light, float r) {
+  float exposure = mix(0.62, 0.95, uFull) * (1.0 + 0.35 * uLevel + 0.5 * uBeat);
+  vec3 mapped = 1.0 - exp(-light * exposure * 1.25);
+  float vignette = 1.0 - 0.45 * smoothstep(0.55, 1.35, r);
+  return vec4(mapped * vignette + uColorA * 0.012, 1.0);
+}
+`;
+
+// Glowing braided ribbons of dashed light twisting down a tunnel, with sparks
+// drifting out of it.
+const SPIRAL = `
 void main() {
   float unit = min(uResolution.x, uResolution.y);
   vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
@@ -138,3 +151,116 @@ void main() {
   gl_FragColor = vec4(mapped * vignette + uColorA * 0.012, 1.0);
 }
 `;
+
+// Curtains of northern light that rise with the bass.
+const AURORA = `
+void main() {
+  float unit = min(uResolution.x, uResolution.y);
+  vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
+
+  vec3 light = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float x = p.x * (1.1 + 0.35 * fi) + fi * 7.3;
+    float wave = 0.10 * sin(x * 2.1 + uTime * (0.25 + 0.07 * fi) + uSpin * 0.6)
+               + 0.24 * (noise(vec2(x * 1.4 - uFlow * 0.9, uTime * 0.09 + fi * 3.0)) - 0.5);
+    float y = p.y - (-0.30 + 0.15 * fi + wave * (1.0 + 1.1 * uBass + 0.6 * uLevel));
+    float thick = 0.004 + 0.002 * uFull + 0.007 * uBeat;
+    float edge = exp(-y * y / (thick * thick));
+    // A crisp lower hem with a long soft rise above it.
+    float curtain = y > 0.0 ? exp(-y * (7.5 - 3.0 * uLevel - 2.0 * uBeat)) : exp(y * 34.0);
+    float rays = 0.45 + 0.55 * noise(vec2(x * 24.0 + sin(uTime * 0.2) * 3.0, uTime * 0.6 + fi));
+    rays *= 0.65 + 0.35 * noise(vec2(x * 70.0 - uFlow * 6.0, fi * 11.0));
+    vec3 tint = mix(uColorA, uColorB, 0.5 + 0.5 * sin(fi * 1.7 + x * 1.3 + uTime * 0.2));
+    light += tint * (curtain * rays * (0.34 + 0.08 * fi) + edge * 0.45);
+  }
+
+  // A few stars behind.
+  vec2 cell = floor(gl_FragCoord.xy / 3.0);
+  float seed = hash(dot(cell, vec2(12.9898, 78.233)));
+  light += vec3(step(0.9982, seed)) * max(0.0, 0.3 + 0.3 * sin(uTime * 2.0 + seed * 900.0)) * smoothstep(-0.2, 0.3, p.y);
+
+  gl_FragColor = finish(light, length(p) * 0.85);
+}
+`;
+
+// Rings that travel out from a beating centre.
+const RINGS = `
+void main() {
+  float unit = min(uResolution.x, uResolution.y);
+  vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
+  float r = length(p) + 1e-4;
+  float a = atan(p.y, p.x);
+  float pixel = 1.0 / unit;
+  vec2 ring = vec2(cos(a), sin(a));
+
+  vec3 light = vec3(0.0);
+  for (int i = 0; i < 7; i++) {
+    float fi = float(i);
+    float phase = fract(fi / 7.0 + uFlow * 0.35);
+    float wobble = (noise(ring * 3.0 + vec2(fi * 9.0, uTime * 0.4)) - 0.5) * (0.04 + 0.2 * uBass) * phase;
+    float d = abs(r - (0.12 + phase * phase * 1.05) - wobble);
+    float width = pixel * (1.0 + 1.4 * uFull) + 0.0015 + 0.006 * uBeat;
+    float glow = width / (d + width);
+    light += mix(uColorA, uColorB, phase) * glow * glow * (1.0 - phase) * smoothstep(0.0, 0.12, phase) * 1.5;
+  }
+
+  // Bars around the centre, dancing with the sound.
+  float sectors = 96.0;
+  float at = (a / TAU + 0.5) * sectors;
+  float sector = floor(at);
+  float core = 0.15 + 0.03 * uBass + 0.014 * uBeat;
+  float height = 0.012 + (0.03 + 0.2 * uLevel + 0.12 * uBeat) * noise(vec2(sector * 0.73, uTime * 2.4));
+  float gap = r * TAU / sectors;
+  float across = abs(fract(at) - 0.5) * gap;
+  float bar = smoothstep(gap * 0.3, gap * 0.3 - pixel, across) * step(core, r) * (1.0 - smoothstep(core + height - pixel, core + height, r));
+  light += mix(uColorA, vec3(1.0), 0.25) * bar;
+  light += uColorA * exp(-pow((r - core + 0.012) / (0.008 + 0.006 * uBeat), 2.0));
+  light += uColorB * (0.06 + 0.22 * uBass + 0.14 * uBeat) * exp(-r * 4.0);
+
+  gl_FragColor = finish(light, r);
+}
+`;
+
+// Flying through stars and coloured cloud.
+const STARS = `
+void main() {
+  float unit = min(uResolution.x, uResolution.y);
+  vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
+  float r = length(p) + 1e-4;
+  vec2 dir = p / r;
+  float pixel = 1.0 / unit;
+
+  vec3 light = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float depth = fract(fi * 0.25 + uFlow * 0.45 + uTime * 0.012);
+    float scale = mix(24.0, 2.5, depth);
+    float fade = smoothstep(0.0, 0.25, depth) * smoothstep(1.0, 0.82, depth);
+    vec2 q = p * scale + fi * 37.7;
+    vec2 cell = floor(q);
+    float seed = hash(dot(cell, vec2(127.1, 311.7)));
+    vec2 offset = vec2(hash(seed * 91.7), hash(seed * 47.3)) - 0.5;
+    vec2 d = (fract(q) - 0.5 - offset * 0.6) / scale;
+    // Stretched along the way they are flying, more on the beat.
+    float along = dot(d, dir);
+    float across = d.x * dir.y - d.y * dir.x;
+    float size = pixel * (1.0 + 1.8 * depth) * (1.0 + 0.6 * uBeat);
+    float stretch = 1.0 + (1.0 + 9.0 * uBeat + 6.0 * uLevel) * r * depth;
+    float star = exp(-(along * along / (size * size * stretch * stretch) + across * across / (size * size)));
+    vec3 tint = mix(uColorA, uColorB, hash(seed * 13.0));
+    light += mix(tint, vec3(1.0), 0.35) * star * fade * step(0.45, seed) * 2.0;
+  }
+
+  float cloud = noise(p * 2.2 + vec2(uTime * 0.03, uFlow * 0.15));
+  float wisp = noise(p * 5.0 - vec2(uFlow * 0.25, uTime * 0.02));
+  light += mix(uColorA, uColorB, wisp) * pow(cloud * wisp, 2.0) * (0.55 + 0.6 * uLevel + 0.5 * uBeat);
+  light += uColorB * (0.04 + 0.12 * uBass) * exp(-r * 3.0);
+
+  gl_FragColor = finish(light, r);
+}
+`;
+
+const BODIES: Record<Scene, string> = { spiral: SPIRAL, aurora: AURORA, rings: RINGS, stars: STARS };
+
+export const fragmentFor = (scene: Scene) => HEADER + BODIES[scene];

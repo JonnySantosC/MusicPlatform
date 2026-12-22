@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private var web: WebView? = null
     private lateinit var bridge: Bridge
     private var picking: ValueCallback<Array<Uri>>? = null
+    private var shared: String? = null
+    private var loaded = false
     var serviceStarted = false
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -45,6 +47,9 @@ class MainActivity : Activity() {
             })
             return
         }
+
+        // Only a fresh start: a restored screen has already played what was shared.
+        if (savedInstanceState == null) takeShared(intent)
 
         bridge = Bridge(this)
         val view = WebView(this)
@@ -71,6 +76,8 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 Log.i("Aura", "PAGE_LOADED")
+                loaded = true
+                deliverShared()
                 if (BuildConfig.DEBUG && intent.getBooleanExtra("selftest", false)) {
                     // The page's code can still be starting: wait until the test is there.
                     view.evaluateJavascript(
@@ -126,6 +133,28 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), ASK_NOTIFICATIONS)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeShared(intent)
+        if (loaded) deliverShared()
+    }
+
+    private fun takeShared(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        // Opening the app again from the recent list must not replay it.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(2000)
+    }
+
+    private fun deliverShared() {
+        val text = shared ?: return
+        shared = null
+        // The page's code can still be starting: wait until it is listening.
+        web?.evaluateJavascript(
+            "(function wait(t) { window.auraShare ? window.auraShare(t) : setTimeout(function () { wait(t) }, 500) })(${JSONObject.quote(text)})", null,
+        )
     }
 
     /** A button press from the lock screen, notification or headset. */

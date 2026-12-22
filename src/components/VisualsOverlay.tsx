@@ -1,0 +1,93 @@
+// What shows on top of the animation in "Visuals Only": the song's name for a
+// moment, the line being sung, and controls that appear when you move or tap.
+import { useEffect, useState } from "react";
+import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { usePlayerStore, type Track } from "../store/player";
+import { useActiveLyric, type LyricLine } from "../lyrics";
+import { audioEngine } from "../audio/audioEngine";
+import { artistName } from "../store/blocking";
+import { COLOR_CHOICES, SCENE_CHOICES } from "../visualizer/options";
+import { Choices } from "./Choices";
+
+const HIDE_AFTER = 4000;
+
+export function VisualsOverlay({ track, lines, onExit }: { track: Track; lines: LyricLine[]; onExit: () => void }) {
+  const { isPlaying, setIsPlaying, nextTrack, prevTrack, setVisuals, visualScene, visualColor, visualLyrics } = usePlayerStore(
+    useShallow((s) => ({
+      isPlaying: s.isPlaying,
+      setIsPlaying: s.setIsPlaying,
+      nextTrack: s.nextTrack,
+      prevTrack: s.prevTrack,
+      setVisuals: s.setVisuals,
+      visualScene: s.visualScene,
+      visualColor: s.visualColor,
+      visualLyrics: s.visualLyrics,
+    }))
+  );
+  const [controls, setControls] = useState(true);
+  const active = useActiveLyric(lines, track.id);
+
+  // Moving or tapping brings the controls back for a few seconds.
+  useEffect(() => {
+    let timer = window.setTimeout(() => setControls(false), HIDE_AFTER);
+    const wake = () => {
+      setControls(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setControls(false), HIDE_AFTER);
+    };
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+    };
+  }, []);
+
+  return (
+    <div className={`visuals-overlay ${controls ? "with-controls" : ""}`}>
+      {/* A new song restarts the fade, so its name shows again. */}
+      <div key={track.id} className="visuals-title">
+        <strong>{track.title}</strong>
+        <span>{artistName(track.artist)}</span>
+      </div>
+
+      {visualLyrics && active >= 0 && lines[active] && (
+        <div className="visuals-lyrics" aria-live="off">
+          <div key={active} className="visuals-line">{lines[active].text}</div>
+          <div className="visuals-next">{lines[active + 1]?.text ?? ""}</div>
+        </div>
+      )}
+
+      <div className="visuals-controls" inert={!controls}>
+        <div className="pill-row" style={{ justifyContent: "center" }}>
+          <button className="btn-glass visuals-round" aria-label="Previous track" onClick={prevTrack}>
+            <SkipBack size={16} />
+          </button>
+          <button
+            className="btn-glass visuals-round"
+            aria-label={isPlaying ? "Pause" : "Play"}
+            onClick={() => {
+              void audioEngine.unlock();
+              setIsPlaying(!isPlaying);
+            }}
+          >
+            {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+          </button>
+          <button className="btn-glass visuals-round" aria-label="Next track" onClick={nextTrack}>
+            <SkipForward size={16} />
+          </button>
+          <button className={`btn-glass pill ${visualLyrics ? "btn-glass-active" : ""}`} aria-pressed={visualLyrics} onClick={() => setVisuals({ visualLyrics: !visualLyrics })}>
+            Lyrics
+          </button>
+          <button className="btn-glass pill" onClick={onExit}>
+            <X size={14} /> Show Player
+          </button>
+        </div>
+        <Choices label="Style" options={SCENE_CHOICES} value={visualScene} onPick={(scene) => setVisuals({ visualScene: scene })} />
+        <Choices label="Colors" options={COLOR_CHOICES} value={visualColor} onPick={(color) => setVisuals({ visualColor: color })} />
+      </div>
+    </div>
+  );
+}

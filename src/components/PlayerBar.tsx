@@ -23,16 +23,10 @@ import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pipSupported, toggleFloatingPlayer } from "../pip";
+import { BarSeek } from "./SeekBar";
 import { useSongSwipe } from "../useSwipe";
 import { ArtistLink, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
-
-function formatTime(sec: number) {
-  if (!Number.isFinite(sec) || sec < 0) return "0:00";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
 
 interface PlayerBarProps {
   onExpand: () => void;
@@ -51,8 +45,6 @@ export function PlayerBar({
     isPlaying,
     buffering,
     bufferingText,
-    progress,
-    duration,
     volume,
     enableBeat,
     shuffle,
@@ -73,8 +65,6 @@ export function PlayerBar({
       isPlaying: s.isPlaying,
       buffering: s.buffering,
       bufferingText: s.bufferingText,
-      progress: s.progress,
-      duration: s.duration,
       volume: s.volume,
       enableBeat: s.enableBeat,
       shuffle: s.shuffle,
@@ -91,13 +81,11 @@ export function PlayerBar({
     }))
   );
 
-  const [dragTime, setDragTime] = useState<number | null>(null);
   const swipe = useSongSwipe();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const track = tracks[currentIndex];
   const isFav = track ? favorites.includes(track.id) : false;
-  const displayProgress = dragTime ?? progress;
 
   return (
     <>
@@ -307,44 +295,7 @@ export function PlayerBar({
               </button>
             </div>
 
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                width: "100%",
-                fontSize: "0.72rem",
-                opacity: 0.88,
-              }}
-            >
-              <span>{track?.source === "radio" ? <strong className="live">● LIVE</strong> : formatTime(displayProgress)}</span>
-              <input
-                type="range"
-                min={0}
-                max={duration > 0 ? duration : 1}
-                step={0.1}
-                value={Math.min(displayProgress, duration || 1)}
-                disabled={!track || duration <= 0 || track.source === "radio"}
-                aria-label="Seek"
-                onPointerDown={() => setDragTime(progress)}
-                onChange={(e) => setDragTime(Number(e.target.value))}
-                onPointerCancel={() => setDragTime(null)}
-                onBlur={() => setDragTime(null)}
-                onPointerUp={(e) => {
-                  const next = Number((e.target as HTMLInputElement).value);
-                  setDragTime(null);
-                  audioEngine.seek(next);
-                }}
-                onKeyUp={(e) => {
-                  if (dragTime === null) return;
-                  const next = Number((e.target as HTMLInputElement).value);
-                  setDragTime(null);
-                  audioEngine.seek(next);
-                }}
-                style={{ flex: 1 }}
-              />
-              <span>{track?.source === "radio" ? "" : formatTime(duration)}</span>
-            </div>
+            <BarSeek track={track} />
           </div>
 
           <div

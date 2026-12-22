@@ -34,17 +34,12 @@ import { NowPlayingModal } from "./components/NowPlayingModal";
 import { SearchView } from "./components/SearchView";
 import { LibraryView } from "./components/LibraryView";
 import { LikedView } from "./components/LikedView";
-import { DownloadedView } from "./components/DownloadedView";
-import { SettingsView } from "./components/SettingsView";
-import { SoundView } from "./components/SoundView";
 import { HomeShelves } from "./components/HomeShelves";
 import { CommandPalette } from "./components/CommandPalette";
 import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
 import { BottomNav } from "./components/BottomNav";
-import { DiscoverView } from "./components/DiscoverView";
-import { AlbumView } from "./components/AlbumView";
 import { startScrobbling } from "./scrobble";
 import { restoreAlarm } from "./alarm";
 import { isAndroidApp, startAndroidBridge } from "./android";
@@ -53,7 +48,6 @@ import { resumeJam } from "./jam";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { PlaylistView } from "./components/PlaylistView";
-import { ArtistView } from "./components/ArtistView";
 import { ArtistLink, MoreButton } from "./components/SongActions";
 import { songMenu } from "./songMenu";
 import { useUiStore } from "./store/ui";
@@ -62,7 +56,7 @@ import { startRadio as playRadio } from "./radio";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
-import { SmartPlaylistsView } from "./components/SmartPlaylistsView";
+import { AlbumView, ArtistView, DiscoverView, DownloadedView, PageLoader, SettingsView, SmartPlaylistsView, SoundView } from "./components/LazyPages";
 import { startAutoOffline } from "./offline";
 import { usePlayerStore } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
@@ -211,6 +205,14 @@ export default function App() {
   useEffect(() => {
     document.body.classList.toggle("immersive", expanded && !miniPlayerMode && backgroundStyle === "spiral");
   }, [expanded, miniPlayerMode, backgroundStyle]);
+
+  // The installed app's right-click shortcuts open a page directly.
+  useEffect(() => {
+    const go = new URLSearchParams(window.location.search).get("go");
+    if (go !== "search" && go !== "liked" && go !== "library" && go !== "discover") return;
+    useUiStore.getState().go(go);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 900);
@@ -911,6 +913,7 @@ export default function App() {
               maxWidth: "100%",
             }}
           >
+            <PageLoader key={activeNav}>
             {activeNav === "search" ? (
               <SearchView />
             ) : activeNav === "liked" ? (
@@ -1486,6 +1489,7 @@ export default function App() {
                 )}
               </>
             )}
+            </PageLoader>
           </main>
         </div>
       )}
@@ -1605,6 +1609,7 @@ export default function App() {
                 ["M", "Mute / Unmute"],
                 ["L", "Like the Current Song"],
                 ["F", "Fullscreen Now Playing"],
+                ["V", "Visuals Only, in full screen"],
                 ["Q", "Toggle Queue Drawer"],
                 ["E", "Toggle Equalizer"],
                 ["X", "Toggle Shuffle"],

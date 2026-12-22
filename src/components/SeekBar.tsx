@@ -1,0 +1,69 @@
+// The seek bars. They follow the playback position on their own, so the rest of
+// each player is not redrawn several times a second.
+import { useState } from "react";
+import { usePlayerStore, type Track } from "../store/player";
+import { audioEngine } from "../audio/audioEngine";
+import { formatTime } from "../utils/time";
+
+/** The one in the bar at the bottom: seeks when you let go. */
+export function BarSeek({ track }: { track: Track | undefined }) {
+  const progress = usePlayerStore((s) => s.progress);
+  const duration = usePlayerStore((s) => s.duration);
+  const [dragTime, setDragTime] = useState<number | null>(null);
+  const shown = dragTime ?? progress;
+  const live = track?.source === "radio";
+
+  const commit = (input: HTMLInputElement) => {
+    setDragTime(null);
+    audioEngine.seek(Number(input.value));
+  };
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%", fontSize: "0.72rem", opacity: 0.88 }}>
+      <span>{live ? <strong className="live">● LIVE</strong> : formatTime(shown)}</span>
+      <input
+        type="range"
+        min={0}
+        max={duration > 0 ? duration : 1}
+        step={0.1}
+        value={Math.min(shown, duration || 1)}
+        disabled={!track || duration <= 0 || live}
+        aria-label="Seek"
+        onPointerDown={() => setDragTime(progress)}
+        onChange={(e) => setDragTime(Number(e.target.value))}
+        onPointerCancel={() => setDragTime(null)}
+        onBlur={() => setDragTime(null)}
+        onPointerUp={(e) => commit(e.currentTarget)}
+        onKeyUp={(e) => {
+          if (dragTime !== null) commit(e.currentTarget);
+        }}
+        style={{ flex: 1 }}
+      />
+      <span>{live ? "" : formatTime(duration)}</span>
+    </div>
+  );
+}
+
+/** The one in the full screen player. */
+export function FullSeek() {
+  const progress = usePlayerStore((s) => s.progress);
+  const duration = usePlayerStore((s) => s.duration);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+      <input
+        type="range"
+        min={0}
+        max={Math.max(1, duration || 1)}
+        step={0.1}
+        value={Math.min(progress || 0, duration || 0)}
+        onChange={(e) => audioEngine.seek(Number(e.target.value))}
+        aria-label="Seek track"
+        style={{ width: "100%" }}
+      />
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", opacity: 0.78 }}>
+        <span>{formatTime(progress || 0)}</span>
+        <span>{formatTime(duration || 0)}</span>
+      </div>
+    </div>
+  );
+}

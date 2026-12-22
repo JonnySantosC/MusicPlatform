@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ChevronDown,
@@ -21,11 +21,12 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink, Quality } from "./SongActions";
-import { drawLyricCard } from "../utils/lyricImage";
-import { translateLyrics } from "../translate";
+import { useLyrics } from "../lyrics";
+import { LyricsPanel } from "./LyricsPanel";
+import { FullSeek } from "./SeekBar";
+import { VisualsOverlay } from "./VisualsOverlay";
+import { useVisualsOnly } from "../useVisualsOnly";
 import { useSongSwipe } from "../useSwipe";
-import { saveCanvas } from "../utils/recapImage";
-import { artistName } from "../store/blocking";
 import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { SpectrumVisualizer } from "./SpectrumVisualizer";
@@ -34,51 +35,6 @@ interface NowPlayingModalProps {
   onClose: () => void;
   isMobile: boolean;
   onToggleDrawer: (tab: "queue" | "eq" | "fx") => void;
-}
-
-type LyricLine = {
-  time: number | null;
-  text: string;
-};
-
-function formatTime(seconds: number) {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-function parseLyrics(raw: string): LyricLine[] {
-  const lines = raw.split(/\r?\n/);
-  const out: LyricLine[] = [];
-  const tsRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
-
-  for (const rawLine of lines) {
-    const matches = [...rawLine.matchAll(tsRe)];
-    const text = rawLine.replace(tsRe, "").trim();
-    if (!text) continue;
-
-    if (matches.length > 0) {
-      for (const m of matches) {
-        const min = Number(m[1]);
-        const sec = Number(m[2]);
-        const fracStr = m[3] || "0";
-        const frac = Number(`0.${fracStr.padEnd(3, "0")}`);
-        out.push({ time: min * 60 + sec + frac, text });
-      }
-    } else {
-      out.push({ time: null, text });
-    }
-  }
-
-  out.sort((a, b) => {
-    if (a.time === null && b.time === null) return 0;
-    if (a.time === null) return 1;
-    if (b.time === null) return -1;
-    return a.time - b.time;
-  });
-
-  return out;
 }
 
 export function NowPlayingModal({
@@ -90,8 +46,6 @@ export function NowPlayingModal({
     tracks,
     currentIndex,
     isPlaying,
-    progress,
-    duration,
     volume,
     shuffle,
     repeat,
@@ -117,8 +71,6 @@ export function NowPlayingModal({
       tracks: s.tracks,
       currentIndex: s.currentIndex,
       isPlaying: s.isPlaying,
-      progress: s.progress,
-      duration: s.duration,
       volume: s.volume,
       shuffle: s.shuffle,
       repeat: s.repeat,
@@ -145,85 +97,13 @@ export function NowPlayingModal({
   const currentTrack: Track | null = tracks[currentIndex] ?? null;
   const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
 
-  const [lyricsLines, setLyricsLines] = useState<LyricLine[]>([]);
+  const lyricsLines = useLyrics(currentTrack);
   const swipe = useSongSwipe();
-  const lyricOffset = usePlayerStore((s) =>
-    currentTrack ? s.lyricOffsets[currentTrack.id] ?? 0 : 0
-  );
-  const setLyricOffset = usePlayerStore((s) => s.setLyricOffset);
   const singMode = usePlayerStore((s) => s.singMode);
-  const synced = lyricsLines.some((l) => l.time !== null);
-  const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
-  // Translations belong to the lyrics they were made from.
-  const [translation, setTranslation] = useState<{ of: unknown; lines: string[] } | null>(null);
-  const [translating, setTranslating] = useState(false);
-  const translated = translation?.of === lyricsLines ? translation.lines : null;
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
   const spiral = usePlayerStore((s) => s.backgroundStyle === "spiral");
-  // Hides the player so only the animation shows; any tap or key brings it back.
-  const [visualsOnly, setVisualsOnly] = useState(false);
-  useEffect(() => {
-    if (!visualsOnly) return;
-    const show = () => setVisualsOnly(false);
-    window.addEventListener("keydown", show);
-    return () => window.removeEventListener("keydown", show);
-  }, [visualsOnly]);
-  const lyricsScrollRef = useRef<HTMLDivElement | null>(null);
-  const lastTrackIdRef = useRef<string | null>(null);
-
-  // Load lyrics (prefer syncedLyrics / timestamped LRC)
-  useEffect(() => {
-    let cancelled = false;
-    const trackId = currentTrack?.id ?? null;
-    if (lastTrackIdRef.current !== trackId) {
-      lastTrackIdRef.current = trackId;
-      setLyricsLines([]);
-      setActiveLyricIndex(-1);
-      if (lyricsScrollRef.current) lyricsScrollRef.current.scrollTop = 0;
-    }
-
-    if (!currentTrack) return;
-
-    const inlineLyrics = (currentTrack as unknown as { lyrics?: string })
-      ?.lyrics;
-    if (typeof inlineLyrics === "string" && inlineLyrics.trim()) {
-      const parsed = parseLyrics(inlineLyrics);
-      if (parsed.length) {
-        setLyricsLines(parsed);
-        setActiveLyricIndex(-1);
-        return;
-      }
-    }
-
-    const query = new URLSearchParams({
-      title: currentTrack.title || "",
-      artist: currentTrack.artist || "",
-    });
-
-    fetch(`/api/lyrics?${query.toString()}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return;
-        const raw =
-          data.syncedLyrics ||
-          data.lyrics ||
-          data.plainLyrics ||
-          data.text ||
-          "";
-        if (typeof raw === "string" && raw.trim()) {
-          const parsed = parseLyrics(raw);
-          if (parsed.length) {
-            setLyricsLines(parsed);
-            setActiveLyricIndex(-1);
-          }
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentTrack]);
+  // Hides the player so only the animation shows.
+  const [visualsOnly, setVisualsOnly] = useVisualsOnly(spiral);
 
   // Keep the screen awake while music is playing in the fullscreen player
   // (mobile / PWA). Released automatically on pause or when modal closes.
@@ -278,74 +158,6 @@ export function NowPlayingModal({
     };
   }, [isPlaying]);
 
-  // Sync lyrics to playback accurately
-  useEffect(() => {
-    if (!lyricsLines.length) return;
-
-    const container = lyricsScrollRef.current;
-    const hasTimestamps = lyricsLines.some((l) => l.time !== null);
-
-    // Reset right when a new song starts / progress is near 0
-    if (duration <= 0 || progress <= 0.25) {
-      if (progress <= 0.25) {
-        setActiveLyricIndex(-1);
-        if (container) container.scrollTop = 0;
-      }
-      return;
-    }
-
-    let idx = -1;
-
-    if (hasTimestamps) {
-      // Wait for real timestamp; slight offset so lyric highlights when singer starts
-      const t = progress + 0.15 + lyricOffset;
-      for (let i = 0; i < lyricsLines.length; i++) {
-        const lineTime = lyricsLines[i].time;
-        if (lineTime !== null && lineTime <= t) {
-          idx = i;
-        } else if (lineTime !== null && lineTime > t) {
-          break;
-        }
-      }
-      // If song hasn't reached first timestamp yet, do not scroll ahead
-      if (idx < 0) {
-        setActiveLyricIndex(-1);
-        if (container) container.scrollTop = 0;
-        return;
-      }
-    } else {
-      // Plain lyrics: add intro/outro padding so it doesn't move before singing begins
-      const intro = Math.min(Math.max(duration * 0.08, 6), 20, duration * 0.25);
-      const outro = Math.min(duration * 0.08, 12);
-      if (progress < intro) {
-        setActiveLyricIndex(0);
-        if (container) container.scrollTop = 0;
-        return;
-      }
-      const usable = Math.max(1, duration - intro - outro);
-      const ratio = Math.max(0, Math.min(1, (progress - intro) / usable));
-      idx = Math.min(
-        lyricsLines.length - 1,
-        Math.floor(ratio * lyricsLines.length)
-      );
-    }
-
-    setActiveLyricIndex(idx);
-
-    if (container && idx >= 0) {
-      const child = container.children[idx] as HTMLElement | undefined;
-      if (child) {
-        // Move only the lyrics: scrollIntoView would also scroll the whole player.
-        const box = container.getBoundingClientRect();
-        const line = child.getBoundingClientRect();
-        container.scrollTo({
-          top: container.scrollTop + (line.top - box.top) - (box.height - line.height) / 2,
-          behavior: "smooth",
-        });
-      }
-    }
-  }, [progress, duration, lyricsLines, currentTrack?.id, lyricOffset]);
-
   const showLyrics = lyricsColumnOn && lyricsLines.length > 0;
 
   const miniQueueItems = useMemo(() => {
@@ -361,15 +173,14 @@ export function NowPlayingModal({
     <>
       <motion.div
         className={`now-playing-shell ${visualsOnly ? "visuals-only" : ""}`}
-        onClick={() => {
-          if (visualsOnly) setVisualsOnly(false);
-        }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.22 }}
       >
-        {visualsOnly && <div className="visuals-hint">Tap or press any key to show the player</div>}
+        {visualsOnly && currentTrack && (
+          <VisualsOverlay track={currentTrack} lines={lyricsLines} onExit={() => setVisualsOnly(false)} />
+        )}
         <div
           style={{
             display: "flex",
@@ -682,29 +493,7 @@ export function NowPlayingModal({
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <input
-                type="range"
-                min={0}
-                max={Math.max(1, duration || 1)}
-                step={0.1}
-                value={Math.min(progress || 0, duration || 0)}
-                onChange={(e) => audioEngine.seek(Number(e.target.value))}
-                aria-label="Seek track"
-                style={{ width: "100%" }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "0.76rem",
-                  opacity: 0.78,
-                }}
-              >
-                <span>{formatTime(progress || 0)}</span>
-                <span>{formatTime(duration || 0)}</span>
-              </div>
-            </div>
+            <FullSeek />
 
             {/* Live 16-band analyser (Settings toggle, desktop only) */}
             {spectrumBarsOn && <SpectrumVisualizer isMobile={isMobile} />}
@@ -907,115 +696,7 @@ export function NowPlayingModal({
             </div>
           </div>
 
-          {showLyrics && (
-            <div className="now-playing-lyrics">
-              {currentTrack && (
-                <div className="lyrics-timing" role="group" aria-label="Lyrics timing">
-                  {synced && (
-                  <>
-                  <button
-                    className="btn-glass"
-                    onClick={() => setLyricOffset(currentTrack.id, lyricOffset - 0.5)}
-                    title="Lyrics are running early: show them later"
-                  >
-                    Later
-                  </button>
-                  <span aria-live="polite">
-                    {lyricOffset === 0
-                      ? "Lyrics timing"
-                      : `${Math.abs(lyricOffset)} s ${lyricOffset > 0 ? "sooner" : "later"}`}
-                  </span>
-                  <button
-                    className="btn-glass"
-                    onClick={() => setLyricOffset(currentTrack.id, lyricOffset + 0.5)}
-                    title="Lyrics are running late: show them sooner"
-                  >
-                    Sooner
-                  </button>
-                  {lyricOffset !== 0 && (
-                    <button className="btn-glass" onClick={() => setLyricOffset(currentTrack.id, 0)}>
-                      Reset
-                    </button>
-                  )}
-                  </>
-                  )}
-                  <button
-                    className={`btn-glass ${translated ? "btn-glass-active" : ""}`}
-                    aria-pressed={Boolean(translated)}
-                    disabled={translating || !lyricsLines.length}
-                    title="Show a translation under each line"
-                    onClick={async () => {
-                      if (translated) return setTranslation(null);
-                      setTranslating(true);
-                      try {
-                        const lines = await translateLyrics(lyricsLines.map((l) => l.text));
-                        setTranslation({ of: lyricsLines, lines });
-                      } catch (err) {
-                        pushToast(err instanceof Error ? err.message : "Translation failed.", "warn");
-                      } finally {
-                        setTranslating(false);
-                      }
-                    }}
-                  >
-                    {translating ? "Translating..." : "Translate"}
-                  </button>
-                  <button
-                    className="btn-glass"
-                    title="Save these lines as a picture"
-                    onClick={async () => {
-                      const from = Math.max(0, activeLyricIndex);
-                      const card = drawLyricCard(
-                        lyricsLines.slice(from, from + 3).map((l) => l.text),
-                        currentTrack.title,
-                        artistName(currentTrack.artist)
-                      );
-                      const ok = await saveCanvas(card, "aura-lyrics.png");
-                      pushToast(ok ? "Lyric card saved to your downloads" : "Could not make the picture.", ok ? "success" : "warn");
-                    }}
-                  >
-                    Share
-                  </button>
-                </div>
-              )}
-              <div ref={lyricsScrollRef} className="lyrics-scroll">
-                {lyricsLines.map((line, i) => {
-                  const active = i === activeLyricIndex;
-                  const seekable = line.time !== null;
-                  return (
-                    <div
-                      key={`${line.text}-${i}`}
-                      onClick={() => {
-                        if (seekable) {
-                          audioEngine.seek(Math.max(0, (line.time ?? 0) - 0.15 - lyricOffset));
-                        }
-                      }}
-                      title={
-                        seekable ? `Jump to ${formatTime(line.time ?? 0)}` : undefined
-                      }
-                      style={{
-                        cursor: seekable ? "pointer" : "default",
-                        fontSize: active
-                          ? "clamp(1.15rem, 1.6vw, 1.65rem)"
-                          : "clamp(0.95rem, 1.15vw, 1.22rem)",
-                        fontWeight: active ? 800 : 500,
-                        color: active
-                          ? "#ffffff"
-                          : "rgba(255,255,255,0.42)",
-                        lineHeight: 1.35,
-                        transition:
-                          "color 200ms ease, font-size 200ms ease, opacity 200ms ease",
-                      }}
-                    >
-                      {line.text}
-                      {translated?.[i] && translated[i] !== line.text && (
-                        <div className="lyric-translation">{translated[i]}</div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {showLyrics && currentTrack && <LyricsPanel key={currentTrack.id} track={currentTrack} lines={lyricsLines} />}
         </div>
 
         {/* Fullscreen Mini Queue Strip */}
