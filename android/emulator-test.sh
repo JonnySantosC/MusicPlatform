@@ -11,7 +11,7 @@ adb install -r "$APK" || exit 1
 adb shell pm grant com.aura.music android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 : > logcat.txt
-command adb logcat -v time Aura:* chromium:* AndroidRuntime:E ActivityManager:I DEBUG:F lowmemorykiller:I '*:S' >> logcat.txt 2>&1 &
+command adb logcat -v time Aura:* chromium:* System.err:W AndroidRuntime:E ActivityManager:I DEBUG:F lowmemorykiller:I '*:S' >> logcat.txt 2>&1 &
 recorder=$!
 trap 'kill "$recorder" 2>/dev/null' EXIT
 selftest="${1:-true}"
@@ -67,6 +67,9 @@ case $? in
     result=$(grep -E "SELFTEST search" logcat.txt | tail -1 | sed 's/.*SELFTEST //')
     version=$(grep -E "YTDLP_READY" logcat.txt | tail -1 | sed 's/.*YTDLP_READY //')
     echo "::notice title=Android yt-dlp::version $version, $result"
+    # The server writes why a request failed; show the end of it.
+    reason=$(grep -A6 "aura: /api/search" logcat.txt | sed 's/.*): //' | tr '\n' ' ' | tail -c 900)
+    [ -z "$reason" ] || echo "::notice title=Android search error::$reason"
     ;;
   2) emulator_gone ;;
   *)
