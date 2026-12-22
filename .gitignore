@@ -21,3 +21,5 @@ android/app/build
 android/local.properties
 android/screenshot.png
 *.jks
+
+android/.kotlin
