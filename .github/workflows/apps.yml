@@ -1,0 +1,67 @@
+name: Apps
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows-installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: npm ci
+      - run: npm run installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AuraMusic-Windows
+          path: release/AuraMusic-Setup.exe
+          if-no-files-found: error
+
+  # Installs, runs and removes it on real Windows.
+  windows-test:
+    needs: windows-installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AuraMusic-Windows
+      - name: Install silently
+        shell: pwsh
+        run: |
+          Start-Process .\AuraMusic-Setup.exe -ArgumentList '/S' -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\AuraMusic"
+          foreach ($file in "runtime\node.exe", "bin\yt-dlp.exe", "app\start.mjs", "app\dist\index.html", "Uninstall.exe") {
+            if (-not (Test-Path "$dir\$file")) { throw "missing $file" }
+          }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Aura Music.lnk")) { throw "no desktop shortcut" }
+      - name: Start it and check it answers
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\AuraMusic"
+          & "$dir\runtime\node.exe" "$dir\app\start.mjs" --no-open --no-update
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:LOCALAPPDATA\AuraMusic\server.log"; throw "launcher failed" }
+          $health = Invoke-RestMethod http://127.0.0.1:5173/api/health
+          if ($health.service -ne "aura-music-api") { throw "wrong service" }
+          $page = Invoke-WebRequest http://127.0.0.1:5173/ -UseBasicParsing
+          if ($page.Content -notmatch "Aura Music") { throw "app page missing" }
+          $version = & "$dir\bin\yt-dlp.exe" --version
+          Write-Output "::notice title=Windows::installed and running, yt-dlp $version"
+          # YouTube often refuses cloud machines, so this only reports.
+          try {
+            $found = Invoke-RestMethod "http://127.0.0.1:5173/api/search?q=beethoven" -TimeoutSec 60
+            Write-Output "::notice title=Windows search::$($found.results.Count) results"
+          } catch {
+            Write-Output "::warning title=Windows search::search failed on the CI machine"
+          }
+      - name: Stop and uninstall
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\AuraMusic"
+          Start-Process "$dir\Uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait
+          Start-Sleep -Seconds 2
+          if (Test-Path "$dir\app") { throw "program files left behind" }
+          try { Invoke-RestMethod http://127.0.0.1:5173/api/health -TimeoutSec 3; throw "server still running" } catch [System.Net.Http.HttpRequestException] {}

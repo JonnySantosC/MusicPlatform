@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "start": "node server/prod.mjs",
+    "installer": "node installer/build.mjs",
     "sidecar": "pkg server/prod.mjs --targets node22-win-x64 --output src-tauri/binaries/aura-server-x86_64-pc-windows-msvc.exe",
     "tauri": "tauri"
   },

@@ -16,7 +16,8 @@ import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
 const OFFLINE_DIR = path.resolve(process.cwd(), ".offline-cache");
-const BIN_DIR = path.resolve(process.cwd(), "bin");
+// The installed Windows version keeps programs apart from your data.
+const BIN_DIR = path.resolve(process.env.AURA_BIN_DIR || path.join(process.cwd(), "bin"));
 const ROOTS_FILE = path.resolve(process.cwd(), ".local-roots.json");
 
 const AUDIO_EXTS = new Set([

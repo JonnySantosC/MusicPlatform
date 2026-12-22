@@ -2,6 +2,7 @@ node_modules
 dist
 dist-ssr
 dist-next
+release
 .stream-cache
 .offline-cache
 .audio-cache

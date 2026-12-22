@@ -1,0 +1,83 @@
+// Builds release/AuraMusic-Setup.exe. Needs makensis (NSIS) on the PATH.
+//   npm run installer
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const work = path.join(root, "release", "windows");
+const stage = path.join(work, "stage");
+const cache = path.join(root, "release", "cache");
+const NODE = "https://nodejs.org/dist/latest-v22.x";
+const YTDLP = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
+
+const run = (command, args, cwd = root) => execFileSync(command, args, { cwd, stdio: "inherit" });
+
+async function get(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} for ${url}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** Downloads a program and refuses it unless its published checksum matches. */
+async function download(url, sumsUrl, entry, to) {
+  const sums = (await get(sumsUrl)).toString();
+  const want = sums.split("\n").map((l) => l.trim().split(/\s+\*?/)).find(([, name]) => name === entry)?.[0];
+  if (!want) throw new Error(`No checksum listed for ${entry}`);
+  const saved = path.join(cache, `${want.slice(0, 16)}-${path.basename(to)}`);
+  if (!fs.existsSync(saved)) {
+    const body = await get(url);
+    const got = crypto.createHash("sha256").update(body).digest("hex");
+    if (got !== want) throw new Error(`Checksum mismatch for ${url}`);
+    fs.writeFileSync(saved, body);
+  }
+  fs.copyFileSync(saved, to);
+}
+
+fs.rmSync(work, { recursive: true, force: true });
+for (const dir of [cache, path.join(stage, "runtime"), path.join(stage, "bin"), path.join(stage, "app")]) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+console.log("Building the app...");
+run(process.execPath, [path.join(root, "node_modules", "typescript", "bin", "tsc"), "-b"]);
+run(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"]);
+
+console.log("Fetching Node.js and yt-dlp...");
+await download(`${NODE}/win-x64/node.exe`, `${NODE}/SHASUMS256.txt`, "win-x64/node.exe", path.join(stage, "runtime", "node.exe"));
+await download(`${YTDLP}/yt-dlp.exe`, `${YTDLP}/SHA2-256SUMS`, "yt-dlp.exe", path.join(stage, "bin", "yt-dlp.exe"));
+
+const app = path.join(stage, "app");
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+fs.cpSync(path.join(root, "dist"), path.join(app, "dist"), { recursive: true });
+fs.cpSync(path.join(root, "server"), path.join(app, "server"), {
+  recursive: true,
+  filter: (file) => !file.endsWith(".d.mts"),
+});
+fs.copyFileSync(path.join(root, "installer", "start.mjs"), path.join(app, "start.mjs"));
+
+// The server needs one library; the rest is already inside dist.
+const version = `1.0.${Math.floor(Date.now() / 1000 / 60 / 60)}`;
+fs.writeFileSync(
+  path.join(app, "package.json"),
+  JSON.stringify(
+    { name: "aura-music-app", version, private: true, type: "module", dependencies: { "music-metadata": pkg.dependencies["music-metadata"] } },
+    null,
+    2
+  )
+);
+run(process.platform === "win32" ? "npm.cmd" : "npm", ["install", "--omit=dev", "--no-audit", "--no-fund", "--ignore-scripts"], app);
+
+const output = path.join(root, "release", "AuraMusic-Setup.exe");
+const option = process.platform === "win32" ? "/" : "-";
+run("makensis", [
+  `${option}V2`,
+  `${option}DOUTFILE=${output}`,
+  `${option}DSTAGE=${stage}`,
+  `${option}DICON=${path.join(root, "src-tauri", "icons", "icon.ico")}`,
+  `${option}DVERSION=${version}`,
+  path.join(root, "installer", "aura.nsi"),
+]);
+console.log(`\nDone: ${output} (${(fs.statSync(output).size / 1e6).toFixed(0)} MB)`);

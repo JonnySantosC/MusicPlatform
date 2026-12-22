@@ -11,6 +11,7 @@ import { knownTracks, topArtists } from "../store/library";
 import { artistName } from "../store/blocking";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
+import { startRadio } from "../radio";
 import { startDj, stopDj } from "../dj";
 import { pipSupported, toggleFloatingPlayer } from "../pip";
 
@@ -110,7 +111,7 @@ function results(query: string, showShortcuts: () => void): Item[] {
     { id: "search", label: `Search YouTube Music for "${q}"`, hint: "Online", icon: <Search size={15} />,
       run: () => ui.searchFor(q) },
     { id: "radio", label: `Start a "${q}" radio mix`, hint: "Online", icon: <Radio size={15} />,
-      run: () => void import("../radio").then((m) => m.startRadio(q, `"${q}"`)) },
+      run: () => void startRadio(q, `"${q}"`) },
   ];
 }
 
