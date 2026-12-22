@@ -85,6 +85,8 @@ for line in "SELFTEST stream" "YTDLP_UPDATED" "SELFTEST search-after-update" "yt
   found=$(grep -E "$line" logcat.txt | tail -1 | sed 's/.*Aura *([^)]*): //')
   [ -z "$found" ] || echo "::notice title=Android::$found"
 done
+reason=$(grep -A60 "aura: /api/stream" logcat.txt | grep "System.err" | sed 's/.*): //' | tr '\n' ' ')
+[ -z "$reason" ] || echo "::notice title=Android stream error::${reason:0:300} ... ${reason: -900}"
 [ "$status" = 2 ] && emulator_gone
 
 wait_for "SELFTEST (PLAYBACK_OK|failed)" 150
