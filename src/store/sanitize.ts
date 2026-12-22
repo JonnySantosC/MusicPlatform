@@ -229,6 +229,7 @@ export function sanitizePersisted(data: unknown) {
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
     recentSearches: list(data.recentSearches, toSearches),
+    monoAudio: bool(data.monoAudio),
     localFolder: str(data.localFolder),
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),

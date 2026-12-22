@@ -20,6 +20,10 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink } from "./SongActions";
+import { drawLyricCard } from "../utils/lyricImage";
+import { saveCanvas } from "../utils/recapImage";
+import { artistName } from "../store/blocking";
+import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { SpectrumVisualizer } from "./SpectrumVisualizer";
 
@@ -143,6 +147,7 @@ export function NowPlayingModal({
     currentTrack ? s.lyricOffsets[currentTrack.id] ?? 0 : 0
   );
   const setLyricOffset = usePlayerStore((s) => s.setLyricOffset);
+  const singMode = usePlayerStore((s) => s.singMode);
   const synced = lyricsLines.some((l) => l.time !== null);
   const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
@@ -762,6 +767,20 @@ export function NowPlayingModal({
               >
                 <Plus size={16} />
               </button>
+
+              <button
+                onClick={() => {
+                  usePlayerStore.getState().toggleSingMode();
+                  if (!singMode) pushToast("Sing mode: voice turned down (works on stereo songs)", "info");
+                }}
+                className={`btn-glass ${singMode ? "btn-glass-active" : ""}`}
+                aria-label="Sing mode"
+                aria-pressed={singMode}
+                title="Sing mode: turn the lead voice down"
+                style={{ width: 38, height: 38, borderRadius: "50%" }}
+              >
+                <Mic2 size={16} />
+              </button>
             </div>
 
             <div
@@ -838,8 +857,10 @@ export function NowPlayingModal({
 
           {showLyrics && (
             <div className="now-playing-lyrics">
-              {synced && currentTrack && (
+              {currentTrack && (
                 <div className="lyrics-timing" role="group" aria-label="Lyrics timing">
+                  {synced && (
+                  <>
                   <button
                     className="btn-glass"
                     onClick={() => setLyricOffset(currentTrack.id, lyricOffset - 0.5)}
@@ -864,6 +885,24 @@ export function NowPlayingModal({
                       Reset
                     </button>
                   )}
+                  </>
+                  )}
+                  <button
+                    className="btn-glass"
+                    title="Save these lines as a picture"
+                    onClick={async () => {
+                      const from = Math.max(0, activeLyricIndex);
+                      const card = drawLyricCard(
+                        lyricsLines.slice(from, from + 3).map((l) => l.text),
+                        currentTrack.title,
+                        artistName(currentTrack.artist)
+                      );
+                      const ok = await saveCanvas(card, "aura-lyrics.png");
+                      pushToast(ok ? "Lyric card saved to your downloads" : "Could not make the picture.", ok ? "success" : "warn");
+                    }}
+                  >
+                    Share
+                  </button>
                 </div>
               )}
               <div ref={lyricsScrollRef} className="lyrics-scroll">

@@ -1,6 +1,8 @@
 import { pickNextIndex, usePlayerStore, type Track } from "../store/player";
 import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
 import { pushToast } from "../utils/toast";
+import { loadResume, saveResume } from "../resume";
+import { createVocalReducer } from "./vocalReducer";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -43,6 +45,10 @@ class AudioEngine {
   private watchdogTimer: number | null = null;
   private retryCount = 0;
   private consecutiveFailures = 0;
+  private vocalReducer: ReturnType<typeof createVocalReducer> | null = null;
+  private outputNode: GainNode | null = null;
+  private resumeSavedAt = 0;
+  private firstLoad = true;
 
   private crossfadeActive = false;
   private crossfadeTimer: number | null = null;
@@ -65,6 +71,10 @@ class AudioEngine {
         try { el.currentTime = this.pendingSeek; } catch {}
       }
     };
+
+    el.addEventListener("pause", () => {
+      if (name === this.activeDeckName && this.pendingSeek === null) this.rememberPosition(el);
+    });
 
     el.addEventListener("loadedmetadata", () => {
       if (name === this.activeDeckName) {
@@ -126,6 +136,7 @@ class AudioEngine {
 
       if (isActive && !this.isSeeking && this.pendingSeek === null) {
         state.setProgress(el.currentTime || 0);
+        if (Date.now() - this.resumeSavedAt > 3000) this.rememberPosition(el);
       }
 
       const cur = el.currentTime || 0;
@@ -241,6 +252,16 @@ class AudioEngine {
   private pauseAllDecks() {
     this.deckA.pause();
     this.deckB.pause();
+  }
+
+  private rememberPosition(el: HTMLAudioElement) {
+    const state = usePlayerStore.getState();
+    const track = state.tracks[state.currentIndex];
+    if (!track || el.readyState < 1 || this.currentLoadedUrl !== track.audioUrl) return;
+    this.resumeSavedAt = Date.now();
+    // A song that is nearly over starts again from the top.
+    const nearEnd = el.duration > 0 && el.duration - el.currentTime < 5;
+    saveResume(track.id, nearEnd ? 0 : el.currentTime);
   }
 
   private clearWatchdog() {
@@ -572,8 +593,11 @@ class AudioEngine {
 
     this.sourceA.connect(this.deckGainA);
     this.sourceB.connect(this.deckGainB);
-    this.deckGainA.connect(this.eqFilters[0]);
-    this.deckGainB.connect(this.eqFilters[0]);
+    this.vocalReducer = createVocalReducer(this.ctx);
+    this.deckGainA.connect(this.vocalReducer.input);
+    this.deckGainB.connect(this.vocalReducer.input);
+    this.vocalReducer.output.connect(this.eqFilters[0]);
+    this.vocalReducer.setEnabled(initial.singMode);
 
     for (let i = 0; i < this.eqFilters.length - 1; i++) {
       this.eqFilters[i].connect(this.eqFilters[i + 1]);
@@ -589,7 +613,10 @@ class AudioEngine {
     this.dryGain.connect(this.pannerNode);
     this.wetGain.connect(this.pannerNode);
     this.pannerNode.connect(this.masterGain);
-    this.masterGain.connect(this.ctx.destination);
+    this.outputNode = this.ctx.createGain();
+    this.masterGain.connect(this.outputNode);
+    this.outputNode.connect(this.ctx.destination);
+    this.setMono(initial.monoAudio);
 
     this.freqData = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
     this.timeData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
@@ -698,6 +725,16 @@ class AudioEngine {
     this.compressorNode.ratio.setTargetAtTime(enabled ? 4 : 1, now, 0.03);
   }
 
+  public setSingMode(on: boolean) {
+    this.vocalReducer?.setEnabled(on);
+  }
+
+  public setMono(on: boolean) {
+    if (!this.outputNode) return;
+    this.outputNode.channelCount = on ? 1 : 2;
+    this.outputNode.channelCountMode = on ? "explicit" : "max";
+  }
+
   public setReverbMix(wet: number) {
     const clamped = Math.max(0, Math.min(1, wet));
     if (this.wetGain && this.dryGain && this.ctx) {
@@ -733,7 +770,11 @@ class AudioEngine {
       this.cancelCrossfade();
       this.currentLoadedUrl = track.audioUrl;
       this.standbyLoadedUrl = "";
-      this.pendingSeek = null;
+      // The first song after opening carries on from the position on screen.
+      // (Restarting or picking it again sets that back to zero.)
+      const resumeAt = this.firstLoad && loadResume(track.id) > 0 ? state.progress : 0;
+      this.firstLoad = false;
+      this.pendingSeek = resumeAt > 0 ? resumeAt : null;
       this.retryCount = 0;
       this.clearWatchdog();
       this.pauseAllDecks();
@@ -865,6 +906,8 @@ class AudioEngine {
   }
 
   public destroy() {
+    // Closing the app: record the exact spot before playback stops.
+    if (this.pendingSeek === null) this.rememberPosition(this.activeDeck);
     this.clearWatchdog();
     this.cancelCrossfade();
     if (this.rafId !== null) {
@@ -895,6 +938,8 @@ usePlayerStore.subscribe((state) => {
   // Cancelling a sleep timer mid fade-out must bring the volume back.
   if (prevStore.sleepEndsAt && !state.sleepEndsAt) audioEngine.setVolume(state.volume);
   if (state.eqBands !== prevStore.eqBands) audioEngine.setEQ(state.eqBands);
+  if (state.singMode !== prevStore.singMode) audioEngine.setSingMode(state.singMode);
+  if (state.monoAudio !== prevStore.monoAudio) audioEngine.setMono(state.monoAudio);
   if (state.reverbMix !== prevStore.reverbMix) audioEngine.setReverbMix(state.reverbMix);
   if (state.stereoPan !== prevStore.stereoPan) audioEngine.setStereoPan(state.stereoPan);
   if (state.playbackRate !== prevStore.playbackRate) {

@@ -16,11 +16,13 @@ import {
   ListMusic,
   Plus,
   Loader2,
+  PictureInPicture2,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
+import { pipSupported, toggleFloatingPlayer } from "../pip";
 import { ArtistLink } from "./SongActions";
 import { songMenu } from "../songMenu";
 
@@ -383,6 +385,17 @@ export function PlayerBar({
             >
               <ListMusic size={16} />
             </button>
+            {pipSupported() && (
+              <button
+                onClick={() => void toggleFloatingPlayer()}
+                className="btn-glass player-bar-extra"
+                style={iconBtnStyle}
+                aria-label="Floating mini player"
+                title="Floating mini player (stays on top of other windows)"
+              >
+                <PictureInPicture2 size={16} />
+              </button>
+            )}
             <button
               onClick={toggleBeat}
               className={`btn-glass player-bar-extra ${enableBeat ? "btn-glass-active" : ""}`}

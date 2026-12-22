@@ -11,6 +11,7 @@ import { knownTracks, topArtists } from "../store/library";
 import { artistName } from "../store/blocking";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
+import { pipSupported, toggleFloatingPlayer } from "../pip";
 
 interface Item {
   id: string;
@@ -38,6 +39,10 @@ function actions(showShortcuts: () => void): Item[] {
     item("Shuffle On or Off", <Shuffle size={15} />, () => player().toggleShuffle()),
     item("Sleep Timer: 30 Minutes", <Moon size={15} />, () => player().startSleepTimer(30)),
     item("Private Session On or Off", <EyeOff size={15} />, () => player().togglePrivateSession()),
+    item("Sing Mode On or Off", <Music2 size={15} />, () => player().toggleSingMode()),
+    ...(pipSupported()
+      ? [item("Floating Mini Player", <Maximize2 size={15} />, () => void toggleFloatingPlayer())]
+      : []),
     item("Open Full Screen Player", <Maximize2 size={15} />, () => ui().setNowPlayingOpen(true)),
     item("Open Queue", <ListMusic size={15} />, () => ui().setDrawer("queue")),
     item("Open Equalizer", <Sliders size={15} />, () => ui().setDrawer("eq")),

@@ -619,6 +619,13 @@ body.no-ios-glass .liquid-glass-ios {
   color: inherit;
   cursor: pointer;
   text-align: inherit;
+  /* Long names end in "…" instead of spilling out of their row. */
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
 .artist-link:hover,
 .artist-link:focus-visible {
@@ -952,4 +959,52 @@ body.no-ios-glass .liquid-glass-ios {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---------- Floating mini player (its own window) ---------- */
+.pip-body {
+  margin: 0;
+  min-height: 100vh;
+  background: #12142a;
+  color: white;
+  overflow: hidden;
+}
+.pip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100vh;
+  padding: 12px;
+  position: relative;
+}
+.pip img {
+  width: min(96px, 30vw);
+  height: min(96px, 30vw);
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.pip-main {
+  flex: 1;
+  min-width: 0;
+}
+.pip-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pip-buttons button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.pip-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: #a78bfa;
 }

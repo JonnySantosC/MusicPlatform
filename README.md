@@ -5,6 +5,24 @@ local files and the Internet Archive, with lyrics, EQ, effects, smart playlists
 and offline listening. React + Vite, a small Node server, and an optional Tauri
 desktop shell.
 
+## Features
+
+- **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
+  pages, search history, Internet Archive.
+- **For you:** My Flow (endless personal mix), a time-of-day mix, daily mixes,
+  smart playlists, radio from any song.
+- **Your library:** playlists with drag reorder, find, sort, download all and
+  YouTube Music import; pins; undo for removals.
+- **Control:** "Don't play this song or artist" and 30-day snooze; private
+  session.
+- **Listening:** crossfade, EQ with your own presets, reverb, speed, mono audio,
+  Sing mode (turns the voice down on stereo songs), synced lyrics with timing
+  adjustment and share cards, floating mini player, sleep timer, resume where
+  you left off.
+- **Your Sound:** stats, history and a recap you can save as a picture.
+
+Press `?` in the app for keyboard shortcuts.
+
 ## Setup
 
 1. Install [Node.js](https://nodejs.org) 22 LTS (20.19 or newer works).

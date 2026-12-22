@@ -10,6 +10,7 @@ import {
   MAX_PINS,
   MAX_SEARCHES,
 } from "./sanitize";
+import { loadResume } from "../resume";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 
 export interface Track {
@@ -87,6 +88,10 @@ export interface PlayerState {
   recentSearches: string[];
   /** While on, nothing you play is remembered. Not saved. */
   privateSession: boolean;
+  /** Turns the lead voice down so you can sing. Not saved. */
+  singMode: boolean;
+  /** Both channels in both ears (hearing loss in one ear, one earbud). */
+  monoAudio: boolean;
   /** Songs and artists that shuffle, mixes and autoplay leave out. */
   blockedSongs: Record<string, BlockedSong>;
   blockedArtists: string[];
@@ -162,6 +167,8 @@ export interface PlayerState {
   addSearch: (query: string) => void;
   clearSearches: () => void;
   togglePrivateSession: () => void;
+  toggleSingMode: () => void;
+  toggleMonoAudio: () => void;
   removeHistoryEntry: (entry: PlayHistoryEntry) => void;
   clearHistory: () => void;
   setPlaylistTracks: (playlistId: string, tracks: Track[]) => void;
@@ -208,7 +215,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
-  "blockedSongs", "blockedArtists", "pins", "recentSearches",
+  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -360,7 +367,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   isPlaying: false,
   buffering: false,
   bufferingText: "",
-  progress: 0,
+  // Where you left off in the song that was loaded.
+  progress: loadResume(persisted.tracks?.[safeInitialIndex]?.id),
   duration: 0,
   volume: persisted.volume ?? 0.8,
   enableBeat: persisted.enableBeat ?? true,
@@ -385,6 +393,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   pins: persisted.pins ?? [],
   recentSearches: persisted.recentSearches ?? [],
   privateSession: false,
+  singMode: false,
+  monoAudio: persisted.monoAudio ?? false,
   lyricOffsets: persisted.lyricOffsets ?? {},
   sleepEndsAt: null,
   sleepFadeSeconds: persisted.sleepFadeSeconds ?? 5,
@@ -598,6 +608,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
   clearSearches: () => set({ recentSearches: [] }),
   togglePrivateSession: () => set((s) => ({ privateSession: !s.privateSession })),
+  toggleSingMode: () => set((s) => ({ singMode: !s.singMode })),
+  toggleMonoAudio: () => set((s) => ({ monoAudio: !s.monoAudio })),
   removeHistoryEntry: (entry) =>
     set((s) => ({
       playHistory: s.playHistory.filter((h) => !(h.id === entry.id && h.at === entry.at)),

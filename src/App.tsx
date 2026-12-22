@@ -37,6 +37,7 @@ import { SettingsView } from "./components/SettingsView";
 import { SoundView } from "./components/SoundView";
 import { HomeShelves } from "./components/HomeShelves";
 import { CommandPalette } from "./components/CommandPalette";
+import { FloatingPlayer } from "./components/FloatingPlayer";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { PlaylistView } from "./components/PlaylistView";
@@ -44,6 +45,7 @@ import { ArtistView } from "./components/ArtistView";
 import { ArtistLink, MoreButton } from "./components/SongActions";
 import { songMenu } from "./songMenu";
 import { useUiStore } from "./store/ui";
+import { artistName } from "./store/blocking";
 import { startRadio as playRadio } from "./radio";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
@@ -199,6 +201,13 @@ export default function App() {
 
   useEffect(() => startAutoOffline(), []);
 
+  // The tab and taskbar show what is playing.
+  const nowTitle = tracks[currentIndex]?.title;
+  const nowArtist = tracks[currentIndex]?.artist;
+  useEffect(() => {
+    document.title = isPlaying && nowTitle ? `${nowTitle} · ${artistName(nowArtist ?? "")}` : "Aura Music";
+  }, [isPlaying, nowTitle, nowArtist]);
+
   useEffect(() => {
     document.body.classList.toggle("app-playing", isPlaying);
   }, [isPlaying]);
@@ -261,6 +270,9 @@ export default function App() {
       } else if (e.code === "ArrowDown") {
         e.preventDefault();
         s.setVolume(Math.max(0, s.volume - 0.05));
+      } else if (e.key.toLowerCase() === "l") {
+        const track = s.tracks[s.currentIndex];
+        if (track) s.toggleFavorite(track);
       } else if (e.key.toLowerCase() === "m") {
         s.setVolume(s.volume > 0 ? 0 : 0.8);
       } else if (e.key.toLowerCase() === "f") {
@@ -1481,6 +1493,7 @@ export default function App() {
 
       <TrackContextMenu />
       <CommandPalette onShowShortcuts={showShortcuts} />
+      <FloatingPlayer />
 
       <AnimatePresence>
         {shortcutsOpen && (
@@ -1542,6 +1555,7 @@ export default function App() {
                 ["Shift + ← / →", "Previous / Next Track"],
                 ["↑ / ↓", "Volume Up / Down"],
                 ["M", "Mute / Unmute"],
+                ["L", "Like the Current Song"],
                 ["F", "Fullscreen Now Playing"],
                 ["Q", "Toggle Queue Drawer"],
                 ["E", "Toggle Equalizer"],

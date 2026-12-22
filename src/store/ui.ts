@@ -56,6 +56,8 @@ interface UiState {
   search: SearchState;
   /** Bumped to ask the search page to run `search.query` again. */
   searchRequest: number;
+  /** The floating mini player's window, while it is open. */
+  pipWindow: Window | null;
 
   go: (view: View) => void;
   openPlaylist: (playlistId: string) => void;
@@ -71,6 +73,7 @@ interface UiState {
   setPaletteOpen: (open: boolean) => void;
   setSearch: (patch: Partial<SearchState>) => void;
   searchFor: (query: string) => void;
+  setPipWindow: (win: Window | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -86,6 +89,9 @@ export const useUiStore = create<UiState>((set) => ({
   paletteOpen: false,
   search: { query: "", source: "youtube", results: [] },
   searchRequest: 0,
+  pipWindow: null,
+
+  setPipWindow: (pipWindow) => set({ pipWindow }),
 
   openSound: (soundTab) => set({ view: "stats", soundTab, menu: null, nowPlayingOpen: false }),
   setDrawer: (drawerTab) => set({ drawerTab }),

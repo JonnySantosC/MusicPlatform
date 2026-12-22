@@ -14,6 +14,7 @@ import {
   FastForward,
   HardDriveDownload,
   EyeOff,
+  Ear,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
@@ -39,6 +40,8 @@ export function SettingsView() {
     toggleAutoOfflineLikes,
     privateSession,
     togglePrivateSession,
+    monoAudio,
+    toggleMonoAudio,
     toggleShowSpectrum,
     toggleShowLyrics,
     toggleShowQueuePreview,
@@ -73,6 +76,8 @@ export function SettingsView() {
       toggleAutoOfflineLikes: s.toggleAutoOfflineLikes,
       privateSession: s.privateSession,
       togglePrivateSession: s.togglePrivateSession,
+      monoAudio: s.monoAudio,
+      toggleMonoAudio: s.toggleMonoAudio,
       toggleShowSpectrum: s.toggleShowSpectrum,
       toggleShowLyrics: s.toggleShowLyrics,
       toggleShowQueuePreview: s.toggleShowQueuePreview,
@@ -361,6 +366,13 @@ export function SettingsView() {
             sub="Continue with similar tracks when queue ends"
             active={autoplayRadio}
             onClick={toggleAutoplayRadio}
+          />
+          <SettingToggle
+            icon={<Ear size={16} />}
+            label="Mono Audio"
+            sub="Plays both channels in each ear, for one earbud or hearing in one ear"
+            active={monoAudio}
+            onClick={toggleMonoAudio}
           />
           <SettingToggle
             icon={<EyeOff size={16} />}
