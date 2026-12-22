@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
-import { useActiveLyric, type LyricLine } from "../lyrics";
+import { offsetFor, useActiveLyric, type LyricLine, type Lyrics } from "../lyrics";
 import { translateLyrics } from "../translate";
 import { drawLyricCard } from "../utils/lyricImage";
 import { saveCanvas } from "../utils/recapImage";
@@ -11,11 +11,14 @@ import { artistName } from "../store/blocking";
 import { pushToast } from "../utils/toast";
 import { formatTime } from "../utils/time";
 
-export function LyricsPanel({ track, lines }: { track: Track; lines: LyricLine[] }) {
+export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics }) {
+  const { lines, timed, trusted } = lyrics;
   const offset = usePlayerStore((s) => s.lyricOffsets[track.id] ?? 0);
   const setOffset = usePlayerStore((s) => s.setLyricOffset);
-  const active = useActiveLyric(lines, track.id);
-  const synced = lines.some((l) => l.time !== null);
+  const active = useActiveLyric(lyrics, track.id);
+  // The next line tapped is the one being sung now.
+  const [syncing, setSyncing] = useState(false);
+  const tapToSync = timed && (syncing || !trusted);
   // Translations belong to the lyrics they were made from.
   const [translation, setTranslation] = useState<{ of: LyricLine[]; lines: string[] } | null>(null);
   const [translating, setTranslating] = useState(false);
@@ -26,15 +29,25 @@ export function LyricsPanel({ track, lines }: { track: Track; lines: LyricLine[]
     const box = scrollRef.current;
     if (!box) return;
     const child = active < 0 ? undefined : (box.children[active] as HTMLElement | undefined);
-    if (!child) {
-      box.scrollTop = 0;
-      return;
-    }
+    if (!child) return;
     // Move only the lyrics: scrollIntoView would also scroll the whole player.
     const outer = box.getBoundingClientRect();
     const line = child.getBoundingClientRect();
     box.scrollTo({ top: box.scrollTop + (line.top - outer.top) - (outer.height - line.height) / 2, behavior: "smooth" });
-  }, [active, lines, translated]);
+  }, [active, translated]);
+
+  // New words start from the top.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [lines]);
+
+  const tap = (line: LyricLine) => {
+    if (line.time === null) return;
+    if (tapToSync) {
+      setOffset(track.id, offsetFor(line.time, usePlayerStore.getState().progress));
+      setSyncing(false);
+    } else audioEngine.seek(Math.max(0, line.time - 0.15 - offset));
+  };
 
   const translate = async () => {
     if (translated) return setTranslation(null);
@@ -55,17 +68,23 @@ export function LyricsPanel({ track, lines }: { track: Track; lines: LyricLine[]
     pushToast(ok ? "Lyric card saved to your downloads" : "Could not make the picture.", ok ? "success" : "warn");
   };
 
+  const note = !timed
+    ? "These words have no timing, so no line is highlighted."
+    : syncing
+      ? "Tap the line you are hearing."
+      : !trusted
+        ? "This timing is for another edit of the song. Tap the line you hear to sync it."
+        : "";
+
   return (
     <div className="now-playing-lyrics">
       <div ref={scrollRef} className="lyrics-scroll">
         {lines.map((line, i) => (
           <div
             key={`${line.text}-${i}`}
-            className={`lyric-line ${i === active ? "active" : ""} ${line.time !== null ? "seekable" : ""}`}
-            onClick={() => {
-              if (line.time !== null) audioEngine.seek(Math.max(0, line.time - 0.15 - offset));
-            }}
-            title={line.time !== null ? `Jump to ${formatTime(line.time)}` : undefined}
+            className={`lyric-line ${i === active ? "active" : ""} ${line.time !== null ? "seekable" : ""} ${trusted ? "" : "untimed"}`}
+            onClick={() => tap(line)}
+            title={line.time === null ? undefined : tapToSync ? "I am hearing this line" : `Jump to ${formatTime(line.time)}`}
           >
             {line.text}
             {translated?.[i] && translated[i] !== line.text && <div className="lyric-translation">{translated[i]}</div>}
@@ -73,24 +92,42 @@ export function LyricsPanel({ track, lines }: { track: Track; lines: LyricLine[]
         ))}
       </div>
 
+      {note && (
+        <p className="lyrics-note" role="status">
+          {note}
+        </p>
+      )}
       <div className="lyrics-timing" role="group" aria-label="Lyrics timing">
-        {synced && (
+        {trusted && (
           <>
             <button className="btn-glass" onClick={() => setOffset(track.id, offset - 0.5)} title="Lyrics are running early: show them later">
               Later
             </button>
             <span aria-live="polite">
-              {offset === 0 ? "Lyrics timing" : `${Math.abs(offset)} s ${offset > 0 ? "sooner" : "later"}`}
+              {offset === 0 ? "Lyrics timing" : `${Math.round(Math.abs(offset) * 10) / 10} s ${offset > 0 ? "sooner" : "later"}`}
             </span>
             <button className="btn-glass" onClick={() => setOffset(track.id, offset + 0.5)} title="Lyrics are running late: show them sooner">
               Sooner
             </button>
-            {offset !== 0 && (
-              <button className="btn-glass" onClick={() => setOffset(track.id, 0)}>
-                Reset
-              </button>
-            )}
+            <button
+              className={`btn-glass ${syncing ? "btn-glass-active" : ""}`}
+              aria-pressed={syncing}
+              onClick={() => setSyncing(!syncing)}
+              title="Line the words up by tapping the line you hear"
+            >
+              Sync
+            </button>
           </>
+        )}
+        {offset !== 0 && (
+          <button className="btn-glass" onClick={() => setOffset(track.id, 0)}>
+            Reset
+          </button>
+        )}
+        {lyrics.versions > 1 && (
+          <button className="btn-glass" onClick={lyrics.nextVersion} title={`Showing: ${lyrics.label}. Wrong words? Try the next one.`}>
+            Version {lyrics.version + 1}/{lyrics.versions}
+          </button>
         )}
         <button
           className={`btn-glass ${translated ? "btn-glass-active" : ""}`}

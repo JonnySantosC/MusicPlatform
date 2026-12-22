@@ -1,5 +1,5 @@
 // Loading lyrics and working out which line is being sung.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePlayerStore, type Track } from "./store/player";
 
 export interface LyricLine {
@@ -31,67 +31,120 @@ export function parseLyrics(raw: string): LyricLine[] {
   });
 }
 
-/** The line to highlight, or -1 before the singing starts. */
-export function lyricIndexAt(lines: LyricLine[], progress: number, duration: number, offset = 0): number {
-  if (!lines.length || progress <= 0.25) return -1;
-
-  if (lines.some((l) => l.time !== null)) {
-    // Slightly ahead, so a line lights up as the singer starts it.
-    const now = progress + 0.15 + offset;
-    let index = -1;
-    for (let i = 0; i < lines.length; i++) {
-      const time = lines[i].time;
-      if (time === null) continue;
-      if (time > now) break;
-      index = i;
-    }
-    return index;
+/** The line being sung, or -1: before the singing, or when there is no timing. */
+export function lyricIndexAt(lines: LyricLine[], progress: number, offset = 0): number {
+  if (progress <= 0.25) return -1;
+  // Slightly ahead, so a line lights up as the singer starts it.
+  const now = progress + 0.15 + offset;
+  let index = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const time = lines[i].time;
+    if (time === null) continue;
+    if (time > now) break;
+    index = i;
   }
+  return index;
+}
 
-  if (duration <= 0) return -1;
-  // Plain lyrics are spread over the song, leaving room for intro and outro.
-  const intro = Math.min(Math.max(duration * 0.08, 6), 20, duration * 0.25);
-  const outro = Math.min(duration * 0.08, 12);
-  if (progress < intro) return 0;
-  const share = Math.max(0, Math.min(1, (progress - intro) / Math.max(1, duration - intro - outro)));
-  return Math.min(lines.length - 1, Math.floor(share * lines.length));
+/** The offset that makes "line" the one being sung when it was tapped. */
+export function offsetFor(lineTime: number, progress: number): number {
+  // People tap a moment after the line starts.
+  const offset = Math.round((lineTime - (progress - 0.3) - 0.15) * 10) / 10;
+  // Zero is how "never adjusted" is stored, so keep a trace of the choice.
+  return offset || 0.1;
+}
+
+interface Version {
+  id: string;
+  label: string;
+  /** The timing belongs to a recording of this length. */
+  exact: boolean;
+  syncedLyrics: string | null;
+  plainLyrics: string | null;
+}
+
+export interface Lyrics {
+  lines: LyricLine[];
+  /** The words carry times, though they may be for another edit of the song. */
+  timed: boolean;
+  /** Safe to highlight: the timing fits, or the listener has synced it. */
+  trusted: boolean;
+  label: string;
+  version: number;
+  versions: number;
+  nextVersion: () => void;
 }
 
 /** The lyrics of a song: empty while loading or when there are none. */
-export function useLyrics(track: Track | null): LyricLine[] {
+export function useLyrics(track: Track | null): Lyrics {
   const id = track?.id ?? "";
   const title = track?.title ?? "";
   const artist = track?.artist ?? "";
+  const source = track?.source;
   const inline = (track as unknown as { lyrics?: string } | null)?.lyrics;
-  const [loaded, setLoaded] = useState<{ id: string; lines: LyricLine[] }>({ id: "", lines: NONE });
+  const known = Math.round(track?.duration || 0);
+  // Some files only say how long they are once they play.
+  const playing = usePlayerStore((s) => (s.tracks[s.currentIndex]?.id === id ? Math.round(s.duration || 0) : 0));
+  const duration = known || playing;
+  const chosen = usePlayerStore((s) => s.lyricVersions[id]);
+  const synced = usePlayerStore((s) => s.lyricOffsets[id] !== undefined);
+  const [loaded, setLoaded] = useState<{ id: string; versions: Version[] }>({ id: "", versions: [] });
 
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    const show = (raw: unknown) => {
-      if (cancelled || typeof raw !== "string" || !raw.trim()) return false;
-      const lines = parseLyrics(raw);
-      if (lines.length) setLoaded({ id, lines });
-      return lines.length > 0;
+    const show = (versions: Version[]) => {
+      if (!cancelled) setLoaded({ id, versions });
     };
-    void Promise.resolve().then(() => {
-      if (show(inline)) return;
-      return fetch(`/api/lyrics?${new URLSearchParams({ title, artist })}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data) show(data.syncedLyrics || data.lyrics || data.plainLyrics || data.text || "");
-        })
-        .catch(() => {});
-    });
+    const get = async (url: string) => {
+      const res = await fetch(url);
+      return res.ok ? res.json() : null;
+    };
+    const load = async () => {
+      if (typeof inline === "string" && inline.trim()) {
+        return show([{ id: "file", label: "From the file", exact: true, syncedLyrics: inline, plainLyrics: null }]);
+      }
+      const query = new URLSearchParams({ title, artist, duration: String(duration) });
+      const data = await get(`/api/lyrics?${query}`).catch(() => null);
+      const versions: Version[] = data?.versions ?? [];
+      show(versions);
+      // No fitting timing: captions written for this very video are timed to it.
+      if (source !== "youtube" || data?.exact) return;
+      const captions = await get(`/api/lyrics/captions?id=${encodeURIComponent(id)}`).catch(() => null);
+      if (captions?.syncedLyrics) {
+        show([
+          { id: "captions", label: "Captions from this video", exact: true, syncedLyrics: captions.syncedLyrics, plainLyrics: null },
+          ...versions,
+        ]);
+      }
+    };
+    void load();
     return () => {
       cancelled = true;
     };
-  }, [id, title, artist, inline]);
+  }, [id, title, artist, source, inline, duration]);
 
-  return loaded.id === id ? loaded.lines : NONE;
+  const versions = loaded.id === id ? loaded.versions : [];
+  const index = Math.max(0, versions.findIndex((v) => v.id === chosen));
+  const current = versions[index];
+  const raw = current ? current.syncedLyrics || current.plainLyrics || "" : "";
+  const lines = useMemo(() => (raw ? parseLyrics(raw) : NONE), [raw]);
+  const timed = lines.some((l) => l.time !== null);
+
+  return {
+    lines,
+    timed,
+    trusted: timed && (Boolean(current?.exact) || synced),
+    label: current?.label ?? "",
+    version: index,
+    versions: versions.length,
+    nextVersion: () => usePlayerStore.getState().setLyricVersion(id, versions[(index + 1) % versions.length].id),
+  };
 }
 
 /** Re-renders only when the highlighted line changes, not on every tick. */
-export function useActiveLyric(lines: LyricLine[], trackId: string): number {
-  return usePlayerStore((s) => lyricIndexAt(lines, s.progress, s.duration, s.lyricOffsets[trackId] ?? 0));
+export function useActiveLyric(lyrics: Lyrics, trackId: string): number {
+  return usePlayerStore((s) =>
+    lyrics.trusted ? lyricIndexAt(lyrics.lines, s.progress, s.lyricOffsets[trackId] ?? 0) : -1
+  );
 }

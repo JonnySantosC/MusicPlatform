@@ -12,6 +12,7 @@ import { archiveQuality, localQuality, pickArchiveFile } from "./quality.mjs";
 import { createMusicBrainz } from "./credits.mjs";
 import { QuotaError, translateLines } from "./translate.mjs";
 import { findConcerts } from "./concerts.mjs";
+import { captionsToLrc, captionTrack, choose, lookups, songFrom } from "./lyrics.mjs";
 import { createDiscover } from "./discover.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
@@ -37,6 +38,7 @@ const searchLimit = createLimiter(3);
 const streamLimit = createLimiter(3, { newestFirst: true });
 const offlineLimit = createLimiter(2);
 const searchCache = createTtlCache({ ttlMs: 5 * 60 * 1000, max: 100 });
+const captionsCache = createTtlCache({ ttlMs: 60 * 60 * 1000, max: 100 });
 const lyricsCache = createTtlCache({ ttlMs: 60 * 60 * 1000, max: 300 });
 const allowedLocalRoots = new Set();
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -406,8 +408,8 @@ async function ytDlpPlaylist(listId) {
 async function toTrack(e, fallbackArtist) {
   return {
     id: e.id,
-    title: e.title || "Untitled",
-    artist: e.uploader || e.channel || fallbackArtist,
+    title: e.track || e.title || "Untitled",
+    artist: (e.track && (e.artists?.[0] || e.artist)) || e.uploader || e.channel || fallbackArtist,
     duration: e.duration ?? 0,
     coverUrl: `/api/cover/${e.id}`,
     audioUrl: `/api/stream/${e.id}`,
@@ -629,7 +631,7 @@ function cleanTrackTitle(raw) {
     .trim();
 }
 
-async function fetchLyrics(artist, title, duration) {
+async function fetchLyrics(song, duration) {
   const headers = { "User-Agent": "AuraMusic/1.0 (private-use)" };
   const getJson = async (url) => {
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
@@ -637,34 +639,35 @@ async function fetchLyrics(artist, title, duration) {
     if (!res.ok) throw new Error(`lrclib ${res.status}`);
     return res.json();
   };
-  const best = (arr) =>
-    Array.isArray(arr) ? arr.find((x) => x?.syncedLyrics) ?? arr[0] ?? null : null;
-
-  const base = "https://lrclib.net/api";
-  const enc = encodeURIComponent;
-
-  // All three lookups run at once: the worst case is one timeout, not three.
-  const lookups = [
-    artist && title
-      ? getJson(
-          `${base}/get?artist_name=${enc(artist)}&track_name=${enc(title)}${
-            duration > 5 ? `&duration=${Math.round(duration)}` : ""
-          }`
-        )
-      : Promise.resolve(null),
-    getJson(`${base}/search?track_name=${enc(title)}&artist_name=${enc(artist)}`).then(best),
-    getJson(`${base}/search?q=${enc(`${artist} ${title}`.trim())}`).then(best),
-  ];
-  const settled = await Promise.allSettled(lookups);
-  const hits = settled.map((r) => (r.status === "fulfilled" ? r.value : null)).filter(Boolean);
-
-  if (!hits.length && settled.some((r) => r.status === "rejected")) {
+  // All lookups run at once: the worst case is one timeout, not several.
+  const settled = await Promise.allSettled(lookups(song, duration).map(getJson));
+  const results = settled.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value].flat() : []));
+  const chosen = choose(results, song, duration);
+  if (!chosen.versions.length && settled.some((r) => r.status === "rejected")) {
     throw new Error("Lyrics service unreachable");
   }
-  return {
-    syncedLyrics: hits.find((h) => h.syncedLyrics)?.syncedLyrics ?? null,
-    plainLyrics: hits.find((h) => h.plainLyrics)?.plainLyrics ?? null,
-  };
+  return chosen;
+}
+
+/** Lyrics written by the uploader as captions: timed to this very video. */
+function videoCaptions(id) {
+  return captionsCache(
+    id,
+    () =>
+      searchLimit(async () => {
+        const info = await runYtDlpJson(
+          ["--dump-single-json", "--no-playlist", "--skip-download", "--no-warnings", `https://www.youtube.com/watch?v=${id}`],
+          25000,
+          8_000_000
+        );
+        const address = captionTrack(info);
+        if (!address) return { syncedLyrics: null };
+        const res = await fetch(address, { signal: AbortSignal.timeout(8000), redirect: "error" });
+        if (!res.ok) throw new Error(`captions ${res.status}`);
+        return { syncedLyrics: captionsToLrc(await res.json()) };
+      }),
+    () => 60 * 60 * 1000
+  );
 }
 
 function sendJson(res, status, obj) {
@@ -1104,33 +1107,33 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
       }
 
       if (url.pathname === "/api/lyrics") {
-        const rawArtist = url.searchParams.get("artist") || "";
-        const rawTitle = url.searchParams.get("title") || "";
-        const duration = Number(url.searchParams.get("duration") || "0");
-
-        const title = cleanTrackTitle(rawTitle);
-        let artist = rawArtist;
-        let queryTitle = title;
-        const dashIdx = title.indexOf(" - ");
-        if (dashIdx > 0) {
-          const maybeArtist = title.slice(0, dashIdx).trim();
-          const maybeSong = title.slice(dashIdx + 3).trim();
-          if (maybeSong.length > 1) {
-            artist = maybeArtist || artist;
-            queryTitle = maybeSong;
-          }
-        }
-
+        const song = songFrom(
+          (url.searchParams.get("artist") || "").slice(0, 200),
+          (url.searchParams.get("title") || "").slice(0, 200)
+        );
+        const duration = Number(url.searchParams.get("duration") || "0") || 0;
+        if (!song.title) { sendError(res, 400, "Missing title"); return; }
         try {
           const lyrics = await lyricsCache(
-            `${artist}|${queryTitle}|${Math.round(duration || 0)}`.toLowerCase(),
-            () => fetchLyrics(artist, queryTitle, duration),
+            JSON.stringify([song, Math.round(duration)]).toLowerCase(),
+            () => fetchLyrics(song, duration),
             // Remember "no lyrics" only briefly, in case they get added.
-            (v) => (v.syncedLyrics || v.plainLyrics ? 60 : 10) * 60 * 1000
+            (v) => (v.versions.length ? 60 : 10) * 60 * 1000
           );
           sendJson(res, 200, lyrics);
         } catch (err) {
           sendError(res, 502, "Lyrics unavailable.", err);
+        }
+        return;
+      }
+
+      if (url.pathname === "/api/lyrics/captions") {
+        const id = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { sendError(res, 400, "Invalid id"); return; }
+        try {
+          sendJson(res, 200, await videoCaptions(id));
+        } catch (err) {
+          sendError(res, 502, "Captions unavailable.", err);
         }
         return;
       }

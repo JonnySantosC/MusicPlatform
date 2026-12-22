@@ -25,7 +25,7 @@ class AuraServer(
 ) : NanoHTTPD("127.0.0.1", port) {
     private val discover = Discover(web)
     val youtube = Youtube(downloader, dataDir)
-    private val lyrics = Lyrics(web)
+    private val lyrics = Lyrics(web, downloader)
     private val translator = Translator(web)
     private val credits = Credits(web)
     private val archive = Archive(web)
@@ -126,8 +126,15 @@ class AuraServer(
             }
             route == "archive/search" ->
                 json(JSONObject().put("results", archive.search(query("q").ifEmpty { "music" }, query("lossless") == "1")))
-            route == "lyrics" ->
+            route == "lyrics" -> {
+                if (songFrom(query("artist"), query("title")).title.isEmpty()) throw ApiError(400, "Missing title")
                 json(lyrics.find(query("artist"), query("title"), query("duration").toDoubleOrNull() ?: 0.0))
+            }
+            route == "lyrics/captions" -> {
+                val song = query("id")
+                if (!Regex("[A-Za-z0-9_-]{11}").matches(song)) throw ApiError(400, "Invalid id")
+                json(lyrics.captions(song))
+            }
             route == "credits" -> {
                 val (artist, title) = splitArtist(query("artist"), query("title"))
                 if (title.isEmpty()) throw ApiError(400, "Missing title")

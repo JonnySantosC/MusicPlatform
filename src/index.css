@@ -1413,3 +1413,14 @@ body.immersive .now-playing-shell.visuals-only {
   content-visibility: auto;
   contain-intrinsic-size: auto 62px;
 }
+/* Words that are not being followed stay easy to read. */
+.lyric-line.untimed {
+  color: rgba(255, 255, 255, 0.7);
+}
+.lyrics-note {
+  flex: none;
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 0.74rem;
+  color: #fde68a;
+}

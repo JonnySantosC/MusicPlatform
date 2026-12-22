@@ -144,20 +144,20 @@ describe("saved EQ sounds", () => {
 
     const clean = sanitizePersisted({
       customEqPresets: [{ name: "x", bands: [1] }, null, { name: "", bands: [] }],
-      lyricOffsets: { a: 999, b: "soon", c: 0 },
+      lyricOffsets: { a: 9999, b: "soon", c: 0 },
     });
     expect(clean.customEqPresets).toEqual([]);
-    expect(clean.lyricOffsets).toEqual({ a: 30 });
+    expect(clean.lyricOffsets).toEqual({ a: 600 });
   });
 });
 
 describe("lyric timing", () => {
   it("forgets a song once it is back to zero and stays in range", () => {
     store().setLyricOffset("a", -0.5);
-    store().setLyricOffset("b", 100);
-    expect(store().lyricOffsets).toEqual({ a: -0.5, b: 30 });
+    store().setLyricOffset("b", 1000);
+    expect(store().lyricOffsets).toEqual({ a: -0.5, b: 600 });
     store().setLyricOffset("a", 0);
-    expect(store().lyricOffsets).toEqual({ b: 30 });
+    expect(store().lyricOffsets).toEqual({ b: 600 });
   });
 });
 

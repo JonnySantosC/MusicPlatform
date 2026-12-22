@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
-import { useActiveLyric, type LyricLine } from "../lyrics";
+import { useActiveLyric, type Lyrics } from "../lyrics";
 import { audioEngine } from "../audio/audioEngine";
 import { artistName } from "../store/blocking";
 import { COLOR_CHOICES, SCENE_CHOICES } from "../visualizer/options";
@@ -12,7 +12,7 @@ import { Choices } from "./Choices";
 
 const HIDE_AFTER = 4000;
 
-export function VisualsOverlay({ track, lines, onExit }: { track: Track; lines: LyricLine[]; onExit: () => void }) {
+export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics: Lyrics; onExit: () => void }) {
   const { isPlaying, setIsPlaying, nextTrack, prevTrack, setVisuals, visualScene, visualColor, visualLyrics } = usePlayerStore(
     useShallow((s) => ({
       isPlaying: s.isPlaying,
@@ -26,7 +26,8 @@ export function VisualsOverlay({ track, lines, onExit }: { track: Track; lines: 
     }))
   );
   const [controls, setControls] = useState(true);
-  const active = useActiveLyric(lines, track.id);
+  const active = useActiveLyric(lyrics, track.id);
+  const { lines } = lyrics;
 
   // Moving or tapping brings the controls back for a few seconds.
   useEffect(() => {

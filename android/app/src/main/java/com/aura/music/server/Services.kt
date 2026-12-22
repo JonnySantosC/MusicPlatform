@@ -29,41 +29,6 @@ fun splitArtist(artist: String, title: String): Pair<String, String> {
     return clean.substring(0, dash).trim() to clean.substring(dash + 3).trim()
 }
 
-class Lyrics(private val web: Web) {
-    private val pool = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
-
-    fun find(rawArtist: String, rawTitle: String, duration: Double): JSONObject {
-        val (artist, title) = splitArtist(rawArtist, rawTitle)
-        val base = "https://lrclib.net/api"
-        fun best(body: String): JSONObject? {
-            val list = JSONArray(body).objects()
-            return list.firstOrNull { it.text("syncedLyrics") != null } ?: list.firstOrNull()
-        }
-        val lookups = listOf(
-            Callable {
-                if (artist.isEmpty()) return@Callable null
-                val extra = if (duration > 5) "&duration=${Math.round(duration)}" else ""
-                get("$base/get?artist_name=${encode(artist)}&track_name=${encode(title)}$extra")?.let { JSONObject(it) }
-            },
-            Callable { get("$base/search?track_name=${encode(title)}&artist_name=${encode(artist)}")?.let(::best) },
-            Callable { get("$base/search?q=${encode("$artist $title".trim())}")?.let(::best) },
-        )
-        val results = pool.invokeAll(lookups).map { future -> runCatching { future.get() } }
-        val hits = results.mapNotNull { it.getOrNull() }
-        if (hits.isEmpty() && results.any { it.isFailure }) throw IllegalStateException("Lyrics service unreachable")
-        return JSONObject()
-            .put("syncedLyrics", hits.firstNotNullOfOrNull { it.text("syncedLyrics") } ?: JSONObject.NULL)
-            .put("plainLyrics", hits.firstNotNullOfOrNull { it.text("plainLyrics") } ?: JSONObject.NULL)
-    }
-
-    private fun get(url: String): String? {
-        val reply = web.get(url, emptyMap())
-        if (reply.status == 404) return null
-        check(reply.status < 400) { "lrclib ${reply.status}" }
-        return reply.text()
-    }
-}
-
 class QuotaException : Exception("limit reached")
 
 class Translator(private val web: Web) {

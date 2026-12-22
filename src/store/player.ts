@@ -116,6 +116,7 @@ export interface PlayerState {
   /** Sounds the listener saved under their own names. */
   customEqPresets: EQPreset[];
   /** Seconds each song's synced lyrics are shifted; positive shows them sooner. */
+  lyricVersions: Record<string, string>;
   lyricOffsets: Record<string, number>;
   sleepEndsAt: number | null;
   sleepFadeSeconds: number;
@@ -207,6 +208,8 @@ export interface PlayerState {
   saveEQPreset: (name: string) => string | null;
   deleteEQPreset: (name: string) => void;
   setLyricOffset: (trackId: string, seconds: number) => void;
+  /** Which of the found lyrics to show for a song. */
+  setLyricVersion: (trackId: string, versionId: string) => void;
   startSleepTimer: (minutes: number) => void;
   clearSleepTimer: () => void;
   setSleepFadeSeconds: (sec: number) => void;
@@ -237,7 +240,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
-  "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
+  "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics",
 ];
@@ -447,6 +450,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   singMode: false,
   monoAudio: persisted.monoAudio ?? false,
   lyricOffsets: persisted.lyricOffsets ?? {},
+  lyricVersions: persisted.lyricVersions ?? {},
   sleepEndsAt: null,
   sleepFadeSeconds: persisted.sleepFadeSeconds ?? 5,
   localFolder: persisted.localFolder ?? "",
@@ -844,6 +848,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       eqPreset: s.eqPreset === name ? "Custom" : s.eqPreset,
     })),
 
+  setLyricVersion: (trackId, versionId) =>
+    set((s) => {
+      // Another version has its own timing, so an old adjustment no longer applies.
+      const lyricOffsets = { ...s.lyricOffsets };
+      delete lyricOffsets[trackId];
+      return { lyricVersions: { ...s.lyricVersions, [trackId]: versionId }, lyricOffsets };
+    }),
   setLyricOffset: (trackId, seconds) =>
     set((s) => {
       const lyricOffsets = { ...s.lyricOffsets };

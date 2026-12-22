@@ -7,7 +7,11 @@ import com.aura.music.server.Upstream
 import com.aura.music.server.isPublic
 import com.aura.music.server.parseFeed
 import com.aura.music.server.HttpReply
+import com.aura.music.server.captionTrack
+import com.aura.music.server.captionsToLrc
+import com.aura.music.server.chooseLyrics
 import com.aura.music.server.cleanTitle
+import com.aura.music.server.songFrom
 import com.aura.music.server.playlistId
 import com.aura.music.server.splitArtist
 import com.aura.music.server.videoId
@@ -43,7 +47,7 @@ class ServerTest {
             "radio-browser" in url -> reply("""[{"stationuuid":"s-1","name":" Jazz ","url_resolved":"https://radio.example/live","hls":0},{"stationuuid":"s-2","url_resolved":"x","hls":1}]""")
             "media=podcast" in url -> reply("""{"results":[{"collectionId":9,"collectionName":"Show","artistName":"Host","feedUrl":"https://feeds.example/x"}]}""")
             "entity=podcast" in url -> reply("""{"results":[{"feedUrl":"https://feeds.example/x","artistName":"Host"}]}""")
-            "lrclib" in url && "/get?" in url -> reply("""{"syncedLyrics":"[00:01.00]hola","plainLyrics":"hola"}""")
+            "lrclib" in url && "/get?" in url -> reply("""{"id":1,"trackName":"Hola","artistName":"Band","duration":180,"syncedLyrics":"[00:01.00]hola","plainLyrics":"hola"}""")
             "lrclib" in url -> reply("[]")
             "advancedsearch" in url -> reply("""{"response":{"docs":[{"identifier":"gig","title":"Gig","creator":["Band"]}]}}""")
             "metadata" in url -> reply("""{"files":[{"name":"a.mp3","format":"VBR MP3"},{"name":"d 1/b.flac","format":"24bit Flac"}]}""")
@@ -137,6 +141,38 @@ class ServerTest {
     }
 
     @Test
+    fun picks_lyrics_that_fit_the_song_that_plays() {
+        fun result(id: Int, title: String, artist: String, seconds: Int) = JSONObject()
+            .put("id", id).put("trackName", title).put("artistName", artist).put("duration", seconds)
+            .put("syncedLyrics", "[00:0$id.00]words $id")
+        val song = songFrom("RickAstleyVEVO", "Rick Astley - Never Gonna Give You Up (Official Music Video)")
+        assertEquals("Rick Astley", song.artist)
+        assertEquals("Never Gonna Give You Up", song.title)
+        val chosen = chooseLyrics(
+            listOf(
+                result(1, "Never Gonna Give You Up", "Rick Astley", 300),
+                result(2, "Never Gonna Give You Up", "Rick Astley", 213),
+                result(3, "Never Gonna Give You Up", "Barry White", 290),
+            ),
+            song, 212.0,
+        )
+        assertTrue(chosen.getBoolean("exact"))
+        assertEquals("2", chosen.getJSONArray("versions").getJSONObject(0).getString("id"))
+        assertEquals(2, chosen.getJSONArray("versions").length())
+
+        val info = JSONObject("""{"language":"en","subtitles":{"en":[{"ext":"json3","url":"https://www.youtube.com/api/timedtext?v=x"}]}}""")
+        assertEquals("https://www.youtube.com/api/timedtext?v=x", captionTrack(info))
+        assertNull(captionTrack(JSONObject("""{"subtitles":{"en":[{"ext":"json3","url":"http://127.0.0.1/x"}]}}""")))
+        val events = (0 until 8).joinToString(",") { """{"tStartMs":${61500 + it * 1000},"segs":[{"utf8":"♪ line $it ♪"}]}""" }
+        assertTrue(captionsToLrc(JSONObject("""{"events":[$events]}"""))!!.startsWith("[01:01.50] line 0"))
+
+        val served = get("/api/lyrics?artist=Band&title=Hola&duration=180").json()
+        assertEquals("[00:01.00]hola", served.getString("syncedLyrics"))
+        assertTrue(served.getBoolean("exact"))
+        assertEquals(400, get("/api/lyrics/captions?id=../x").status)
+    }
+
+    @Test
     fun keeps_downloads_and_deletes_them() {
         assertEquals(200, get("/api/offline/download/vid00000002").status)
         assertEquals("vid00000002", get("/api/offline/list").json().getJSONArray("files").getJSONObject(0).getString("id"))
@@ -162,7 +198,7 @@ class ServerTest {
         assertEquals("""["NIÑO","","SOL"]""", translated.getJSONArray("lines").toString())
         assertEquals(405, get("/api/translate").status)
 
-        val lyrics = get("/api/lyrics?artist=A&title=B").json()
+        val lyrics = get("/api/lyrics?artist=Band&title=Hola").json()
         assertEquals("[00:01.00]hola", lyrics.getString("syncedLyrics"))
 
         val track = get("/api/archive/search?q=jazz&lossless=1").json().getJSONArray("results").getJSONObject(0)

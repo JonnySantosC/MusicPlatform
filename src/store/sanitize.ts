@@ -10,7 +10,8 @@ export const MAX_PINS = 12;
 export const MAX_SEARCHES = 8;
 export const MAX_EQ_PRESETS = 20;
 export const MAX_EQ_NAME = 30;
-export const MAX_LYRIC_OFFSET = 30;
+// Music videos can open with minutes of story before the song.
+export const MAX_LYRIC_OFFSET = 600;
 const MAX_LYRIC_SONGS = 1000;
 
 type Obj = Record<string, unknown>;
@@ -148,6 +149,12 @@ function toLyricOffsets(v: unknown): Record<string, number> {
   return Object.fromEntries(entries.slice(-MAX_LYRIC_SONGS));
 }
 
+function toLyricVersions(v: unknown): Record<string, string> {
+  if (!isObj(v)) return {};
+  const entries = Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].length < 40);
+  return Object.fromEntries(entries.slice(-MAX_LYRIC_SONGS));
+}
+
 function toBlockedSongs(v: unknown): Record<string, BlockedSong> {
   if (!isObj(v)) return {};
   const entries: [string, BlockedSong][] = [];
@@ -246,6 +253,7 @@ export function sanitizePersisted(data: unknown) {
     eqPreset: str(data.eqPreset),
     customEqPresets: list(data.customEqPresets, toEqPresets),
     lyricOffsets: record(data.lyricOffsets, toLyricOffsets),
+    lyricVersions: record(data.lyricVersions, toLyricVersions),
     blockedSongs: record(data.blockedSongs, toBlockedSongs),
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),

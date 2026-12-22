@@ -94,10 +94,13 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
 
     fun track(entry: JSONObject, fallbackArtist: String): JSONObject {
         val id = entry.getString("id")
+        // A linked video often names the song and artist itself.
+        val named = entry.textOr("track", "")
+        val uploader = entry.textOr("uploader", entry.textOr("channel", fallbackArtist))
         return JSONObject()
             .put("id", id)
-            .put("title", entry.textOr("title", "Untitled"))
-            .put("artist", entry.textOr("uploader", entry.textOr("channel", fallbackArtist)))
+            .put("title", named.ifEmpty { entry.textOr("title", "Untitled") })
+            .put("artist", if (named.isEmpty()) uploader else entry.optJSONArray("artists")?.optString(0)?.ifBlank { null } ?: entry.textOr("artist", uploader))
             .put("duration", entry.optDouble("duration", 0.0).let { if (it.isNaN()) 0.0 else it })
             .put("coverUrl", "/api/cover/$id")
             .put("audioUrl", "/api/stream/$id")

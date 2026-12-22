@@ -97,7 +97,7 @@ export function NowPlayingModal({
   const currentTrack: Track | null = tracks[currentIndex] ?? null;
   const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
 
-  const lyricsLines = useLyrics(currentTrack);
+  const lyrics = useLyrics(currentTrack);
   const swipe = useSongSwipe();
   const singMode = usePlayerStore((s) => s.singMode);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
@@ -158,7 +158,7 @@ export function NowPlayingModal({
     };
   }, [isPlaying]);
 
-  const showLyrics = lyricsColumnOn && lyricsLines.length > 0;
+  const showLyrics = lyricsColumnOn && lyrics.lines.length > 0;
 
   const miniQueueItems = useMemo(() => {
     if (!tracks.length) return [];
@@ -179,7 +179,7 @@ export function NowPlayingModal({
         transition={{ duration: 0.22 }}
       >
         {visualsOnly && currentTrack && (
-          <VisualsOverlay track={currentTrack} lines={lyricsLines} onExit={() => setVisualsOnly(false)} />
+          <VisualsOverlay track={currentTrack} lyrics={lyrics} onExit={() => setVisualsOnly(false)} />
         )}
         <div
           style={{
@@ -696,7 +696,7 @@ export function NowPlayingModal({
             </div>
           </div>
 
-          {showLyrics && currentTrack && <LyricsPanel key={currentTrack.id} track={currentTrack} lines={lyricsLines} />}
+          {showLyrics && currentTrack && <LyricsPanel key={currentTrack.id} track={currentTrack} lyrics={lyrics} />}
         </div>
 
         {/* Fullscreen Mini Queue Strip */}
