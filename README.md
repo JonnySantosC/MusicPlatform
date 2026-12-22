@@ -35,18 +35,6 @@ it shows a **Reload** button. The version is shown at the bottom of Settings.
 The server must be running for search, streaming and local files. Run
 `npm run app:autostart` once so it always is. Server log: `.aura-server.log`.
 
-## Casting to a TV or speaker
-
-Press the cast button in the player bar (Google Chrome) and pick a Chromecast,
-Google TV or Nest speaker on the same network. The queue, pause, seek, volume and
-sleep timer keep working. EQ, effects and playback speed apply only on this
-computer, and the Tauri desktop build cannot cast.
-
-A cast device cannot reach `localhost`, so the first cast opens a second port
-that serves only the songs you cast, behind unguessable links. Windows may ask to
-allow Node.js through the firewall: allow it on **private** networks. If it picks
-the wrong network adapter, set `AURA_CAST_ADDRESS` to your PC's Wi-Fi address.
-
 ## Development
 
 ```bash
@@ -93,7 +81,6 @@ that same browser (for example both Edge, or both Chrome).
 
 ## Security
 
-The app and its API only listen on this PC (`app:lan` and `dev` also listen on
-your network) and refuse requests from other websites. Casting opens one extra
-port that serves only cast songs. There is no password, so only use LAN mode on a
-network you trust.
+The server only listens on this PC (`app:lan` and `dev` also listen on your
+network) and refuses requests from other websites. There is no password, so only
+use LAN mode on a network you trust.

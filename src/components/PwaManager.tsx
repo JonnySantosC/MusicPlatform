@@ -85,20 +85,15 @@ export function PwaManager() {
       }
       // The other window (browser or app) may have applied the update, so
       // check here too that no music gets cut off.
-      if (!asked && busy()) setApplyUpdate(() => reload);
+      if (!asked && usePlayerStore.getState().isPlaying) setApplyUpdate(() => reload);
       else reload();
     };
 
-    const busy = () => {
-      const { isPlaying, castDevice } = usePlayerStore.getState();
-      return isPlaying || castDevice !== null;
-    };
-
-    // Nothing playing: update silently. Music playing or casting: ask first.
+    // Nothing playing: update silently. Music playing: ask first.
     const offer = (worker: ServiceWorker) => {
       if (!navigator.serviceWorker.controller) return;
       const activate = () => worker.postMessage({ type: "SKIP_WAITING" });
-      if (!busy()) return activate();
+      if (!usePlayerStore.getState().isPlaying) return activate();
       setApplyUpdate(() => () => {
         asked = true;
         activate();

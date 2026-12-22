@@ -142,7 +142,6 @@ export function NowPlayingModal({
     currentTrack ? s.lyricOffsets[currentTrack.id] ?? 0 : 0
   );
   const setLyricOffset = usePlayerStore((s) => s.setLyricOffset);
-  const castDevice = usePlayerStore((s) => s.castDevice);
   const synced = lyricsLines.some((l) => l.time !== null);
   const [activeLyricIndex, setActiveLyricIndex] = useState<number>(-1);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
@@ -622,7 +621,6 @@ export function NowPlayingModal({
                 }}
               >
                 {currentTrack?.artist || "Aura Music"}
-                {castDevice ? ` · Casting to ${castDevice}` : ""}
               </div>
             </div>
 

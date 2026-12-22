@@ -78,8 +78,6 @@ export interface PlayerState {
   customEqPresets: EQPreset[];
   /** Seconds each song's synced lyrics are shifted; positive shows them sooner. */
   lyricOffsets: Record<string, number>;
-  /** Name of the TV or speaker being cast to, or null. Not saved. */
-  castDevice: string | null;
   sleepEndsAt: number | null;
   sleepFadeSeconds: number;
   localFolder: string;
@@ -146,7 +144,6 @@ export interface PlayerState {
   saveEQPreset: (name: string) => string | null;
   deleteEQPreset: (name: string) => void;
   setLyricOffset: (trackId: string, seconds: number) => void;
-  setCastDevice: (name: string | null) => void;
   startSleepTimer: (minutes: number) => void;
   clearSleepTimer: () => void;
   setSleepFadeSeconds: (sec: number) => void;
@@ -341,7 +338,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   eqPreset: persisted.eqPreset ?? "Flat",
   customEqPresets: persisted.customEqPresets ?? [],
   lyricOffsets: persisted.lyricOffsets ?? {},
-  castDevice: null,
   sleepEndsAt: null,
   sleepFadeSeconds: persisted.sleepFadeSeconds ?? 5,
   localFolder: persisted.localFolder ?? "",
@@ -636,8 +632,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       else delete lyricOffsets[trackId];
       return { lyricOffsets };
     }),
-
-  setCastDevice: (castDevice) => set({ castDevice }),
 
   startSleepTimer: (minutes) =>
     set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false }),
