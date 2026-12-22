@@ -111,6 +111,13 @@ jobs:
   android-emulator:
     needs: android
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: a, build: "13610412", options: "-gpu swiftshader_indirect" }
+          - { name: b, build: "13610412", options: "-gpu guest -noaudio" }
+          - { name: c, build: "12414864", options: "-gpu swiftshader_indirect -noaudio" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -124,21 +131,23 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Test on an Android emulator
         timeout-minutes: 20
+        env:
+          QEMU_AUDIO_DRV: none
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
-          emulator-build: "13610412"
+          emulator-build: ${{ matrix.build }}
           ram-size: 4096M
           cores: 4
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -no-snapshot -no-boot-anim ${{ matrix.options }}
           working-directory: android
           script: ./emulator-test.sh true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-emulator-results
+          name: android-emulator-results-${{ matrix.name }}
           path: |
             android/screenshot.png
             android/logcat.txt

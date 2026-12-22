@@ -79,6 +79,7 @@ async function selfTest() {
     const data = await res.json();
     log(`search ${res.status} ${data.results?.length ?? data.error}`);
     if (!data.results?.length) return;
+    log("asking to play");
     usePlayerStore.getState().playTrackNow(data.results[0]);
     for (let i = 0; i < 24; i++) {
       if (i === 4) {

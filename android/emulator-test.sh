@@ -43,6 +43,7 @@ emulator_gone() {
   # Why did the emulator stop? The CI machine's own log tells.
   echo "::notice title=CI machine::emulator running: $(pgrep -c -f qemu-system); $(sudo dmesg 2>/dev/null | grep -iE "qemu|segfault|out of memory|killed process" | tail -3 | tr '\n' ' ')"
   grep -qE "FATAL EXCEPTION|Fatal signal.*com\.aura" logcat.txt && fail "the app crashed"
+  echo "::notice title=Android last lines::$(grep -E "Aura|chromium|System.err" logcat.txt | tail -6 | sed 's/^.\{19\}//' | cut -c1-160 | tr '\n' ' ')"
   echo "::warning title=Android emulator::the emulator stopped responding after: $(last_note)"
   exit 0
 }
