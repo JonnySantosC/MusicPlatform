@@ -12,6 +12,7 @@ import { archiveQuality, localQuality, pickArchiveFile } from "./quality.mjs";
 import { createMusicBrainz } from "./credits.mjs";
 import { QuotaError, translateLines } from "./translate.mjs";
 import { findConcerts } from "./concerts.mjs";
+import { createDiscover } from "./discover.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -654,6 +655,7 @@ function sendError(res, status, publicMessage, err) {
 export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
   const credits = createMusicBrainz();
+  const discover = createDiscover();
   const creditsCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 200 });
 
   return async function auraApi(req, res, next) {
@@ -967,6 +969,53 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1" } =
           Location: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500&q=80",
         });
         res.end();
+        return;
+      }
+
+      if (url.pathname.startsWith("/api/discover/")) {
+        const what = url.pathname.slice("/api/discover/".length);
+        const param = (name, max = 100) => (url.searchParams.get(name) || "").trim().slice(0, max);
+        const id = param("id", 64);
+        const validId = /^[A-Za-z0-9-]{1,64}$/.test(id);
+        try {
+          if (what === "charts") {
+            const country = /^[a-z]{2}$/.test(param("country")) ? param("country") : "us";
+            sendJson(res, 200, { songs: await discover.charts(country) });
+          } else if (what === "albums") {
+            const artist = param("artist");
+            if (!artist) { sendError(res, 400, "Missing artist"); return; }
+            sendJson(res, 200, { albums: await discover.albums(artist) });
+          } else if (what === "album" && validId) {
+            sendJson(res, 200, await discover.album(id));
+          } else if (what === "new") {
+            const artists = url.searchParams.getAll("artist").map((a) => a.trim().slice(0, 100)).filter(Boolean);
+            sendJson(res, 200, { albums: await discover.newReleases(artists) });
+          } else if (what === "radio") {
+            const country = /^[A-Z]{2}$/.test(param("country")) ? param("country") : "";
+            sendJson(res, 200, { stations: await discover.stations({ q: param("q"), tag: param("tag", 40), country }) });
+          } else if (what === "radio/play" && validId) {
+            const address = await discover.stationAddress(id);
+            if (!address) { sendError(res, 404, "Station not found"); return; }
+            await discover.pipe(address, req, res);
+          } else if (what === "podcasts") {
+            const q = param("q");
+            if (!q) { sendError(res, 400, "Missing query"); return; }
+            sendJson(res, 200, { shows: await discover.podcasts(q) });
+          } else if (what === "podcast" && validId) {
+            const show = await discover.feed(id);
+            // Stream addresses stay on the server.
+            sendJson(res, 200, { ...show, episodes: show.episodes.map((e) => ({ ...e, url: undefined })) });
+          } else if (what === "podcast/play" && validId) {
+            const address = await discover.episodeAddress(id, url.searchParams.get("guid") || "");
+            if (!address) { sendError(res, 404, "Episode not found"); return; }
+            await discover.pipe(address, req, res);
+          } else {
+            sendError(res, 404, "Not found");
+          }
+        } catch (err) {
+          if (res.headersSent) res.end();
+          else sendError(res, 502, "That is unavailable right now. Check your connection and try again.", err);
+        }
         return;
       }
 

@@ -5,6 +5,7 @@ const KEY = "aura-music-keys";
 export interface Keys {
   gemini?: string;
   ticketmaster?: string;
+  listenbrainz?: string;
 }
 
 export function loadKeys(): Keys {

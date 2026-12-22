@@ -2,12 +2,39 @@ import { useState } from "react";
 import { DownloadCloud, Loader2 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
 import { pushToast } from "../utils/toast";
+import { parseSongList } from "../songList";
+import { matchSongs } from "../match";
 
 /** Bring a YouTube / YouTube Music playlist over by pasting its link. */
 export function ImportPlaylist() {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [matching, setMatching] = useState("");
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || busy) return;
+    setMessage(null);
+    const songs = parseSongList(await file.text());
+    if (!songs.length) {
+      setMessage({ text: "No songs found in that file.", error: true });
+      return;
+    }
+    setBusy(true);
+    setMatching(`Finding songs 0/${songs.length}...`);
+    const tracks = await matchSongs(songs, (done) => setMatching(`Finding songs ${done}/${songs.length}...`));
+    setBusy(false);
+    setMatching("");
+    if (!tracks.length) {
+      setMessage({ text: "None of those songs could be found. Check your connection.", error: true });
+      return;
+    }
+    const name = file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").slice(0, 80) || "Imported playlist";
+    usePlayerStore.getState().createPlaylistWithTracks(name, tracks);
+    setMessage({ text: `Imported "${name}" with ${tracks.length} of ${songs.length} songs.`, error: false });
+  }
 
   async function handleImport(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -77,6 +104,23 @@ export function ImportPlaylist() {
           Import
         </button>
       </form>
+      <div style={{ marginTop: "12px", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", fontSize: "0.82rem" }}>
+        <label className="btn-glass pill" style={{ position: "relative", overflow: "hidden" }}>
+          From a file
+          <input
+            type="file"
+            accept=".csv,.txt,.m3u,.m3u8,text/csv,text/plain"
+            aria-label="Import songs from a file"
+            onChange={(e) => void handleFile(e)}
+            disabled={busy}
+            style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer" }}
+          />
+        </label>
+        <span style={{ opacity: 0.7 }}>
+          Spotify (CSV from <a href="https://exportify.app" target="_blank" rel="noreferrer" style={{ color: "#c4b5fd" }}>exportify.app</a>), M3U, or lines of "Artist - Title".
+        </span>
+      </div>
+      {matching && <div role="status" style={{ marginTop: "10px", fontSize: "0.82rem" }}>{matching}</div>}
       {message && (
         <div
           role="status"

@@ -3,6 +3,7 @@ import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge"
 import { pushToast } from "../utils/toast";
 import { loadResume, saveResume } from "../resume";
 import { createVocalReducer } from "./vocalReducer";
+import { loadProgress, saveProgress } from "../discover";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -260,6 +261,12 @@ class AudioEngine {
     const track = state.tracks[state.currentIndex];
     if (!track || el.readyState < 1 || this.currentLoadedUrl !== track.audioUrl) return;
     this.resumeSavedAt = Date.now();
+    if (track.source === "radio") return; // live: nowhere to resume
+    if (track.source === "podcast") {
+      // Each episode keeps its own place; near the end it counts as finished.
+      const done = el.duration > 0 && el.duration - el.currentTime < Math.min(60, el.duration * 0.05);
+      saveProgress(track.id, done ? -1 : el.currentTime);
+    }
     // A song that is nearly over starts again from the top.
     const nearEnd = el.duration > 0 && el.duration - el.currentTime < 5;
     saveResume(track.id, nearEnd ? 0 : el.currentTime);
@@ -776,6 +783,9 @@ class AudioEngine {
       const resumeAt = this.firstLoad && loadResume(track.id) > 0 ? state.progress : 0;
       this.firstLoad = false;
       this.pendingSeek = resumeAt > 0 ? resumeAt : null;
+      // Podcast episodes always carry on where you left them.
+      const heard = track.source === "podcast" ? loadProgress()[track.id] : 0;
+      if (heard > 5) this.pendingSeek = heard;
       this.retryCount = 0;
       this.clearWatchdog();
       this.pauseAllDecks();

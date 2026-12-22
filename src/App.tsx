@@ -25,6 +25,7 @@ import {
   Wand2,
   X,
   Users,
+  Compass,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { Background } from "./Background";
@@ -42,6 +43,10 @@ import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
 import { BottomNav } from "./components/BottomNav";
+import { DiscoverView } from "./components/DiscoverView";
+import { AlbumView } from "./components/AlbumView";
+import { startScrobbling } from "./scrobble";
+import { restoreAlarm } from "./alarm";
 import { isAndroidApp, startAndroidBridge } from "./android";
 import { SongInfo } from "./components/SongInfo";
 import { resumeJam } from "./jam";
@@ -209,6 +214,8 @@ export default function App() {
   useEffect(() => startAutoOffline(), []);
   useEffect(() => void resumeJam(), []);
   useEffect(() => startAndroidBridge(), []);
+  useEffect(() => startScrobbling(), []);
+  useEffect(() => restoreAlarm(), []);
   const jamRunning = useUiStore((s) => s.jam !== null);
 
   // The tab and taskbar show what is playing.
@@ -570,6 +577,7 @@ export default function App() {
             {[
               { id: "home", label: "Home", icon: Home },
               { id: "search", label: "Search", icon: Search },
+              { id: "discover", label: "Discover", icon: Compass },
               { id: "liked", label: "Liked Music", icon: Heart },
               { id: "downloaded", label: "Downloaded", icon: Download },
               { id: "library", label: "Library", icon: Library },
@@ -909,6 +917,10 @@ export default function App() {
               <SmartPlaylistsView />
             ) : activeNav === "playlist" ? (
               <PlaylistView />
+            ) : activeNav === "discover" ? (
+              <DiscoverView />
+            ) : activeNav === "album" ? (
+              <AlbumView />
             ) : activeNav === "artist" ? (
               <ArtistView />
             ) : (

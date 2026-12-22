@@ -12,6 +12,9 @@ import { startRadio } from "../radio";
 import { TrackRow } from "./TrackRow";
 import { PinButton } from "./PinButton";
 import { Concerts } from "./Concerts";
+import { AlbumGrid } from "./AlbumGrid";
+import { useLoad } from "../useLoad";
+import type { Album } from "../discover";
 
 type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
 
@@ -66,6 +69,8 @@ export function ArtistView() {
       });
     return () => controller.abort();
   }, [name, key, attempt]);
+
+  const albums = useLoad<{ albums: Album[] }>(`/api/discover/albums?artist=${encodeURIComponent(name)}`).data?.albums ?? [];
 
   // Results for the previous artist are ignored while the new ones load.
   const current = found?.key === key ? found : null;
@@ -141,6 +146,13 @@ export function ArtistView() {
         <section>
           <h2 className="section-title">In your library</h2>
           {list(yours)}
+        </section>
+      )}
+
+      {albums.length > 0 && (
+        <section>
+          <h2 className="section-title">Albums and singles</h2>
+          <AlbumGrid albums={albums.slice(0, 18)} />
         </section>
       )}
 

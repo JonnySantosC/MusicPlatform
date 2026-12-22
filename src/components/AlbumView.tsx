@@ -1,0 +1,77 @@
+import { useState } from "react";
+import { Loader2, Play, Save, Shuffle } from "lucide-react";
+import { useUiStore } from "../store/ui";
+import { usePlayerStore } from "../store/player";
+import { useLoad } from "../useLoad";
+import { matchSongs, playSongs, type SongName } from "../match";
+import { shuffled, totalTime } from "../utils/list";
+import { pushToast } from "../utils/toast";
+import type { Album } from "../discover";
+import { LoadState } from "./LoadState";
+import { ArtistLink } from "./SongActions";
+
+type Details = Album & { tracks: { title: string; artist: string; duration: number }[] };
+
+export function AlbumView() {
+  const id = useUiStore((s) => s.albumId);
+  const result = useLoad<Details>(id ? `/api/discover/album?id=${encodeURIComponent(id)}` : null);
+  const [saving, setSaving] = useState<number | null>(null);
+  const album = result.data;
+  if (!album) return <LoadState result={result} />;
+
+  const songs: SongName[] = album.tracks.map((t) => ({ ...t, artwork: album.artwork }));
+
+  async function save() {
+    setSaving(0);
+    const tracks = await matchSongs(songs, setSaving);
+    setSaving(null);
+    if (!tracks.length) return pushToast("Could not find those songs.", "warn");
+    usePlayerStore.getState().createPlaylistWithTracks(`${album!.title} · ${album!.artist}`, tracks);
+    pushToast(`Saved ${tracks.length} songs to your playlists`, "success");
+  }
+
+  return (
+    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
+      <header className="glass-panel view-header">
+        <div className="cover-collage">
+          <img src={album.artwork} alt="" />
+        </div>
+        <div style={{ flex: 1, minWidth: "200px" }}>
+          <div className="eyebrow">Album</div>
+          <h1 style={{ fontSize: "clamp(1.4rem, 2vw, 2.1rem)" }}>{album.title}</h1>
+          <div style={{ fontSize: "0.85rem", opacity: 0.8 }}>
+            <ArtistLink artist={album.artist} />
+            {album.year ? ` · ${album.year}` : ""} · {album.tracks.length} songs
+            {totalTime(album.tracks) ? ` · ${totalTime(album.tracks)}` : ""}
+          </div>
+        </div>
+        <div className="pill-row">
+          <button className="pill pill-primary" onClick={() => void playSongs(songs)}>
+            <Play size={15} fill="#0a0a0f" /> Play
+          </button>
+          <button className="btn-glass pill" onClick={() => void playSongs(shuffled(songs))}>
+            <Shuffle size={15} /> Shuffle
+          </button>
+          <button className="btn-glass pill" disabled={saving !== null} onClick={() => void save()}>
+            {saving !== null ? <Loader2 size={15} className="spin" /> : <Save size={15} />}
+            {saving !== null ? `Saving ${saving}/${songs.length}` : "Save"}
+          </button>
+        </div>
+      </header>
+
+      <ol className="song-list">
+        {album.tracks.map((track, i) => (
+          <li key={`${i}-${track.title}`}>
+            <button className="btn-glass song-row name-row" onClick={() => void playSongs(songs, i)}>
+              <span className="row-number">{i + 1}</span>
+              <span className="ellipsis" style={{ flex: 1, textAlign: "left" }}>{track.title}</span>
+              <span className="row-time">
+                {Math.floor(track.duration / 60)}:{String(track.duration % 60).padStart(2, "0")}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}

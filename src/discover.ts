@@ -1,0 +1,86 @@
+// What the Discover page plays directly: radio stations and podcast episodes.
+import type { Track } from "./store/player";
+
+export interface Album {
+  id: string;
+  title: string;
+  artist: string;
+  artwork: string;
+  year: string | null;
+  songs: number;
+}
+
+export interface Station {
+  id: string;
+  name: string;
+  country: string;
+  tags: string;
+  quality: string;
+  icon: string;
+}
+
+export interface Show {
+  id: string;
+  title: string;
+  author: string;
+  artwork: string;
+}
+
+export interface Episode {
+  guid: string;
+  title: string;
+  date: string | null;
+  duration: number;
+  description: string;
+}
+
+export const stationTrack = (s: Station): Track => ({
+  id: `radio-${s.id}`,
+  title: s.name,
+  artist: [s.country, s.tags].filter(Boolean).join(" · ") || "Live radio",
+  coverUrl: s.icon || "/icon.svg",
+  audioUrl: `/api/discover/radio/play?id=${encodeURIComponent(s.id)}`,
+  source: "radio",
+});
+
+/** A short stable code for an episode's long identifier. */
+function hash(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+export const episodeTrack = (show: Show, e: Episode): Track => ({
+  id: `pod-${show.id}-${hash(e.guid)}`,
+  title: e.title,
+  artist: show.title,
+  coverUrl: show.artwork,
+  audioUrl: `/api/discover/podcast/play?id=${show.id}&guid=${encodeURIComponent(e.guid)}`,
+  duration: e.duration || undefined,
+  source: "podcast",
+});
+
+/** Where you stopped in each episode. Kept apart from the library. */
+const KEY = "aura-podcast-progress";
+
+export function loadProgress(): Record<string, number> {
+  try {
+    return JSON.parse(window.localStorage.getItem(KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** -1 marks an episode as finished. */
+export function saveProgress(id: string, position: number) {
+  try {
+    const all = loadProgress();
+    delete all[id];
+    all[id] = position;
+    // Keep the most recent few hundred.
+    const entries = Object.entries(all).slice(-300);
+    window.localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // storage full: only the position is lost
+  }
+}

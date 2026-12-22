@@ -22,6 +22,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink, Quality } from "./SongActions";
 import { drawLyricCard } from "../utils/lyricImage";
 import { translateLyrics } from "../translate";
+import { useSongSwipe } from "../useSwipe";
 import { saveCanvas } from "../utils/recapImage";
 import { artistName } from "../store/blocking";
 import { pushToast } from "../utils/toast";
@@ -144,6 +145,7 @@ export function NowPlayingModal({
   const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
 
   const [lyricsLines, setLyricsLines] = useState<LyricLine[]>([]);
+  const swipe = useSongSwipe();
   const lyricOffset = usePlayerStore((s) =>
     currentTrack ? s.lyricOffsets[currentTrack.id] ?? 0 : 0
   );
@@ -509,7 +511,9 @@ export function NowPlayingModal({
           >
             <div
               className="now-playing-disc-stage"
+              {...swipe}
               style={{
+                ...swipe.style,
                 position: "relative",
                 width: isMobile
                   ? "min(240px, 68vw)"

@@ -1230,3 +1230,46 @@ a.pill {
 .has-bottom-nav .toast-item {
   transform: translateY(-60px);
 }
+
+.live {
+  color: #fb7185;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/* ---------- Discover: albums, charts, stations, podcasts ---------- */
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+.album-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 14px;
+  color: white;
+  text-align: left;
+  font-size: 0.84rem;
+}
+.album-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.song-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}
+.name-row {
+  width: 100%;
+  color: white;
+  font-size: 0.88rem;
+}

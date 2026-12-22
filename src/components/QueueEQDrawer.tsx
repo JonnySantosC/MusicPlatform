@@ -18,6 +18,8 @@ import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
 import { MoreButton } from "./SongActions";
+import { useUiStore } from "../store/ui";
+import { cancelAlarm, setAlarm } from "../alarm";
 import { songMenu } from "../songMenu";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
@@ -103,6 +105,8 @@ export function QueueEQDrawer({
 
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [presetName, setPresetName] = useState("");
+  const alarmAt = useUiStore((s) => s.alarmAt);
+  const [alarmTime, setAlarmTime] = useState("07:00");
 
   function handleSavePreset(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -348,7 +352,28 @@ export function QueueEQDrawer({
             </div>
           </div>
 
-          <div
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "0.76rem" }}>
+              <span style={{ opacity: 0.85 }}>Wake-up alarm</span>
+              <input
+                type="time"
+                className="text-input"
+                style={{ padding: "3px 8px", fontSize: "0.76rem" }}
+                aria-label="Alarm time"
+                value={alarmTime}
+                onChange={(e) => setAlarmTime(e.target.value)}
+              />
+              {alarmAt ? (
+                <button className="btn-glass btn-glass-active" style={miniPillBtn} onClick={cancelAlarm}>
+                  Set for {new Date(alarmAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}: cancel
+                </button>
+              ) : (
+                <button className="btn-glass" style={miniPillBtn} onClick={() => setAlarm(alarmTime)}>
+                  Set
+                </button>
+              )}
+            </div>
+
+            <div
             style={{
               fontSize: "0.75rem",
               opacity: 0.68,

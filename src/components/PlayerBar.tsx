@@ -23,6 +23,7 @@ import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pipSupported, toggleFloatingPlayer } from "../pip";
+import { useSongSwipe } from "../useSwipe";
 import { ArtistLink, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 
@@ -91,6 +92,7 @@ export function PlayerBar({
   );
 
   const [dragTime, setDragTime] = useState<number | null>(null);
+  const swipe = useSongSwipe();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const track = tracks[currentIndex];
@@ -139,7 +141,7 @@ export function PlayerBar({
     boxShadow: "0 6px 20px rgba(0,0,0,0.55)",
   }}
 />
-                <div style={{ minWidth: 0 }} {...songMenu(track)}>
+                <div {...songMenu(track)} {...swipe} style={{ minWidth: 0, ...swipe.style }}>
                   <div
                     style={{
                       fontWeight: 700,
@@ -178,7 +180,7 @@ export function PlayerBar({
                       </span>
                     ) : (
                       <>
-                        <ArtistLink artist={track.artist} />
+                        {track.source === "radio" || track.source === "podcast" ? track.artist : <ArtistLink artist={track.artist} />}
                         <Quality value={track.quality} />
                       </>
                     )}
@@ -315,14 +317,14 @@ export function PlayerBar({
                 opacity: 0.88,
               }}
             >
-              <span>{formatTime(displayProgress)}</span>
+              <span>{track?.source === "radio" ? <strong className="live">● LIVE</strong> : formatTime(displayProgress)}</span>
               <input
                 type="range"
                 min={0}
                 max={duration > 0 ? duration : 1}
                 step={0.1}
                 value={Math.min(displayProgress, duration || 1)}
-                disabled={!track || duration <= 0}
+                disabled={!track || duration <= 0 || track.source === "radio"}
                 aria-label="Seek"
                 onPointerDown={() => setDragTime(progress)}
                 onChange={(e) => setDragTime(Number(e.target.value))}
@@ -341,7 +343,7 @@ export function PlayerBar({
                 }}
                 style={{ flex: 1 }}
               />
-              <span>{formatTime(duration)}</span>
+              <span>{track?.source === "radio" ? "" : formatTime(duration)}</span>
             </div>
           </div>
 

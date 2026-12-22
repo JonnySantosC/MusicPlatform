@@ -10,12 +10,15 @@ export type View =
   | "library"
   | "playlist"
   | "artist"
+  | "discover"
+  | "album"
   | "stats"
   | "smart"
   | "settings";
 
 export type SoundTab = "overview" | "history" | "recap";
 export type DrawerTab = "queue" | "eq" | "fx";
+export type DiscoverTab = "charts" | "new" | "radio" | "podcasts";
 
 /** The last search, so leaving the page and coming back keeps the results. */
 export interface SearchState {
@@ -58,12 +61,18 @@ interface UiState {
   search: SearchState;
   /** Bumped to ask the search page to run `search.query` again. */
   searchRequest: number;
+  discoverTab: DiscoverTab;
+  albumId: string | null;
+  /** Podcast whose episodes are shown. */
+  showId: string | null;
   /** The floating mini player's window, while it is open. */
   pipWindow: Window | null;
   /** The running Jam, with the newest guest songs first. */
   jam: { url: string; added: { name: string; title: string }[] } | null;
   jamOpen: boolean;
   djOn: boolean;
+  /** When the wake-up alarm goes off, or null. */
+  alarmAt: number | null;
   promptOpen: boolean;
   /** Song whose credits window is open. */
   infoTrack: Track | null;
@@ -77,6 +86,8 @@ interface UiState {
   pickPlaylist: (track: Track | null) => void;
   setDownloadJob: (job: DownloadJob | null) => void;
   openSound: (tab: SoundTab) => void;
+  openDiscover: (tab: DiscoverTab, showId?: string | null) => void;
+  openAlbum: (albumId: string) => void;
   setDrawer: (tab: DrawerTab | null) => void;
   toggleDrawer: (tab: DrawerTab) => void;
   setPaletteOpen: (open: boolean) => void;
@@ -87,6 +98,7 @@ interface UiState {
   addJamSong: (song: { name: string; title: string }) => void;
   setJamOpen: (open: boolean) => void;
   setDjOn: (on: boolean) => void;
+  setAlarm: (at: number | null) => void;
   setPromptOpen: (open: boolean) => void;
   showInfo: (track: Track | null) => void;
 }
@@ -104,10 +116,19 @@ export const useUiStore = create<UiState>((set) => ({
   paletteOpen: false,
   search: { query: "", source: "youtube", results: [] },
   searchRequest: 0,
+  discoverTab: "charts",
+  albumId: null,
+  showId: null,
+
+  openDiscover: (discoverTab, showId = null) =>
+    set({ view: "discover", discoverTab, showId, menu: null, nowPlayingOpen: false }),
+  openAlbum: (albumId) => set({ view: "album", albumId, menu: null, nowPlayingOpen: false }),
   pipWindow: null,
   jam: null,
   jamOpen: false,
   djOn: false,
+  alarmAt: null,
+  setAlarm: (alarmAt) => set({ alarmAt }),
   promptOpen: false,
   infoTrack: null,
 

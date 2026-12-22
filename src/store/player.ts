@@ -22,7 +22,7 @@ export interface Track {
   duration?: number;
   /** Shown on lossless files, such as "FLAC 24/96". */
   quality?: string;
-  source?: "youtube" | "local" | "archive";
+  source?: "youtube" | "local" | "archive" | "radio" | "podcast";
   cached?: boolean;
 }
 
@@ -41,6 +41,13 @@ export interface EQPreset {
 export interface Pin {
   type: "playlist" | "artist";
   id: string;
+}
+
+export interface FollowedShow {
+  id: string;
+  title: string;
+  author: string;
+  artwork: string;
 }
 
 export interface PlayHistoryEntry {
@@ -87,6 +94,7 @@ export interface PlayerState {
   eqBands: number[];
   eqPreset: string;
   pins: Pin[];
+  followedShows: FollowedShow[];
   recentSearches: string[];
   /** While on, nothing you play is remembered. Not saved. */
   privateSession: boolean;
@@ -166,6 +174,7 @@ export interface PlayerState {
   restorePlaylist: (playlist: Playlist, index: number) => void;
   /** Pins or unpins. Returns false when there is no room for another. */
   togglePin: (pin: Pin) => boolean;
+  toggleFollow: (show: FollowedShow) => void;
   addSearch: (query: string) => void;
   clearSearches: () => void;
   togglePrivateSession: () => void;
@@ -217,7 +226,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "showQueuePreview", "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets",
-  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio",
+  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -393,6 +402,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   blockedSongs: persisted.blockedSongs ?? {},
   blockedArtists: persisted.blockedArtists ?? [],
   pins: persisted.pins ?? [],
+  followedShows: persisted.followedShows ?? [],
   recentSearches: persisted.recentSearches ?? [],
   privateSession: false,
   singMode: false,
@@ -598,6 +608,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     else set({ pins: [...pins, pin] });
     return true;
   },
+  toggleFollow: (show) =>
+    set((s) => ({
+      followedShows: s.followedShows.some((f) => f.id === show.id)
+        ? s.followedShows.filter((f) => f.id !== show.id)
+        : [...s.followedShows, show].slice(-100),
+    })),
   addSearch: (query) => {
     const clean = query.trim().slice(0, 100);
     if (!clean || get().privateSession) return;
@@ -619,7 +635,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   clearHistory: () => set({ playHistory: [], recentlyPlayed: [] }),
 
   recordPlay: (track) => {
-    if (get().privateSession) return;
+    // Radio and podcasts would drown out your music statistics.
+    if (get().privateSession || track.source === "radio" || track.source === "podcast") return;
     set((s) => ({
       playCounts: {
         ...s.playCounts,

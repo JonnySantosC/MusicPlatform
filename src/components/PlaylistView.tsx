@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
-  Download, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
+  Download, FileDown, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
   Shuffle, Sparkles, Trash2, X,
 } from "lucide-react";
 import { usePlayerStore, type Playlist, type Track } from "../store/player";
@@ -13,6 +13,8 @@ import { pushToast, pushUndo } from "../utils/toast";
 import { cancelDownloadMany, downloadMany } from "../offline";
 import { fetchRadio } from "../radio";
 import { ConfirmButton } from "./ConfirmButton";
+import { toCsv } from "../songList";
+import { saveBlob } from "../utils/save";
 import { PinButton } from "./PinButton";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
@@ -203,6 +205,18 @@ function Contents({ playlist }: { playlist: Playlist }) {
           <button className="btn-glass pill" onClick={() => void enhance()} disabled={enhancing}>
             {enhancing ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
             {enhancing ? "Enhancing..." : "Enhance"}
+          </button>
+          <button
+            className="btn-glass pill"
+            disabled={!tracks.length}
+            title="Save as a CSV file other apps can read"
+            onClick={async () => {
+              const file = `${playlist.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 60)}.csv`;
+              const ok = await saveBlob(file, new Blob([toCsv(tracks)], { type: "text/csv" }));
+              pushToast(ok ? "Playlist exported" : "Could not export it.", ok ? "success" : "warn");
+            }}
+          >
+            <FileDown size={15} /> Export
           </button>
           <PinButton pin={{ type: "playlist", id: playlist.id }} />
           <ConfirmButton

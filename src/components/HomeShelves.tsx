@@ -1,6 +1,6 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
 import { useMemo, useState } from "react";
-import { Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
+import { Compass, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -9,6 +9,9 @@ import { artistKey } from "../store/blocking";
 import { shuffled } from "../utils/list";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
+import { buildWeekly } from "../weekly";
+import { topArtists } from "../store/library";
+import { pushToast } from "../utils/toast";
 import { djSupported, startDj, stopDj } from "../dj";
 
 export function HomeShelves() {
@@ -29,6 +32,19 @@ export function HomeShelves() {
   const [busy, setBusy] = useState(false);
   const djOn = useUiStore((s) => s.djOn);
   const [djBusy, setDjBusy] = useState(false);
+  const [weeklyBusy, setWeeklyBusy] = useState(false);
+  const hasTaste = useMemo(() => topArtists(library, 1).length > 0, [library]);
+
+  async function playWeekly() {
+    setWeeklyBusy(true);
+    void audioEngine.unlock();
+    try {
+      const tracks = await buildWeekly();
+      if (!usePlayerStore.getState().playMix(tracks)) pushToast("Could not build it. Check your connection.", "warn");
+    } finally {
+      setWeeklyBusy(false);
+    }
+  }
   const day = useMemo(() => daylist(library, now), [library, now]);
   const known = useMemo(() => [...knownTracks(library).values()], [library]);
 
@@ -86,6 +102,19 @@ export function HomeShelves() {
             {busy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play My Flow
           </button>
         </section>
+
+        {hasTaste && (
+          <section className="glass-panel mix-card mix-card-night" aria-label="Discover Weekly">
+            <Compass size={26} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2>Discover Weekly</h2>
+              <p>New songs for you, fresh every Monday.</p>
+            </div>
+            <button className="pill pill-primary" disabled={weeklyBusy} onClick={() => void playWeekly()}>
+              {weeklyBusy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play
+            </button>
+          </section>
+        )}
 
         {djSupported() && (
           <section className="glass-panel mix-card mix-card-evening">

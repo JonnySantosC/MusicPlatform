@@ -1,7 +1,7 @@
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
 import { artistKey, type BlockedSong } from "./blocking";
-import type { EQPreset, Pin, PlayHistoryEntry, Playlist, Track } from "./player";
+import type { EQPreset, FollowedShow, Pin, PlayHistoryEntry, Playlist, Track } from "./player";
 
 export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
 export const MAX_HISTORY = 3000;
@@ -52,8 +52,8 @@ export function toTrack(v: unknown): Track | null {
   if (duration !== undefined) track.duration = duration;
   const quality = str(v.quality);
   if (quality) track.quality = quality.slice(0, 30);
-  if (v.source === "youtube" || v.source === "local" || v.source === "archive") {
-    track.source = v.source;
+  if (["youtube", "local", "archive", "radio", "podcast"].includes(v.source as string)) {
+    track.source = v.source as Track["source"];
   }
   // Internet Archive items are streamed, never stored (older versions said so).
   const cached = bool(v.cached);
@@ -180,6 +180,21 @@ const toSearches = (v: unknown) =>
     .map((q) => q.slice(0, 100))
     .slice(0, MAX_SEARCHES);
 
+function toShows(v: unknown): FollowedShow[] {
+  if (!Array.isArray(v)) return [];
+  return uniqueById(
+    v
+      .filter(isObj)
+      .filter((s) => typeof s.id === "string" && typeof s.title === "string")
+      .map((s) => ({
+        id: s.id as string,
+        title: s.title as string,
+        author: str(s.author) ?? "",
+        artwork: str(s.artwork) ?? "",
+      }))
+  ).slice(-100);
+}
+
 /**
  * Returns only the fields that are present and valid. Missing or invalid fields
  * are left out, so the caller's defaults (or current values) stay in place.
@@ -230,6 +245,7 @@ export function sanitizePersisted(data: unknown) {
     blockedSongs: record(data.blockedSongs, toBlockedSongs),
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
+    followedShows: list(data.followedShows, toShows),
     recentSearches: list(data.recentSearches, toSearches),
     monoAudio: bool(data.monoAudio),
     localFolder: str(data.localFolder),

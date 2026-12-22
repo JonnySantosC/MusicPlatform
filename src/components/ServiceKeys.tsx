@@ -19,6 +19,13 @@ const SERVICES: { id: keyof Keys; name: string; unlocks: string; where: string; 
     where: "Get a free key",
     url: "https://developer.ticketmaster.com/",
   },
+  {
+    id: "listenbrainz",
+    name: "ListenBrainz token",
+    unlocks: "Keeps your listening history at ListenBrainz, a free open service.",
+    where: "Get your token",
+    url: "https://listenbrainz.org/settings/",
+  },
 ];
 
 export function ServiceKeys() {

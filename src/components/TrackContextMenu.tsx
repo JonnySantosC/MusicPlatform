@@ -62,7 +62,9 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
 
   const player = usePlayerStore.getState();
   const artist = artistName(track.artist);
-  const hasArtist = artist !== "" && artist !== "Unknown Artist";
+  // Radio stations and podcasts are not artists with songs.
+  const spoken = track.source === "radio" || track.source === "podcast";
+  const hasArtist = !spoken && artist !== "" && artist !== "Unknown Artist";
 
   async function toggleOffline() {
     if (isDownloaded) {
@@ -142,9 +144,10 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
         player.addToQueue(track);
         pushToast("Added to queue", "success");
       })}
-      {entry(<Radio size={14} />, "Start Radio from Track", () => {
-        void startRadio(`${track.title} ${track.artist}`, `"${track.title}"`);
-      })}
+      {!spoken &&
+        entry(<Radio size={14} />, "Start Radio from Track", () => {
+          void startRadio(`${track.title} ${track.artist}`, `"${track.title}"`);
+        })}
       {entry(<Plus size={14} />, "Add to Playlist...", () => useUiStore.getState().pickPlaylist(track))}
       {entry(
         <Heart size={14} fill={isFav ? "#ff4d8d" : "none"} />,
@@ -154,7 +157,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       )}
       {hasArtist &&
         entry(<User size={14} />, "Go to Artist", () => useUiStore.getState().openArtist(track.artist))}
-      {entry(<Info size={14} />, "Song Info", () => useUiStore.getState().showInfo(track))}
+      {!spoken && entry(<Info size={14} />, "Song Info", () => useUiStore.getState().showInfo(track))}
       {track.source === "youtube" &&
         entry(
           <Download size={14} />,

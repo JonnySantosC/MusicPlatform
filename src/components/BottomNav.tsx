@@ -1,7 +1,7 @@
 // Phones: tabs along the bottom, with everything else under "More".
 import { useEffect, useState } from "react";
 import {
-  Download, EyeOff, Heart, Home, Library, ListMusic, Menu, Search, Settings,
+  Compass, Download, EyeOff, Heart, Home, Library, ListMusic, Menu, Search, Settings,
   TrendingUp, Users, Wand2,
 } from "lucide-react";
 import { usePlayerStore } from "../store/player";
@@ -12,11 +12,12 @@ import { Modal } from "./Modal";
 const TABS: [View, string, typeof Home][] = [
   ["home", "Home", Home],
   ["search", "Search", Search],
-  ["liked", "Liked", Heart],
+  ["discover", "Discover", Compass],
   ["library", "Library", Library],
 ];
 
 const MORE: [View, string, typeof Home][] = [
+  ["liked", "Liked Music", Heart],
   ["downloaded", "Downloaded", Download],
   ["smart", "Smart Playlists", Wand2],
   ["stats", "Your Sound", TrendingUp],

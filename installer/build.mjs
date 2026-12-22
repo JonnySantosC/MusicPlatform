@@ -58,12 +58,19 @@ fs.cpSync(path.join(root, "server"), path.join(app, "server"), {
 });
 fs.copyFileSync(path.join(root, "installer", "start.mjs"), path.join(app, "start.mjs"));
 
-// The server needs one library; the rest is already inside dist.
+// The server needs a few libraries; everything else is already inside dist.
+const libraries = ["music-metadata", "fast-xml-parser"];
 const version = `1.0.${Math.floor(Date.now() / 1000 / 60 / 60)}`;
 fs.writeFileSync(
   path.join(app, "package.json"),
   JSON.stringify(
-    { name: "aura-music-app", version, private: true, type: "module", dependencies: { "music-metadata": pkg.dependencies["music-metadata"] } },
+    {
+      name: "aura-music-app",
+      version,
+      private: true,
+      type: "module",
+      dependencies: Object.fromEntries(libraries.map((name) => [name, pkg.dependencies[name]])),
+    },
     null,
     2
   )

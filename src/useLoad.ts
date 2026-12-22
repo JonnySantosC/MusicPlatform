@@ -1,0 +1,42 @@
+// Loads JSON from Aura's server, with loading and error states.
+import { useEffect, useState } from "react";
+
+export interface Loaded<T> {
+  data: T | null;
+  error: string | null;
+  loading: boolean;
+  retry: () => void;
+}
+
+export function useLoad<T>(url: string | null): Loaded<T> {
+  const [state, setState] = useState<{ url: string; data: T | null; error: string | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    fetch(url, { signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) throw new Error(data?.error || "That is unavailable right now.");
+        setState({ url, data, error: null });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setState({ url, data: null, error: err instanceof Error ? err.message : "Unavailable." });
+      });
+    return () => controller.abort();
+  }, [url, attempt]);
+
+  // An answer for a previous address is ignored while the new one loads.
+  const current = url && state?.url === url ? state : null;
+  return {
+    data: current?.data ?? null,
+    error: current?.error ?? null,
+    loading: Boolean(url) && !current,
+    retry: () => {
+      setState(null);
+      setAttempt((n) => n + 1);
+    },
+  };
+}
