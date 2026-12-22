@@ -72,7 +72,10 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 Log.i("Aura", "PAGE_LOADED")
                 if (BuildConfig.DEBUG && intent.getBooleanExtra("selftest", false)) {
-                    view.postDelayed({ view.evaluateJavascript("window.auraSelfTest && window.auraSelfTest()", null) }, 3000)
+                    // The page's code can still be starting: wait until the test is there.
+                    view.evaluateJavascript(
+                        "(function wait() { window.auraSelfTest ? window.auraSelfTest() : setTimeout(wait, 1000) })()", null,
+                    )
                 }
             }
 

@@ -100,6 +100,30 @@ jobs:
           name: ${{ env.AURA_KEYSTORE_BASE64 != '' && 'AuraMusic-Android' || 'AuraMusic-Android-test-build' }}
           path: android/app/build/outputs/apk/release/*arm64*.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-apk
+          path: android/app/build/outputs/apk/debug/*x86_64*.apk
+          if-no-files-found: error
+
+  # Installs and starts the app on an emulator. Several setups, because the
+  # emulator itself is not reliable on CI machines.
+  android-emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, gpu: guest }
+          - { api: 34, gpu: swiftshader_indirect }
+          - { api: 33, gpu: swiftshader_indirect }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-emulator-apk
+          path: android/app/build/outputs/apk/debug
       - name: Allow the emulator to use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -109,17 +133,18 @@ jobs:
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           ram-size: 4096M
           cores: 4
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           working-directory: android
           script: ./emulator-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-emulator-results
+          name: android-emulator-results-${{ matrix.api }}-${{ matrix.gpu }}
           path: |
             android/screenshot.png
             android/logcat.txt
