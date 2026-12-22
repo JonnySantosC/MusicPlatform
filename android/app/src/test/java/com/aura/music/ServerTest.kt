@@ -2,6 +2,7 @@ package com.aura.music
 
 import com.aura.music.server.AuraServer
 import com.aura.music.server.SafeStreams
+import com.aura.music.server.Streams
 import com.aura.music.server.Upstream
 import com.aura.music.server.isPublic
 import com.aura.music.server.parseFeed
@@ -35,11 +36,28 @@ class ServerTest {
                 val text = java.net.URLDecoder.decode(url.substringAfter("q=").substringBefore("&"), "UTF-8")
                 reply(JSONObject().put("responseStatus", 200).put("responseData", JSONObject().put("translatedText", text.uppercase())).toString())
             }
+            "rss/topsongs" in url -> reply("""{"feed":{"entry":{"im:name":{"label":"Hit"},"im:artist":{"label":"Band"},"im:image":[{"label":"https://x/55x55bb.png"}]}}}""")
+            "entity=album" in url -> reply("""{"results":[{"wrapperType":"collection","collectionId":7,"collectionName":"LP","artistName":"Band","releaseDate":"2001-02-03T00:00:00Z","trackCount":1}]}""")
+            "entity=song" in url -> reply("""{"results":[{"wrapperType":"collection","collectionId":7,"collectionName":"LP","artistName":"Band"},{"wrapperType":"track","kind":"song","trackName":"One","artistName":"Band","trackNumber":1,"trackTimeMillis":61000}]}""")
+            "radio-browser" in url -> reply("""[{"stationuuid":"s-1","name":" Jazz ","url_resolved":"https://radio.example/live","hls":0},{"stationuuid":"s-2","url_resolved":"x","hls":1}]""")
+            "media=podcast" in url -> reply("""{"results":[{"collectionId":9,"collectionName":"Show","artistName":"Host","feedUrl":"https://feeds.example/x"}]}""")
+            "entity=podcast" in url -> reply("""{"results":[{"feedUrl":"https://feeds.example/x","artistName":"Host"}]}""")
             "lrclib" in url && "/get?" in url -> reply("""{"syncedLyrics":"[00:01.00]hola","plainLyrics":"hola"}""")
             "lrclib" in url -> reply("[]")
             "advancedsearch" in url -> reply("""{"response":{"docs":[{"identifier":"gig","title":"Gig","creator":["Band"]}]}}""")
             "metadata" in url -> reply("""{"files":[{"name":"a.mp3","format":"VBR MP3"},{"name":"d 1/b.flac","format":"24bit Flac"}]}""")
             else -> HttpReply(404, ByteArray(0))
+        }
+    }
+    private val streams = Streams { url, headers ->
+        if ("feeds.example" in url) {
+            val xml = """<rss><channel><title>Show</title><item><title>Ep</title><guid>g 1</guid><enclosure url="https://cdn.example/1.mp3"/></item></channel></rss>"""
+            Upstream(200, emptyMap(), xml.byteInputStream())
+        } else {
+            val partial = headers.containsKey("Range")
+            val found = mutableMapOf("content-type" to "text/html", "content-length" to "5")
+            if (partial) found["content-range"] = "bytes 0-4/9"
+            Upstream(if (partial) 206 else 200, found, "audio".byteInputStream())
         }
     }
     private lateinit var server: AuraServer
@@ -48,7 +66,7 @@ class ServerTest {
     @Before
     fun start() {
         val pages = mapOf("index.html" to "<title>Aura Music</title>", "assets/app.js" to "1")
-        server = AuraServer(0, folder.root, { path -> pages[path]?.let { ByteArrayInputStream(it.toByteArray()) } }, downloader, null, "secret", web)
+        server = AuraServer(0, folder.root, { path -> pages[path]?.let { ByteArrayInputStream(it.toByteArray()) } }, downloader, null, "secret", web, streams)
         server.start()
         base = "http://127.0.0.1:${server.listeningPort}"
     }
@@ -144,6 +162,31 @@ class ServerTest {
         assertEquals(409, get("/api/jam/status").status)
         assertEquals(403, get("/api/local/scan?dir=device").status)
         assertEquals(400, get("/api/concerts?artist=A").status)
+    }
+
+    @Test
+    fun serves_discover_like_the_computer_does() {
+        assertEquals("https://x/600x600bb.png", get("/api/discover/charts?country=us").json().getJSONArray("songs").getJSONObject(0).getString("artwork"))
+        assertEquals("7", get("/api/discover/albums?artist=band").json().getJSONArray("albums").getJSONObject(0).getString("id"))
+        assertEquals(61L, get("/api/discover/album?id=7").json().getJSONArray("tracks").getJSONObject(0).getLong("duration"))
+        assertEquals(0, get("/api/discover/new?artist=Band").json().getJSONArray("albums").length())
+
+        val stations = get("/api/discover/radio?tag=jazz").json().getJSONArray("stations")
+        assertEquals(1, stations.length())
+        assertEquals("Jazz", stations.getJSONObject(0).getString("name"))
+        val live = get("/api/discover/radio/play?id=s-1")
+        assertEquals("audio", String(live.body))
+
+        assertEquals("9", get("/api/discover/podcasts?q=show").json().getJSONArray("shows").getJSONObject(0).getString("id"))
+        val episodes = get("/api/discover/podcast?id=9").json().getJSONArray("episodes")
+        assertEquals("g 1", episodes.getJSONObject(0).getString("guid"))
+        assertTrue("stream addresses stay on the server", !episodes.getJSONObject(0).has("url"))
+        val part = get("/api/discover/podcast/play?id=9&guid=g%201", range = "bytes=0-4")
+        assertEquals(206, part.status)
+        assertEquals("bytes 0-4/9", part.range)
+        assertEquals(404, get("/api/discover/podcast/play?id=9&guid=nope").status)
+        assertEquals(404, get("/api/discover/album?id=../etc").status)
+        assertEquals(403, get("/api/discover/charts", cookie = null).status)
     }
 
     @Test
