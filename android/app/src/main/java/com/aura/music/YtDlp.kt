@@ -5,14 +5,21 @@ import android.util.Log
 import com.aura.music.server.Downloader
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
 import kotlin.concurrent.thread
+import kotlin.concurrent.write
 
 /** yt-dlp running inside the app, through youtubedl-android. */
 class YtDlp(private val context: Context) : Downloader {
+    // An update replaces the yt-dlp file, so it must not overlap a run.
+    private val files = ReentrantReadWriteLock()
+    private val updating = AtomicBoolean(false)
+
     private val ready by lazy {
         YoutubeDL.getInstance().init(context)
         Log.i(TAG, "YTDLP_READY ${YoutubeDL.getInstance().version(context) ?: "bundled"}")
-        update()
         true
     }
 
@@ -20,16 +27,25 @@ class YtDlp(private val context: Context) : Downloader {
         check(ready)
         val request = YoutubeDLRequest(emptyList<String>())
         request.addCommands(args)
-        return YoutubeDL.getInstance().execute(request).out
+        try {
+            return files.read { YoutubeDL.getInstance().execute(request).out }
+        } finally {
+            // Afterwards, so the first search is not kept waiting.
+            update()
+        }
     }
 
     /** YouTube changes often, so fetch a newer yt-dlp once a week. */
     private fun update() {
         val prefs = context.getSharedPreferences("aura", Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("updated", 0) < WEEK) return
+        if (!updating.compareAndSet(false, true)) return // once per app start
         thread(isDaemon = true) {
-            runCatching { YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE) }
-                .onSuccess { prefs.edit().putLong("updated", System.currentTimeMillis()).apply() }
+            runCatching { files.write { YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE) } }
+                .onSuccess {
+                    prefs.edit().putLong("updated", System.currentTimeMillis()).apply()
+                    Log.i(TAG, "YTDLP_UPDATED ${YoutubeDL.getInstance().version(context)}")
+                }
                 .onFailure { Log.w(TAG, "yt-dlp update failed: $it") }
         }
     }

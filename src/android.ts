@@ -81,6 +81,10 @@ async function selfTest() {
     if (!data.results?.length) return;
     usePlayerStore.getState().playTrackNow(data.results[0]);
     for (let i = 0; i < 24; i++) {
+      if (i === 4) {
+        const again = await fetch("/api/search?q=mozart");
+        log(`search-after-update ${again.status}`);
+      }
       await new Promise((r) => setTimeout(r, 5000));
       const { progress, isPlaying } = usePlayerStore.getState();
       log(`playing=${isPlaying} at=${progress.toFixed(1)}`);

@@ -85,6 +85,8 @@ case $? in
   *) echo "::warning title=Android playback::no playback: $(last_note)" ;;
 esac
 
+updated=$(grep -E "YTDLP_UPDATED|search-after-update|yt-dlp update failed" logcat.txt | sed 's/.*Aura *([^)]*): //' | tr '\n' ' ')
+[ -z "$updated" ] || echo "::notice title=Android update::$updated"
 timeout 60 adb exec-out screencap -p > screenshot.png || true
 grep -q "FATAL EXCEPTION" logcat.txt && fail "the app crashed"
 exit 0
