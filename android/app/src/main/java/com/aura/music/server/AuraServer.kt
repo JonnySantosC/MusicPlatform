@@ -53,6 +53,7 @@ class AuraServer(
     private val credits = Credits(web)
     private val archive = Archive(web)
     private val books = Books(web)
+    private val savedLyrics by lazy { SavedLyrics(File(youtube.offlineDir.absoluteFile.parentFile, "lyrics-saved")) }
 
     private class Status(private val code: Int, private val text: String) : Response.IStatus {
         override fun getRequestStatus() = code
@@ -172,12 +173,20 @@ class AuraServer(
             }
             route == "lyrics" -> {
                 if (songFrom(query("artist"), query("title")).title.isEmpty()) throw ApiError(400, "Missing title")
-                json(lyrics.find(query("artist"), query("title"), query("duration").toDoubleOrNull() ?: 0.0))
+                val duration = query("duration").toDoubleOrNull() ?: 0.0
+                val song = songFrom(query("artist").take(200), query("title").take(200))
+                val loose = JSONArray(listOf(song.artist, song.title, song.channel)).toString()
+                json(savedLyrics.keep("$loose${Math.round(duration)}", loose, { it.optBoolean("exact") }, { it.getJSONArray("versions").length() > 0 }) {
+                    lyrics.find(query("artist"), query("title"), duration)
+                })
             }
             route == "lyrics/captions" -> {
                 val song = query("id")
                 if (!Regex("[A-Za-z0-9_-]{11}").matches(song)) throw ApiError(400, "Invalid id")
-                json(lyrics.captions(song))
+                // Video ids are case sensitive; the store is not.
+                val key = "captions:" + song.toByteArray().joinToString("") { "%02x".format(it) }
+                val timed = { found: JSONObject -> !found.isNull("syncedLyrics") }
+                json(savedLyrics.keep(key, key, timed, timed) { lyrics.captions(song) })
             }
             route == "credits" -> {
                 val (artist, title) = splitArtist(query("artist"), query("title"))
@@ -224,9 +233,26 @@ class AuraServer(
         return when {
             what == "books" -> json(JSONObject().put("books", books.search(param("q"), param("language").take(2))))
             what == "book" && BOOK_ID.matches(id) -> json(books.book(id))
-            what == "book/play" && BOOK_ID.matches(id) -> {
+            (what == "book/play" || what == "book/save") && BOOK_ID.matches(id) -> {
                 val file = session.parameters["file"]?.firstOrNull().orEmpty()
-                relay(session, books.address(id, file) ?: throw ApiError(404, "Chapter not found"))
+                val chapter = param("as")
+                val named = CHAPTER_ID.matches(chapter)
+                val saved = if (named) youtube.find(youtube.offlineDir, chapter) else null
+                // A downloaded chapter needs no signal, so nothing is looked up first.
+                if (what == "book/play") {
+                    if (saved != null) serveFile(session, fileSource(saved))
+                    else relay(session, books.address(id, file) ?: throw ApiError(404, "Chapter not found"))
+                } else {
+                    if (!named) throw ApiError(400, "Invalid chapter")
+                    val target = saved ?: File(youtube.offlineDir, "$chapter.mp3").also {
+                        val address = books.address(id, file) ?: throw ApiError(404, "Chapter not found")
+                        youtube.offlineDir.mkdirs()
+                        // The cover first: a chapter on disk counts as complete.
+                        runCatching { keepFile("https://archive.org/services/img/$id", coverFile(chapter)) }
+                        keepFile(address, it)
+                    }
+                    json(JSONObject().put("id", chapter).put("size", target.length()))
+                }
             }
             what == "charts" -> {
                 val country = param("country").takeIf { Regex("^[a-z]{2}$").matches(it) } ?: "us"
@@ -279,6 +305,21 @@ class AuraServer(
         response.addHeader("Cache-Control", "no-store")
         response.addHeader("X-Content-Type-Options", "nosniff")
         return response
+    }
+
+    /** Downloads a file from outside: all of it, or nothing. */
+    private fun keepFile(address: String, target: File) {
+        val upstream = streams.open(address, emptyMap())
+        check(upstream.status == 200) { "download ${upstream.status}" }
+        val part = File.createTempFile("saving", ".part", target.parentFile)
+        try {
+            val copied = upstream.body.use { input -> part.outputStream().use { input.copyTo(it) } }
+            val expected = upstream.headers["content-length"]?.toLongOrNull()
+            check(expected == null || copied == expected) { "download cut off" }
+            check(part.renameTo(target)) { "could not keep the file" }
+        } finally {
+            part.delete()
+        }
     }
 
     private fun translate(session: IHTTPSession): Response {

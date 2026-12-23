@@ -392,10 +392,17 @@ type NextState = BlockList & {
   playCounts: Record<string, { count: number }>;
   playHistory?: Heard[];
   offlineTracks?: Record<string, unknown>;
+  offlineOnly?: boolean;
 };
 
 /** True when the device has no connection at all. */
-const noSignal = () => typeof navigator !== "undefined" && navigator.onLine === false;
+export const noSignal = () =>
+  (typeof navigator !== "undefined" && navigator.onLine === false) ||
+  (typeof window !== "undefined" && window.AuraAndroid?.isOnline?.() === false);
+
+/** True when the song plays without fetching anything. */
+export const savedHere = (state: Pick<NextState, "offlineTracks">, track: Track) =>
+  track.source === "local" || Boolean(state.offlineTracks?.[track.id]);
 
 /** Smart shuffle: liked and often-played songs come up more. */
 function pickWeighted(pool: number[], state: NextState) {
@@ -420,10 +427,12 @@ function pickWeighted(pool: number[], state: NextState) {
 export function pickNextIndex(state: NextState): number | null {
   const { tracks, currentIndex, shuffle, smartShuffle, repeat } = state;
   if (!tracks.length) return null;
-  // With no signal, only what is on the device can play, if anything here is.
-  const here = (i: number) => tracks[i].source === "local" || Boolean(state.offlineTracks?.[tracks[i].id]);
+  // With no signal, or in Offline Only, only what is on the device can play,
+  // if anything here is.
+  const here = (i: number) => savedHere(state, tracks[i]);
   const onDevice =
-    noSignal() && tracks.some((t, i) => i !== currentIndex && here(i) && !isBlocked(t, state));
+    (state.offlineOnly || noSignal()) &&
+    tracks.some((t, i) => i !== currentIndex && here(i) && !isBlocked(t, state));
   const allowed = (i: number) => !isBlocked(tracks[i], state) && (!onDevice || here(i));
 
   // A book is read in order, whatever shuffle says.
@@ -454,7 +463,7 @@ let chosen: { key: unknown[]; next: number | null } | null = null;
 export function upNextIndex(state: NextState): number | null {
   const key = [
     state.tracks, state.currentIndex, state.shuffle, state.smartShuffle,
-    state.repeat, state.blockedSongs, state.blockedArtists, noSignal(),
+    state.repeat, state.blockedSongs, state.blockedArtists, noSignal(), state.offlineOnly,
   ];
   // A snooze can run out, so the remembered song is checked again.
   const stale =

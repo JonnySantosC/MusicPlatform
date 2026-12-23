@@ -79,6 +79,25 @@ export interface Lyrics {
   nextVersion: () => void;
 }
 
+/**
+ * Fetches a downloaded song's words once, so this device keeps them for when
+ * there is no signal. The same questions the player asks when it plays.
+ */
+export async function keepLyrics(track: Track): Promise<void> {
+  const query = new URLSearchParams({
+    title: track.title,
+    artist: track.artist,
+    duration: String(Math.round(track.duration || 0)),
+  });
+  try {
+    const res = await fetch(`/api/lyrics?${query}`);
+    const data = res.ok ? await res.json() : null;
+    if (!data?.exact) await fetch(`/api/lyrics/captions?id=${encodeURIComponent(track.id)}`);
+  } catch {
+    // They are saved the next time the song plays with a signal.
+  }
+}
+
 /** The lyrics of a song: empty while loading or when there are none. */
 export function useLyrics(track: Track | null): Lyrics {
   const id = track?.id ?? "";

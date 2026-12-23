@@ -1,4 +1,4 @@
-import { pickNextIndex, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
+import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
 import { isBlocked } from "../store/blocking";
 import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
 import { loudness, watchEnding } from "./silence";
@@ -262,7 +262,10 @@ class AudioEngine {
       // Nothing left to play (shuffle and blocked songs are taken into account).
       if (pickNextIndex(state) === null) {
         // The end of a book or an episode is not a call for music.
-        if (state.autoplayRadio && state.tracks.length > 0 && state.tracks[state.currentIndex]?.source !== "podcast") {
+        if (
+          state.autoplayRadio && !state.offlineOnly && state.tracks.length > 0 &&
+          state.tracks[state.currentIndex]?.source !== "podcast"
+        ) {
           const lastTrack = state.tracks[state.currentIndex];
           const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
           // Finding a station takes a while: anything chosen meanwhile wins.
@@ -413,6 +416,7 @@ class AudioEngine {
     if (nextIndex === null) return;
     const nextTrack = state.tracks[nextIndex];
     if (!nextTrack || nextTrack.audioUrl === this.currentLoadedUrl) return;
+    if (state.offlineOnly && !savedHere(state, nextTrack)) return;
     // Spoken words are not laid over one another.
     if (nextTrack.source === "podcast" || state.tracks[state.currentIndex]?.source === "podcast") return;
     if (nextTrack.audioUrl === this.crossfadeSkipUrl) return;
@@ -632,14 +636,15 @@ class AudioEngine {
   private playDownloads(): boolean {
     const state = usePlayerStore.getState();
     const current = state.tracks[state.currentIndex];
-    const saved = (t: Track | undefined) => Boolean(t && (t.source === "local" || state.offlineTracks[t.id]));
+    const saved = (t: Track | undefined) => Boolean(t && savedHere(state, t));
     // A saved song that fails has some other trouble.
     if (saved(current)) return false;
     const next = pickNextIndex({ ...state, repeat: "all" });
     if (next !== null && saved(state.tracks[next])) {
       usePlayerStore.setState({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
     } else {
-      const downloads = Object.values(state.offlineTracks).filter((t) => !isBlocked(t, state));
+      // Music only: a downloaded book's chapters are not shuffled into it.
+      const downloads = Object.values(state.offlineTracks).filter((t) => !t.id.startsWith("book-") && !isBlocked(t, state));
       if (!downloads.length) return false;
       state.replaceQueueAndPlay(shuffleForPlay(downloads), 0);
     }
@@ -653,7 +658,7 @@ class AudioEngine {
     this.failedAt = 0;
     this.pendingSeek = null;
     state.setBuffering(false, "");
-    if (!navigator.onLine && this.playDownloads()) return;
+    if (noSignal() && this.playDownloads()) return;
     this.consecutiveFailures += 1;
 
     // An imported playlist can hold several dead songs in a row.
@@ -943,6 +948,23 @@ class AudioEngine {
       return;
     }
 
+    // Offline Only: a new song that is not on the device is not fetched at all.
+    if (state.offlineOnly && this.currentLoadedUrl !== track.audioUrl && !savedHere(state, track)) {
+      this.cancelCrossfade();
+      this.clearWatchdog();
+      this.pauseAllDecks();
+      this.currentLoadedUrl = "";
+      this.standbyLoadedUrl = "";
+      this.toRecord = null;
+      publishAudioLevel(0, 0, 0);
+      state.setBuffering(false, "");
+      if (state.isPlaying) {
+        state.setIsPlaying(false);
+        pushToast("Not downloaded. Turn off Offline Only to stream it.", "warn");
+      }
+      return;
+    }
+
     this.ensureGraph();
     if (state.isPlaying && this.ctx?.state === "suspended") void this.ctx.resume().catch(() => {});
     const token = ++this.playToken;
@@ -1050,6 +1072,7 @@ class AudioEngine {
     const next = index === null ? null : state.tracks[index];
     // Live radio is not preloaded: it would start playing from stale audio.
     if (!next?.audioUrl || next.source === "radio") return;
+    if (state.offlineOnly && !savedHere(state, next)) return;
     if (next.audioUrl === this.currentLoadedUrl || next.audioUrl === this.standbyLoadedUrl) return;
     const standby = this.standbyDeck;
     try {

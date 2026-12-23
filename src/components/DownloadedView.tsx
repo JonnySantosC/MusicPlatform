@@ -13,7 +13,7 @@ import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { knownTracks, youtubeTrack } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
-import { removeOffline } from "../offline";
+import { isChapter, removeOffline } from "../offline";
 import { readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
@@ -79,13 +79,20 @@ export function DownloadedView() {
     // With several users, each sees what they downloaded themselves.
     const shared = readRegistry().list.length > 1;
     const mine = shared ? files.filter((file) => library.offlineTracks[file.id]) : files;
-    return mine.map((file) => ({
+    const all = mine.map((file) => ({
       file,
       track: {
         ...(known.get(file.id) ?? youtubeTrack(file.id)),
         cached: true,
       } as Track,
     }));
+    const byBook = new Intl.Collator(undefined, { numeric: true });
+    return [
+      ...all.filter((r) => !isChapter(r.track)),
+      ...all
+        .filter((r) => isChapter(r.track))
+        .sort((a, b) => byBook.compare(a.track.artist, b.track.artist) || byBook.compare(a.track.title, b.track.title)),
+    ];
   }, [files, library]);
 
   async function handleDelete(id: string) {
@@ -97,11 +104,24 @@ export function DownloadedView() {
     }
   }
 
-  function playAll(shuffle: boolean, start = 0) {
-    const all = rows.map((r) => r.track);
-    const list = shuffle ? shuffleForPlay(all) : all;
+  const songs = rows.map((r) => r.track).filter((t) => !isChapter(t));
+  const chapters = rows.length - songs.length;
+  const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+  /** A chapter plays on through its book; songs play among songs. */
+  function playRow(track: Track) {
+    const list = isChapter(track)
+      ? rows.map((r) => r.track).filter((t) => isChapter(t) && t.artist === track.artist)
+      : songs;
     void audioEngine.unlock();
-    usePlayerStore.getState().replaceQueueAndPlay(list, start);
+    usePlayerStore.getState().replaceQueueAndPlay(list, list.findIndex((t) => t.id === track.id));
+  }
+
+  function playAll(shuffle: boolean) {
+    const all = songs.length ? songs : rows.map((r) => r.track);
+    const list = shuffle && songs.length ? shuffleForPlay(all) : all;
+    void audioEngine.unlock();
+    usePlayerStore.getState().replaceQueueAndPlay(list, 0);
   }
 
   const totalBytes = rows.reduce((acc, r) => acc + r.file.size, 0);
@@ -131,8 +151,8 @@ export function DownloadedView() {
             Downloaded Offline
           </h1>
           <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-            {rows.length} song{rows.length === 1 ? "" : "s"} ({formatMB(totalBytes)}) ready to
-            play without internet.
+            {[counted(songs.length, "song"), chapters ? counted(chapters, "chapter") : ""].filter(Boolean).join(" and ")} (
+            {formatMB(totalBytes)}) ready to play without internet.
           </p>
         </div>
 
@@ -201,12 +221,12 @@ export function DownloadedView() {
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {rows.map(({ file, track }, index) => (
+            {rows.map(({ file, track }) => (
               <TrackRow
                 key={file.fileName}
                 track={track}
                 detail={formatMB(file.size)}
-                onPlay={() => playAll(false, index)}
+                onPlay={() => playRow(track)}
               >
                 <ConfirmButton
                   onConfirm={() => handleDelete(file.id)}

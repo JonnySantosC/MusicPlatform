@@ -33,19 +33,47 @@ function hash(text: string) {
 
 // Chapters play like podcast episodes: each keeps its own place, and none of
 // them count towards your music statistics.
-export const chapterTrack = (book: Book, c: Chapter): Track => ({
-  id: `book-${hash(`${book.id}/${c.file}`)}`,
-  title: c.title,
-  artist: book.title,
-  coverUrl: book.artwork,
-  audioUrl: `/api/discover/book/play?id=${encodeURIComponent(book.id)}&file=${encodeURIComponent(c.file)}`,
-  duration: c.duration || undefined,
-  source: "podcast",
-});
+export function chapterTrack(book: Book, c: Chapter): Track {
+  const id = `book-${hash(`${book.id}/${c.file}`)}`;
+  return {
+    id,
+    title: c.title,
+    artist: book.title,
+    coverUrl: book.artwork,
+    // "as" is the name a downloaded copy is kept under.
+    audioUrl: `/api/discover/book/play?id=${encodeURIComponent(book.id)}&file=${encodeURIComponent(c.file)}&as=${id}`,
+    duration: c.duration || undefined,
+    source: "podcast",
+  };
+}
+
+export type FullBook = Book & { description: string; chapters: Chapter[] };
 
 export const bookCover = (id: string) => `https://archive.org/services/img/${id}`;
 
 const KEY = scoped("aura-books");
+const KEPT = scoped("aura-books-kept");
+
+/** Books whose chapter list is kept, so their page opens with no signal. */
+export function keptBooks(): FullBook[] {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
+    return Array.isArray(saved)
+      ? saved.filter((b) => typeof b?.id === "string" && typeof b?.title === "string" && Array.isArray(b?.chapters))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function keepBook(book: FullBook) {
+  try {
+    const next = [book, ...keptBooks().filter((b) => b.id !== book.id)];
+    window.localStorage.setItem(KEPT, JSON.stringify(next.slice(0, 30)));
+  } catch {
+    // storage full: the chapters are still under Downloaded
+  }
+}
 
 export function openBooks(): OpenBook[] {
   try {

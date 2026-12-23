@@ -17,10 +17,14 @@ import { createDiscover } from "./discover.mjs";
 import { createDeviceSave } from "./device-save.mjs";
 import { BOOK_ID, createBooks } from "./books.mjs";
 import { createSegments } from "./segments.mjs";
+import { createSavedLyrics } from "./saved-lyrics.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
 const OFFLINE_DIR = path.resolve(process.cwd(), ".offline-cache");
+const LYRICS_DIR = path.resolve(process.cwd(), ".lyrics-cache");
+/** A downloaded audiobook chapter's name among the downloads. */
+const CHAPTER_ID = /^book-[a-z0-9]{1,13}$/;
 // Small versions, fetched while a phone is saving its data plan.
 const LIGHT_DIR = path.join(STREAM_DIR, "low");
 // Opus (about 160 kbit/s) is the best sound YouTube offers without paying.
@@ -782,6 +786,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
   const deviceSave = createDeviceSave();
   const books = createBooks();
   const segments = createSegments();
+  const savedLyrics = createSavedLyrics(LYRICS_DIR);
   const creditsCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 200 });
 
   return async function auraApi(req, res, next) {
@@ -1161,7 +1166,30 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
             sendJson(res, 200, { books: await books.search(param("q"), param("language", 2)) });
           } else if (what === "book" && BOOK_ID.test(bookId)) {
             sendJson(res, 200, await books.book(bookId));
+          } else if (what === "book/save" && BOOK_ID.test(bookId)) {
+            const chapter = url.searchParams.get("as") || "";
+            if (!CHAPTER_ID.test(chapter)) { sendError(res, 400, "Invalid chapter"); return; }
+            let saved = await findInDirAsync(OFFLINE_DIR, chapter);
+            if (!saved) {
+              const address = await books.address(bookId, url.searchParams.get("file") || "");
+              if (!address) { sendError(res, 404, "Chapter not found"); return; }
+              const disk = await fsp.statfs(path.dirname(OFFLINE_DIR)).catch(() => null);
+              if (!isLoopback(req) && disk && disk.bavail * disk.bsize < 2 * 1024 ** 3) {
+                sendError(res, 507, "This computer is low on space.");
+                return;
+              }
+              await ensureDir(OFFLINE_DIR);
+              // The cover first: a chapter on disk counts as complete.
+              await discover.save(`https://archive.org/services/img/${bookId}`, coverPath(chapter), 5 * 1024 * 1024).catch(() => {});
+              saved = path.join(OFFLINE_DIR, `${chapter}.mp3`);
+              await discover.save(address, saved);
+            }
+            sendJson(res, 200, { id: chapter, size: (await fsp.stat(saved)).size });
           } else if (what === "book/play" && BOOK_ID.test(bookId)) {
+            // A downloaded chapter needs no signal, so nothing is looked up first.
+            const chapter = url.searchParams.get("as") || "";
+            const saved = CHAPTER_ID.test(chapter) ? await findInDirAsync(OFFLINE_DIR, chapter) : null;
+            if (saved) { await serveAudioFile(saved, "audio/mpeg", req, res); return; }
             const address = await books.address(bookId, url.searchParams.get("file") || "");
             if (!address) { sendError(res, 404, "Chapter not found"); return; }
             await discover.pipe(address, req, res);
@@ -1263,11 +1291,20 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         const duration = Number(url.searchParams.get("duration") || "0") || 0;
         if (!song.title) { sendError(res, 400, "Missing title"); return; }
         try {
-          const lyrics = await lyricsCache(
-            JSON.stringify([song, Math.round(duration)]).toLowerCase(),
-            () => fetchLyrics(song, duration),
-            // Remember "no lyrics" only briefly, in case they get added.
-            (v) => (v.versions.length ? 60 : 10) * 60 * 1000
+          const lyrics = await savedLyrics.keep(
+            {
+              key: JSON.stringify([song, Math.round(duration)]),
+              loose: JSON.stringify([song]),
+              good: (v) => v.exact,
+              worthKeeping: (v) => v.versions.length > 0,
+            },
+            () =>
+              lyricsCache(
+                JSON.stringify([song, Math.round(duration)]).toLowerCase(),
+                () => fetchLyrics(song, duration),
+                // Remember "no lyrics" only briefly, in case they get added.
+                (v) => (v.versions.length ? 60 : 10) * 60 * 1000
+              )
           );
           sendJson(res, 200, lyrics);
         } catch (err) {
@@ -1280,7 +1317,12 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         const id = url.searchParams.get("id") || "";
         if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { sendError(res, 400, "Invalid id"); return; }
         try {
-          sendJson(res, 200, await videoCaptions(id));
+          const timed = (v) => Boolean(v.syncedLyrics);
+          sendJson(res, 200, await savedLyrics.keep(
+            // Video ids are case sensitive; the store is not.
+            { key: `captions:${Buffer.from(id).toString("hex")}`, good: timed, worthKeeping: timed },
+            () => videoCaptions(id)
+          ));
         } catch (err) {
           sendError(res, 502, "Captions unavailable.", err);
         }

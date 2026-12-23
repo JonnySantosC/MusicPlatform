@@ -66,26 +66,30 @@ async function detect(text: string) {
 
 export const myLanguage = () => (navigator.language || "en").split("-")[0];
 
+/**
+ * English or Spanish: the one this device is set to, or the other one when the
+ * words are already in it.
+ */
+export function translationTarget(from: string, device = myLanguage()): "en" | "es" {
+  const mine = device === "es" ? "es" : "en";
+  if (from !== mine) return mine;
+  return mine === "en" ? "es" : "en";
+}
+
 const cache = new Map<string, string[]>();
 
-/** Translates each line into `to`. Throws with a message fit to show. */
+/** Translates each line into English or Spanish. Throws with a message fit to show. */
 export async function translateLyrics(
   lines: string[],
-  to = myLanguage(),
   /** Called when this device cannot translate and the words are sent away. */
   onOnline?: () => void
 ): Promise<string[]> {
   const sample = lines.join("\n");
+  let from = await detect(sample);
+  const to = translationTarget(from);
   const key = `${to}:${sample}`;
   const done = cache.get(key);
   if (done) return done;
-
-  let from = await detect(sample);
-  if (from === to) {
-    // Already your language: translate English songs into Spanish and vice versa
-    // is not useful, so say so.
-    throw new Error("These lyrics are already in your language.");
-  }
 
   let result: string[] | null = null;
   const pair = { sourceLanguage: from, targetLanguage: to };

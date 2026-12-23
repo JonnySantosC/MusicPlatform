@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gamepad2, Loader2, RotateCcw, SkipForward } from "lucide-react";
-import { songAddress, usePlayerStore, type Track } from "../store/player";
+import { savedHere, songAddress, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { knownTracks } from "../store/library";
 import { artistName, isBlocked } from "../store/blocking";
@@ -28,13 +28,18 @@ function savedBest() {
 
 function yourSongs() {
   const state = usePlayerStore.getState();
-  return quizPool([...knownTracks(state).values()].filter((t) => !isBlocked(t, state)));
+  return quizPool(
+    [...knownTracks(state).values()].filter(
+      (t) => !isBlocked(t, state) && (!state.offlineOnly || savedHere(state, t))
+    )
+  );
 }
 
 type Clip = "loading" | "playing" | "stopped" | "failed";
 
 function Game() {
   const [pool] = useState(yourSongs);
+  const offlineOnly = usePlayerStore((s) => s.offlineOnly);
   const asked = useRef(new Set<string>());
   const [round, setRound] = useState(() => quizRound(pool, new Set()));
   const [picked, setPicked] = useState<Track | null>(null);
@@ -120,7 +125,11 @@ function Game() {
   return (
     <Modal title="Guess the Song" icon={<Gamepad2 size={20} />} onClose={() => useUiStore.getState().setGameOpen(false)}>
       {!round ? (
-        <p className="sheet-note">Play or like at least {CHOICES} different songs, then come back for a round.</p>
+        <p className="sheet-note">
+          {offlineOnly
+            ? `Offline Only is on: download at least ${CHOICES} different songs to play.`
+            : `Play or like at least ${CHOICES} different songs, then come back for a round.`}
+        </p>
       ) : (
         <>
           <p className="sheet-note">

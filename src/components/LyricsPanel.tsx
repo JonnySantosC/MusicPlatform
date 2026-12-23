@@ -1,11 +1,10 @@
 // The scrolling lyrics, with their tools in a row of their own underneath so
 // nothing sits on top of the words.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { offsetFor, useActiveLyric, type LyricLine, type Lyrics } from "../lyrics";
 import { translateLyrics } from "../translate";
-import { needsPronunciation, pronounce } from "../romanize";
 import { drawLyricCard } from "../utils/lyricImage";
 import { saveCanvas } from "../utils/recapImage";
 import { artistName } from "../store/blocking";
@@ -23,9 +22,6 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
   const [translation, setTranslation] = useState<{ of: LyricLine[]; lines: string[] } | null>(null);
   const [translating, setTranslating] = useState(false);
   const translated = translation?.of === lines ? translation.lines : null;
-  const [spoken, setSpoken] = useState<{ of: LyricLine[]; lines: string[] } | null>(null);
-  const said = spoken?.of === lines ? spoken.lines : null;
-  const foreign = useMemo(() => needsPronunciation(lines.map((l) => l.text)), [lines]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -37,7 +33,7 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     const outer = box.getBoundingClientRect();
     const line = child.getBoundingClientRect();
     box.scrollTo({ top: box.scrollTop + (line.top - outer.top) - (outer.height - line.height) / 2, behavior: "smooth" });
-  }, [active, translated, said]);
+  }, [active, translated]);
 
   // New words start from the top.
   useEffect(() => {
@@ -57,20 +53,11 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     setTranslating(true);
     try {
       const sent = () => pushToast("This device cannot translate, so MyMemory (a free online service) is doing it.", "info");
-      setTranslation({ of: lines, lines: await translateLyrics(lines.map((l) => l.text), undefined, sent) });
+      setTranslation({ of: lines, lines: await translateLyrics(lines.map((l) => l.text), sent) });
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Translation failed.", "warn");
     } finally {
       setTranslating(false);
-    }
-  };
-
-  const pronunciation = async () => {
-    if (said) return setSpoken(null);
-    try {
-      setSpoken({ of: lines, lines: await pronounce(lines.map((l) => l.text)) });
-    } catch {
-      pushToast("Could not work out the pronunciation.", "warn");
     }
   };
 
@@ -100,7 +87,6 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
             title={line.time === null ? undefined : tapToSync ? "I am hearing this line" : `Jump to ${formatTime(line.time)}`}
           >
             {line.text}
-            {said?.[i] && <div className="lyric-said">{said[i]}</div>}
             {translated?.[i] && translated[i] !== line.text && <div className="lyric-translation">{translated[i]}</div>}
           </div>
         ))}
@@ -143,21 +129,11 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
             Version {lyrics.version + 1}/{lyrics.versions}
           </button>
         )}
-        {foreign && (
-          <button
-            className={`btn-glass ${said ? "btn-glass-active" : ""}`}
-            aria-pressed={Boolean(said)}
-            title="Show how to say each line in Latin letters. Japanese kanji stay as written."
-            onClick={() => void pronunciation()}
-          >
-            Pronounce
-          </button>
-        )}
         <button
           className={`btn-glass ${translated ? "btn-glass-active" : ""}`}
           aria-pressed={Boolean(translated)}
           disabled={translating}
-          title="Show a translation under each line. If this device cannot translate, the words are sent to MyMemory, a free online service."
+          title="Show an English or Spanish translation under each line. If this device cannot translate, the words are sent to MyMemory, a free online service."
           onClick={() => void translate()}
         >
           {translating ? "Translating..." : "Translate"}

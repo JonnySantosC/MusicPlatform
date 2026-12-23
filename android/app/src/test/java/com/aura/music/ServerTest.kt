@@ -37,7 +37,9 @@ class ServerTest {
 
     private val tone = ByteArray(5000) { (it % 200).toByte() }
     private val downloader = FakeDownloader(tone)
+    @Volatile private var signal = true
     private val web = FakeWeb { url ->
+        if (!signal) throw java.io.IOException("no signal")
         when {
             "mymemory" in url -> {
                 val text = java.net.URLDecoder.decode(url.substringAfter("q=").substringBefore("&"), "UTF-8")
@@ -63,6 +65,8 @@ class ServerTest {
         if ("feeds.example" in url) {
             val xml = """<rss><channel><title>Show</title><item><title>Ep</title><guid>g 1</guid><enclosure url="https://cdn.example/1.mp3"/></item></channel></rss>"""
             Upstream(200, emptyMap(), xml.byteInputStream())
+        } else if ("/download/tale_1/" in url) {
+            Upstream(200, mapOf("content-type" to "audio/mpeg", "content-length" to "${tone.size}"), tone.inputStream())
         } else {
             val partial = headers.containsKey("Range")
             val found = mutableMapOf("content-type" to "text/html", "content-length" to "5")
@@ -103,6 +107,32 @@ class ServerTest {
     }
 
     @Test
+    fun keepsLyricsForNoSignal() {
+        // The length differs from the one found, so it is asked for again while there is a signal.
+        val words = get("/api/lyrics?artist=Band&title=Hola&duration=240").json()
+        assertTrue(words.getJSONArray("versions").length() > 0)
+        signal = false
+        assertEquals(words.toString(), get("/api/lyrics?artist=Band&title=Hola&duration=240").json().toString())
+        // Also when the length is not known this time.
+        assertEquals(200, get("/api/lyrics?artist=Band&title=Hola&duration=0").status)
+        assertTrue(get("/api/lyrics?artist=Band&title=Other&duration=0").status >= 500)
+    }
+
+    @Test
+    fun keepsABookChapterForNoSignal() {
+        val address = "id=tale_1&file=ch2_64kb.mp3&as=book-abc123"
+        assertEquals(400, get("/api/discover/book/save?id=tale_1&file=ch2_64kb.mp3&as=..%2Fbad").status)
+        assertEquals(200, get("/api/discover/book/save?$address").status)
+        val kept = get("/api/offline/list").json().getJSONArray("files")
+        assertEquals("book-abc123", kept.getJSONObject(0).getString("id"))
+        // Served from the phone even for a file the book is not known to have.
+        assertEquals(206, get("/api/discover/book/play?id=tale_1&file=gone.mp3&as=book-abc123", range = "bytes=0-4").status)
+        assertEquals(200, get("/api/cover/book-abc123").status)
+        assertEquals(200, get("/api/offline/delete/book-abc123").status)
+        assertEquals(404, get("/api/discover/book/play?id=tale_1&file=gone.mp3&as=book-abc123").status)
+    }
+
+    @Test
     fun servesAudiobooks() {
         val found = get("/api/discover/books?q=tale").json().getJSONArray("books")
         assertEquals(1, found.length())
@@ -110,7 +140,7 @@ class ServerTest {
         val chapters = get("/api/discover/book?id=tale_1").json().getJSONArray("chapters")
         assertEquals(listOf("Two", "Ten"), (0 until chapters.length()).map { chapters.getJSONObject(it).getString("title") })
         assertEquals(65, chapters.getJSONObject(1).getInt("duration"))
-        assertEquals(206, get("/api/discover/book/play?id=tale_1&file=ch2_64kb.mp3", range = "bytes=0-4").status)
+        assertEquals(200, get("/api/discover/book/play?id=tale_1&file=ch2_64kb.mp3").status)
         assertEquals(404, get("/api/discover/book/play?id=tale_1&file=..%2Fsecret").status)
     }
 

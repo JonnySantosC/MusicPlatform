@@ -5,6 +5,7 @@ dist-next
 release
 .stream-cache
 .offline-cache
+.lyrics-cache
 .audio-cache
 .local-roots.json
 .device-save.json

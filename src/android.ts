@@ -11,6 +11,7 @@ import { pushToast } from "./utils/toast";
 export interface AndroidBridge {
   /** True on mobile data or a hotspot that counts it. */
   isMetered?(): boolean;
+  isOnline?(): boolean;
   log(message: string): void;
   updateNowPlaying(json: string): void;
   speak(text: string): void;

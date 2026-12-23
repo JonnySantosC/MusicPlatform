@@ -2,6 +2,9 @@
 // radio (Radio Browser) and podcasts (their own RSS feeds). No keys needed.
 import { XMLParser } from "fast-xml-parser";
 import { createTtlCache } from "./limit.mjs";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import { pipeline } from "node:stream/promises";
 import { readText, safeFetch } from "./safe-fetch.mjs";
 
 const ITUNES = "https://itunes.apple.com";
@@ -219,6 +222,30 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
     },
 
     /** Streams a radio station or episode through to the player. */
+    /** Downloads a file from outside to `target`: all of it, or nothing. */
+    async save(address, target, max = 500 * 1024 * 1024) {
+      const upstream = await external(address, { headers: HEADERS, signal: AbortSignal.timeout(10 * 60 * 1000) });
+      if (!upstream.ok || !upstream.body) throw new Error(`download ${upstream.status}`);
+      const part = `${target}.${process.pid}-${Math.random().toString(36).slice(2)}.part`;
+      try {
+        let size = 0;
+        await pipeline(
+          upstream.body,
+          async function* (chunks) {
+            for await (const chunk of chunks) {
+              size += chunk.length;
+              if (size > max) throw new Error("file too large");
+              yield chunk;
+            }
+          },
+          fs.createWriteStream(part)
+        );
+        await fsp.rename(part, target);
+      } finally {
+        await fsp.rm(part, { force: true });
+      }
+    },
+
     async pipe(address, req, res) {
       const controller = new AbortController();
       res.on("close", () => controller.abort());

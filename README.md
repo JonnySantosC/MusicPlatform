@@ -63,10 +63,8 @@ own computer.
   earlier "Classic" look and "Off".
 - **Listening:** crossfade, silent endings skipped, EQ with your own presets,
   reverb, speed, mono audio, Sing mode (turns the voice down on stereo songs),
-  synced lyrics with timing adjustment, pronunciation in Latin letters (Korean,
-  Chinese, Japanese kana, Russian, Greek; kanji stay as written), translation
-  and share cards, floating
-  mini player, sleep timer, wake-up alarm, resume where you left off.
+  synced lyrics with timing adjustment, translation into English or Spanish,
+  share cards, floating mini player, sleep timer, wake-up alarm, resume where you left off.
 - **Shuffle** gives every song a turn before any comes back.
 - **A song that is gone:** if YouTube withdraws an upload, another copy of the
   same song is found and put in its place.
@@ -84,7 +82,9 @@ own computer.
   pastes it under Playlists (Library on a computer), or shares it to the Android
   app.
 - **Audiobooks:** free public-domain books (LibriVox) under Discover, with each
-  chapter's place remembered and a Continue listening list.
+  chapter's place remembered, a Continue listening list and whole-book download.
+- **Offline:** downloads keep their artwork and lyrics on the device. **Offline
+  Only** plays nothing but downloads, so music uses no data.
 - **Skip Talking Parts** (Settings, off until you turn it on): jumps over spoken
   intros and outros in music videos that listeners have marked.
 - **Car mode:** very large buttons, swipe to skip, screen stays on.

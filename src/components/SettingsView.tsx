@@ -17,6 +17,7 @@ import {
   Ear,
   Signal,
   MicOff,
+  CloudOff,
 } from "lucide-react";
 import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
@@ -590,8 +591,10 @@ export function SettingsView() {
 
 /** What matters away from Wi-Fi. */
 function OnTheGo() {
-  const { dataSaver, smartDownloads, setDataSaver, toggleSmartDownloads } = usePlayerStore(
+  const { dataSaver, smartDownloads, setDataSaver, toggleSmartDownloads, offlineOnly, toggleOfflineOnly } = usePlayerStore(
     useShallow((s) => ({
+      offlineOnly: s.offlineOnly,
+      toggleOfflineOnly: s.toggleOfflineOnly,
       dataSaver: s.dataSaver,
       smartDownloads: s.smartDownloads,
       setDataSaver: s.setDataSaver,
@@ -616,6 +619,13 @@ function OnTheGo() {
       <p style={{ fontSize: "0.76rem", opacity: 0.72, margin: 0 }}>
         Fetches a smaller version of each song, about half as much data. Songs you have downloaded use none.
       </p>
+      <SettingToggle
+        icon={<CloudOff size={16} />}
+        label="Offline Only"
+        sub="Plays only what is downloaded, so music uses no data"
+        active={offlineOnly}
+        onClick={toggleOfflineOnly}
+      />
       <SettingToggle
         icon={<HardDriveDownload size={16} />}
         label="Smart Downloads"

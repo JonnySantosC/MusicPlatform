@@ -11,6 +11,9 @@ val BOOK_ID = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
 private const val ARCHIVE = "https://archive.org"
 
+/** A downloaded chapter's name among the downloads. */
+val CHAPTER_ID = Regex("^book-[a-z0-9]{1,13}$")
+
 private fun one(value: Any?): String =
     (if (value is JSONArray) value.opt(0) else value)?.takeUnless { it == JSONObject.NULL }?.toString()?.trim().orEmpty()
 

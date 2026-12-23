@@ -1,24 +1,33 @@
 // Free audiobooks: find one, pick a chapter, carry on where you stopped.
 import { useState } from "react";
-import { ChevronLeft, Play, Search, X } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Download, Play, Search, X } from "lucide-react";
 import { useLoad } from "../useLoad";
 import { useUiStore } from "../store/ui";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { loadProgress } from "../discover";
-import { bookCover, chapterTrack, forgetBook, openBooks, type Book, type Chapter } from "../books";
+import { bookCover, chapterTrack, forgetBook, keepBook, keptBooks, openBooks, type Book, type FullBook } from "../books";
+import { cancelDownloadMany, downloadMany } from "../offline";
 import { LoadState } from "./LoadState";
 
-const LANGUAGES: [string, string][] = [["", "Any language"], ["en", "English"], ["es", "Español"]];
+const LANGUAGES: [string, string][] = [["en", "English"], ["es", "Español"]];
 
 const open = (id: string | null) => useUiStore.getState().openDiscover("books", id);
+
+/** The picture kept on the device with a downloaded chapter, else the online one. */
+function coverOf(id: string, online: string) {
+  const kept = keptBooks().find((b) => b.id === id);
+  const saved = usePlayerStore.getState().offlineTracks;
+  const chapter = kept?.chapters.map((c) => chapterTrack(kept, c).id).find((c) => saved[c]);
+  return chapter ? `/api/cover/${chapter}` : online;
+}
 
 function BookGrid({ books }: { books: Book[] }) {
   return (
     <div className="album-grid">
       {books.map((book) => (
         <button key={book.id} className="btn-glass album-card" onClick={() => open(book.id)}>
-          <img src={book.artwork} alt="" loading="lazy" />
+          <img src={coverOf(book.id, book.artwork)} alt="" loading="lazy" />
           <span className="ellipsis" style={{ fontWeight: 700 }}>{book.title}</span>
           <span className="ellipsis" style={{ fontSize: "0.74rem", opacity: 0.7 }}>
             {[book.author, book.runtime].filter(Boolean).join(" · ")}
@@ -33,8 +42,11 @@ export function Books() {
   const bookId = useUiStore((s) => s.showId);
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [language, setLanguage] = useState(() => (navigator.language.startsWith("es") ? "es" : ""));
+  const [language, setLanguage] = useState(() => (navigator.language.startsWith("es") ? "es" : "en"));
   const [mine, setMine] = useState(openBooks);
+  const saved = usePlayerStore((s) => s.offlineTracks);
+  // Books with at least one chapter downloaded.
+  const onDevice = keptBooks().filter((b) => b.chapters.some((c) => saved[chapterTrack(b, c).id]));
   const result = useLoad<{ books: Book[] }>(
     bookId ? null : `/api/discover/books?q=${encodeURIComponent(q)}&language=${language}`
   );
@@ -83,7 +95,7 @@ export function Books() {
             {mine.slice(0, 6).map((book) => (
               <li key={book.id} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                 <button className="btn-glass song-row name-row" style={{ flex: 1, minWidth: 0 }} onClick={() => open(book.id)}>
-                  <img src={bookCover(book.id)} alt="" loading="lazy" className="row-cover" />
+                  <img src={coverOf(book.id, bookCover(book.id))} alt="" loading="lazy" className="row-cover" />
                   <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                     <span className="ellipsis" style={{ display: "block", fontWeight: 700 }}>{book.title}</span>
                     <span className="ellipsis" style={{ display: "block", fontSize: "0.76rem", opacity: 0.7 }}>{book.chapter}</span>
@@ -105,6 +117,13 @@ export function Books() {
         </section>
       )}
 
+      {!q && onDevice.length > 0 && (
+        <section aria-label="On this device">
+          <h2 className="section-title">On this device</h2>
+          <BookGrid books={onDevice} />
+        </section>
+      )}
+
       <h2 className="section-title">{q ? "Results" : "Popular"}</h2>
       <LoadState result={result} />
       {result.data &&
@@ -114,13 +133,20 @@ export function Books() {
 }
 
 function OneBook({ id }: { id: string }) {
-  const result = useLoad<Book & { description: string; chapters: Chapter[] }>(`/api/discover/book?id=${encodeURIComponent(id)}`);
+  const result = useLoad<FullBook>(`/api/discover/book?id=${encodeURIComponent(id)}`);
+  const job = useUiStore((s) => (s.downloadJob?.key === `book:${id}` ? s.downloadJob : null));
+  const saved = usePlayerStore((s) => s.offlineTracks);
   // Positions change while a chapter plays; only then is the list refreshed.
   usePlayerStore((s) => (s.tracks[s.currentIndex]?.source === "podcast" ? Math.floor(s.progress / 15) : 0));
   const playing = usePlayerStore((s) => s.tracks[s.currentIndex]?.id);
   const progress = loadProgress();
-  const book = result.data;
-  const chapters = book?.chapters.map((c) => chapterTrack(book, c)) ?? [];
+  // With no signal, the kept copy of the chapter list is used.
+  const book = result.data ?? keptBooks().find((b) => b.id === id);
+  const chapters =
+    book?.chapters.map((c) => {
+      const track = chapterTrack(book, c);
+      return saved[track.id] ? { ...track, coverUrl: `/api/cover/${track.id}` } : track;
+    }) ?? [];
   const last = openBooks().find((b) => b.id === id)?.chapter;
   const resume = Math.max(0, chapters.findIndex((t) => t.title === last));
 
@@ -134,12 +160,12 @@ function OneBook({ id }: { id: string }) {
       <button className="btn-glass pill" style={{ alignSelf: "flex-start" }} onClick={() => open(null)}>
         <ChevronLeft size={14} /> All books
       </button>
-      <LoadState result={result} />
+      {(!book || result.loading) && <LoadState result={result} />}
       {book && (
         <>
           <header className="glass-panel view-header">
             <div className="cover-collage">
-              <img src={book.artwork} alt="" />
+              <img src={coverOf(book.id, book.artwork)} alt="" />
             </div>
             <div style={{ flex: 1, minWidth: "200px" }}>
               <div className="eyebrow">Audiobook</div>
@@ -150,6 +176,25 @@ function OneBook({ id }: { id: string }) {
             <button className="pill pill-primary" onClick={() => play(resume)}>
               <Play size={15} fill="#0a0a0f" /> {last ? "Continue" : "Start"}
             </button>
+            {job ? (
+              <button className="btn-glass pill" onClick={cancelDownloadMany}>
+                Downloading {job.done + 1} of {job.total} · Stop
+              </button>
+            ) : chapters.every((t) => saved[t.id]) ? (
+              <span className="pill" style={{ display: "inline-flex", gap: "6px", alignItems: "center" }}>
+                <CheckCircle2 size={15} /> Downloaded
+              </span>
+            ) : (
+              <button
+                className="btn-glass pill"
+                onClick={() => {
+                  keepBook(book);
+                  void downloadMany(`book:${id}`, chapters);
+                }}
+              >
+                <Download size={15} /> Download book
+              </button>
+            )}
           </header>
           <ul className="song-list">
             {chapters.map((track, i) => {
@@ -168,7 +213,9 @@ function OneBook({ id }: { id: string }) {
                   >
                     <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                       <span className="ellipsis" style={{ display: "block", fontWeight: 700 }}>{track.title}</span>
-                      <span style={{ display: "block", fontSize: "0.76rem", opacity: 0.7 }}>{state}</span>
+                      <span style={{ display: "block", fontSize: "0.76rem", opacity: 0.7 }}>
+                        {[state, saved[track.id] ? "Downloaded" : ""].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
                     <Play size={15} />
                   </button>

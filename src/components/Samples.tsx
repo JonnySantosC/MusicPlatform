@@ -11,12 +11,19 @@ import { clipStart } from "../quiz";
 import { newToYou, sampleQueries, SAMPLE_SECONDS } from "../samples";
 import { useQuietPlayer } from "../useQuietPlayer";
 import { shuffled } from "../utils/list";
-import { pushUndo } from "../utils/toast";
+import { pushToast, pushUndo } from "../utils/toast";
 import { audioEngine } from "../audio/audioEngine";
 
 export function Samples() {
   const open = useUiStore((s) => s.samplesOpen);
-  return open ? <Feed /> : null;
+  const offlineOnly = usePlayerStore((s) => s.offlineOnly);
+  // Samples are new songs, so there are none to show without fetching.
+  useEffect(() => {
+    if (!open || !offlineOnly) return;
+    pushToast("Samples use data. Turn off Offline Only to see them.", "warn");
+    useUiStore.getState().setSamplesOpen(false);
+  }, [open, offlineOnly]);
+  return open && !offlineOnly ? <Feed /> : null;
 }
 
 async function searched(endpoint: string): Promise<Track[]> {
