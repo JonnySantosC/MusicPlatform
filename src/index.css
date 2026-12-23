@@ -1127,6 +1127,19 @@ html:has(.now-playing-shell) {
   height: 100%;
   object-fit: cover;
 }
+.shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: -6px;
+}
+.home-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+}
 .mix-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
@@ -1865,6 +1878,41 @@ a.pill {
   transform: translateY(calc(-68px - var(--safe-bottom)));
 }
 
+/* ---------- Status and messages keep off the buttons ---------- */
+.status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.status-pills > * {
+  width: fit-content;
+}
+.fs-offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fbbf24;
+  background: rgba(0, 0, 0, 0.45);
+  vertical-align: middle;
+}
+.toasts-up {
+  /* Over the cover art: below the top row, well above the controls. */
+  top: calc(env(safe-area-inset-top, 0px) + 112px);
+  bottom: auto !important;
+  left: 16px;
+  right: 16px !important;
+  align-items: center;
+}
+body .toasts-up .toast-item {
+  transform: none;
+}
+
 /* ---------- iPhone and iPad ---------- */
 /* Dropdowns look like the rest of Aura, not like a white system box. */
 select {
@@ -2446,45 +2494,44 @@ body.immersive .now-playing-shell.visuals-only {
   gap: 8px;
 }
 
-/* ---------- Compact Mode on phones: Home's boxes become small squares ----------
+/* ---------- Compact Mode: Home's boxes become small squares ----------
    The whole square is the button; descriptions and extra choices are left out. */
-body.compact-mode.has-bottom-nav .mix-cards {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
+body.compact-mode .mix-cards {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
 }
-body.compact-mode.has-bottom-nav .mix-card {
+body.compact-mode .mix-card {
   position: relative;
   flex-direction: column;
   flex-wrap: nowrap;
   justify-content: center;
   aspect-ratio: 1 / 1;
   min-width: 0;
-  gap: 5px;
-  padding: 6px 4px;
-  border-radius: 14px;
+  gap: 10px;
+  padding: 12px 10px;
   text-align: center;
   overflow: hidden;
+  transition: transform 0.18s ease, filter 0.18s ease;
 }
-body.compact-mode.has-bottom-nav .mix-card > svg {
-  width: 20px;
-  height: 20px;
+body.compact-mode .mix-card > svg {
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
 }
-body.compact-mode.has-bottom-nav .mix-card > div {
+body.compact-mode .mix-card > div {
   flex: none !important;
   width: 100%;
 }
-body.compact-mode.has-bottom-nav .mix-card > div ~ div,
-body.compact-mode.has-bottom-nav .mix-card p,
-body.compact-mode.has-bottom-nav .mix-card > button ~ button {
+body.compact-mode .mix-card > div ~ div,
+body.compact-mode .mix-card p {
   display: none;
 }
-body.compact-mode.has-bottom-nav .mix-card h2 {
-  font-size: 0.68rem;
-  line-height: 1.2;
+body.compact-mode .mix-card h2 {
+  font-size: 0.9rem;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
-body.compact-mode.has-bottom-nav .mix-card > button {
+body.compact-mode .mix-card > button {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2493,17 +2540,54 @@ body.compact-mode.has-bottom-nav .mix-card > button {
   border-radius: inherit;
   opacity: 0;
 }
+/* A second button (shuffle) stays, small, in the corner above the big one. */
+body.compact-mode .mix-card > button ~ button {
+  inset: auto 8px 8px auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  opacity: 1;
+  z-index: 1;
+}
 /* The square itself shows what its hidden button is doing. */
-body.compact-mode.has-bottom-nav .mix-card:has(.spin) > svg {
+body.compact-mode .mix-card:has(.spin) > svg {
   animation: spin 1s linear infinite;
 }
-body.compact-mode.has-bottom-nav .mix-card:has(> button[aria-pressed="true"]),
-body.compact-mode.has-bottom-nav .mix-card:has(> button:focus-visible) {
+body.compact-mode .mix-card:has(> button[aria-pressed="true"]),
+body.compact-mode .mix-card:has(> button:focus-visible) {
   outline: 2px solid rgba(255, 255, 255, 0.85);
   outline-offset: -2px;
 }
-body.compact-mode.has-bottom-nav .mix-card:active {
+body.compact-mode .mix-card:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.15);
+}
+body.compact-mode .mix-card:active {
+  transform: none;
   filter: brightness(1.25);
+}
+/* Smaller still on a phone. */
+body.compact-mode.has-bottom-nav .mix-cards {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+body.compact-mode.has-bottom-nav .mix-card {
+  gap: 5px;
+  padding: 6px 4px;
+  border-radius: 14px;
+}
+body.compact-mode.has-bottom-nav .mix-card > svg {
+  width: 20px;
+  height: 20px;
+}
+body.compact-mode.has-bottom-nav .mix-card h2 {
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+body.compact-mode.has-bottom-nav .mix-card > button ~ button {
+  display: none;
 }
 
 /* ---------- Settings: who is listening ---------- */

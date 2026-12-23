@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { arrange, type SongSort } from "../utils/list";
-import { Heart, Play, Trash2, ListPlus } from "lucide-react";
+import { Heart, Play, Shuffle, HardDriveDownload, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { usePlayerStore } from "../store/player";
+import { shuffleForPlay, usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
@@ -29,6 +29,7 @@ export function LikedView() {
 
   // Keep list in sync if an old ID-only favorite exists without a Track object
   const allLiked = favoriteTracks.filter((t) => favorites.includes(t.id));
+  const keep = usePlayerStore((s) => s.autoOfflineLikes);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SongSort>("custom");
   // What is on screen is also what plays.
@@ -67,6 +68,32 @@ export function LikedView() {
           {allLiked.length === 1 ? "" : "s"}.
         </p>
       </div>
+
+      {allLiked.length > 0 && (
+        <div className="pill-row">
+          <button className="pill pill-primary" onClick={() => playLiked(0)} disabled={!likedTracks.length}>
+            <Play size={15} fill="#0a0a0f" /> Play All
+          </button>
+          <button
+            className="btn-glass pill"
+            disabled={!likedTracks.length}
+            onClick={() => {
+              void audioEngine.unlock();
+              replaceQueueAndPlay(shuffleForPlay(likedTracks), 0);
+            }}
+          >
+            <Shuffle size={15} /> Shuffle
+          </button>
+          <button
+            className={`btn-glass pill ${keep ? "btn-glass-active" : ""}`}
+            aria-pressed={keep}
+            title="Saves every liked song for offline, including ones you like later"
+            onClick={() => usePlayerStore.getState().toggleAutoOfflineLikes()}
+          >
+            <HardDriveDownload size={15} /> Keep Downloaded
+          </button>
+        </div>
+      )}
 
       {allLiked.length > 1 && (
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

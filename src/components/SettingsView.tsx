@@ -280,7 +280,7 @@ export function SettingsView() {
           <SettingToggle
             icon={<LayoutGrid size={16} />}
             label="Compact Mode"
-            sub="Phones: Home's boxes become small squares. Elsewhere: tighter spacing"
+            sub="Home's boxes become small squares, with tighter spacing"
             active={compactMode}
             onClick={toggleCompactMode}
           />

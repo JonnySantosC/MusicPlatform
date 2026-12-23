@@ -1,6 +1,6 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
 import { useMemo, useState } from "react";
-import { Blend, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
+import { Blend, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, SlidersHorizontal, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -17,6 +17,9 @@ import { FLOW_TUNES } from "../picking";
 import { Choices } from "./Choices";
 import { JumpBackIn } from "./JumpBackIn";
 import { Releases } from "./Releases";
+import { HOME_CARDS, type HomeCard } from "../homeCards";
+
+const SIZES = [["large", "Large"], ["compact", "Compact"]] as const;
 
 export function HomeShelves() {
   const library = usePlayerStore(
@@ -69,6 +72,22 @@ export function HomeShelves() {
       open: () => useUiStore.getState().openArtist(pin.id) }];
   });
 
+  const hidden = usePlayerStore((s) => s.hiddenCards);
+  const compact = usePlayerStore((s) => s.compactMode);
+  const [editing, setEditing] = useState(false);
+  // Which boxes there is something to put in.
+  const available: Record<HomeCard, boolean> = {
+    flow: true,
+    weekly: hasTaste,
+    dj: djSupported(),
+    describe: true,
+    blend: true,
+    samples: true,
+    game: quizzable,
+    daylist: day.tracks.length >= 3,
+  };
+  const shows = (id: HomeCard) => available[id] && !hidden.includes(id);
+
   const play = (list: Track[]) => {
     void audioEngine.unlock();
     usePlayerStore.getState().playMix(list);
@@ -96,7 +115,40 @@ export function HomeShelves() {
 
       <Releases />
 
+      <div className="shelf-head">
+        <span className="eyebrow">For you</span>
+        <button className="btn-glass pill" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+          <SlidersHorizontal size={14} /> {editing ? "Done" : "Customize"}
+        </button>
+      </div>
+      {editing && (
+        <div className="glass-panel home-edit" role="group" aria-label="Customize Home">
+          <Choices
+            label="Box size"
+            options={SIZES}
+            value={compact ? "compact" : "large"}
+            onPick={(size) => {
+              if ((size === "compact") !== compact) usePlayerStore.getState().toggleCompactMode();
+            }}
+          />
+          <div className="pill-row" role="group" aria-label="Boxes shown" style={{ alignItems: "center", fontSize: "0.84rem" }}>
+            <span>Show</span>
+            {HOME_CARDS.filter(([id]) => available[id]).map(([id, name]) => (
+              <button
+                key={id}
+                className={`btn-glass pill ${hidden.includes(id) ? "" : "btn-glass-active"}`}
+                aria-pressed={!hidden.includes(id)}
+                onClick={() => usePlayerStore.getState().toggleHomeCard(id)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mix-cards">
+        {shows("flow") && (
         <section className="glass-panel mix-card mix-card-flow">
           <InfinityIcon size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -118,8 +170,9 @@ export function HomeShelves() {
             <Choices label="Lean" options={FLOW_TUNES} value={flowTune} onPick={(t) => usePlayerStore.getState().setFlowTune(t)} />
           </div>
         </section>
+        )}
 
-        {hasTaste && (
+        {shows("weekly") && (
           <section className="glass-panel mix-card mix-card-night" aria-label="Discover Weekly">
             <Compass size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -132,7 +185,7 @@ export function HomeShelves() {
           </section>
         )}
 
-        {djSupported() && (
+        {(shows("dj") || djOn) && (
           <section className="glass-panel mix-card mix-card-evening">
             <Mic size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -156,6 +209,7 @@ export function HomeShelves() {
           </section>
         )}
 
+        {shows("describe") && (
         <section className="glass-panel mix-card mix-card-morning">
           <Wand2 size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -166,7 +220,9 @@ export function HomeShelves() {
             <Sparkles size={15} /> Create
           </button>
         </section>
+        )}
 
+        {shows("blend") && (
         <section className="glass-panel mix-card mix-card-afternoon" aria-label="Blend">
           <Blend size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -177,7 +233,9 @@ export function HomeShelves() {
             <Blend size={15} /> Start
           </button>
         </section>
+        )}
 
+        {shows("samples") && (
         <section className="glass-panel mix-card mix-card-morning" aria-label="Samples">
           <GalleryVerticalEnd size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -188,8 +246,9 @@ export function HomeShelves() {
             <Play size={15} fill="#0a0a0f" /> Open
           </button>
         </section>
+        )}
 
-        {quizzable && (
+        {shows("game") && (
           <section className="glass-panel mix-card mix-card-evening" aria-label="Guess the Song">
             <Gamepad2 size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -202,7 +261,7 @@ export function HomeShelves() {
           </section>
         )}
 
-        {day.tracks.length >= 3 && (
+        {shows("daylist") && (
           <section className={`glass-panel mix-card daylist mix-card-${day.part}`} aria-label="Daylist">
             <Sunrise size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>

@@ -1,5 +1,6 @@
 import { shuffled, putBack } from "../utils/list";
 import { withPlace, type Place } from "../places";
+import type { HomeCard } from "../homeCards";
 import type { Album } from "../discover";
 import { speedKey } from "../speed";
 import { freshShuffle, lastHeard, markHeard, rested, type Heard } from "../utils/heard";
@@ -134,6 +135,8 @@ export interface PlayerState {
   savedAlbums: Album[];
   /** What was played from lately, newest first. */
   recentPlaces: Place[];
+  /** Home boxes this user has put away. */
+  hiddenCards: HomeCard[];
   /** The animation behind the app. */
   backgroundStyle: "spiral" | "classic" | "off";
   visualScene: SceneChoice;
@@ -272,6 +275,7 @@ export interface PlayerState {
   toggleFollow: (show: FollowedShow) => void;
   toggleFollowArtist: (name: string) => void;
   toggleSavedAlbum: (album: Album) => void;
+  toggleHomeCard: (id: HomeCard) => void;
   rememberPlace: (place: Place) => void;
   setBackgroundStyle: (style: "spiral" | "classic" | "off") => void;
   setVisuals: (patch: Partial<Pick<PlayerState, "visualScene" | "visualColor" | "visualIntensity" | "visualLyrics">>) => void;
@@ -343,7 +347,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
-  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "backgroundStyle",
+  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
   "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "iosEffects", "lockLyrics",
 ];
@@ -584,6 +588,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   followedArtists: persisted.followedArtists ?? [],
   savedAlbums: persisted.savedAlbums ?? [],
   recentPlaces: persisted.recentPlaces ?? [],
+  hiddenCards: persisted.hiddenCards ?? [],
   bookmarks: persisted.bookmarks ?? [],
   addBookmark: (track, at) => {
     const { bookmarks } = get();
@@ -1243,6 +1248,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   toggleIosLiquidGlass: () => set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
   setGlassClarity: (v) => set({ glassClarity: Math.max(0, Math.min(100, v)) }),
   toggleCompactMode: () => set((s) => ({ compactMode: !s.compactMode })),
+  toggleHomeCard: (id) =>
+    set((s) => ({
+      hiddenCards: s.hiddenCards.includes(id) ? s.hiddenCards.filter((c) => c !== id) : [...s.hiddenCards, id],
+    })),
   setPlaybackRate: (rate) =>
     set((s) => {
       const value = Math.max(0.5, Math.min(2, rate));

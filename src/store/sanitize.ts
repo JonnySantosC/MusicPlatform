@@ -1,6 +1,7 @@
 import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 import { MOST_PLACES, type Place } from "../places";
 import type { Album } from "../discover";
+import { isHomeCard } from "../homeCards";
 import { isCover } from "../cover";
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
@@ -328,6 +329,7 @@ export function sanitizePersisted(data: unknown) {
     followedArtists: list(data.followedArtists, (v) => toArtists(v).slice(-200)),
     savedAlbums: list(data.savedAlbums, toAlbums),
     recentPlaces: list(data.recentPlaces, toPlaces),
+    hiddenCards: list(data.hiddenCards, (v) => [...new Set((v as unknown[]).filter(isHomeCard))]),
     bookmarks: list(data.bookmarks, toBookmarks),
     tasteSkips: list(data.tasteSkips, (v) => [...new Set((v as unknown[]).filter((id): id is string => typeof id === "string"))].slice(-2000)),
     backgroundStyle: oneOf(data.backgroundStyle, ["spiral", "classic", "off"] as const),

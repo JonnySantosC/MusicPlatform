@@ -64,6 +64,9 @@ on if you would rather have them. Volume follows the side buttons.
 - **Albums:** add one to your library; they are listed with your playlists.
 - **Jump back in:** Home keeps the playlists, albums, artists and moods you
   played last.
+- **Your Home:** **Customize** picks which boxes show and their size. **Compact
+  Mode** (there, or in Settings) turns them into small squares on a phone and a
+  computer.
 - **Samples:** swipe through thirty-second clips of songs you do not have; like,
   save or play the whole one.
 - **Discover:** top charts by country, new releases from artists you play,
@@ -74,8 +77,8 @@ on if you would rather have them. Volume follows the side buttons.
   a written description.
 - **Your library:** playlists with drag reorder, find, sort, download all,
   folders (pick one under a playlist's name), your own picture and description;
-  find
-  and sort in Liked Music; pick several songs at once to play next, move to a
+  find,
+  sort, shuffle and Keep Downloaded in Liked Music; pick several songs at once to play next, move to a
   playlist or remove; reshuffle what is up next; import from YouTube Music,
   Spotify CSV, M3U or a text list, export to CSV; pins; undo for removals.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
@@ -99,8 +102,7 @@ on if you would rather have them. Volume follows the side buttons.
 - **A song that is gone:** if YouTube withdraws an upload, another copy of the
   same song is found and put in its place.
 - **Phones:** tabs along the bottom (with Playlists), tap anywhere on the
-  playing bar for full screen (swipe down to leave it), and Compact Mode turns
-  Home's boxes into small squares.
+  playing bar for full screen (swipe down to leave it).
 - **Quick ways in:** paste a YouTube link into search to play it; on Android,
   Share from YouTube to Aura; right-click the installed app's icon for Search,
   Liked Music, Library and Discover.

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   ChevronDown,
+  WifiOff,
   ListMusic,
   Sliders,
   Shuffle,
@@ -35,6 +36,7 @@ import { useVisualsOnly } from "../useVisualsOnly";
 import { useSongSwipe, useSwipeDown } from "../useSwipe";
 import { useWakeLock } from "../useWakeLock";
 import { useUiStore } from "../store/ui";
+import { useOnline } from "../useOnline";
 import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { SpectrumVisualizer } from "./SpectrumVisualizer";
@@ -104,6 +106,7 @@ export function NowPlayingModal({
   const spoken = currentTrack?.source === "podcast";
 
   const lyrics = useLyrics(currentTrack);
+  const online = useOnline();
   // Videos come from the computer: none with Offline Only on.
   const hasVideo = usePlayerStore((s) => !s.offlineOnly) && Boolean(currentTrack && (!currentTrack.source || currentTrack.source === "youtube"));
   const showVideo = useUiStore((s) => s.videoOn) && hasVideo;
@@ -432,6 +435,11 @@ export function NowPlayingModal({
               >
                 {currentTrack ? <ArtistLink artist={currentTrack.artist} /> : "Aura Music"}{" "}
                 <Quality value={currentTrack?.quality} />
+                {!online && (
+                  <span className="fs-offline" role="img" aria-label="Offline" title="No connection: downloads still play">
+                    <WifiOff size={13} /> Offline
+                  </span>
+                )}
               </div>
             </div>
 

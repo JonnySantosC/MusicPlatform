@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { Download, RefreshCw, WifiOff, ServerOff } from "lucide-react";
 import { usePlayerStore } from "../store/player";
@@ -20,7 +21,7 @@ async function removeServiceWorkers() {
   if (navigator.serviceWorker.controller) window.location.reload();
 }
 
-export function PwaManager() {
+export function PwaManager({ slot }: { slot: HTMLElement | null }) {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
@@ -177,21 +178,12 @@ export function PwaManager() {
     }
   }
 
-  if (!deferredPrompt && !applyUpdate && !offline && !serverDown) return null;
+  if (!slot || (!deferredPrompt && !applyUpdate && !offline && !serverDown)) return null;
 
-  return (
-    <div
-      style={{
-        position: "fixed",
-        top: "14px",
-        right: "16px",
-        zIndex: 130,
-        display: "flex",
-        flexDirection: "column",
-        gap: "8px",
-        alignItems: "flex-end",
-      }}
-    >
+  // In the page itself, above its title: floating, these covered the buttons
+  // in the top corner.
+  return createPortal(
+    <div className="status-pills">
       {applyUpdate && (
         <button
           onClick={applyUpdate}
@@ -219,7 +211,8 @@ export function PwaManager() {
           <WifiOff size={14} /> Offline Mode
         </div>
       )}
-    </div>
+    </div>,
+    slot
   );
 }
 

@@ -56,6 +56,8 @@ import { restoreAlarm } from "./alarm";
 import { bookmarkNow } from "./bookmarks";
 import { startConnect } from "./connect";
 import { useScrollMemory } from "./useScrollMemory";
+import { greeting } from "./homeCards";
+import { profileId, readRegistry } from "./profiles";
 import { RemoteCard, RemotePanel } from "./components/RemotePanel";
 import { isAndroidApp, startAndroidBridge } from "./android";
 import { SongInfo } from "./components/SongInfo";
@@ -170,6 +172,12 @@ export default function App() {
 
   const activeNav = useUiStore((s) => s.view);
   const { ref: pageRef, onScroll: onPageScroll } = useScrollMemory();
+  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
+  // Read again on each visit, so a new name or a new time of day shows.
+  const hello = useMemo(
+    () => greeting(new Date(), activeNav === "home" ? readRegistry().list.find((p) => p.id === profileId)?.name : undefined),
+    [activeNav]
+  );
   const selectedPlaylistId = useUiStore((s) => s.playlistId);
   const expanded = useUiStore((s) => s.nowPlayingOpen);
   const pickerTrack = useUiStore((s) => s.pickerTrack);
@@ -978,6 +986,7 @@ export default function App() {
               maxWidth: "100%",
             }}
           >
+            <div ref={setStatusSlot} />
             <PageLoader key={activeNav}>
             {activeNav === "search" ? (
               <SearchView />
@@ -1014,7 +1023,7 @@ export default function App() {
                       marginBottom: "6px",
                     }}
                   >
-                    Good Listening
+                    {hello}
                   </h1>
                   <p
                     style={{
@@ -1621,7 +1630,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <PwaManager />
+      <PwaManager slot={statusSlot} />
       <LockScreenLyrics />
       {!miniPlayerMode && <HomeScreenHint />}
       {isMobile && !miniPlayerMode && <BottomNav />}

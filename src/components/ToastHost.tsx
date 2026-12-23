@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Info, AlertTriangle } from "lucide-react";
+import { useUiStore } from "../store/ui";
 import { dismissToast, subscribeToasts, type ToastMessage } from "../utils/toast";
 
 export function ToastHost() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => subscribeToasts(setToasts), []);
+  // In full screen the controls are at the bottom, so messages show up top.
+  const fullScreen = useUiStore((s) => s.nowPlayingOpen);
 
   if (toasts.length === 0) return null;
 
   return (
     <div
       role="status"
+      className={fullScreen ? "toasts-up" : undefined}
       style={{
         position: "fixed",
         bottom: "clamp(96px, 12vh, 136px)",
