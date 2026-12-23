@@ -14,6 +14,7 @@ import { QuotaError, translateLines } from "./translate.mjs";
 import { findConcerts } from "./concerts.mjs";
 import { captionsToLrc, captionTrack, choose, lookups, songFrom } from "./lyrics.mjs";
 import { createDiscover } from "./discover.mjs";
+import { createDeviceSave } from "./device-save.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -771,6 +772,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
   const credits = createMusicBrainz();
   const discover = createDiscover();
+  const deviceSave = createDeviceSave();
   const creditsCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 200 });
 
   return async function auraApi(req, res, next) {
@@ -791,6 +793,19 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
 
       if (url.pathname === "/api/health") {
         sendJson(res, 200, { ok: true, service: "aura-music-api", pid: process.pid });
+        return;
+      }
+
+      if (url.pathname === "/api/device/save") {
+        if (!isLoopback(req)) { sendError(res, 403, "Only this computer keeps a copy of its users."); return; }
+        if (req.method === "GET") { sendJson(res, 200, await deviceSave.read()); return; }
+        if (req.method !== "POST") { sendError(res, 405, "Use GET or POST."); return; }
+        try {
+          await deviceSave.write(await readJson(req, deviceSave.MOST_BYTES));
+          sendJson(res, 200, { ok: true });
+        } catch (err) {
+          sendError(res, 400, "The copy could not be saved.", err);
+        }
         return;
       }
 

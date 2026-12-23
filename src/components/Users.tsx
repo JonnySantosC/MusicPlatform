@@ -2,10 +2,11 @@
 import { useState } from "react";
 import { Plus, Users as UsersIcon } from "lucide-react";
 import {
-  addProfile, LIBRARY_KEY, MAX_PROFILE_NAME, MAX_PROFILES, profileId, readRegistry, removeProfile, renameProfile,
+  addProfile, deviceName, LIBRARY_KEY, MAX_PROFILE_NAME, MAX_PROFILES, profileId, readRegistry, removeProfile, renameProfile,
   scoped, switchProfile,
 } from "../profiles";
 import { adoptDownloads, downloadedByOthers } from "../offline";
+import { isCopyKept } from "../deviceCopy";
 import { usePlayerStore } from "../store/player";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
@@ -68,8 +69,9 @@ export function Users() {
         <UsersIcon size={18} /> Who is listening
       </div>
       <p>
-        Each user has their own music, playlists, likes, downloads and settings. This device stays signed in until you
-        switch.
+        Each user has their own music, playlists, likes, downloads and settings. This {deviceName(navigator.userAgent)}{" "}
+        stays signed in until you switch.
+        {isCopyKept() && " Aura also keeps a second copy of every user on it, so clearing the browser does not lose them."}
       </p>
 
       <div className="user-tiles">

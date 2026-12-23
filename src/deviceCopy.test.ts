@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { inCopy, restore, snapshot } from "./deviceCopy";
+import { deviceName } from "./profiles";
+
+function storage(start: Record<string, string> = {}): Storage {
+  const data = { ...start };
+  const own = {
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => {
+      data[k] = v;
+    },
+    removeItem: (k: string) => {
+      delete data[k];
+    },
+  };
+  return new Proxy(own as unknown as Storage, {
+    ownKeys: () => Reflect.ownKeys(data),
+    getOwnPropertyDescriptor: (_, k) => Reflect.getOwnPropertyDescriptor(data, k),
+  });
+}
+
+const saved = {
+  "aura-profiles": '{"current":"u1"}',
+  "aura-music-store-v10": "{}",
+  "aura-music-store-v10@u1": '{"compactMode":true}',
+  "aura-music-keys": '{"gemini":"secret"}',
+  "aura-music-keys@u1": '{"listenbrainz":"secret"}',
+  "aura-music-store-v10-unreadable-backup": "x",
+  "other-app": "y",
+};
+
+describe("the second copy on the device", () => {
+  it("holds the users and their libraries, and no keys", () => {
+    const copy = JSON.parse(snapshot(storage(saved))!);
+    expect(Object.keys(copy.items).sort()).toEqual(["aura-music-store-v10", "aura-music-store-v10@u1", "aura-profiles"]);
+    expect(inCopy("aura-weekly")).toBe(true);
+  });
+
+  it("is not written while nothing of a user's is saved", () => {
+    expect(snapshot(storage())).toBeNull();
+    expect(snapshot(storage({ "aura-alarm": "1" }))).toBeNull();
+  });
+
+  it("comes back into an emptied browser, and never over what is there", () => {
+    const empty = storage();
+    const copy = JSON.parse(snapshot(storage(saved))!);
+    expect(restore(empty, copy)).toBe(true);
+    expect(empty.getItem("aura-music-store-v10@u1")).toBe('{"compactMode":true}');
+
+    const used = storage({ "aura-music-store-v10": "mine" });
+    expect(restore(used, copy)).toBe(false);
+    expect(used.getItem("aura-music-store-v10")).toBe("mine");
+  });
+
+  it("takes only Aura's own text from a copy", () => {
+    const empty = storage();
+    expect(restore(empty, { items: { "other-app": "z", "aura-music-keys": "k", "aura-profiles": 5 } })).toBe(false);
+    expect(restore(empty, null)).toBe(false);
+  });
+
+  it("names the device", () => {
+    expect(deviceName("Mozilla/5.0 (Linux; Android 14; wv) Mobile Safari")).toBe("Android phone");
+    expect(deviceName("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe("Windows computer");
+    expect(deviceName("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)")).toBe("iPhone");
+  });
+});

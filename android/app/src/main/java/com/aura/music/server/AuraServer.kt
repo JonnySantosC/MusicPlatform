@@ -17,6 +17,8 @@ import java.io.InputStream
 private const val SEARCH_PAGE = 20
 private const val SEARCH_MOST = 100
 private const val ARCHIVE_PAGES = 6
+/** The largest copy of the users that is accepted. */
+private const val DEVICE_COPY_MOST = 12 * 1024 * 1024
 
 /** What the web view may do with Aura's pages (the same as server/headers.mjs). */
 private val PAGE_HEADERS = mapOf(
@@ -90,6 +92,7 @@ class AuraServer(
 
         return when {
             route == "info" -> json(JSONObject().put("lanUrl", JSONObject.NULL))
+            route == "device/save" -> deviceSave(session)
             route.startsWith("discover/") -> discover(session, route.removePrefix("discover/"))
             route == "search" -> {
                 val q = query("q").ifEmpty { throw ApiError(400, "Missing query") }
@@ -287,6 +290,37 @@ class AuraServer(
         } catch (_: QuotaException) {
             throw ApiError(429, "The free translation allowance for today is used up.")
         }
+    }
+
+    // ---- the second copy of the users (see src/deviceCopy.ts) ----
+
+    private val deviceCopy get() = File(youtube.offlineDir.absoluteFile.parentFile, "device-save.json")
+
+    @Synchronized
+    private fun deviceSave(session: IHTTPSession): Response {
+        if (session.method == Method.GET) {
+            val saved = runCatching { JSONObject(deviceCopy.readText()) }.getOrNull()
+            return json(saved ?: JSONObject().put("items", JSONObject()))
+        }
+        if (session.method != Method.POST) throw ApiError(405, "Use GET or POST.")
+        val length = session.headers["content-length"]?.toIntOrNull() ?: 0
+        if (length !in 1..DEVICE_COPY_MOST) throw ApiError(400, "The copy could not be saved.")
+        val data = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val count = session.inputStream.read(data, read, length - read)
+            if (count < 0) break
+            read += count
+        }
+        val items = runCatching { JSONObject(String(data, 0, read, Charsets.UTF_8)).getJSONObject("items") }.getOrNull()
+        if (read < length || items == null || items.keys().asSequence().any { items.opt(it) !is String }) {
+            throw ApiError(400, "The copy could not be saved.")
+        }
+        // Whole or not at all.
+        val next = File(deviceCopy.path + ".new")
+        next.writeText(JSONObject().put("items", items).toString())
+        if (!next.renameTo(deviceCopy)) throw ApiError(500, "The copy could not be saved.")
+        return json(JSONObject().put("ok", true))
     }
 
     // ---- covers ----

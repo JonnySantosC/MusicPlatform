@@ -1,12 +1,6 @@
 // Must stay first: it has to run before any audio element is created.
 import "./prodApiPatch";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import "./index.css";
-import App from "./App";
+import { startDeviceCopy } from "./deviceCopy";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+// Saved users are put back, if need be, before anything reads them.
+void startDeviceCopy().finally(() => import("./boot"));

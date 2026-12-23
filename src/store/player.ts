@@ -1199,6 +1199,12 @@ if (typeof window !== "undefined") {
   });
 
   window.addEventListener("beforeunload", writeNow);
+  // Phones close apps without warning: save as soon as Aura is put away.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden" || saveTimer === null) return;
+    window.clearTimeout(saveTimer);
+    writeNow();
+  });
 }
 
 /** Saves, making room if the storage is full. Throws if it still cannot. */

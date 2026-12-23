@@ -100,6 +100,18 @@ class ServerTest {
     }
 
     @Test
+    fun keepsACopyOfTheUsers() {
+        assertEquals(0, get("/api/device/save").json().getJSONObject("items").length())
+        val copy = """{"items":{"aura-profiles":"{}","aura-music-store-v10":"ñ 中"}}"""
+        assertEquals(200, get("/api/device/save", post = copy).status)
+        assertEquals("ñ 中", get("/api/device/save").json().getJSONObject("items").getString("aura-music-store-v10"))
+        assertEquals(400, get("/api/device/save", post = """{"items":{"a":1}}""").status)
+        assertEquals(400, get("/api/device/save", post = "nonsense").status)
+        assertEquals(403, get("/api/device/save", cookie = null).status)
+        assertEquals(2, get("/api/device/save").json().getJSONObject("items").length())
+    }
+
+    @Test
     fun serves_the_app_but_guards_the_api() {
         assertTrue(String(get("/", cookie = null).body).contains("Aura Music"))
         assertTrue(String(get("/some/page", cookie = null).body).contains("Aura Music"))

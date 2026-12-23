@@ -291,6 +291,128 @@ body.no-ios-glass .liquid-glass-ios {
   max-width: min(90vw, 1500px);
 }
 
+/* The middle square of a YouTube picture, without its black bars. */
+.yt-art {
+  transform: scale(1.334);
+}
+
+/* ---------- Full screen buttons ---------- */
+.fs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fs-controls {
+  container-type: inline-size;
+  width: 100%;
+}
+/* Six equal columns: the play controls on top, the other six buttons below. */
+.fs-buttons {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+  row-gap: 14px;
+}
+.fs-side {
+  display: contents;
+}
+.fs-transport {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+}
+.fs-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.fs-controls .fs-skip {
+  width: 52px;
+  height: 52px;
+}
+.fs-controls .fs-play {
+  width: 70px;
+  height: 70px;
+  border: none;
+  background: #ffffff;
+  color: #0a0a0f;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(255, 255, 255, 0.22);
+}
+/* Room for one row: play controls in the middle, three buttons on each side. */
+@media (min-width: 621px) {
+  @container (min-width: 390px) {
+    .fs-buttons {
+      grid-template-columns: 1fr auto 1fr;
+      column-gap: 6px;
+    }
+    .fs-side {
+      display: flex;
+      grid-row: 1;
+      gap: 5px;
+    }
+    .fs-before {
+      grid-column: 1;
+      justify-self: end;
+    }
+    .fs-transport {
+      grid-column: 2;
+      gap: 6px;
+    }
+    .fs-after {
+      grid-column: 3;
+      justify-self: start;
+    }
+    .fs-controls button {
+      width: 34px;
+      height: 34px;
+    }
+    .fs-controls .fs-skip {
+      width: 38px;
+      height: 38px;
+    }
+    .fs-controls .fs-play {
+      width: 56px;
+      height: 56px;
+    }
+  }
+  @container (min-width: 480px) {
+    .fs-buttons {
+      column-gap: 12px;
+    }
+    .fs-side {
+      gap: 10px;
+    }
+    .fs-transport {
+      gap: 12px;
+    }
+    .fs-controls button {
+      width: 38px;
+      height: 38px;
+    }
+    .fs-controls .fs-skip {
+      width: 44px;
+      height: 44px;
+    }
+    .fs-controls .fs-play {
+      width: 64px;
+      height: 64px;
+    }
+  }
+}
+
 .cover-3d {
   transform-style: preserve-3d;
   transition: transform 180ms ease-out, box-shadow 220ms ease;
@@ -1686,8 +1808,19 @@ a.pill {
   /* Phones: a slim header, and everything below it in one scrolling column. */
   .now-playing-label,
   .now-playing-fluid,
-  .now-playing-collapse-text {
+  .now-playing-collapse-text,
+  .fs-top-queue,
+  .fs-long {
     display: none !important;
+  }
+  .now-playing-shell {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .fs-pill {
+    gap: 5px;
+    padding: 8px 10px;
+    font-size: 0.72rem;
   }
   .now-playing-center,
   .now-playing-center.no-lyrics {

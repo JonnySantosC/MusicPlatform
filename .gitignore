@@ -7,6 +7,8 @@ release
 .offline-cache
 .audio-cache
 .local-roots.json
+.device-save.json
+.device-save.json.new
 bin/*.exe
 bin/yt-dlp
 bin/ffmpeg

@@ -9,7 +9,10 @@ Android app, a Windows installer and an optional Tauri desktop shell.
 
 - **Users:** several people can share one device, each with their own music,
   playlists, likes, downloads and settings (Settings > Who is listening). The
-  device stays signed in until someone switches.
+  device stays signed in until someone switches. The program running Aura also
+  keeps a second copy of the users on that device, so they come back if the
+  browser's data is cleared (API keys are not in it). Private Session is the one
+  setting that ends when the app restarts.
 - **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
   and album pages, search history, Internet Archive. Scroll down for more
   results, up to 100 a search.

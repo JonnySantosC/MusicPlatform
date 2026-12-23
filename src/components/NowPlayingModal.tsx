@@ -193,68 +193,27 @@ export function NowPlayingModal({
             {spiral && (
               <button
                 onClick={() => crossfade(() => setVisualsOnly(true))}
-                className="btn-glass"
+                className="btn-glass fs-pill"
                 title="Show only the animation"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "7px 14px",
-                  borderRadius: "999px",
-                  fontSize: "0.78rem",
-                  fontWeight: 600,
-                }}
               >
-                <Sparkles size={14} /> Visuals Only
+                <Sparkles size={14} /> <span>Visuals<span className="fs-long"> Only</span></span>
               </button>
             )}
 
             <button
               onClick={() => useUiStore.getState().setCarOpen(true)}
-              className="btn-glass"
+              className="btn-glass fs-pill"
               title="Big buttons for driving"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "7px 14px",
-                borderRadius: "999px",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-              }}
             >
               <Car size={14} /> Car mode
             </button>
 
-            <button
-              onClick={() => onToggleDrawer("queue")}
-              className="btn-glass"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "7px 14px",
-                borderRadius: "999px",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-              }}
-            >
+            {/* Phones have the queue button under the song instead. */}
+            <button onClick={() => onToggleDrawer("queue")} className="btn-glass fs-pill fs-top-queue">
               <ListMusic size={14} /> Queue
             </button>
 
-            <button
-              onClick={() => onToggleDrawer("fx")}
-              className="btn-glass"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "7px 14px",
-                borderRadius: "999px",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-              }}
-            >
+            <button onClick={() => onToggleDrawer("fx")} className="btn-glass fs-pill">
               <Sliders size={14} /> FX / EQ
             </button>
 
@@ -319,8 +278,8 @@ export function NowPlayingModal({
                 ...swipe.style,
                 position: "relative",
                 width: isMobile
-                  ? "min(240px, 68vw)"
-                  : "clamp(220px, 22vw, 380px)",
+                  ? "min(250px, 66vw)"
+                  : "clamp(220px, 21vw, 360px)",
                 aspectRatio: "1 / 1",
                 display: "grid",
                 placeItems: "center",
@@ -331,7 +290,7 @@ export function NowPlayingModal({
                 aria-hidden="true"
                 style={{
                   position: "absolute",
-                  inset: "-8%",
+                  inset: 0,
                   borderRadius: "50%",
                   background:
                     "repeating-radial-gradient(circle at center, #111 0px, #111 3px, #1e1e1e 4px, #111 6px, #0b0b0b 10px)",
@@ -380,7 +339,7 @@ export function NowPlayingModal({
                 style={{
                   position: "relative",
                   zIndex: 2,
-                  width: "82%",
+                  width: "78%",
                   aspectRatio: "1 / 1",
                   borderRadius: isMobile ? "22px" : "28px",
                   overflow: "hidden",
@@ -395,6 +354,8 @@ export function NowPlayingModal({
                   <img
                     src={currentTrack.coverUrl}
                     alt={currentTrack.title}
+                    // YouTube's pictures carry black bars above and below.
+                    className={currentTrack.coverUrl.includes("/api/cover/") ? "yt-art" : undefined}
                     style={{
                       width: "100%",
                       height: "100%",
@@ -421,6 +382,8 @@ export function NowPlayingModal({
 
           <div
             style={{
+              position: "relative",
+              zIndex: 3,
               display: "flex",
               flexDirection: "column",
               gap: compactMode ? "12px" : "18px",
@@ -457,130 +420,87 @@ export function NowPlayingModal({
             {/* Live 16-band analyser (Settings toggle, desktop only) */}
             {spectrumBarsOn && <SpectrumVisualizer isMobile={isMobile} />}
 
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "12px",
-                flexWrap: "wrap",
-              }}
-            >
-              <button
-                onClick={toggleShuffle}
-                className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
-                aria-label="Toggle shuffle"
-                title="Shuffle"
-                style={{ width: 38, height: 38, borderRadius: "50%" }}
-              >
-                <Shuffle size={16} />
-              </button>
+            {/* Narrow: previous, play, next, and the rest in a row below. Wide: all
+                in one row with the play controls in the middle. */}
+            <div className="fs-controls">
+              <div className="fs-buttons">
+                <div className="fs-side fs-before">
+                  <button
+                    onClick={() => currentTrack && toggleFavorite(currentTrack)}
+                    className={`btn-glass ${isLiked ? "btn-glass-active" : ""}`}
+                    aria-label="Toggle favorite"
+                    title="Like"
+                  >
+                    <Heart size={16} fill={isLiked ? "#ff4d8d" : "none"} />
+                  </button>
+                  <button
+                    onClick={() => currentTrack && setPickerTrack(currentTrack)}
+                    className="btn-glass"
+                    aria-label="Add to playlist"
+                    title="Add to playlist"
+                  >
+                    <Plus size={16} />
+                  </button>
+                  <button
+                    onClick={toggleShuffle}
+                    className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
+                    aria-label="Toggle shuffle"
+                    title="Shuffle"
+                  >
+                    <Shuffle size={16} />
+                  </button>
+                </div>
 
-              <button
-                onClick={prevTrack}
-                className="btn-glass"
-                aria-label="Previous track"
-                title="Previous"
-                style={{ width: 42, height: 42, borderRadius: "50%" }}
-              >
-                <SkipBack size={18} />
-              </button>
+                <div className="fs-transport">
+                  <button onClick={prevTrack} className="btn-glass fs-skip" aria-label="Previous track" title="Previous">
+                    <SkipBack size={20} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      void audioEngine.unlock();
+                      setIsPlaying(!isPlaying);
+                    }}
+                    className="fs-play"
+                    aria-label={isPlaying ? "Pause" : "Play"}
+                  >
+                    {isPlaying ? <Pause size={24} fill="#0a0a0f" /> : <Play size={24} fill="#0a0a0f" />}
+                  </button>
+                  <button onClick={nextTrack} className="btn-glass fs-skip" aria-label="Next track" title="Next">
+                    <SkipForward size={20} />
+                  </button>
+                </div>
 
-              <button
-                onClick={() => {
-                  void audioEngine.unlock();
-                  setIsPlaying(!isPlaying);
-                }}
-                aria-label={isPlaying ? "Pause" : "Play"}
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: "50%",
-                  border: "none",
-                  background: "#ffffff",
-                  color: "#0a0a0f",
-                  display: "grid",
-                  placeItems: "center",
-                  cursor: "pointer",
-                  boxShadow: "0 10px 30px rgba(255,255,255,0.22)",
-                }}
-              >
-                {isPlaying ? (
-                  <Pause size={24} fill="#0a0a0f" />
-                ) : (
-                  <Play size={24} fill="#0a0a0f" />
-                )}
-              </button>
-
-              <button
-                onClick={nextTrack}
-                className="btn-glass"
-                aria-label="Next track"
-                title="Next"
-                style={{ width: 42, height: 42, borderRadius: "50%" }}
-              >
-                <SkipForward size={18} />
-              </button>
-
-              <button
-                onClick={cycleRepeat}
-                className={`btn-glass ${
-                  repeat !== "off" ? "btn-glass-active" : ""
-                }`}
-                aria-label="Cycle repeat mode"
-                title={`Repeat: ${repeat}`}
-                style={{ width: 38, height: 38, borderRadius: "50%" }}
-              >
-                {repeat === "one" ? (
-                  <Repeat1 size={16} />
-                ) : (
-                  <Repeat size={16} />
-                )}
-              </button>
-
-              <button
-                onClick={() => currentTrack && toggleFavorite(currentTrack)}
-                className={`btn-glass ${isLiked ? "btn-glass-active" : ""}`}
-                aria-label="Toggle favorite"
-                title="Like"
-                style={{ width: 38, height: 38, borderRadius: "50%" }}
-              >
-                <Heart size={16} fill={isLiked ? "#ff4d8d" : "none"} />
-              </button>
-
-              <button
-                onClick={() => onToggleDrawer("queue")}
-                className="btn-glass"
-                aria-label="Open queue"
-                title="Queue"
-                style={{ width: 38, height: 38, borderRadius: "50%" }}
-              >
-                <ListMusic size={16} />
-              </button>
-
-              <button
-                onClick={() => currentTrack && setPickerTrack(currentTrack)}
-                className="btn-glass"
-                aria-label="Add to playlist"
-                title="Add to playlist"
-                style={{ width: 38, height: 38, borderRadius: "50%" }}
-              >
-                <Plus size={16} />
-              </button>
-
-              <button
-                onClick={() => {
-                  usePlayerStore.getState().toggleSingMode();
-                  if (!singMode) pushToast("Sing mode: voice turned down (works on stereo songs)", "info");
-                }}
-                className={`btn-glass ${singMode ? "btn-glass-active" : ""}`}
-                aria-label="Sing mode"
-                aria-pressed={singMode}
-                title="Sing mode: turn the lead voice down"
-                style={{ width: 38, height: 38, borderRadius: "50%" }}
-              >
-                <Mic2 size={16} />
-              </button>
+                <div className="fs-side fs-after">
+                  <button
+                    onClick={cycleRepeat}
+                    className={`btn-glass ${repeat !== "off" ? "btn-glass-active" : ""}`}
+                    aria-label="Cycle repeat mode"
+                    title={`Repeat: ${repeat}`}
+                  >
+                    {repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
+                  </button>
+                  <button
+                    onClick={() => onToggleDrawer("queue")}
+                    className="btn-glass"
+                    aria-label="Open queue"
+                    title="Queue"
+                  >
+                    <ListMusic size={16} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      usePlayerStore.getState().toggleSingMode();
+                      if (!singMode) pushToast("Sing mode: voice turned down (works on stereo songs)", "info");
+                    }}
+                    className={`btn-glass ${singMode ? "btn-glass-active" : ""}`}
+                    aria-label="Sing mode"
+                    aria-pressed={singMode}
+                    title="Sing mode: turn the lead voice down"
+                  >
+                    <Mic2 size={16} />
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div

@@ -29,6 +29,17 @@ export interface Registry {
   list: Profile[];
 }
 
+/** What kind of device this is, in words. */
+export function deviceName(agent: string): string {
+  if (/iPad/.test(agent)) return "iPad";
+  if (/iPhone|iPod/.test(agent)) return "iPhone";
+  if (/Android/.test(agent)) return /Mobile/.test(agent) ? "Android phone" : "Android tablet";
+  if (/Windows/.test(agent)) return "Windows computer";
+  if (/Mac OS X/.test(agent)) return "Mac";
+  if (/Linux|CrOS/.test(agent)) return "Linux computer";
+  return "device";
+}
+
 const first = (): Profile => ({ id: MAIN, name: "User 1", color: PROFILE_COLORS[0] });
 
 export function cleanRegistry(saved: unknown): Registry {
