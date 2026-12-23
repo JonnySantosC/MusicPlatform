@@ -4,6 +4,9 @@ import { useUiStore } from "./store/ui";
 import { pushToast } from "./utils/toast";
 import { knownTracks, youtubeTrack } from "./store/library";
 import { LIBRARY_KEY, profileId, readRegistry, scoped } from "./profiles";
+import { onMobileData } from "./dataSaver";
+import { mostPlayed } from "./smartDownloads";
+import { isBlocked } from "./store/blocking";
 
 export async function downloadOffline(track: Track): Promise<boolean> {
   try {
@@ -77,15 +80,40 @@ async function alreadyDownloaded(ids: string[]): Promise<Set<string>> {
   return done;
 }
 
+/** How often to look again, in case the phone has moved onto Wi-Fi. */
+const RETRY_EVERY = 5 * 60 * 1000;
+
+/** The songs the two automatic settings want on the device. */
+function wanted(): Track[] {
+  const state = usePlayerStore.getState();
+  const list = new Map<string, Track>();
+  if (state.autoOfflineLikes) {
+    for (const t of state.favoriteTracks) {
+      if (t.source === "youtube" && state.favorites.includes(t.id)) list.set(t.id, t);
+    }
+  }
+  if (state.smartDownloads) {
+    const skip = (t: Track) => state.notKept.includes(t.id) || isBlocked(t, state);
+    for (const t of mostPlayed(state.playCounts, knownTracks(state), skip)) list.set(t.id, t);
+  }
+  return [...list.values()];
+}
+
+const automatic = () => {
+  const { autoOfflineLikes, smartDownloads } = usePlayerStore.getState();
+  return autoOfflineLikes || smartDownloads;
+};
+
 /**
- * While the setting is on, download every liked YouTube song that is not on
- * disk yet, one at a time. It never deletes anything.
+ * While one of the settings is on, download the songs it wants that are not
+ * saved yet, one at a time and never on mobile data. It never deletes anything.
  */
 export function startAutoOffline(): () => void {
   let running = false;
   let again = false;
   let stopped = false;
   const failed = new Set<string>();
+  const may = () => !stopped && automatic() && navigator.onLine && !onMobileData();
 
   const run = async () => {
     if (running) {
@@ -96,33 +124,23 @@ export function startAutoOffline(): () => void {
     try {
       do {
         again = false;
-        const state = usePlayerStore.getState();
-        if (!state.autoOfflineLikes || !navigator.onLine) break;
-        const liked = state.favoriteTracks.filter(
-          (t) => t.source === "youtube" && state.favorites.includes(t.id) && !failed.has(t.id)
-        );
-        if (!liked.length) break;
-        const onDisk = await alreadyDownloaded(liked.map((t) => t.id));
+        if (!may()) break;
+        const want = wanted().filter((t) => !failed.has(t.id) && !usePlayerStore.getState().offlineTracks[t.id]);
+        if (!want.length) continue;
+        const onDisk = await alreadyDownloaded(want.map((t) => t.id));
         // Keep the title and artist of files that were saved earlier, so the
         // Downloaded list can still name them after they are unliked.
-        for (const track of liked) {
-          const { offlineTracks, markDownloaded } = usePlayerStore.getState();
-          if (onDisk.has(track.id) && !offlineTracks[track.id]) {
-            markDownloaded({ ...track, cached: true });
-          }
+        for (const track of want) {
+          if (onDisk.has(track.id)) usePlayerStore.getState().markDownloaded({ ...track, cached: true });
         }
-        const missing = liked.filter((t) => !onDisk.has(t.id));
         let saved = 0;
-        for (const track of missing) {
-          const now = usePlayerStore.getState();
-          if (stopped || !now.autoOfflineLikes || !navigator.onLine) break;
-          if (!now.favorites.includes(track.id)) continue;
+        for (const track of want.filter((t) => !onDisk.has(t.id))) {
+          if (!may()) break;
+          if (!wanted().some((t) => t.id === track.id)) continue;
           if (await downloadOffline(track)) saved += 1;
           else failed.add(track.id);
         }
-        if (saved) {
-          pushToast(`Saved ${saved} liked song${saved === 1 ? "" : "s"} for offline`, "success");
-        }
+        if (saved) pushToast(`Saved ${saved} song${saved === 1 ? "" : "s"} for offline`, "success");
       } while (again && !stopped);
     } catch {
       // The server is not reachable; the next change or reconnect retries.
@@ -132,9 +150,14 @@ export function startAutoOffline(): () => void {
   };
 
   const unsubscribe = usePlayerStore.subscribe((state, prev) => {
-    const switchedOn = state.autoOfflineLikes && !prev.autoOfflineLikes;
+    const switchedOn =
+      (state.autoOfflineLikes && !prev.autoOfflineLikes) || (state.smartDownloads && !prev.smartDownloads);
     if (switchedOn) failed.clear();
-    if (switchedOn || (state.autoOfflineLikes && state.favorites !== prev.favorites)) {
+    if (
+      switchedOn ||
+      (state.autoOfflineLikes && state.favorites !== prev.favorites) ||
+      (state.smartDownloads && state.playCounts !== prev.playCounts)
+    ) {
       void run();
     }
   });
@@ -143,13 +166,18 @@ export function startAutoOffline(): () => void {
     void run();
   };
   window.addEventListener("online", onOnline);
+  const link = (navigator as Navigator & { connection?: EventTarget }).connection;
+  link?.addEventListener("change", onOnline);
   const initial = window.setTimeout(run, 2000);
+  const retry = window.setInterval(run, RETRY_EVERY);
 
   return () => {
     stopped = true;
     unsubscribe();
     window.removeEventListener("online", onOnline);
+    link?.removeEventListener("change", onOnline);
     window.clearTimeout(initial);
+    window.clearInterval(retry);
   };
 }
 

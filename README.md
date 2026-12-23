@@ -5,6 +5,25 @@ local files and the Internet Archive, with lyrics, EQ, effects, smart playlists,
 radio, podcasts and offline listening. React + Vite, a small Node server, an
 Android app, a Windows installer and an optional Tauri desktop shell.
 
+## Away from home
+
+**The Android app needs nothing from your computer.** It has its own server, so
+it plays on mobile data with the computer off.
+
+To reach the computer itself from anywhere (for an iPhone, or music files that
+are on the computer), use [Tailscale](https://tailscale.com/pricing), free for
+personal use. It links your own devices privately, without opening your router.
+
+1. Install Tailscale on the computer and the phone, signed in to the same account.
+2. On the computer, run `npm run app:lan`. Allow it if Windows asks.
+3. Open Library there and copy the "Away from home" link to the phone.
+
+The computer has to stay on and awake (Windows Settings > System > Power). Run
+`npm run app:autostart:lan` once so it is ready again after a restart. The phone's
+browser has its own library; use Library > Export and Import to copy playlists
+across. This needs the `npm` version: the Windows installer's app stays on its
+own computer.
+
 ## Features
 
 - **Users:** several people can share one device, each with their own music,
@@ -13,6 +32,9 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   keeps a second copy of the users on that device, so they come back if the
   browser's data is cleared (API keys are not in it). Private Session is the one
   setting that ends when the app restarts.
+- **On the go:** a data saver (Settings > On the go) streams a smaller version
+  on mobile data, Smart Downloads keeps your 25 most played songs saved (on
+  Wi-Fi only), and with no signal Aura moves on to your downloads by itself.
 - **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
   and album pages, search history, Internet Archive. Scroll down for more
   results, up to 100 a search.

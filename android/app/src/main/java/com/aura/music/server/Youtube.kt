@@ -92,9 +92,17 @@ class NewestFirst(private var free: Int) {
     }
 }
 
+/** What is asked for normally: the best sound there is without paying. */
+internal const val BEST = "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best"
+
+/** With the data saver on: about half as much to download. */
+internal const val LIGHT = "bestaudio[acodec^=opus][abr<=80]/bestaudio[abr<=80]/worstaudio/bestaudio/best"
+
 class Youtube(private val downloader: Downloader, private val dataDir: File) {
     val streamDir = File(dataDir, "stream-cache")
     val offlineDir = File(dataDir, "offline-cache")
+    /** Small versions, fetched while saving mobile data. */
+    val lightDir = File(streamDir, "low")
 
     private val searches = ConcurrentHashMap<String, Pair<Long, List<JSONObject>>>()
     private val searchSlots = Semaphore(3)
@@ -158,11 +166,11 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
         CACHE_EXTENSIONS.map { File(dir, "$id.$it") }.firstOrNull { it.isFile && it.length() > 1000 }
 
     /** The audio file for a song, downloading it first if needed. */
-    fun fetch(id: String, dir: File): File {
+    fun fetch(id: String, dir: File, format: String = BEST): File {
         require(SAFE_ID.matches(id)) { "Invalid id" }
         find(dir, id)?.let {
             // Marked as just used, so songs played often stay in the cache.
-            if (dir == streamDir) it.setLastModified(System.currentTimeMillis())
+            if (dir == streamDir || dir == lightDir) it.setLastModified(System.currentTimeMillis())
             return it
         }
         // Two requests for the same song share one download.
@@ -172,12 +180,12 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
             downloadSlots.run {
                 downloader.run(listOf(
                     "--no-playlist", "--no-warnings", "--socket-timeout", "15", "--retries", "2",
-                    "-f", "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best",
+                    "-f", format,
                     "-o", File(dir, "$id.%(ext)s").absolutePath,
                     "https://www.youtube.com/watch?v=$id",
                 ))
             }
-            if (dir == streamDir) prune(dir, keep = 30)
+            if (dir == streamDir || dir == lightDir) prune(dir, keep = 30)
             return find(dir, id) ?: throw IllegalStateException("Download produced no file")
         }
     }

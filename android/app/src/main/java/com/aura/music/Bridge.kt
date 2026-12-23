@@ -2,6 +2,7 @@ package com.aura.music
 
 import android.content.ContentValues
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -23,6 +24,10 @@ class Bridge(private val activity: MainActivity) {
     fun log(message: String) {
         Log.i("Aura", message.take(500))
     }
+
+    @JavascriptInterface
+    fun isMetered(): Boolean =
+        activity.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
 
     @JavascriptInterface
     fun updateNowPlaying(json: String) {

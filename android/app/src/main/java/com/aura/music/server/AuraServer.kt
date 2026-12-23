@@ -113,12 +113,16 @@ class AuraServer(
                 json(JSONObject().put("name", name).put("tracks", youtube.tracks(songs, "Unknown Artist")).put("more", more))
             }
             route.startsWith("stream/cleanup") -> {
-                youtube.streamDir.listFiles()?.forEach { it.delete() }
+                youtube.streamDir.listFiles()?.forEach { it.deleteRecursively() }
                 json(JSONObject().put("ok", true))
             }
             route.startsWith("stream/") -> {
                 val song = id("stream/")
-                val file = youtube.find(youtube.offlineDir, song) ?: youtube.fetch(song, youtube.streamDir)
+                // Data saver: a copy already on the phone costs nothing, so it
+                // is used; otherwise the small version is fetched.
+                val file = youtube.find(youtube.offlineDir, song)
+                    ?: if (query("quality") == "low") youtube.find(youtube.streamDir, song) ?: youtube.fetch(song, youtube.lightDir, LIGHT)
+                    else youtube.fetch(song, youtube.streamDir)
                 serveFile(session, fileSource(file))
             }
             route.startsWith("cover/") -> cover(id("cover/"))

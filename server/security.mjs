@@ -33,6 +33,12 @@ export function isPrivateIPv4(host) {
   );
 }
 
+/** The addresses Tailscale gives a person's own devices (100.64.0.0/10). */
+export function isTailscaleIPv4(host) {
+  const m = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  return Boolean(m) && Number(m[1]) >= 64 && Number(m[1]) <= 127;
+}
+
 /**
  * Host header check. Blocks "DNS rebinding", where a hostile domain is pointed
  * at 127.0.0.1 so that its requests look same-origin.
@@ -40,7 +46,9 @@ export function isPrivateIPv4(host) {
 export function isAllowedHost(hostHeader) {
   if (!hostHeader) return false;
   const name = hostnameOf(hostHeader);
-  return LOCAL_HOSTNAMES.has(name) || name === "tauri.localhost" || isPrivateIPv4(name);
+  return (
+    LOCAL_HOSTNAMES.has(name) || name === "tauri.localhost" || isPrivateIPv4(name) || isTailscaleIPv4(name)
+  );
 }
 
 export function isAllowedOrigin(origin, hostHeader) {

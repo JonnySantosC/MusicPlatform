@@ -100,6 +100,19 @@ class ServerTest {
     }
 
     @Test
+    fun theDataSaverFetchesASmallVersionOnce() {
+        fun asked() = downloader.calls.filter { call -> call.any { "vid00000002" in it } }
+        assertEquals(200, get("/api/stream/vid00000002?quality=low").status)
+        assertEquals(200, get("/api/stream/vid00000002?quality=low").status)
+        assertEquals(1, asked().size)
+        assertTrue(asked()[0][asked()[0].indexOf("-f") + 1].contains("abr<=80"))
+        // The full one is a file of its own.
+        assertEquals(200, get("/api/stream/vid00000002").status)
+        assertEquals(2, asked().size)
+        assertTrue(!asked()[1][asked()[1].indexOf("-f") + 1].contains("abr<=80"))
+    }
+
+    @Test
     fun keepsACopyOfTheUsers() {
         assertEquals(0, get("/api/device/save").json().getJSONObject("items").length())
         val copy = """{"items":{"aura-profiles":"{}","aura-music-store-v10":"ñ 中"}}"""

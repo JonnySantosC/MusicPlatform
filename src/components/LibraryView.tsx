@@ -11,6 +11,7 @@ import {
   ListPlus,
   Sparkles,
   TrendingUp,
+  Globe,
 } from "lucide-react";
 import { saveBlob } from "../utils/save";
 import { isAndroidApp } from "../android";
@@ -54,12 +55,16 @@ export function LibraryView() {
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [mixLoading, setMixLoading] = useState(false);
   const [lanUrl, setLanUrl] = useState<string | null>(null);
+  const [awayUrl, setAwayUrl] = useState<string | null>(null);
 
   // Only the server knows this computer's Wi-Fi address.
   useEffect(() => {
     fetch("/api/info")
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setLanUrl(data?.lanUrl ?? null))
+      .then((data) => {
+        setLanUrl(data?.lanUrl ?? null);
+        setAwayUrl(data?.awayUrl ?? null);
+      })
       .catch(() => {});
   }, []);
 
@@ -232,6 +237,19 @@ export function LibraryView() {
             {lanUrl ?? "npm run app:lan"}
           </code>
         </div>
+        )}
+        {!isAndroidApp() && (lanUrl || awayUrl) && (
+          <div style={{ fontSize: "0.8rem", opacity: 0.78, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <Globe size={15} />
+            {awayUrl ? (
+              <>
+                Away from home, with Tailscale on: open{" "}
+                <code style={{ background: "rgba(0,0,0,0.45)", padding: "2px 8px", borderRadius: "6px" }}>{awayUrl}</code>
+              </>
+            ) : (
+              "To reach this computer away from home, add the free Tailscale app here and on your phone, then reload."
+            )}
+          </div>
         )}
       </section>
 

@@ -1,6 +1,6 @@
 // Which address other devices on the home network can use to reach this computer.
 import os from "node:os";
-import { isPrivateIPv4 } from "./security.mjs";
+import { isPrivateIPv4, isTailscaleIPv4 } from "./security.mjs";
 
 // Adapters made by VPNs and virtual machines, which a phone cannot reach.
 const VIRTUAL_ADAPTER = /virtual|vethernet|vmware|vbox|docker|wsl|hyper-v|tailscale|zerotier|vpn|^(tun|tap|utun|veth|br-)/i;
@@ -18,4 +18,20 @@ export function lanAddress(interfaces = os.networkInterfaces()) {
     }
   }
   return found.sort((a, b) => b.score - a.score)[0]?.address ?? null;
+}
+
+/**
+ * The address this computer has in the owner's Tailscale network, which their
+ * other devices can reach from anywhere. Null when Tailscale is not running.
+ */
+export function awayAddress(interfaces = os.networkInterfaces()) {
+  if (process.env.AURA_AWAY_ADDRESS) return process.env.AURA_AWAY_ADDRESS;
+  for (const [name, list] of Object.entries(interfaces)) {
+    // Macs name it "utun". Some internet providers use these addresses too, so
+    // the adapter's name has to say it is Tailscale's.
+    if (!/tailscale|^utun/i.test(name)) continue;
+    const found = (list ?? []).find((n) => n.family === "IPv4" && isTailscaleIPv4(n.address));
+    if (found) return found.address;
+  }
+  return null;
 }

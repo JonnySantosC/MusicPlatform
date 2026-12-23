@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gamepad2, Loader2, RotateCcw, SkipForward } from "lucide-react";
-import { usePlayerStore, type Track } from "../store/player";
+import { songAddress, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { knownTracks } from "../store/library";
 import { artistName, isBlocked } from "../store/blocking";
@@ -87,7 +87,7 @@ function Game() {
     };
     el.onpause = () => setClip((now) => (now === "failed" ? now : "stopped"));
     el.onerror = () => setClip("failed");
-    el.src = round.answer.audioUrl;
+    el.src = songAddress(round.answer.audioUrl);
     return () => {
       el.onpause = el.onerror = el.ontimeupdate = el.onloadedmetadata = null;
       el.pause();

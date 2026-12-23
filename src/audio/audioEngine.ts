@@ -1,4 +1,5 @@
-import { pickNextIndex, upNextIndex, usePlayerStore, type Track } from "../store/player";
+import { pickNextIndex, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
+import { isBlocked } from "../store/blocking";
 import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
 import { loudness, watchEnding } from "./silence";
 import { pushToast } from "../utils/toast";
@@ -439,7 +440,7 @@ class AudioEngine {
       this.standbyLoadedUrl === nextTrack.audioUrl && standby.readyState >= 2;
 
     if (!reusePreloaded) {
-      standby.src = nextTrack.audioUrl;
+      standby.src = songAddress(nextTrack.audioUrl);
       standby.load();
     }
     this.standbyLoadedUrl = nextTrack.audioUrl;
@@ -615,9 +616,28 @@ class AudioEngine {
     }
     deck.pause();
     this.loadId += 1;
-    deck.src = this.currentLoadedUrl;
+    deck.src = songAddress(this.currentLoadedUrl);
     deck.load();
     this.armWatchdogForCurrent();
+  }
+
+  /** No signal and the song is not on the device: go to one that is. */
+  private playDownloads(): boolean {
+    const state = usePlayerStore.getState();
+    const current = state.tracks[state.currentIndex];
+    const saved = (t: Track | undefined) => Boolean(t && (t.source === "local" || state.offlineTracks[t.id]));
+    // A saved song that fails has some other trouble.
+    if (saved(current)) return false;
+    const next = pickNextIndex({ ...state, repeat: "all" });
+    if (next !== null && saved(state.tracks[next])) {
+      usePlayerStore.setState({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
+    } else {
+      const downloads = Object.values(state.offlineTracks).filter((t) => !isBlocked(t, state));
+      if (!downloads.length) return false;
+      state.replaceQueueAndPlay(shuffleForPlay(downloads), 0);
+    }
+    pushToast("No signal: playing your downloads", "info");
+    return true;
   }
 
   private skipAfterFailure() {
@@ -626,6 +646,7 @@ class AudioEngine {
     this.failedAt = 0;
     this.pendingSeek = null;
     state.setBuffering(false, "");
+    if (!navigator.onLine && this.playDownloads()) return;
     this.consecutiveFailures += 1;
 
     // An imported playlist can hold several dead songs in a row.
@@ -947,7 +968,7 @@ class AudioEngine {
       this.pauseAllDecks();
 
       this.loadId += 1;
-      deck.src = track.audioUrl;
+      deck.src = songAddress(track.audioUrl);
       deck.load();
 
       if (this.ctx && this.activeDeckGain && this.standbyDeckGain) {
@@ -1025,7 +1046,7 @@ class AudioEngine {
     if (next.audioUrl === this.currentLoadedUrl || next.audioUrl === this.standbyLoadedUrl) return;
     const standby = this.standbyDeck;
     try {
-      standby.src = next.audioUrl;
+      standby.src = songAddress(next.audioUrl);
       standby.load();
       this.standbyLoadedUrl = next.audioUrl;
     } catch {}

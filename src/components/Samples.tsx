@@ -1,7 +1,7 @@
 // A full-screen feed to swipe through: thirty seconds of a new song at a time.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Heart, Loader2, Play, ListPlus, Pause, ThumbsDown, X } from "lucide-react";
-import { usePlayerStore, type Track } from "../store/player";
+import { songAddress, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { knownTracks } from "../store/library";
 import { artistName } from "../store/blocking";
@@ -89,8 +89,8 @@ function Feed() {
     return () => watcher.disconnect();
   }, [songs.length]);
 
-  const url = songs[active]?.audioUrl;
-  const nextUrl = songs[active + 1]?.audioUrl;
+  const url = songs[active] && songAddress(songs[active].audioUrl);
+  const nextUrl = songs[active + 1] && songAddress(songs[active + 1].audioUrl);
 
   useEffect(() => {
     if (!url) return;

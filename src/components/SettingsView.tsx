@@ -15,6 +15,7 @@ import {
   HardDriveDownload,
   EyeOff,
   Ear,
+  Signal,
 } from "lucide-react";
 import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
@@ -136,6 +137,8 @@ export function SettingsView() {
       </div>
 
       <Users />
+
+      <OnTheGo />
 
       <section
         className="liquid-glass-ios"
@@ -398,7 +401,7 @@ export function SettingsView() {
           <SettingToggle
             icon={<HardDriveDownload size={16} />}
             label="Auto-Download Liked Songs"
-            sub="Keeps your hearts playable without internet"
+            sub="Keeps your hearts playable without internet. Waits for Wi-Fi"
             active={autoOfflineLikes}
             onClick={toggleAutoOfflineLikes}
           />
@@ -570,6 +573,48 @@ export function SettingsView() {
         </button>
       </section>
     </div>
+  );
+}
+
+/** What matters away from Wi-Fi. */
+function OnTheGo() {
+  const { dataSaver, smartDownloads, setDataSaver, toggleSmartDownloads } = usePlayerStore(
+    useShallow((s) => ({
+      dataSaver: s.dataSaver,
+      smartDownloads: s.smartDownloads,
+      setDataSaver: s.setDataSaver,
+      toggleSmartDownloads: s.toggleSmartDownloads,
+    }))
+  );
+  return (
+    <section
+      className="glass-panel"
+      aria-label="On the go"
+      style={{ padding: "18px", borderRadius: "18px", display: "flex", flexDirection: "column", gap: "12px" }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
+        <Signal size={18} /> On the go
+      </div>
+      <Choices
+        label="Data saver"
+        options={[["off", "Off"], ["mobile", "On mobile data"], ["always", "Always"]]}
+        value={dataSaver}
+        onPick={setDataSaver}
+      />
+      <p style={{ fontSize: "0.76rem", opacity: 0.72, margin: 0 }}>
+        Fetches a smaller version of each song, about half as much data. Songs you have downloaded use none.
+      </p>
+      <SettingToggle
+        icon={<HardDriveDownload size={16} />}
+        label="Smart Downloads"
+        sub="Saves your 25 most played songs. Waits for Wi-Fi"
+        active={smartDownloads}
+        onClick={toggleSmartDownloads}
+      />
+      <p style={{ fontSize: "0.76rem", opacity: 0.72, margin: 0 }}>
+        With no signal at all, Aura moves on to your downloaded songs by itself.
+      </p>
+    </section>
   );
 }
 

@@ -10,6 +10,7 @@
     "app:lan": "node scripts/app.mjs --lan",
     "app:stop": "node scripts/app.mjs --stop",
     "app:autostart": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-autostart.ps1",
+    "app:autostart:lan": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-autostart.ps1 -Lan",
     "app:autostart:remove": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-autostart.ps1 -Remove",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",

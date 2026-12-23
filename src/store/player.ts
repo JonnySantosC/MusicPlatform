@@ -18,6 +18,7 @@ import {
 import { loadResume } from "../resume";
 import { LIBRARY_KEY, scoped, stillHere } from "../profiles";
 import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options";
+import { lighter, type DataSaver } from "../dataSaver";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 
 export interface Track {
@@ -158,6 +159,11 @@ export interface PlayerState {
   /** Songs saved for offline listening, so they keep their title and artwork. */
   offlineTracks: Record<string, Track>;
   autoOfflineLikes: boolean;
+  /** Keep the most played songs saved, downloading only on Wi-Fi. */
+  smartDownloads: boolean;
+  /** Downloads you deleted yourself: Smart Downloads leaves them alone. */
+  notKept: string[];
+  dataSaver: DataSaver;
   /** Songs that do not shape mixes and suggestions. */
   tasteSkips: string[];
   /** Sleep timer option: pause when the current song finishes. */
@@ -166,6 +172,8 @@ export interface PlayerState {
   markDownloaded: (track: Track) => void;
   unmarkDownloaded: (id: string) => void;
   toggleAutoOfflineLikes: () => void;
+  toggleSmartDownloads: () => void;
+  setDataSaver: (value: DataSaver) => void;
   sleepAfterTrack: () => void;
   setCurrentIndex: (index: number) => void;
   setIsPlaying: (playing: boolean) => void;
@@ -294,7 +302,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
-  "tasteSkips",
+  "tasteSkips", "smartDownloads", "notKept", "dataSaver",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -380,7 +388,11 @@ type NextState = BlockList & {
   favorites: string[];
   playCounts: Record<string, { count: number }>;
   playHistory?: Heard[];
+  offlineTracks?: Record<string, unknown>;
 };
+
+/** True when the device has no connection at all. */
+const noSignal = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** Smart shuffle: liked and often-played songs come up more. */
 function pickWeighted(pool: number[], state: NextState) {
@@ -405,7 +417,11 @@ function pickWeighted(pool: number[], state: NextState) {
 export function pickNextIndex(state: NextState): number | null {
   const { tracks, currentIndex, shuffle, smartShuffle, repeat } = state;
   if (!tracks.length) return null;
-  const allowed = (i: number) => !isBlocked(tracks[i], state);
+  // With no signal, only what is on the device can play, if anything here is.
+  const here = (i: number) => tracks[i].source === "local" || Boolean(state.offlineTracks?.[tracks[i].id]);
+  const onDevice =
+    noSignal() && tracks.some((t, i) => i !== currentIndex && here(i) && !isBlocked(t, state));
+  const allowed = (i: number) => !isBlocked(tracks[i], state) && (!onDevice || here(i));
 
   if (shuffle && tracks.length > 1) {
     const pool = tracks.map((_, i) => i).filter((i) => i !== currentIndex && allowed(i));
@@ -434,7 +450,7 @@ let chosen: { key: unknown[]; next: number | null } | null = null;
 export function upNextIndex(state: NextState): number | null {
   const key = [
     state.tracks, state.currentIndex, state.shuffle, state.smartShuffle,
-    state.repeat, state.blockedSongs, state.blockedArtists,
+    state.repeat, state.blockedSongs, state.blockedArtists, noSignal(),
   ];
   // A snooze can run out, so the remembered song is checked again.
   const stale =
@@ -443,6 +459,11 @@ export function upNextIndex(state: NextState): number | null {
     (chosen.next !== null && isBlocked(state.tracks[chosen.next], state));
   if (stale) chosen = { key, next: pickNextIndex(state) };
   return chosen!.next;
+}
+
+/** Where to fetch a song from: the small version when data is being saved. */
+export function songAddress(url: string): string {
+  return lighter(url, usePlayerStore.getState().dataSaver);
 }
 
 /** For the Shuffle buttons: what you have just been hearing goes last. */
@@ -542,14 +563,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   sleepAtTrackEnd: false,
 
   markDownloaded: (track) =>
-    set((s) => ({ offlineTracks: { ...s.offlineTracks, [track.id]: track } })),
+    set((s) => ({
+      offlineTracks: { ...s.offlineTracks, [track.id]: track },
+      notKept: s.notKept.includes(track.id) ? s.notKept.filter((id) => id !== track.id) : s.notKept,
+    })),
   unmarkDownloaded: (id) =>
     set((s) => {
       const next = { ...s.offlineTracks };
       delete next[id];
-      return { offlineTracks: next };
+      return { offlineTracks: next, notKept: [...s.notKept.filter((x) => x !== id), id].slice(-500) };
     }),
   toggleAutoOfflineLikes: () => set((s) => ({ autoOfflineLikes: !s.autoOfflineLikes })),
+  smartDownloads: persisted.smartDownloads ?? false,
+  notKept: persisted.notKept ?? [],
+  dataSaver: persisted.dataSaver ?? "off",
+  toggleSmartDownloads: () => set((s) => ({ smartDownloads: !s.smartDownloads })),
+  setDataSaver: (dataSaver) => set({ dataSaver }),
   sleepAfterTrack: () => set({ sleepAtTrackEnd: true, sleepEndsAt: null }),
 
   setCurrentIndex: (index) => {

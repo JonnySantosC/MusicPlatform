@@ -6,7 +6,7 @@ import https from "node:https";
 import http from "node:http";
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { isAllowedRequest } from "./security.mjs";
-import { lanAddress } from "./net.mjs";
+import { awayAddress, lanAddress } from "./net.mjs";
 import { createJam, readJson } from "./jam.mjs";
 import { archiveQuality, localQuality, pickArchiveFile } from "./quality.mjs";
 import { createMusicBrainz } from "./credits.mjs";
@@ -19,6 +19,12 @@ import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
 const OFFLINE_DIR = path.resolve(process.cwd(), ".offline-cache");
+// Small versions, fetched while a phone is saving its data plan.
+const LIGHT_DIR = path.join(STREAM_DIR, "low");
+// Opus (about 160 kbit/s) is the best sound YouTube offers without paying.
+const BEST = "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best[ext=mp4][protocol^=https]/best[protocol^=https]";
+// Roughly half as much to download.
+const LIGHT = `bestaudio[acodec^=opus][abr<=80]/bestaudio[abr<=80]/worstaudio/${BEST}`;
 // The installed Windows version keeps programs apart from your data.
 const BIN_DIR = path.resolve(process.env.AURA_BIN_DIR || path.join(process.cwd(), "bin"));
 const ROOTS_FILE = path.resolve(process.cwd(), ".local-roots.json");
@@ -219,13 +225,13 @@ async function cleanupPartialFiles(dir, id) {
   } catch {}
 }
 
-async function pruneStreamCache(maxFiles = 40, maxBytes = 600 * 1024 * 1024) {
+async function pruneStreamCache(dir = STREAM_DIR, maxFiles = 40, maxBytes = 600 * 1024 * 1024) {
   try {
-    const entries = await fsp.readdir(STREAM_DIR, { withFileTypes: true });
+    const entries = await fsp.readdir(dir, { withFileTypes: true });
     const files = [];
     for (const e of entries) {
       if (!e.isFile() || e.name.startsWith(".")) continue;
-      const p = path.join(STREAM_DIR, e.name);
+      const p = path.join(dir, e.name);
       try {
         const st = await fsp.stat(p);
         files.push({ p, mtime: st.mtimeMs, size: st.size });
@@ -252,7 +258,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
   const inFlight = downloadPromises.get(key);
   if (inFlight) return inFlight;
 
-  const limit = targetDir === STREAM_DIR ? streamLimit : offlineLimit;
+  const limit = targetDir === OFFLINE_DIR ? offlineLimit : streamLimit;
   const promise = limit(async () => {
     await ensureDir(targetDir);
     const existing2 = await findInDirAsync(targetDir, id);
@@ -269,9 +275,8 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
 
     const args = [
       ...(ff.localDir ? ["--ffmpeg-location", ff.localDir] : []),
-      // Opus (about 160 kbit/s) is the best sound YouTube offers without paying.
       "-f",
-      "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best[ext=mp4][protocol^=https]/best[protocol^=https]",
+      targetDir === LIGHT_DIR ? LIGHT : BEST,
       ...common,
     ];
 
@@ -289,7 +294,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
           await cleanupPartialFiles(targetDir, id);
           reject(err);
         } else {
-          if (targetDir === STREAM_DIR) pruneStreamCache().catch(() => {});
+          if (targetDir !== OFFLINE_DIR) pruneStreamCache(targetDir).catch(() => {});
           resolve(file);
         }
       };
@@ -811,10 +816,13 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
 
       if (url.pathname === "/api/info") {
         const ip = lan ? lanAddress() : null;
+        const away = lan ? awayAddress() : null;
         // The key is only ever shown on this computer.
         const key = lanKey && isLoopback(req) ? `/?key=${lanKey}` : "";
         sendJson(res, 200, {
           lanUrl: ip ? `http://${ip}:${req.socket.localPort}${key}` : null,
+          // The same, from anywhere, for your own devices signed in to Tailscale.
+          awayUrl: away ? `http://${away}:${req.socket.localPort}${key}` : null,
         });
         return;
       }
@@ -968,7 +976,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
           await Promise.all(
             files
               .filter((f) => !f.startsWith("."))
-              .map((f) => fsp.unlink(path.join(STREAM_DIR, f)).catch(() => {}))
+              .map((f) => fsp.rm(path.join(STREAM_DIR, f), { recursive: true, force: true }).catch(() => {}))
           );
         } catch {}
         sendJson(res, 200, { ok: true });
@@ -979,15 +987,19 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         const id = url.pathname.replace("/api/stream/", "").split("?")[0];
         if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid stream id"); return; }
         try {
-          let filePath = await findInDirAsync(OFFLINE_DIR, id);
-          if (!filePath) {
+          // Data saver. A copy on this very computer costs no data, so it is
+          // used; a phone elsewhere gets the small version.
+          const light = url.searchParams.get("quality") === "low";
+          const saved = !light || isLoopback(req);
+          let filePath = saved ? await findInDirAsync(OFFLINE_DIR, id) : null;
+          if (!filePath && saved) {
             filePath = await findInDirAsync(STREAM_DIR, id);
             // Marked as just used, so songs played often stay in the cache.
             if (filePath) await fsp.utimes(filePath, new Date(), new Date()).catch(() => {});
           }
           // A long song on a slow connection needs well over the few seconds a
           // short one does.
-          if (!filePath) filePath = await downloadToDir(id, STREAM_DIR, 60000);
+          if (!filePath) filePath = await downloadToDir(id, light ? LIGHT_DIR : STREAM_DIR, 60000);
           await serveAudioFile(filePath, getMime(path.extname(filePath)), req, res);
         } catch (err) {
           // 410 tells the player to look for another copy of the song.
