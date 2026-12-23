@@ -275,6 +275,11 @@ body.no-ios-glass .liquid-glass-ios {
   padding: clamp(14px, 1.8vh, 34px) clamp(18px, 2.6vw, 64px);
 }
 
+/* Swiping down closes the player; it must not reload the page as well. */
+html:has(.now-playing-shell) {
+  overscroll-behavior: none;
+}
+
 .now-playing-center {
   display: grid;
   grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.35fr) minmax(260px, 1.05fr);
@@ -2600,3 +2605,21 @@ body.compact-mode.has-bottom-nav .mix-card:active {
 .bookmarks li { display: flex; align-items: center; gap: 10px; }
 .mark-button { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
 .twice-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Aura Connect: the computer, as seen from a phone. */
+.remote { display: flex; flex-direction: column; gap: 14px; }
+.remote-song { display: flex; gap: 12px; align-items: center; }
+.remote-song img { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; flex-shrink: 0; }
+.remote-song strong, .remote-song span { display: block; }
+.remote-song span { opacity: 0.75; font-size: 0.85rem; }
+.remote-row { display: flex; align-items: center; gap: 10px; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+/* Undoes the look of a window's text box. */
+.remote-row input { flex: 1; min-width: 0; padding: 0; border: none; }
+.remote-transport { display: flex; justify-content: center; align-items: center; gap: 18px; }
+.remote-transport button { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; }
+.remote-transport .remote-play { width: 66px; height: 66px; border: none; background: #fff; color: #0a0a0f; cursor: pointer; }
+.remote-move { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.remote-note { font-size: 0.82rem; opacity: 0.8; margin: 0; }
+.remote-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 16px; margin-bottom: 14px; }
+.remote-card small { display: block; opacity: 0.72; font-size: 0.72rem; }
+.remote-card strong { display: block; font-size: 0.9rem; }

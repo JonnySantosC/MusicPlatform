@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import {
   Compass, Download, EyeOff, Heart, Home, Library, ListMusic, Menu, Search, Settings,
-  TrendingUp, Users, Wand2,
+  Monitor, TrendingUp, Users, Wand2,
 } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore, type View } from "../store/ui";
@@ -29,6 +29,7 @@ export function BottomNav() {
   const view = useUiStore((s) => s.view);
   const [more, setMore] = useState(false);
   const privateSession = usePlayerStore((s) => s.privateSession);
+  const remote = useUiStore((s) => s.remote !== null);
   const ui = () => useUiStore.getState();
 
   // The player bar and pop-ups move up to make room.
@@ -63,6 +64,11 @@ export function BottomNav() {
       {more && (
         <Modal title="More" icon={<Menu size={20} />} onClose={() => setMore(false)}>
           <div className="more-list">
+            {remote && (
+              <button className="btn-glass" onClick={choose(() => ui().setRemoteOpen(true))}>
+                <Monitor size={17} /> Your Computer
+              </button>
+            )}
             {MORE.map(([id, label, Icon]) => (
               <button key={id} className="btn-glass" onClick={choose(() => ui().go(id))}>
                 <Icon size={17} /> {label}
@@ -78,7 +84,7 @@ export function BottomNav() {
             >
               <EyeOff size={17} /> Private Session {privateSession ? "On" : "Off"}
             </button>
-            {!isAndroidApp() && (
+            {!isAndroidApp() && !remote && (
               <button className="btn-glass" onClick={choose(() => ui().setJamOpen(true))}>
                 <Users size={17} /> Jam
               </button>

@@ -62,6 +62,7 @@ export function goBack() {
   else if (ui.gameOpen) ui.setGameOpen(false);
   else if (ui.samplesOpen) ui.setSamplesOpen(false);
   else if (ui.jamOpen) ui.setJamOpen(false);
+  else if (ui.remoteOpen) ui.setRemoteOpen(false);
   else if (ui.pickerTrack) ui.pickPlaylist(null);
   else if (ui.drawerTab) ui.setDrawer(null);
   else if (ui.nowPlayingOpen) ui.setNowPlayingOpen(false);

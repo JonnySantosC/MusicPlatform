@@ -52,7 +52,24 @@ export interface DownloadJob {
   failed: number;
 }
 
+/** What the computer is playing, as a phone using its link sees it. */
+export interface RemotePlayer {
+  song: Track | null;
+  playing: boolean;
+  position: number;
+  duration: number;
+  volume: number;
+  rate: number;
+  /** False until the page on the computer has been clicked once. */
+  ready: boolean;
+}
+
 interface UiState {
+  /** Set only on a device using the computer's link; "player" is null while Aura is closed there. */
+  remote: { player: RemotePlayer | null } | null;
+  setRemote: (remote: UiState["remote"]) => void;
+  remoteOpen: boolean;
+  setRemoteOpen: (open: boolean) => void;
   view: View;
   playlistId: string | null;
   artist: string | null;
@@ -174,6 +191,11 @@ export const useUiStore = create<UiState>((set, get) => {
   gameOpen: false,
   samplesOpen: false,
   carOpen: false,
+  remote: null,
+  // Looked at often: unchanged news does not redraw anything.
+  setRemote: (remote) => set((s) => (JSON.stringify(s.remote) === JSON.stringify(remote) ? s : { remote })),
+  remoteOpen: false,
+  setRemoteOpen: (remoteOpen) => set({ remoteOpen, menu: null }),
   videoOn: false,
   setVideoOn: (videoOn) => set({ videoOn }),
   setBlend: (blend) => set({ blend, menu: null }),

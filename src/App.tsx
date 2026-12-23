@@ -26,6 +26,7 @@ import {
   X,
   Users,
   Compass,
+  Monitor,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { Background } from "./Background";
@@ -53,6 +54,8 @@ import { LockScreenLyrics } from "./components/LockScreenLyrics";
 import { startScrobbling } from "./scrobble";
 import { restoreAlarm } from "./alarm";
 import { bookmarkNow } from "./bookmarks";
+import { startConnect } from "./connect";
+import { RemoteCard, RemotePanel } from "./components/RemotePanel";
 import { isAndroidApp, startAndroidBridge } from "./android";
 import { SongInfo } from "./components/SongInfo";
 import { resumeJam } from "./jam";
@@ -236,8 +239,11 @@ export default function App() {
   useEffect(() => void resumeJam(), []);
   useEffect(() => startAndroidBridge(), []);
   useEffect(() => startScrobbling(), []);
+  useEffect(() => startConnect(), []);
   useEffect(() => restoreAlarm(), []);
   const jamRunning = useUiStore((s) => s.jam !== null);
+  // A phone or tablet using the computer's link: it can control the computer.
+  const remote = useUiStore((s) => s.remote !== null);
 
   // The tab and taskbar show what is playing.
   const nowTitle = tracks[currentIndex]?.title;
@@ -348,8 +354,21 @@ export default function App() {
         setShortcutsOpen(false);
       }
     };
+    // Escape leaves the full-screen player when nothing is open on top of it.
+    // Heard before anything else, so that the same press cannot first close a
+    // window and then the player under it.
+    const onEscape = (e: KeyboardEvent) => {
+      const { nowPlayingOpen, drawerTab, menu } = useUiStore.getState();
+      if (e.key !== "Escape" || e.repeat || !nowPlayingOpen || drawerTab || menu) return;
+      if (document.querySelector('[aria-modal="true"], [role="menu"], .visuals-only')) return;
+      setExpanded(false);
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onEscape, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onEscape, true);
+    };
   }, [setExpanded]);
 
   const showShortcuts = useCallback(() => setShortcutsOpen(true), [setShortcutsOpen]);
@@ -669,7 +688,17 @@ export default function App() {
             >
               <Search size={13} /> Quick Search
             </button>
-            {!isAndroidApp() && (
+            {remote && (
+              <button
+                className="btn-glass pill"
+                style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
+                onClick={() => useUiStore.getState().setRemoteOpen(true)}
+              >
+                <Monitor size={13} /> Computer
+              </button>
+            )}
+            {/* A Jam is started on the computer itself. */}
+            {!isAndroidApp() && !remote && (
             <button
               className={`btn-glass pill ${jamRunning ? "btn-glass-active" : ""}`}
               style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
@@ -995,6 +1024,7 @@ export default function App() {
                   </p>
                 </header>
 
+                <RemoteCard />
                 <HomeShelves />
 
                 <section style={{ marginBottom: "clamp(16px, 2vh, 26px)" }}>
@@ -1474,6 +1504,7 @@ export default function App() {
       <CommandPalette onShowShortcuts={showShortcuts} />
       <FloatingPlayer />
       <JamPanel />
+      <RemotePanel />
       <PromptModal />
       <BlendModal />
       <GuessGame />
@@ -1546,6 +1577,7 @@ export default function App() {
                 ["L", "Like the Current Song"],
                 ["F", "Fullscreen Now Playing"],
                 ["V", "Visuals Only, in full screen"],
+                ["Esc", "Close a window, then leave full screen"],
                 ["Q", "Toggle Queue Drawer"],
                 ["E", "Toggle Equalizer"],
                 ["X", "Toggle Shuffle"],

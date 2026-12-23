@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { motion } from "framer-motion";
 import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
-  Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2, Bookmark,
+  Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2, Bookmark, Monitor,
 } from "lucide-react";
 import { putBack } from "../utils/list";
 import { usePlayerStore } from "../store/player";
@@ -15,6 +15,7 @@ import { downloadOffline, removeOffline } from "../offline";
 import { startRadio } from "../radio";
 import { shareSong } from "../shareSong";
 import { bookmarkNow } from "../bookmarks";
+import { playThere } from "../connect";
 
 export function TrackContextMenu() {
   const menu = useUiStore((s) => s.menu);
@@ -30,6 +31,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   const isDownloaded = usePlayerStore((s) => Boolean(s.offlineTracks[track.id]));
   const blocked = usePlayerStore((s) => isBlocked(track, s));
   const leftOutOfMixes = usePlayerStore((s) => s.tasteSkips.includes(track.id));
+  const computer = useUiStore((s) => Boolean(s.remote?.player));
   const panel = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
@@ -141,6 +143,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
         void audioEngine.unlock();
         player.playTrackNow(track);
       })}
+      {computer && entry(<Monitor size={14} />, "Play on Computer", () => void playThere(track))}
       {entry(<ListEnd size={14} />, "Play Next", () => {
         player.playNext(track);
         pushToast("Will play next", "info");

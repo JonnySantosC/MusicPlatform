@@ -31,7 +31,7 @@ import { LyricsPanel } from "./LyricsPanel";
 import { FullSeek } from "./SeekBar";
 import { VisualsOverlay } from "./VisualsOverlay";
 import { useVisualsOnly } from "../useVisualsOnly";
-import { useSongSwipe } from "../useSwipe";
+import { useSongSwipe, useSwipeDown } from "../useSwipe";
 import { useWakeLock } from "../useWakeLock";
 import { useUiStore } from "../store/ui";
 import { pushToast } from "../utils/toast";
@@ -107,6 +107,7 @@ export function NowPlayingModal({
   const hasVideo = usePlayerStore((s) => !s.offlineOnly) && Boolean(currentTrack && (!currentTrack.source || currentTrack.source === "youtube"));
   const showVideo = useUiStore((s) => s.videoOn) && hasVideo;
   const swipe = useSongSwipe();
+  const swipeClose = useSwipeDown(onClose);
   const singMode = usePlayerStore((s) => s.singMode);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
   const spiral = usePlayerStore((s) => s.backgroundStyle === "spiral");
@@ -127,6 +128,7 @@ export function NowPlayingModal({
         initial={canCrossfade() ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0, transition: { duration: canCrossfade() ? 0 : 0.22 } }}
+        {...(visualsOnly ? {} : swipeClose)}
       >
         {visualsOnly && currentTrack && (
           <VisualsOverlay track={currentTrack} lyrics={lyrics} onExit={() => crossfade(() => setVisualsOnly(false))} />

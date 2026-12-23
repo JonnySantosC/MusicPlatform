@@ -80,8 +80,9 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
         ? "This timing is for another edit of the song. Tap the line you hear to sync it."
         : "";
 
+  // Dragging on the words reads them; it does not close the player.
   return (
-    <div className="now-playing-lyrics">
+    <div className="now-playing-lyrics" data-keeps-swipes>
       <div ref={scrollRef} className="lyrics-scroll">
         {lines.map((line, i) =>
           line.until !== undefined ? (

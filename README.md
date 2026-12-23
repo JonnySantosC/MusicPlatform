@@ -85,11 +85,17 @@ on if you would rather have them. Volume follows the side buttons.
 - **A song that is gone:** if YouTube withdraws an upload, another copy of the
   same song is found and put in its place.
 - **Phones:** tabs along the bottom (with Playlists), tap anywhere on the
-  playing bar for full screen, and Compact Mode turns Home's boxes into small
-  squares.
+  playing bar for full screen (swipe down to leave it), and Compact Mode turns
+  Home's boxes into small squares.
 - **Quick ways in:** paste a YouTube link into search to play it; on Android,
   Share from YouTube to Aura; right-click the installed app's icon for Search,
   Liked Music, Library and Discover.
+- **Aura Connect:** open the computer's phone link (`npm run app:lan`) and the
+  phone becomes a remote for it: see what plays, pause, skip, seek, set the
+  volume, send a song there from its menu, or move the music to the phone and
+  back. Keep Aura open on the computer and click it once after opening, or the
+  browser will not let the phone start sound. Works from a browser or Home Screen
+  app, not the Android app, which plays on its own.
 - **Together:** Jam lets people on your Wi-Fi add songs from their phones.
   **Blend** swaps a short code with someone else who has Aura (by message, or
   Share to the Android app) and makes one mix from both tastes, with a taste
@@ -261,7 +267,9 @@ that same browser (for example both Edge, or both Chrome).
   refuses requests from other websites.
 - **Phones on the Wi-Fi** (`npm run app:lan`) need the secret link shown under
   Library. Anyone else on that Wi-Fi is turned away. The connection is plain
-  HTTP, so use it at home and not on public Wi-Fi.
+  HTTP, so use it at home and not on public Wi-Fi. A phone with the link can also
+  control what the computer plays (Aura Connect), and only with songs from Aura's
+  own sources.
 - **Jam** opens a second door that only knows the guest page, behind its own
   secret link. It closes when you end it, or 15 minutes after Aura is closed.
 - **No scripts from outside.** The app only runs its own code, and a podcast or

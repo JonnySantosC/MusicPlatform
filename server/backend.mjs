@@ -7,6 +7,7 @@ import http from "node:http";
 import { execFile, spawn, spawnSync } from "node:child_process";
 import { isAllowedRequest } from "./security.mjs";
 import { awayAddress, lanAddress } from "./net.mjs";
+import { createConnect } from "./connect.mjs";
 import { createJam, readJson } from "./jam.mjs";
 import { archiveQuality, localQuality, pickArchiveFile } from "./quality.mjs";
 import { createMusicBrainz } from "./credits.mjs";
@@ -790,6 +791,7 @@ function sendError(res, status, publicMessage, err) {
 
 export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", lanKey = null } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
+  const connect = createConnect();
   const credits = createMusicBrainz();
   const discover = createDiscover();
   const deviceSave = createDeviceSave();
@@ -842,6 +844,38 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
           // The same, from anywhere, for your own devices signed in to Tailscale.
           awayUrl: away ? `http://${away}:${req.socket.localPort}${key}` : null,
         });
+        return;
+      }
+
+      // Aura Connect. Windows on this computer report and take orders; other
+      // devices that hold the key look and press the buttons.
+      if (url.pathname.startsWith("/api/connect/")) {
+        const action = url.pathname.slice("/api/connect/".length);
+        const here = isLoopback(req);
+        if (action === "state" && req.method === "GET") {
+          sendJson(res, 200, { here, lan, player: here ? null : connect.look() });
+          return;
+        }
+        if (action === "wait" && req.method === "GET") {
+          if (!here) { sendError(res, 403, "Only the computer takes orders."); return; }
+          // "close" also fires after an answer; by then there is nothing to let go.
+          const answer = await connect.wait(url.searchParams.get("id"), (gone) => res.on("close", gone));
+          if (answer) sendJson(res, 200, answer);
+          else sendError(res, 429, "Too many windows are open.");
+          return;
+        }
+        if (req.method !== "POST") { sendError(res, 405, "Use POST."); return; }
+        const body = await readJson(req, 20000).catch(() => null);
+        if (action === "report" && here) {
+          sendJson(res, 200, { ok: connect.report(body) });
+          return;
+        }
+        if (action === "order" && !here) {
+          if (connect.order(body)) sendJson(res, 200, { ok: true });
+          else sendError(res, 409, "Aura is not open on the computer.");
+          return;
+        }
+        sendError(res, 404, "Not found");
         return;
       }
 
