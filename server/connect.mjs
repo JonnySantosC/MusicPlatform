@@ -41,6 +41,16 @@ export function connectSong(value) {
   };
 }
 
+/** How many of the songs to come a phone is told about. */
+const QUEUE = 20;
+
+/** Names only: a phone picks from these by id, and the computer has the rest. */
+const connectQueue = (value) =>
+  (Array.isArray(value) ? value.slice(0, QUEUE) : []).flatMap((entry) => {
+    const id = text(entry?.id, 200);
+    return id ? [{ id, title: text(entry.title, 200) || "Untitled", artist: text(entry.artist, 200) }] : [];
+  });
+
 /** What a phone may ask for, or null when the request makes no sense. */
 export function connectOrder(body) {
   const type = body?.type;
@@ -56,6 +66,14 @@ export function connectOrder(body) {
   if (type === "song") {
     const song = connectSong(body.song);
     return song && { type, song, at: number(body.at, 0, 10_000_000) ?? 0 };
+  }
+  if (type === "queue") {
+    const song = connectSong(body.song);
+    return song && { type, song };
+  }
+  if (type === "jump") {
+    const id = text(body.id, 200);
+    return id ? { type, id } : null;
   }
   return null;
 }
@@ -126,6 +144,7 @@ export function createConnect({ now = Date.now, holdMs = HOLD_MS } = {}) {
         rate: number(body.rate, 0.25, 4) ?? 1,
         // False until the page on the computer has been clicked once.
         ready: body.ready !== false,
+        queue: connectQueue(body.queue),
       };
       return true;
     },
@@ -156,8 +175,8 @@ export function createConnect({ now = Date.now, holdMs = HOLD_MS } = {}) {
       });
     },
 
-    /** What a phone sees. Looking makes the windows report often. */
-    look() {
+    /** What a phone sees (the queue only if asked). Looking makes the windows report often. */
+    look(full = false) {
       const first = !watched();
       watchedAt = now();
       // Wake them, so the picture is fresh.
@@ -167,7 +186,8 @@ export function createConnect({ now = Date.now, holdMs = HOLD_MS } = {}) {
       const { state, at } = win;
       const since = state.playing ? ((now() - at) / 1000) * state.rate : 0;
       const position = state.position + since;
-      return { ...state, position: state.duration > 0 ? Math.min(state.duration, position) : position };
+      const { queue, ...rest } = state;
+      return { ...rest, position: state.duration > 0 ? Math.min(state.duration, position) : position, ...(full && { queue }) };
     },
 
     /** False when no window on the computer is there to obey. */

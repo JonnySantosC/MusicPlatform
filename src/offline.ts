@@ -1,5 +1,5 @@
 // Saving songs for offline listening, including "auto-download my liked songs".
-import { usePlayerStore, type Track } from "./store/player";
+import { usePlayerStore, type Playlist, type Track } from "./store/player";
 import { useUiStore } from "./store/ui";
 import { pushToast } from "./utils/toast";
 import { knownTracks, youtubeTrack } from "./store/library";
@@ -98,7 +98,7 @@ async function alreadyDownloaded(ids: string[]): Promise<Set<string>> {
 /** How often to look again, in case the phone has moved onto Wi-Fi. */
 const RETRY_EVERY = 5 * 60 * 1000;
 
-/** The songs the two automatic settings want on the device. */
+/** The songs the automatic settings and kept playlists want on the device. */
 function wanted(): Track[] {
   const state = usePlayerStore.getState();
   const list = new Map<string, Track>();
@@ -111,16 +111,25 @@ function wanted(): Track[] {
     const skip = (t: Track) => state.notKept.includes(t.id) || isBlocked(t, state);
     for (const t of mostPlayed(state.playCounts, knownTracks(state), skip)) list.set(t.id, t);
   }
+  for (const playlist of state.playlists) {
+    if (!playlist.keep) continue;
+    for (const t of playlist.tracks) {
+      // One removed from Downloads by hand stays removed.
+      if (t.source === "youtube" && !state.notKept.includes(t.id) && !isBlocked(t, state)) list.set(t.id, t);
+    }
+  }
   return [...list.values()];
 }
 
+const keptCount = (playlists: Playlist[]) => playlists.filter((p) => p.keep).length;
+
 const automatic = () => {
-  const { autoOfflineLikes, smartDownloads } = usePlayerStore.getState();
-  return autoOfflineLikes || smartDownloads;
+  const { autoOfflineLikes, smartDownloads, playlists } = usePlayerStore.getState();
+  return autoOfflineLikes || smartDownloads || keptCount(playlists) > 0;
 };
 
 /**
- * While one of the settings is on, download the songs it wants that are not
+ * While one of the settings is on, or a playlist is kept, download what is not
  * saved yet, one at a time and never on mobile data. It never deletes anything.
  */
 export function startAutoOffline(): () => void {
@@ -167,12 +176,15 @@ export function startAutoOffline(): () => void {
 
   const unsubscribe = usePlayerStore.subscribe((state, prev) => {
     const switchedOn =
-      (state.autoOfflineLikes && !prev.autoOfflineLikes) || (state.smartDownloads && !prev.smartDownloads);
+      (state.autoOfflineLikes && !prev.autoOfflineLikes) ||
+      (state.smartDownloads && !prev.smartDownloads) ||
+      keptCount(state.playlists) > keptCount(prev.playlists);
     if (switchedOn) failed.clear();
     if (
       switchedOn ||
       (state.autoOfflineLikes && state.favorites !== prev.favorites) ||
-      (state.smartDownloads && state.playCounts !== prev.playCounts)
+      (state.smartDownloads && state.playCounts !== prev.playCounts) ||
+      (state.playlists !== prev.playlists && keptCount(state.playlists) > 0)
     ) {
       void run();
     }

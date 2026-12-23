@@ -54,6 +54,9 @@ on if you would rather have them. Volume follows the side buttons.
 - **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
   and album pages, search history, Internet Archive. Scroll down for more
   results, up to 100 a search.
+- **Moods and genres:** tiles on the Search page (Chill, Workout, Reggaeton,
+  Bachata, Jazz and more) start a mix of single songs, without the hour-long
+  compilations.
 - **Samples:** swipe through thirty-second clips of songs you do not have; like,
   save or play the whole one.
 - **Discover:** top charts by country, new releases from artists you play,
@@ -81,6 +84,10 @@ on if you would rather have them. Volume follows the side buttons.
   reverb, speed, mono audio, Sing mode (turns the voice down on stereo songs),
   synced lyrics with timing adjustment, translation into English or Spanish,
   share cards, floating mini player, sleep timer, wake-up alarm, resume where you left off.
+- **Keep Downloaded:** switch it on for a playlist and its songs are saved for
+  offline, including ones you add later (on Wi-Fi only).
+- **Podcasts:** New Episodes lists the last month of the shows you follow, and
+  each show and audiobook remembers its own speed, apart from your music.
 - **Shuffle** gives every song a turn before any comes back.
 - **A song that is gone:** if YouTube withdraws an upload, another copy of the
   same song is found and put in its place.
@@ -92,8 +99,8 @@ on if you would rather have them. Volume follows the side buttons.
   Liked Music, Library and Discover.
 - **Aura Connect:** open the computer's phone link (`npm run app:lan`) and the
   phone becomes a remote for it: see what plays, pause, skip, seek, set the
-  volume, send a song there from its menu, or move the music to the phone and
-  back. Keep Aura open on the computer and click it once after opening, or the
+  volume, follow the lyrics, pick from the queue, send or queue a song there
+  from its menu, or move the music to the phone and back. Keep Aura open on the computer and click it once after opening, or the
   browser will not let the phone start sound. Works from a browser or Home Screen
   app, not the Android app, which plays on its own.
 - **Together:** Jam lets people on your Wi-Fi add songs from their phones.

@@ -1,11 +1,12 @@
 // The phone's view of the computer: what is playing there, and its buttons.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Monitor, Pause, Play, Send, SkipBack, SkipForward, Smartphone, Volume2 } from "lucide-react";
 import { order, playHere, playThere } from "../connect";
-import { usePlayerStore } from "../store/player";
+import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore, type RemotePlayer } from "../store/ui";
 import { artistName } from "../store/blocking";
 import { formatTime } from "../utils/time";
+import { lyricIndexAt, useLyrics } from "../lyrics";
 import { Modal } from "./Modal";
 
 export function RemotePanel() {
@@ -47,10 +48,42 @@ function Slider({ label, value, max, step, onSet }: { label: string; value: numb
   );
 }
 
+/** The computer's clock, moved on between one piece of news and the next. */
+function useRemotePosition({ position, playing, rate, duration, heard }: RemotePlayer) {
+  const [now, setNow] = useState(heard);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [playing]);
+  const at = position + (playing ? (Math.max(0, now - heard) / 1000) * rate : 0);
+  return duration > 0 ? Math.min(duration, at) : at;
+}
+
+/** The words around this moment of the computer's song. */
+function RemoteLyrics({ song, position }: { song: Track; position: number }) {
+  const lyrics = useLyrics(song);
+  if (!lyrics.trusted) return null;
+  const active = lyricIndexAt(lyrics.lines, position, lyrics.offset);
+  const lines = [active, active + 1, active + 2].map((i) => ({ i, line: lyrics.lines[i] }));
+  return (
+    <div className="remote-lyrics" role="group" aria-label="Lyrics">
+      {lines.map(({ i, line }) =>
+        line ? (
+          <p key={i} aria-current={i === active || undefined}>
+            {line.until !== undefined ? "• • •" : line.text}
+          </p>
+        ) : null
+      )}
+    </div>
+  );
+}
+
 function Controls({ player }: { player: RemotePlayer }) {
   const mine = usePlayerStore((s) => s.tracks[s.currentIndex] ?? null);
-  const { song } = player;
+  const { song, queue = [] } = player;
   const live = song?.source === "radio";
+  const position = useRemotePosition(player);
 
   return (
     <div className="remote">
@@ -74,8 +107,8 @@ function Controls({ player }: { player: RemotePlayer }) {
 
       {song && !live && (
         <div className="remote-row">
-          <span>{formatTime(player.position)}</span>
-          <Slider label="Seek on the computer" value={player.position} max={player.duration || 1} step={1} onSet={(value) => void order({ type: "seek", value })} />
+          <span>{formatTime(position)}</span>
+          <Slider label="Seek on the computer" value={position} max={player.duration || 1} step={1} onSet={(value) => void order({ type: "seek", value })} />
           <span>{formatTime(player.duration)}</span>
         </div>
       )}
@@ -117,6 +150,24 @@ function Controls({ player }: { player: RemotePlayer }) {
           <Send size={15} /> Send this phone's song there
         </button>
       </div>
+
+      {song && !live && <RemoteLyrics key={song.id} song={song} position={position} />}
+
+      {queue.length > 0 && (
+        <section aria-label="Queue on the computer">
+          <div className="eyebrow" style={{ marginBottom: "6px" }}>In the queue</div>
+          <ul className="remote-queue">
+            {queue.map((entry) => (
+              <li key={entry.id}>
+                <button className="btn-glass" onClick={() => void order({ type: "jump", id: entry.id })}>
+                  <strong className="ellipsis">{entry.title}</strong>
+                  <span className="ellipsis">{artistName(entry.artist)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

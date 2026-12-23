@@ -27,6 +27,7 @@ import { videoLink } from "../links";
 import { fetchWithin } from "../utils/apiFetch";
 import { followingPage } from "../searchPages";
 import { readRegistry } from "../profiles";
+import { MoodTiles } from "./MoodTiles";
 
 type DurationFilter =
   | "all"
@@ -353,6 +354,8 @@ export function SearchView() {
           </div>
         </section>
       )}
+
+      {!results.length && !loading && !offlineOnly && sourceMode === "youtube" && <MoodTiles />}
 
       {results.length > 0 && (
         <div

@@ -12,6 +12,7 @@ import { episodeTrack, loadProgress, stationTrack, type Album, type Episode, typ
 import { LoadState } from "./LoadState";
 import { AlbumGrid } from "./AlbumGrid";
 import { Books } from "./Books";
+import { NewEpisodes } from "./NewEpisodes";
 
 const TABS: [DiscoverTab, string][] = [
   ["charts", "Charts"],
@@ -251,6 +252,7 @@ function Podcasts() {
       <LoadState result={result} />
       {result.data &&
         (result.data.shows.length ? <ShowGrid shows={result.data.shows} /> : <div className="glass-panel notice">No podcasts found.</div>)}
+      {followed.length > 0 && !q && <NewEpisodes shows={followed} />}
       {followed.length > 0 && (
         <section>
           <h2 className="section-title">Following</h2>

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { motion } from "framer-motion";
 import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
-  Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2, Bookmark, Monitor,
+  Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2, Bookmark, Monitor, MonitorUp,
 } from "lucide-react";
 import { putBack } from "../utils/list";
 import { usePlayerStore } from "../store/player";
@@ -15,7 +15,7 @@ import { downloadOffline, removeOffline } from "../offline";
 import { startRadio } from "../radio";
 import { shareSong } from "../shareSong";
 import { bookmarkNow } from "../bookmarks";
-import { playThere } from "../connect";
+import { playThere, queueThere } from "../connect";
 
 export function TrackContextMenu() {
   const menu = useUiStore((s) => s.menu);
@@ -144,6 +144,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
         player.playTrackNow(track);
       })}
       {computer && entry(<Monitor size={14} />, "Play on Computer", () => void playThere(track))}
+      {computer && entry(<MonitorUp size={14} />, "Queue on Computer", () => void queueThere(track))}
       {entry(<ListEnd size={14} />, "Play Next", () => {
         player.playNext(track);
         pushToast("Will play next", "info");

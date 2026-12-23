@@ -5,13 +5,16 @@ import { usePlayerStore, type Track } from "./store/player";
 import { toTrack } from "./store/sanitize";
 import { useUiStore, type RemotePlayer } from "./store/ui";
 import { audioEngine } from "./audio/audioEngine";
+import { rateOf } from "./speed";
 import { isAndroidApp } from "./android";
 import { pushToast } from "./utils/toast";
 
 export type Order =
   | { type: "play" | "pause" | "next" | "prev" }
   | { type: "seek" | "volume"; value: number }
-  | { type: "song"; song: Track; at: number };
+  | { type: "song"; song: Track; at: number }
+  | { type: "queue"; song: Track }
+  | { type: "jump"; id: string };
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -44,6 +47,18 @@ export function carryOut(order: Order) {
       return audioEngine.seek(order.value);
     case "volume":
       return state.setVolume(order.value);
+    case "queue": {
+      const track = toTrack(order.song);
+      if (!track) return;
+      state.addToQueue(track);
+      return pushToast("Your phone added a song to the queue", "info");
+    }
+    case "jump": {
+      const track = state.tracks.find((t) => t.id === order.id);
+      if (!track) return;
+      void audioEngine.unlock();
+      return state.playTrackNow(track);
+    }
     case "song": {
       const track = toTrack(order.song);
       if (!track) return;
@@ -55,6 +70,9 @@ export function carryOut(order: Order) {
   }
 }
 
+/** The songs in the queue after the one playing. */
+const waitingAfter = (s: { tracks: Track[]; currentIndex: number }) => s.tracks.slice(s.currentIndex + 1, s.currentIndex + 21);
+
 function host(signal: AbortSignal): () => void {
   const id = newId();
   let sent = { key: "", position: 0, at: 0, playing: false };
@@ -62,7 +80,8 @@ function host(signal: AbortSignal): () => void {
 
   const keyOf = () => {
     const s = usePlayerStore.getState();
-    return [s.tracks[s.currentIndex]?.id, s.isPlaying, s.volume, Math.round(s.duration), s.playbackRate, mayStart()].join("|");
+    const coming = waitingAfter(s).map((t) => t.id);
+    return [s.tracks[s.currentIndex]?.id, s.isPlaying, s.volume, Math.round(s.duration), rateOf(s), mayStart(), ...coming].join("|");
   };
 
   const report = () => {
@@ -82,7 +101,8 @@ function host(signal: AbortSignal): () => void {
       position: s.progress,
       duration,
       volume: s.volume,
-      rate: s.playbackRate,
+      rate: rateOf(s),
+      queue: waitingAfter(s).map((t) => ({ id: t.id, title: t.title, artist: t.artist })),
     }).catch(() => {});
   };
   const soon = () => {
@@ -91,7 +111,7 @@ function host(signal: AbortSignal): () => void {
 
   // At once when something changes, or the position jumps.
   const unsubscribe = usePlayerStore.subscribe((s) => {
-    const expected = sent.position + (sent.playing ? ((Date.now() - sent.at) / 1000) * s.playbackRate : 0);
+    const expected = sent.position + (sent.playing ? ((Date.now() - sent.at) / 1000) * rateOf(s) : 0);
     if (keyOf() !== sent.key || Math.abs(s.progress - expected) > 3) soon();
   });
   window.addEventListener("pointerdown", soon, { once: true });
@@ -186,10 +206,13 @@ function hostOneWindow(): () => void {
 
 let lookNow: (() => void) | null = null;
 
+const heard = (player: RemotePlayer | null) => player && { ...player, heard: Date.now() };
+
 async function look() {
-  const res = await fetch("/api/connect/state");
+  // The queue is only worth its data while the window is showing it.
+  const res = await fetch(`/api/connect/state${useUiStore.getState().remoteOpen ? "?full=1" : ""}`);
   const data: { player: RemotePlayer | null } = await res.json();
-  if (res.ok) useUiStore.getState().setRemote({ player: data.player });
+  if (res.ok) useUiStore.getState().setRemote({ player: heard(data.player) });
 }
 
 function watch(): () => void {
@@ -267,6 +290,11 @@ export async function playThere(song: Track, at = 0) {
   }
 }
 
+/** Lines a song up on the computer without interrupting it. */
+export async function queueThere(song: Track) {
+  if (await order({ type: "queue", song })) pushToast("Added to your computer's queue", "success");
+}
+
 // ------------------------------------------------------------------------------
 
 export function startConnect(): () => void {
@@ -283,7 +311,7 @@ export function startConnect(): () => void {
       // Only with phone access on is there anyone to take orders from.
       if (data.here) stop = data.lan ? hostOneWindow() : () => {};
       else {
-        useUiStore.getState().setRemote({ player: data.player });
+        useUiStore.getState().setRemote({ player: heard(data.player) });
         stop = watch();
       }
     } catch {

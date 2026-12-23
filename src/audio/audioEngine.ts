@@ -1,4 +1,5 @@
 import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
+import { rateOf } from "../speed";
 import { isBlocked } from "../store/blocking";
 import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
 import { loudness, watchEnding } from "./silence";
@@ -1143,7 +1144,7 @@ class AudioEngine {
     this.setEQ(state.eqBands);
     this.setReverbMix(state.reverbMix);
     this.setStereoPan(state.stereoPan);
-    this.setPlaybackRate(state.playbackRate);
+    this.setPlaybackRate(rateOf(state));
     this.applyNormalization(state.normalizeAudio);
 
     if (state.isPlaying) {
@@ -1303,8 +1304,11 @@ class AudioEngine {
   public setPlaybackRate(rate: number) {
     if (!Number.isFinite(rate)) return;
     const clamped = Math.max(0.5, Math.min(2, rate));
-    this.deckA.playbackRate = clamped;
-    this.deckB.playbackRate = clamped;
+    // The default too: loading a song resets the speed to it.
+    for (const deck of [this.deckA, this.deckB]) {
+      deck.defaultPlaybackRate = clamped;
+      deck.playbackRate = clamped;
+    }
   }
 
   public keepPlace() {
@@ -1352,9 +1356,8 @@ usePlayerStore.subscribe((state) => {
   if (state.monoAudio !== prevStore.monoAudio) audioEngine.setMono(state.monoAudio);
   if (state.reverbMix !== prevStore.reverbMix) audioEngine.setReverbMix(state.reverbMix);
   if (state.stereoPan !== prevStore.stereoPan) audioEngine.setStereoPan(state.stereoPan);
-  if (state.playbackRate !== prevStore.playbackRate) {
-    audioEngine.setPlaybackRate(state.playbackRate);
-  }
+  const rate = rateOf(state);
+  if (rate !== rateOf(prevStore)) audioEngine.setPlaybackRate(rate);
   if (state.normalizeAudio !== prevStore.normalizeAudio) {
     audioEngine.applyNormalization(state.normalizeAudio);
   }

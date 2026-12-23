@@ -106,6 +106,7 @@ function toPlaylists(v: unknown): Playlist[] {
       ...(isCover(p.cover) ? { cover: p.cover } : {}),
       ...(str(p.about)?.trim() ? { about: str(p.about)!.trim().slice(0, 300) } : {}),
       ...(p.noTaste === true ? { noTaste: true } : {}),
+      ...(p.keep === true ? { keep: true } : {}),
     }))
   );
 }
@@ -279,6 +280,13 @@ export function sanitizePersisted(data: unknown) {
     eqPreset: str(data.eqPreset),
     customEqPresets: list(data.customEqPresets, toEqPresets),
     lyricOffsets: record(data.lyricOffsets, toLyricOffsets),
+    showSpeeds: record(data.showSpeeds, (v) =>
+      Object.fromEntries(
+        Object.entries(v as Record<string, unknown>)
+          .filter(([, rate]) => typeof rate === "number" && rate >= 0.5 && rate <= 2)
+          .slice(-200) as [string, number][]
+      )
+    ),
     lyricVersions: record(data.lyricVersions, toLyricVersions),
     blockedSongs: record(data.blockedSongs, toBlockedSongs),
     blockedArtists: list(data.blockedArtists, toArtists),

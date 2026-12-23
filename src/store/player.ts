@@ -1,4 +1,5 @@
 import { shuffled, putBack } from "../utils/list";
+import { speedKey } from "../speed";
 import { freshShuffle, lastHeard, markHeard, rested, type Heard } from "../utils/heard";
 import { pushToast } from "../utils/toast";
 import { create } from "zustand";
@@ -58,6 +59,8 @@ export interface Playlist {
   about?: string;
   /** Its songs do not shape mixes and suggestions. */
   noTaste?: boolean;
+  /** Its songs are saved for offline as they are added, on Wi-Fi. */
+  keep?: boolean;
 }
 
 export interface EQPreset {
@@ -158,7 +161,10 @@ export interface PlayerState {
   iosLiquidGlass: boolean;
   glassClarity: number;
   compactMode: boolean;
+  /** Music's speed; see speed.ts for the one in use. */
   playbackRate: number;
+  /** A speed for each podcast and audiobook. */
+  showSpeeds: Record<string, number>;
   reverbMix: number;
   stereoPan: number;
   miniPlayerMode: boolean;
@@ -244,6 +250,7 @@ export interface PlayerState {
   addTrackToPlaylist: (playlistId: string, track: Track) => void;
   toggleTasteSkip: (trackId: string) => void;
   setPlaylistNoTaste: (playlistId: string, noTaste: boolean) => void;
+  setPlaylistKeep: (playlistId: string, keep: boolean) => void;
   /** An empty string removes the picture or the description. */
   setPlaylistLook: (playlistId: string, look: { cover?: string; about?: string }) => void;
   /** An empty name takes the playlist out of its folder. */
@@ -306,7 +313,7 @@ export interface PlayerState {
 const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
   recentlyPlayed: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
-  followedShows: [], lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
+  followedShows: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
 /**
@@ -325,7 +332,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
   "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
-  "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions",
+  "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
   "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "iosEffects", "lockLyrics",
@@ -597,6 +604,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   glassClarity: persisted.glassClarity ?? 78,
   compactMode: persisted.compactMode ?? false,
   playbackRate: persisted.playbackRate ?? 1,
+  showSpeeds: persisted.showSpeeds ?? {},
   reverbMix: persisted.reverbMix ?? 0.14,
   stereoPan: persisted.stereoPan ?? 0,
   miniPlayerMode: false,
@@ -983,6 +991,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setPlaylistNoTaste: (playlistId, noTaste) =>
     set((s) => ({ playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, noTaste: noTaste || undefined } : p)) })),
 
+  setPlaylistKeep: (playlistId, keep) =>
+    set((s) => {
+      // Asking for it again brings back downloads removed earlier.
+      const ids = new Set(keep ? s.playlists.find((p) => p.id === playlistId)?.tracks.map((t) => t.id) : []);
+      return {
+        playlists: s.playlists.map((p) => (p.id === playlistId ? { ...p, keep: keep || undefined } : p)),
+        notKept: s.notKept.filter((id) => !ids.has(id)),
+      };
+    }),
+
   setPlaylistLook: (playlistId, look) =>
     set((s) => ({
       playlists: s.playlists.map((p) => {
@@ -1193,7 +1211,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   toggleIosLiquidGlass: () => set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
   setGlassClarity: (v) => set({ glassClarity: Math.max(0, Math.min(100, v)) }),
   toggleCompactMode: () => set((s) => ({ compactMode: !s.compactMode })),
-  setPlaybackRate: (rate) => set({ playbackRate: Math.max(0.5, Math.min(2, rate)) }),
+  setPlaybackRate: (rate) =>
+    set((s) => {
+      const value = Math.max(0.5, Math.min(2, rate));
+      const key = speedKey(s.tracks[s.currentIndex]);
+      if (key === null) return { playbackRate: value };
+      const rest = { ...s.showSpeeds };
+      delete rest[key];
+      return { showSpeeds: Object.fromEntries([...Object.entries(rest), [key, value]].slice(-200)) };
+    }),
   setReverbMix: (mix) => set({ reverbMix: Math.max(0, Math.min(1, mix)) }),
   setStereoPan: (pan) => set({ stereoPan: Math.max(-1, Math.min(1, pan)) }),
   toggleMiniPlayerMode: () => set((s) => ({ miniPlayerMode: !s.miniPlayerMode })),

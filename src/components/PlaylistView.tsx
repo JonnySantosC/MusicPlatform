@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
-  Download, EyeOff, FileDown, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
+  Download, EyeOff, FileDown, GripVertical, HardDriveDownload, ListMusic, ListPlus, Loader2, Pencil, Play,
   Share2, Shuffle, Sparkles, Trash2, X, CheckSquare,
 } from "lucide-react";
 import { shuffleForPlay, usePlayerStore, type Playlist, type Track } from "../store/player";
@@ -15,6 +15,7 @@ import { CoverPicker, Description } from "./PlaylistLook";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
 import { cancelDownloadMany, downloadMany } from "../offline";
+import { onMobileData } from "../dataSaver";
 import { fetchRadio } from "../radio";
 import { ConfirmButton } from "./ConfirmButton";
 import { toCsv } from "../songList";
@@ -80,7 +81,8 @@ function Contents({ playlist }: { playlist: Playlist }) {
     pick.stop();
   }
   const downloadable = tracks.filter((t) => t.source === "youtube");
-  const allDownloaded = downloadable.length > 0 && downloadable.every((t) => offlineTracks[t.id]);
+  const saved = downloadable.filter((t) => offlineTracks[t.id]).length;
+  const allDownloaded = downloadable.length > 0 && saved === downloadable.length;
   const covers = [...new Set(tracks.map((t) => t.coverUrl).filter(Boolean))].slice(0, 4);
   const length = totalTime(tracks);
   const twice = extraCopies(tracks);
@@ -270,6 +272,26 @@ function Contents({ playlist }: { playlist: Playlist }) {
               <Download size={15} /> {allDownloaded ? "Downloaded" : "Download All"}
             </button>
           )}
+          <button
+            className={`btn-glass pill ${playlist.keep ? "btn-glass-active" : ""}`}
+            aria-pressed={Boolean(playlist.keep)}
+            title="Save this playlist's songs for offline, including ones you add later"
+            onClick={() => {
+              const keep = !playlist.keep;
+              usePlayerStore.getState().setPlaylistKeep(playlist.id, keep);
+              pushToast(
+                !keep
+                  ? "New songs will no longer download by themselves"
+                  : onMobileData()
+                    ? "Will download on Wi-Fi, and keep up as you add songs"
+                    : "Keeping this playlist downloaded",
+                "info"
+              );
+            }}
+          >
+            <HardDriveDownload size={15} /> Keep Downloaded
+            {playlist.keep && !allDownloaded && downloadable.length > 0 ? ` · ${saved}/${downloadable.length}` : ""}
+          </button>
           <button className="btn-glass pill" onClick={() => void enhance()} disabled={enhancing}>
             {enhancing ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
             {enhancing ? "Enhancing..." : "Enhance"}

@@ -27,6 +27,7 @@ import { useLyrics } from "../lyrics";
 import { MusicVideo, SongOrVideo } from "./MusicVideo";
 import { SkipBy } from "./SkipBy";
 import { bookmarkNow } from "../bookmarks";
+import { rateOf } from "../speed";
 import { LyricsPanel } from "./LyricsPanel";
 import { FullSeek } from "./SeekBar";
 import { VisualsOverlay } from "./VisualsOverlay";
@@ -81,7 +82,7 @@ export function NowPlayingModal({
       repeat: s.repeat,
       favorites: s.favorites,
       fluidSensitivity: s.fluidSensitivity,
-      playbackRate: s.playbackRate,
+      playbackRate: rateOf(s),
       spectrumBarsOn: s.showSpectrum,
       lyricsColumnOn: s.showLyrics,
       compactMode: s.compactMode,
@@ -587,7 +588,7 @@ export function NowPlayingModal({
                     playbackRate === rate ? "btn-glass-active" : ""
                   }`}
                   aria-label={`Playback speed ${rate}x`}
-                  title="Playback speed"
+                  title={currentTrack?.source === "podcast" ? "Speed, remembered for this show or book" : "Playback speed"}
                   style={{
                     padding: "4px 10px",
                     borderRadius: "999px",

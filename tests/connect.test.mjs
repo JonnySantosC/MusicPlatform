@@ -32,6 +32,26 @@ describe("what may pass between phone and computer", () => {
   });
 });
 
+describe("the computer's queue", () => {
+  it("is told only when asked, names only, and no more than twenty", () => {
+    const connect = createConnect();
+    const queue = Array.from({ length: 30 }, (_, i) => ({ id: `s${i}`, title: "T", artist: "A", audioUrl: "file:///x" }));
+    connect.report(playing(A, { queue: [...queue] }));
+    expect(connect.look().queue).toBeUndefined();
+    expect(connect.look(true).queue).toHaveLength(20);
+    expect(connect.look(true).queue[0]).toEqual({ id: "s0", title: "T", artist: "A" });
+    connect.report(playing(A, { queue: "nonsense" }));
+    expect(connect.look(true).queue).toEqual([]);
+  });
+
+  it("can be added to and jumped around", () => {
+    expect(connectOrder({ type: "queue", song })).toEqual({ type: "queue", song });
+    expect(connectOrder({ type: "queue", song: { ...song, audioUrl: "https://evil.example/a" } })).toBeNull();
+    expect(connectOrder({ type: "jump", id: "s1", extra: 1 })).toEqual({ type: "jump", id: "s1" });
+    expect(connectOrder({ type: "jump" })).toBeNull();
+  });
+});
+
 describe("Aura Connect", () => {
   it("shows what is playing, moving on between reports", () => {
     let time = 1000;

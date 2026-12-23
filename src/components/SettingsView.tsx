@@ -19,6 +19,7 @@ import {
   MicOff,
   CloudOff,
 } from "lucide-react";
+import { rateOf } from "../speed";
 import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
 import { Choices } from "./Choices";
@@ -84,7 +85,7 @@ export function SettingsView() {
       normalizeAudio: s.normalizeAudio,
       autoplayRadio: s.autoplayRadio,
       crossfadeSeconds: s.crossfadeSeconds,
-      playbackRate: s.playbackRate,
+      playbackRate: rateOf(s),
       sleepFadeSeconds: s.sleepFadeSeconds,
       preloadNext: s.preloadNext,
       skipSilence: s.skipSilence,

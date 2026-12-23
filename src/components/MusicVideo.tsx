@@ -1,6 +1,7 @@
 // The song's video in the full-screen player. The sound stays with the song
 // that is already playing; the silent picture is kept in step with it.
 
+import { rateOf } from "../speed";
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { audioEngine } from "../audio/audioEngine";
@@ -24,7 +25,8 @@ export function MusicVideo({ id, title }: { id: string; title: string }) {
     };
     el.addEventListener("seeked", arrived);
     const follow = () => {
-      const { isPlaying, buffering, playbackRate } = usePlayerStore.getState();
+      const { isPlaying, buffering } = usePlayerStore.getState();
+      const playbackRate = rateOf(usePlayerStore.getState());
       const at = audioEngine.position();
       // A jump still on its way: asking again would only start it over.
       if (el.readyState < 1 || at === null || el.seeking) return;

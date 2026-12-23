@@ -2623,3 +2623,41 @@ body.compact-mode.has-bottom-nav .mix-card:active {
 .remote-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border-radius: 16px; margin-bottom: 14px; }
 .remote-card small { display: block; opacity: 0.72; font-size: 0.72rem; }
 .remote-card strong { display: block; font-size: 0.9rem; }
+
+/* Moods and genres: small panes of tinted glass. */
+.mood-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.mood-tile {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 70px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(135deg, hsl(var(--hue) 70% 48% / 0.55), hsl(calc(var(--hue) + 45) 70% 30% / 0.35));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+.mood-tile:hover:not(:disabled) { filter: brightness(1.15); }
+.mood-tile:active:not(:disabled) { transform: scale(0.97); }
+.mood-tile:disabled { cursor: default; }
+.mood-tile:disabled:not([aria-busy="true"]) { opacity: 0.6; }
+@media (max-width: 620px) {
+  .mood-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mood-tile { min-height: 58px; padding: 9px 10px; font-size: 0.8rem; border-radius: 14px; }
+}
+.remote-lyrics { display: flex; flex-direction: column; gap: 4px; text-align: center; min-height: 4.6em; }
+.remote-lyrics p { margin: 0; font-size: 0.82rem; opacity: 0.55; }
+.remote-lyrics p[aria-current] { font-size: 1.02rem; font-weight: 800; opacity: 1; }
+/* The window's own list style is for search results; these are plain rows. */
+.sheet .remote-queue { display: flex; flex-direction: column; gap: 4px; padding: 0; overflow: visible; }
+.sheet .remote-queue li { display: block; padding: 0; }
+.remote-queue button { display: block; justify-items: normal; width: 100%; text-align: left; padding: 7px 12px; border-radius: 12px; }
+.remote-queue strong, .remote-queue span { display: block; }
+.remote-queue span { font-size: 0.74rem; opacity: 0.7; }

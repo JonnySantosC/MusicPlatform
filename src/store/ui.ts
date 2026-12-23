@@ -62,6 +62,10 @@ export interface RemotePlayer {
   rate: number;
   /** False until the page on the computer has been clicked once. */
   ready: boolean;
+  /** The songs waiting after this one; told only while the window is open. */
+  queue?: { id: string; title: string; artist: string }[];
+  /** When this phone heard it, to move the clock on until the next news. */
+  heard: number;
 }
 
 interface UiState {

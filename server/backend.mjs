@@ -853,7 +853,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         const action = url.pathname.slice("/api/connect/".length);
         const here = isLoopback(req);
         if (action === "state" && req.method === "GET") {
-          sendJson(res, 200, { here, lan, player: here ? null : connect.look() });
+          sendJson(res, 200, { here, lan, player: here ? null : connect.look(url.searchParams.get("full") === "1") });
           return;
         }
         if (action === "wait" && req.method === "GET") {
@@ -865,7 +865,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
           return;
         }
         if (req.method !== "POST") { sendError(res, 405, "Use POST."); return; }
-        const body = await readJson(req, 20000).catch(() => null);
+        const body = await readJson(req, 60000).catch(() => null);
         if (action === "report" && here) {
           sendJson(res, 200, { ok: connect.report(body) });
           return;
