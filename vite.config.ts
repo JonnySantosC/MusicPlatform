@@ -46,7 +46,7 @@ export default defineConfig(({ command }) => {
           // Phones on the Wi-Fi need the secret link, as with "npm run app:lan".
           const lanKey = lan ? loadKey(path.resolve(server.config.root, ".lan-key")) : null;
           if (lanKey) {
-            const blocked = createLanGate(lanKey);
+            const blocked = createLanGate(lanKey, { manifestFile: path.resolve(server.config.root, "public", "manifest.json") });
             server.middlewares.use((req, res, next) => {
               if (!blocked(req, res)) next();
             });

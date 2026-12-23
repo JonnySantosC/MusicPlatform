@@ -1,6 +1,7 @@
 // Links the web app to the Android app around it: lock screen controls, the
 // back button, saving files and the DJ's voice. Does nothing in a browser.
 import { settle } from "./transition";
+import { onLyricLine, shownAs } from "./nowShowing";
 import { usePlayerStore } from "./store/player";
 import { useUiStore } from "./store/ui";
 import { artistName } from "./store/blocking";
@@ -99,8 +100,8 @@ function report() {
   if (!track) return;
   window.AuraAndroid!.updateNowPlaying(
     JSON.stringify({
-      title: track.title,
-      artist: artistName(track.artist),
+      // With lyrics on the lock screen, the line being sung.
+      ...shownAs({ title: track.title, artist: artistName(track.artist) }),
       cover: track.coverUrl,
       playing: state.isPlaying,
       position: state.progress,
@@ -157,8 +158,10 @@ export function startAndroidBridge() {
       report();
     }
   });
+  const unline = onLyricLine(report);
   return () => {
     unsubscribe();
+    unline();
     delete window.auraMedia;
     delete window.auraBack;
     delete window.auraShare;

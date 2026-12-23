@@ -132,6 +132,10 @@ class AuraServer(
                     else youtube.fetch(song, youtube.streamDir)
                 serveFile(session, fileSource(file))
             }
+            route.startsWith("video/") -> {
+                val file = youtube.fetch(id("video/"), youtube.videoDir, VIDEO)
+                serveFile(session, fileSource(file).let { MediaFile(it.length, "video/mp4", it.open) })
+            }
             route.startsWith("cover/") -> cover(id("cover/"))
             route == "cached/batch" -> {
                 val result = JSONObject()
@@ -454,7 +458,7 @@ class AuraServer(
     private fun page(path: String): Response {
         val clean = path.trimStart('/').ifEmpty { "index.html" }
         if (clean.split("/").any { it == ".." }) return error(404, "Not found")
-        val name = if (files.open(clean) != null) clean else if (!clean.contains('.')) "index.html" else return error(404, "Not found")
+        val name = if (files.open(clean)?.use { true } == true) clean else if (!clean.contains('.')) "index.html" else return error(404, "Not found")
         val stream = files.open(name) ?: return error(404, "Not found")
         val data = stream.use { it.readBytes() }
         val mime = when (name.substringAfterLast('.')) {

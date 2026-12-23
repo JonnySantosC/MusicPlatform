@@ -1,6 +1,7 @@
 package com.aura.music
 
 import com.aura.music.server.AuraServer
+import com.aura.music.server.Translator
 import com.aura.music.server.NewestFirst
 import com.aura.music.server.isGone
 import com.aura.music.server.SafeStreams
@@ -164,6 +165,27 @@ class ServerTest {
         assertEquals(200, get("/api/stream/vid00000002").status)
         assertEquals(2, asked().size)
         assertTrue(!asked()[1][asked()[1].indexOf("-f") + 1].contains("abr<=80"))
+    }
+
+    @Test
+    fun servesASongsVideoApartFromItsSound() {
+        fun asked() = downloader.calls.filter { call -> call.any { "vid00000003" in it } }
+        assertEquals(200, get("/api/video/vid00000003").status)
+        assertEquals(200, get("/api/video/vid00000003", range = "bytes=0-99").let { if (it.status == 206) 200 else it.status })
+        assertEquals(1, asked().size)
+        assertTrue(asked()[0][asked()[0].indexOf("-f") + 1].startsWith("bestvideo"))
+        // The sound is still a file of its own.
+        assertEquals(200, get("/api/stream/vid00000003").status)
+        assertEquals(2, asked().size)
+        assertEquals(400, get("/api/video/..%2Fx").status)
+    }
+
+    @Test
+    fun cutsLyricLinesByBytesNotLetters() {
+        val translator = Translator(web)
+        assertEquals("a".repeat(300), translator.clipBytes("a".repeat(300)))
+        assertEquals("漢".repeat(150), translator.clipBytes("漢".repeat(200)))
+        assertEquals("😀".repeat(112), translator.clipBytes("😀".repeat(200)))
     }
 
     @Test

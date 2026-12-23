@@ -4,6 +4,19 @@
 const MAX_BYTES = 450; // per request
 const MAX_CHARS = 4000; // per song: the free allowance is small
 
+/** The start of a line that fits in `maxBytes`, never cutting a character in half. */
+export function clipBytes(line, maxBytes = MAX_BYTES) {
+  if (Buffer.byteLength(line) <= maxBytes) return line;
+  let size = 0;
+  let kept = "";
+  for (const letter of line) {
+    size += Buffer.byteLength(letter);
+    if (size > maxBytes) break;
+    kept += letter;
+  }
+  return kept;
+}
+
 /** Groups lines so each request stays under the size limit. */
 export function chunkLines(lines, maxBytes = MAX_BYTES) {
   const chunks = [];
@@ -29,7 +42,7 @@ export async function translateLines(lines, from, to, fetchImpl = (...args) => f
   let total = 0;
   const clipped = lines.map((l) => {
     total += l.length;
-    return total <= MAX_CHARS ? Buffer.from(l).subarray(0, MAX_BYTES).toString() : "";
+    return total <= MAX_CHARS ? clipBytes(l) : "";
   });
   const out = [];
   for (const chunk of chunkLines(clipped)) {

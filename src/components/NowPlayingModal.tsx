@@ -24,6 +24,7 @@ import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink, Quality } from "./SongActions";
 import { useLyrics } from "../lyrics";
+import { MusicVideo, SongOrVideo } from "./MusicVideo";
 import { LyricsPanel } from "./LyricsPanel";
 import { FullSeek } from "./SeekBar";
 import { VisualsOverlay } from "./VisualsOverlay";
@@ -98,6 +99,9 @@ export function NowPlayingModal({
   const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
 
   const lyrics = useLyrics(currentTrack);
+  // Videos come from the computer: none with Offline Only on.
+  const hasVideo = usePlayerStore((s) => !s.offlineOnly) && Boolean(currentTrack && (!currentTrack.source || currentTrack.source === "youtube"));
+  const showVideo = useUiStore((s) => s.videoOn) && hasVideo;
   const swipe = useSongSwipe();
   const singMode = usePlayerStore((s) => s.singMode);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
@@ -266,11 +270,18 @@ export function NowPlayingModal({
           <div
             style={{
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
+              gap: "12px",
               position: "relative",
+              width: "100%",
+              minWidth: 0,
             }}
           >
+            {showVideo ? (
+              <MusicVideo key={currentTrack!.id} id={currentTrack!.id} title={currentTrack!.title} />
+            ) : (
             <div
               className="now-playing-disc-stage"
               {...swipe}
@@ -378,6 +389,8 @@ export function NowPlayingModal({
                 )}
               </div>
             </div>
+            )}
+            {hasVideo && <SongOrVideo />}
           </div>
 
           <div
@@ -504,6 +517,7 @@ export function NowPlayingModal({
             </div>
 
             <div
+              className="volume-control"
               style={{
                 display: "flex",
                 alignItems: "center",

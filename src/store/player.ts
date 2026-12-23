@@ -19,6 +19,7 @@ import { loadResume } from "../resume";
 import { LIBRARY_KEY, scoped, stillHere } from "../profiles";
 import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options";
 import { lighter, type DataSaver } from "../dataSaver";
+import { appleAddress, IOS } from "../platform";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 
 export interface Track {
@@ -164,6 +165,12 @@ export interface PlayerState {
   /** Downloads you deleted yourself: Smart Downloads leaves them alone. */
   notKept: string[];
   dataSaver: DataSaver;
+  /** iPhone and iPad: equalizer and beat visuals, at the cost of locked-screen playback. */
+  iosEffects: boolean;
+  setIosEffects: (on: boolean) => void;
+  /** The line being sung shows on the lock screen and car displays. */
+  lockLyrics: boolean;
+  toggleLockLyrics: () => void;
   /** Jump over the talking in music videos. */
   skipTalking: boolean;
   /** Songs that do not shape mixes and suggestions. */
@@ -305,7 +312,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
-  "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking",
+  "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "iosEffects", "lockLyrics",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -476,7 +483,8 @@ export function upNextIndex(state: NextState): number | null {
 
 /** Where to fetch a song from: the small version when data is being saved. */
 export function songAddress(url: string): string {
-  return lighter(url, usePlayerStore.getState().dataSaver);
+  const address = lighter(url, usePlayerStore.getState().dataSaver);
+  return IOS ? appleAddress(address) : address;
 }
 
 /** For the Shuffle buttons: what you have just been hearing goes last. */
@@ -590,6 +598,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   smartDownloads: persisted.smartDownloads ?? false,
   notKept: persisted.notKept ?? [],
   dataSaver: persisted.dataSaver ?? "off",
+  iosEffects: persisted.iosEffects ?? false,
+  setIosEffects: (iosEffects) => set({ iosEffects }),
+  lockLyrics: persisted.lockLyrics ?? false,
+  toggleLockLyrics: () => set((s) => ({ lockLyrics: !s.lockLyrics })),
   toggleSmartDownloads: () => set((s) => ({ smartDownloads: !s.smartDownloads })),
   setDataSaver: (dataSaver) => set({ dataSaver }),
   skipTalking: persisted.skipTalking ?? false,
@@ -1243,6 +1255,8 @@ if (typeof window !== "undefined") {
   });
 
   window.addEventListener("beforeunload", writeNow);
+  // iPhones do not send "beforeunload" when the app is closed.
+  window.addEventListener("pagehide", writeNow);
   // Phones close apps without warning: save as soon as Aura is put away.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "hidden" || saveTimer === null) return;

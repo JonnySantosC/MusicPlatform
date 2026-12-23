@@ -47,6 +47,9 @@ import { Samples } from "./components/Samples";
 import { PlaylistFolders } from "./components/PlaylistFolders";
 import { CarMode } from "./components/CarMode";
 import { BottomNav } from "./components/BottomNav";
+import { HomeScreenHint } from "./components/AppleDevice";
+import { IOS } from "./platform";
+import { LockScreenLyrics } from "./components/LockScreenLyrics";
 import { startScrobbling } from "./scrobble";
 import { restoreAlarm } from "./alarm";
 import { isAndroidApp, startAndroidBridge } from "./android";
@@ -200,6 +203,8 @@ export default function App() {
 
     document.body.classList.toggle("no-ios-glass", iosLiquidGlass === false);
     document.body.classList.toggle("compact-mode", Boolean(compactMode));
+    document.body.classList.toggle("ios", IOS);
+    document.body.classList.toggle("ios-direct", audioEngine.direct);
     root.style.setProperty(
       "--fluid-sensitivity",
       String(fluidSensitivity ?? 1)
@@ -306,7 +311,7 @@ export default function App() {
         s.prevTrack();
       } else if (e.code === "ArrowRight") {
         e.preventDefault();
-        audioEngine.seek(Math.min(s.duration || 0, s.progress + 5));
+        audioEngine.seek(s.duration ? Math.min(s.duration, s.progress + 5) : s.progress + 5);
       } else if (e.code === "ArrowLeft") {
         e.preventDefault();
         audioEngine.seek(Math.max(0, s.progress - 5));
@@ -1577,6 +1582,8 @@ export default function App() {
       </AnimatePresence>
 
       <PwaManager />
+      <LockScreenLyrics />
+      {!miniPlayerMode && <HomeScreenHint />}
       {isMobile && !miniPlayerMode && <BottomNav />}
       <ToastHost />
     </>

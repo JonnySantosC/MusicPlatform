@@ -25,8 +25,11 @@ export function loadKey(file) {
 
 export const isLoopbackAddress = (address) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address ?? "");
 
-/** Returns a check that answers the request itself when it is not allowed in. */
-export function createLanGate(key) {
+/**
+ * Returns a check that answers the request itself when it is not allowed in.
+ * With `manifestFile`, a phone that adds Aura to its Home Screen keeps the key.
+ */
+export function createLanGate(key, { manifestFile } = {}) {
   const wrong = new Map();
   // Compared as bytes: a guess with accents has more bytes than characters.
   const secret = Buffer.from(key);
@@ -49,6 +52,18 @@ export function createLanGate(key) {
     if (isLoopbackAddress(from)) return false;
     const url = new URL(req.url || "/", "http://aura");
     const cookie = /(?:^|;\s*)aura_key=([a-z0-9]+)/.exec(req.headers.cookie || "")?.[1];
+    // An iPhone's Home Screen app has its own cookies, apart from Safari's, so
+    // it is opened with the key. Only asked for by a phone already let in.
+    if (manifestFile && url.pathname === "/manifest.json" && matches(cookie)) {
+      try {
+        const manifest = { ...JSON.parse(fs.readFileSync(manifestFile, "utf8")), start_url: `/?key=${key}` };
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/manifest+json");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify(manifest));
+        return true;
+      } catch {}
+    }
     if (matches(cookie) || OPEN.has(url.pathname)) return false;
 
     const now = Date.now();

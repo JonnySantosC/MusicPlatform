@@ -31,6 +31,16 @@ const LIGHT_DIR = path.join(STREAM_DIR, "low");
 const BEST = "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best[ext=mp4][protocol^=https]/best[protocol^=https]";
 // Roughly half as much to download.
 const LIGHT = `bestaudio[acodec^=opus][abr<=80]/bestaudio[abr<=80]/worstaudio/${BEST}`;
+// iPhones and iPads get AAC: it plays everywhere there, locked screen included.
+const APPLE_DIR = path.join(STREAM_DIR, "m4a");
+const APPLE_LIGHT_DIR = path.join(LIGHT_DIR, "m4a");
+const APPLE_BEST = "bestaudio[ext=m4a]/best[ext=mp4][protocol^=https]/best[protocol^=https]";
+const APPLE_LIGHT = `bestaudio[ext=m4a][abr<=80]/${APPLE_BEST}`;
+const APPLE_PLAYS = new Set([".m4a", ".mp4", ".mp3"]);
+// The picture only, up to 480p: the sound stays with the song already playing.
+const VIDEO_DIR = path.join(STREAM_DIR, "video");
+const VIDEO = "bestvideo[ext=mp4][vcodec^=avc1][height<=480]/best[ext=mp4][height<=480][protocol^=https]/18";
+const FORMATS = new Map([[LIGHT_DIR, LIGHT], [APPLE_DIR, APPLE_BEST], [APPLE_LIGHT_DIR, APPLE_LIGHT], [VIDEO_DIR, VIDEO]]);
 // The installed Windows version keeps programs apart from your data.
 const BIN_DIR = path.resolve(process.env.AURA_BIN_DIR || path.join(process.cwd(), "bin"));
 const ROOTS_FILE = path.resolve(process.cwd(), ".local-roots.json");
@@ -282,7 +292,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
     const args = [
       ...(ff.localDir ? ["--ffmpeg-location", ff.localDir] : []),
       "-f",
-      targetDir === LIGHT_DIR ? LIGHT : BEST,
+      FORMATS.get(targetDir) ?? BEST,
       ...common,
     ];
 
@@ -300,7 +310,8 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
           await cleanupPartialFiles(targetDir, id);
           reject(err);
         } else {
-          if (targetDir !== OFFLINE_DIR) pruneStreamCache(targetDir).catch(() => {});
+          // Videos are large: only the last few are kept.
+          if (targetDir !== OFFLINE_DIR) pruneStreamCache(targetDir, targetDir === VIDEO_DIR ? 6 : undefined).catch(() => {});
           resolve(file);
         }
       };
@@ -999,21 +1010,37 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
           // Data saver. A copy on this very computer costs no data, so it is
           // used; a phone elsewhere gets the small version.
           const light = url.searchParams.get("quality") === "low";
+          const apple = url.searchParams.get("format") === "m4a";
           const saved = !light || isLoopback(req);
-          let filePath = saved ? await findInDirAsync(OFFLINE_DIR, id) : null;
+          // A kept copy an iPhone cannot play does not count.
+          const usable = (file) => (file && (!apple || APPLE_PLAYS.has(path.extname(file).toLowerCase())) ? file : null);
+          const cacheDir = apple ? APPLE_DIR : STREAM_DIR;
+          let filePath = saved ? usable(await findInDirAsync(OFFLINE_DIR, id)) : null;
           if (!filePath && saved) {
-            filePath = await findInDirAsync(STREAM_DIR, id);
+            filePath = usable(await findInDirAsync(cacheDir, id));
             // Marked as just used, so songs played often stay in the cache.
             if (filePath) await fsp.utimes(filePath, new Date(), new Date()).catch(() => {});
           }
           // A long song on a slow connection needs well over the few seconds a
           // short one does.
-          if (!filePath) filePath = await downloadToDir(id, light ? LIGHT_DIR : STREAM_DIR, 60000);
+          if (!filePath) filePath = await downloadToDir(id, light ? (apple ? APPLE_LIGHT_DIR : LIGHT_DIR) : cacheDir, 60000);
           await serveAudioFile(filePath, getMime(path.extname(filePath)), req, res);
         } catch (err) {
           // 410 tells the player to look for another copy of the song.
           if (isGone(err?.message)) sendError(res, 410, "YouTube will not play this video.", err);
           else sendError(res, 504, "Could not load audio stream.", err);
+        }
+        return;
+      }
+
+      if (url.pathname.startsWith("/api/video/")) {
+        const id = url.pathname.replace("/api/video/", "");
+        if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid video id"); return; }
+        try {
+          const filePath = await downloadToDir(id, VIDEO_DIR, 120000);
+          await serveAudioFile(filePath, "video/mp4", req, res);
+        } catch (err) {
+          sendError(res, 504, "Could not load the video.", err);
         }
         return;
       }

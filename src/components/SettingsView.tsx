@@ -23,6 +23,7 @@ import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
 import { Choices } from "./Choices";
 import { Users } from "./Users";
+import { AppleSettings } from "./AppleDevice";
 import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
@@ -48,6 +49,8 @@ export function SettingsView() {
     toggleSkipSilence,
     skipTalking,
     toggleSkipTalking,
+    lockLyrics,
+    toggleLockLyrics,
     autoOfflineLikes,
     toggleAutoOfflineLikes,
     privateSession,
@@ -88,6 +91,8 @@ export function SettingsView() {
       toggleSkipSilence: s.toggleSkipSilence,
       skipTalking: s.skipTalking,
       toggleSkipTalking: s.toggleSkipTalking,
+      lockLyrics: s.lockLyrics,
+      toggleLockLyrics: s.toggleLockLyrics,
       autoOfflineLikes: s.autoOfflineLikes,
       toggleAutoOfflineLikes: s.toggleAutoOfflineLikes,
       privateSession: s.privateSession,
@@ -145,6 +150,7 @@ export function SettingsView() {
       <Users />
 
       <OnTheGo />
+      <AppleSettings />
 
       <section
         className="liquid-glass-ios"
@@ -297,6 +303,13 @@ export function SettingsView() {
             sub="Jumps over spoken intros and outros in music videos (SponsorBlock data)"
             active={skipTalking}
             onClick={toggleSkipTalking}
+          />
+          <SettingToggle
+            icon={<Mic2 size={16} />}
+            label="Lyrics on the Lock Screen"
+            sub="The line being sung shows there, and on a car's display"
+            active={lockLyrics}
+            onClick={toggleLockLyrics}
           />
         </div>
       </section>

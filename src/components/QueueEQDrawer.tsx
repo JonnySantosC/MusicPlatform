@@ -184,6 +184,13 @@ export function QueueEQDrawer({
         </button>
       </div>
 
+      {audioEngine.direct && tab !== "queue" && (
+        <p role="note" style={{ fontSize: "0.76rem", opacity: 0.8, margin: 0 }}>
+          Off on this device so music keeps playing with the screen locked. To use these, turn on "Equalizer and beat
+          visuals" in Settings.
+        </p>
+      )}
+
       {tab === "queue" ? (
         <>
           <div

@@ -25,7 +25,8 @@ class FakeDownloader(private val tone: ByteArray = ByteArray(4000) { (it % 251).
             }
             return JSONObject().put("title", "My Fake Mix").put("entries", JSONArray(entries)).toString()
         }
-        File(args[args.indexOf("-o") + 1].replace("%(ext)s", "webm")).writeBytes(tone)
+        val format = args.getOrElse(args.indexOf("-f") + 1) { "" }
+        File(args[args.indexOf("-o") + 1].replace("%(ext)s", if (format.startsWith("bestvideo")) "mp4" else "webm")).writeBytes(tone)
         return ""
     }
 }

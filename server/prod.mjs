@@ -15,9 +15,10 @@ const HOSTS = process.env.HOST ? [process.env.HOST] : LAN ? ["0.0.0.0"] : ["127.
 
 // Other devices need this to get in; the computer itself does not.
 const lanKey = LAN ? loadKey(path.resolve(process.cwd(), ".lan-key")) : null;
-const lanBlocked = lanKey ? createLanGate(lanKey) : () => false;
+const DIST = process.env.AURA_DIST || path.resolve(process.cwd(), "dist");
+const lanBlocked = lanKey ? createLanGate(lanKey, { manifestFile: path.join(DIST, "manifest.json") }) : () => false;
 const apiMiddleware = createAuraApiMiddleware({ lan: LAN, lanKey });
-const serveStatic = createStaticHandler(process.env.AURA_DIST || path.resolve(process.cwd(), "dist"));
+const serveStatic = createStaticHandler(DIST);
 
 function notFound(res) {
   res.statusCode = 404;

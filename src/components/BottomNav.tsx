@@ -47,7 +47,7 @@ export function BottomNav() {
 
   return (
     <>
-      <nav className="bottom-nav" aria-label="Main">
+      <nav className="bottom-nav liquid-glass-ios" aria-label="Main">
         {TABS.map(([id, label, Icon]) => (
           <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => ui().go(id)}>
             <Icon size={20} />

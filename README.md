@@ -24,6 +24,22 @@ browser has its own library; use Library > Export and Import to copy playlists
 across. This needs the `npm` version: the Windows installer's app stays on its
 own computer.
 
+## iPhone and iPad
+
+There is no App Store version: Aura runs in Safari from your computer, and
+becomes a full-screen app when you add it to the Home Screen.
+
+1. Start it on the computer with `npm run app:lan` (and Tailscale, above, to use
+   it away from home).
+2. Open the link from Library in **Safari** on the iPhone or iPad.
+3. Tap **Share**, then **Add to Home Screen**, and use Aura from that icon from
+   then on. It keeps its own library, apart from Safari's.
+
+Songs are sent as AAC so they keep playing with the screen locked. The equalizer,
+effects, crossfade and beat-following visuals are off there, because iOS stops
+that kind of sound when the screen locks; Settings > iPhone and iPad turns them
+on if you would rather have them. Volume follows the side buttons.
+
 ## Features
 
 - **Users:** several people can share one device, each with their own music,
@@ -87,6 +103,11 @@ own computer.
   Only** plays nothing but downloads, so music uses no data.
 - **Skip Talking Parts** (Settings, off until you turn it on): jumps over spoken
   intros and outros in music videos that listeners have marked.
+- **Song or Video:** in full screen, switch the cover for the song's video
+  (up to 480p, in step with the sound; it uses more data).
+- **Lock screen lyrics** (Settings): the line being sung shows on the lock screen
+  and on a car's display.
+- **Share a song:** from its menu, as a link anyone can open.
 - **Car mode:** very large buttons, swipe to skip, screen stays on.
 - **Guess the Song:** ten seconds of your own music and four names to pick from,
   with your best streak kept.

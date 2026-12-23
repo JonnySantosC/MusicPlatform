@@ -2,6 +2,7 @@
   "name": "Aura Music",
   "short_name": "Aura",
   "description": "Private online/offline music player with 3D beat-reactive visuals",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

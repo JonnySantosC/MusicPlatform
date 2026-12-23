@@ -580,7 +580,8 @@ export function SearchView() {
                     <button
                       onClick={() => handleDownload(track)}
                       disabled={downloadingId === track.id}
-                      className="btn-glass"
+                      // On the narrowest phones it lives in the song's menu only.
+                      className="btn-glass row-download"
                       style={actionIconBtn}
                       aria-label="Download offline"
                       title="Download offline"

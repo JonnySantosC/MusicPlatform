@@ -90,6 +90,9 @@ interface UiState {
   /** The feed of clips is showing. */
   samplesOpen: boolean;
   carOpen: boolean;
+  /** Full screen shows the song's video instead of its cover. */
+  videoOn: boolean;
+  setVideoOn: (on: boolean) => void;
   /** Song whose credits window is open. */
   infoTrack: Track | null;
 
@@ -171,6 +174,8 @@ export const useUiStore = create<UiState>((set, get) => {
   gameOpen: false,
   samplesOpen: false,
   carOpen: false,
+  videoOn: false,
+  setVideoOn: (videoOn) => set({ videoOn }),
   setBlend: (blend) => set({ blend, menu: null }),
   setGameOpen: (gameOpen) => set({ gameOpen, menu: null }),
   setSamplesOpen: (samplesOpen) => set({ samplesOpen, menu: null }),

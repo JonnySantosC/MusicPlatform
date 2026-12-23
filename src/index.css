@@ -35,6 +35,11 @@ textarea::placeholder {
   --glass-sat: 205%;
   --glass-specular: 0.9;
   --glass-border: rgba(255, 255, 255, 0.3);
+  /* The notch, the rounded corners and the home bar of a phone or tablet. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 @media (max-width: 900px) {
@@ -1752,17 +1757,19 @@ a.pill {
 }
 
 /* ---------- Phones: bottom tabs ---------- */
+/* A floating bar of the same clear glass as the player above it. */
 .bottom-nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: calc(10px + var(--safe-left));
+  right: calc(10px + var(--safe-right));
+  bottom: calc(8px + var(--safe-bottom));
   z-index: 45;
   height: 60px;
+  padding: 0 4px;
+  border-radius: 24px;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  background: rgba(13, 14, 28, 0.96);
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  align-items: center;
 }
 .bottom-nav button {
   display: flex;
@@ -1770,18 +1777,37 @@ a.pill {
   align-items: center;
   justify-content: center;
   gap: 3px;
+  height: 50px;
+  border-radius: 20px;
   background: none;
-  border: none;
-  color: rgba(255, 255, 255, 0.62);
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.78);
   font-size: 0.68rem;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
   cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
 }
+/* The tab you are on sits in its own drop of glass. */
 .bottom-nav button[aria-current="page"] {
   color: #ffffff;
   font-weight: 700;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08));
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.25);
 }
-.has-bottom-nav footer.liquid-glass-ios {
-  bottom: 66px !important;
+.has-bottom-nav footer {
+  left: calc(10px + var(--safe-left)) !important;
+  right: calc(10px + var(--safe-right)) !important;
+  bottom: calc(74px + var(--safe-bottom)) !important;
+}
+/* Pages scroll on underneath the glass bars, and end clear of them. */
+.has-bottom-nav .app-layout {
+  padding-bottom: 0 !important;
+}
+.has-bottom-nav .app-layout main {
+  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(170px + var(--safe-bottom))
+    calc(16px + var(--safe-left)) !important;
+  scroll-padding-bottom: calc(170px + var(--safe-bottom));
 }
 .more-list {
   display: grid;
@@ -1831,7 +1857,225 @@ a.pill {
   }
 }
 .has-bottom-nav .toast-item {
-  transform: translateY(-60px);
+  transform: translateY(calc(-68px - var(--safe-bottom)));
+}
+
+/* ---------- iPhone and iPad ---------- */
+/* Dropdowns look like the rest of Aura, not like a white system box. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 30px !important;
+  /* Over the boxes' own "background", which would wipe the arrow. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='white' stroke-width='1.6'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 11px center !important;
+}
+select option,
+select optgroup {
+  background: #14162a;
+  color: #ffffff;
+}
+button,
+a,
+[role="button"],
+.bottom-nav,
+footer {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (pointer: coarse) {
+  button,
+  .bottom-nav,
+  footer {
+    /* No double-tap zoom, and holding a button does not select its words. */
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+/* Below 16px an iPhone zooms the whole page in when a box is tapped. */
+body.ios input:not([type="range"]):not([type="checkbox"]),
+body.ios select,
+body.ios textarea {
+  font-size: 16px !important;
+}
+/* Without the mixer iOS ignores a volume slider: the side buttons do it. */
+body.ios-direct .volume-control {
+  display: none !important;
+}
+/* Opened from the Home Screen, the page starts under the clock and notch. */
+.app-layout {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+body.ios .app-layout > aside {
+  margin-top: max(12px, var(--safe-top)) !important;
+}
+body.ios:not(.has-bottom-nav) .app-layout main {
+  padding-top: max(18px, var(--safe-top)) !important;
+}
+body.ios:not(.has-bottom-nav) footer {
+  bottom: max(10px, var(--safe-bottom)) !important;
+}
+body.ios .now-playing-shell {
+  padding-top: max(14px, var(--safe-top)) !important;
+  padding-bottom: max(14px, var(--safe-bottom)) !important;
+  padding-left: max(14px, var(--safe-left)) !important;
+  padding-right: max(14px, var(--safe-right)) !important;
+}
+body.ios .palette-backdrop {
+  padding-top: max(8vh, calc(var(--safe-top) + 12px));
+}
+body.ios .drawer-overlay {
+  padding-top: max(14px, var(--safe-top));
+  padding-bottom: max(14px, var(--safe-bottom));
+}
+.ios-hint {
+  position: fixed;
+  left: calc(10px + var(--safe-left));
+  right: calc(10px + var(--safe-right));
+  /* Just above the player, so it covers no heading. */
+  bottom: calc(clamp(96px, 11vh, 132px) + var(--safe-bottom));
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 10px 12px 10px 16px;
+  border-radius: 18px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  background-color: rgba(20, 22, 44, 0.6);
+}
+.ios-hint span {
+  flex: 1;
+}
+.ios-hint-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+body.immersive .ios-hint {
+  visibility: hidden;
+}
+.has-bottom-nav .ios-hint {
+  bottom: calc(158px + var(--safe-bottom));
+}
+
+/* ---------- Song or Video ---------- */
+.song-or-video {
+  display: flex;
+  gap: 6px;
+}
+.song-or-video button {
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.music-video {
+  position: relative;
+  width: min(100%, 560px);
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+}
+.music-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.music-video-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+/* ---------- The smallest phones ---------- */
+@media (max-width: 360px) {
+  .row-download {
+    display: none !important;
+  }
+  .fs-pill {
+    padding: 7px 8px !important;
+    font-size: 0.66rem !important;
+    gap: 4px !important;
+  }
+}
+/* Short screens: the cover gives way so the buttons stay in view. */
+@media (max-width: 900px) and (max-height: 720px) and (orientation: portrait) {
+  .now-playing-disc-stage {
+    width: min(250px, 66vw, 30dvh) !important;
+  }
+}
+
+/* ---------- A phone on its side ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  /* The two bars share one line, so the page keeps its height. */
+  .has-bottom-nav .bottom-nav {
+    left: calc(50% + 4px);
+    bottom: calc(6px + var(--safe-bottom));
+  }
+  .has-bottom-nav footer {
+    right: calc(50% + 4px) !important;
+    bottom: calc(6px + var(--safe-bottom)) !important;
+    height: 60px !important;
+    padding: 0 10px !important;
+    border-radius: 24px !important;
+  }
+  .has-bottom-nav footer img {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  /* Half a bar has room for what a narrow phone shows. */
+  .has-bottom-nav footer .player-bar-extra {
+    display: none !important;
+  }
+  .has-bottom-nav footer .player-bar-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .has-bottom-nav .app-layout main {
+    padding-bottom: calc(92px + var(--safe-bottom)) !important;
+    scroll-padding-bottom: calc(92px + var(--safe-bottom));
+  }
+  .has-bottom-nav .toast-item {
+    transform: translateY(calc(10px - var(--safe-bottom)));
+  }
+  .has-bottom-nav .ios-hint {
+    bottom: calc(76px + var(--safe-bottom));
+  }
+  /* Full screen: the cover on the left, the song and its buttons on the right. */
+  .now-playing-center,
+  .now-playing-center.no-lyrics {
+    display: grid !important;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 10px 18px;
+    padding-top: 6px !important;
+    overflow-y: auto;
+  }
+  .now-playing-center > :first-child {
+    position: sticky;
+    top: 0;
+  }
+  .now-playing-center .now-playing-lyrics {
+    grid-column: 1 / -1;
+  }
+  .now-playing-disc-stage {
+    width: min(210px, 30vw, 56dvh) !important;
+  }
 }
 
 .live {

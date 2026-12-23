@@ -375,7 +375,7 @@ export function PlayerBar({
             >
               <Activity size={14} /> Beat
             </button>
-            <div className="player-bar-extra" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <div className="player-bar-extra volume-control" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Volume2 size={17} style={{ opacity: 0.85 }} />
               <input
                 type="range"

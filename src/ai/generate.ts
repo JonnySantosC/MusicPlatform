@@ -118,7 +118,8 @@ async function search(query: string, signal?: AbortSignal): Promise<Track[]> {
 
 /** Runs searches a few at a time so the server is not swamped. */
 async function searchAll(queries: string[], onStep: (done: number) => void, signal?: AbortSignal) {
-  const results: Track[][] = new Array(queries.length);
+  // Every slot starts empty: a search never started (cancelled) must not leave a hole.
+  const results: Track[][] = queries.map(() => []);
   let next = 0;
   let done = 0;
   const worker = async () => {

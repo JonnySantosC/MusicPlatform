@@ -98,11 +98,15 @@ internal const val BEST = "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/
 /** With the data saver on: about half as much to download. */
 internal const val LIGHT = "bestaudio[acodec^=opus][abr<=80]/bestaudio[abr<=80]/worstaudio/bestaudio/best"
 
+/** The picture only, up to 480p: the sound stays with the song already playing. */
+internal const val VIDEO = "bestvideo[ext=mp4][vcodec^=avc1][height<=480]/best[ext=mp4][height<=480][protocol^=https]/18"
+
 class Youtube(private val downloader: Downloader, private val dataDir: File) {
     val streamDir = File(dataDir, "stream-cache")
     val offlineDir = File(dataDir, "offline-cache")
     /** Small versions, fetched while saving mobile data. */
     val lightDir = File(streamDir, "low")
+    val videoDir = File(streamDir, "video")
 
     private val searches = ConcurrentHashMap<String, Pair<Long, List<JSONObject>>>()
     private val searchSlots = Semaphore(3)
@@ -170,7 +174,7 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
         require(SAFE_ID.matches(id)) { "Invalid id" }
         find(dir, id)?.let {
             // Marked as just used, so songs played often stay in the cache.
-            if (dir == streamDir || dir == lightDir) it.setLastModified(System.currentTimeMillis())
+            if (dir == streamDir || dir == lightDir || dir == videoDir) it.setLastModified(System.currentTimeMillis())
             return it
         }
         // Two requests for the same song share one download.
@@ -186,6 +190,8 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
                 ))
             }
             if (dir == streamDir || dir == lightDir) prune(dir, keep = 30)
+            // Videos are large: only the last few are kept.
+            if (dir == videoDir) prune(dir, keep = 4)
             return find(dir, id) ?: throw IllegalStateException("Download produced no file")
         }
     }

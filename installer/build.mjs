@@ -1,6 +1,6 @@
 // Builds release/AuraMusic-Setup.exe. Needs makensis (NSIS) on the PATH.
 //   npm run installer
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -76,7 +76,8 @@ fs.writeFileSync(
     2
   )
 );
-run(process.platform === "win32" ? "npm.cmd" : "npm", ["install", "--omit=dev", "--no-audit", "--no-fund", "--ignore-scripts"], app);
+// Through a shell: Node refuses to start npm.cmd on Windows without one.
+execSync("npm install --omit=dev --no-audit --no-fund --ignore-scripts", { cwd: app, stdio: "inherit" });
 
 const output = path.join(root, "release", "AuraMusic-Setup.exe");
 const option = process.platform === "win32" ? "/" : "-";

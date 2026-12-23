@@ -36,7 +36,7 @@ class Translator(private val web: Web) {
         var total = 0
         val clipped = lines.map {
             total += it.length
-            if (total <= 4000) it.take(150) else ""
+            if (total <= 4000) clipBytes(it) else ""
         }
         val out = ArrayList<String>()
         for (chunk in chunks(clipped)) {
@@ -51,6 +51,19 @@ class Translator(private val web: Web) {
             chunk.forEachIndexed { i, line -> out.add(if (line.isEmpty()) "" else translated.getOrElse(i) { "" }) }
         }
         return out
+    }
+
+    /** The start of a line that fits in `maxBytes`, never cutting a character in half. */
+    fun clipBytes(line: String, maxBytes: Int = 450): String {
+        var size = 0
+        var end = 0
+        while (end < line.length) {
+            val letter = Character.charCount(line.codePointAt(end))
+            size += line.substring(end, end + letter).toByteArray().size
+            if (size > maxBytes) break
+            end += letter
+        }
+        return line.substring(0, end)
     }
 
     fun chunks(lines: List<String>, maxBytes: Int = 450): List<List<String>> {

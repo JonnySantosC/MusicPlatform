@@ -7,6 +7,8 @@ import { loadResume, saveResume } from "../resume";
 import { createVocalReducer } from "./vocalReducer";
 import { repairSong } from "../repair";
 import { loadProgress, saveProgress } from "../discover";
+import { IOS } from "../platform";
+import { onLyricLine, shownAs } from "../nowShowing";
 import { noteBook } from "../books";
 import { jumpFrom, loadSegments, segmentsOf } from "../segments";
 
@@ -82,10 +84,93 @@ class AudioEngine {
   private quietSince: number | null = null;
   private tailData = new Float32Array(32768);
 
+  /**
+   * iPhone and iPad stop Web Audio as soon as the screen locks, so there the
+   * songs play straight from the audio element unless effects are asked for.
+   */
+  public readonly direct = IOS && !usePlayerStore.getState().iosEffects;
+
   constructor() {
     this.deckA = this.createDeck("A");
     this.deckB = this.createDeck("B");
     this.setupMediaSession();
+    onLyricLine(() => {
+      if (this.labelled) this.label(this.labelled);
+    });
+    if (IOS) this.readyForIOS();
+  }
+
+  /**
+   * iOS lets a player start by itself (the next song, say) only after it has
+   * been touched once from a tap, so both are on the first one.
+   */
+  private readyForIOS() {
+    if (typeof document === "undefined") return;
+    const bless = () => {
+      document.removeEventListener("touchend", bless, true);
+      document.removeEventListener("click", bless, true);
+      for (const deck of [this.deckA, this.deckB]) {
+        // Loading a player that holds a song would lose its place.
+        if (deck.paused && !deck.src) deck.load();
+      }
+    };
+    document.addEventListener("touchend", bless, true);
+    document.addEventListener("click", bless, true);
+    // With effects on: keep sounding when the silent switch is on.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) {
+      try {
+        session.type = "playback";
+      } catch {}
+    }
+  }
+
+  /**
+   * iOS can report some of YouTube's m4a files as twice their length. The
+   * song's known length, when that is the case.
+   */
+  private doubled(): number | null {
+    if (!IOS) return null;
+    const state = usePlayerStore.getState();
+    const known = state.tracks[state.currentIndex]?.duration ?? 0;
+    const said = this.activeDeck.duration;
+    return known > 30 && Number.isFinite(said) && said > known * 1.6 ? known : null;
+  }
+
+  private labelled: Track | null = null;
+
+  /** Tells the lock screen (and a car's display) what is playing. */
+  private label(track: Track) {
+    this.labelled = track;
+    if (!("mediaSession" in navigator)) return;
+    try {
+      const cover = track.coverUrl.startsWith("http")
+        ? track.coverUrl
+        : new URL(track.coverUrl, window.location.origin).href;
+      navigator.mediaSession.metadata = new MediaMetadata({
+        ...shownAs(track),
+        album: "Aura Music",
+        artwork: [{ src: cover, sizes: "512x512", type: "image/jpeg" }],
+      });
+    } catch {}
+  }
+
+  /** Where the song that is loaded has got to, for what must keep step with it. */
+  public position(): number | null {
+    return this.currentLoadedUrl ? this.activeDeck.currentTime : null;
+  }
+
+  /** The browser wants a tap before it will make sound: not a broken song. */
+  private needsTap(err: unknown) {
+    if ((err as { name?: string })?.name !== "NotAllowedError") return false;
+    this.clearWatchdog();
+    const state = usePlayerStore.getState();
+    state.setBuffering(false, "");
+    if (state.isPlaying) {
+      state.setIsPlaying(false);
+      pushToast("Tap play to start the music.", "info");
+    }
+    return true;
   }
 
   private createDeck(name: DeckName): HTMLAudioElement {
@@ -107,7 +192,7 @@ class AudioEngine {
     el.addEventListener("loadedmetadata", () => {
       if (name === this.activeDeckName) {
         const dur = el.duration;
-        usePlayerStore.getState().setDuration(Number.isFinite(dur) ? dur : 0);
+        usePlayerStore.getState().setDuration(Number.isFinite(dur) ? this.doubled() ?? dur : 0);
       }
       applyPendingSeek();
     });
@@ -176,6 +261,10 @@ class AudioEngine {
       }
 
       const cur = el.currentTime || 0;
+      // Past the real end of a song iOS believes is twice as long: finish it.
+      const real = isActive ? this.doubled() : null;
+      if (real !== null && cur > real + 0.5 && !this.isSeeking && !el.paused) el.currentTime = el.duration;
+
       if (isActive && this.failedAt && cur > this.failedAt + 15) {
         this.failedAt = 0;
         this.retryCount = 0;
@@ -183,7 +272,7 @@ class AudioEngine {
       if (isActive && state.singMode && this.vocalReducer?.check()) {
         pushToast("This recording is mono, so the voice cannot be taken out.", "info");
       }
-      const dur = el.duration || (isActive ? state.duration : 0) || 0;
+      const dur = real ?? (el.duration || (isActive ? state.duration : 0) || 0);
 
       if (isActive && dur > 0 && Number.isFinite(dur)) {
         if ("mediaSession" in navigator) {
@@ -199,6 +288,8 @@ class AudioEngine {
         const fadeSec = state.crossfadeSeconds;
         if (
           fadeSec > 0 &&
+          // Fading needs the mixer: iOS ignores a player's own volume.
+          this.ctx !== null &&
           state.isPlaying &&
           !this.crossfadeActive &&
           !this.isSeeking &&
@@ -502,19 +593,7 @@ class AudioEngine {
             const state = usePlayerStore.getState();
             state.recordPlay(nextTrack);
 
-            if ("mediaSession" in navigator) {
-              try {
-                const absCover = nextTrack.coverUrl.startsWith("http")
-                  ? nextTrack.coverUrl
-                  : new URL(nextTrack.coverUrl, window.location.origin).href;
-                navigator.mediaSession.metadata = new MediaMetadata({
-                  title: nextTrack.title,
-                  artist: nextTrack.artist,
-                  album: "Aura Music",
-                  artwork: [{ src: absCover, sizes: "512x512", type: "image/jpeg" }],
-                });
-              } catch {}
-            }
+            this.label(nextTrack);
 
             usePlayerStore.setState({
               currentIndex: nextIndex,
@@ -567,7 +646,7 @@ class AudioEngine {
           const load = this.loadId;
           void deck.play().catch((err: unknown) => {
             // Pausing interrupts play(): that is not a failure.
-            if ((err as { name?: string })?.name === "AbortError") return;
+            if ((err as { name?: string })?.name === "AbortError" || this.needsTap(err)) return;
             if (load === this.loadId) this.handlePlaybackFailure("Playback blocked or failed");
           });
         } catch {
@@ -609,7 +688,7 @@ class AudioEngine {
       this.reload(this.activeDeck, false);
       const again = this.loadId;
       void this.activeDeck.play().catch((err: unknown) => {
-        if ((err as { name?: string })?.name === "AbortError") return;
+        if ((err as { name?: string })?.name === "AbortError" || this.needsTap(err)) return;
         if (again === this.loadId) this.handlePlaybackFailure("Playback blocked or failed");
       });
       return;
@@ -716,7 +795,8 @@ class AudioEngine {
         this.seek(Math.max(0, this.activeDeck.currentTime - 10))
       );
       navigator.mediaSession.setActionHandler("seekforward", () =>
-        this.seek(Math.min(this.activeDeck.duration || 0, this.activeDeck.currentTime + 10))
+        // seek() applies the limit itself once the length is known.
+        this.seek(this.activeDeck.currentTime + 10)
       );
       navigator.mediaSession.setActionHandler("seekto", (d) => {
         if (typeof d.seekTime === "number") this.seek(d.seekTime);
@@ -729,7 +809,27 @@ class AudioEngine {
     if (this.ctx?.state === "suspended") await this.ctx.resume();
   }
 
+  /** Without the mixer there is nothing to listen to: the visuals get a soft beat. */
+  private startPulse() {
+    if (this.rafId !== null) return;
+    let beats = -1;
+    const tick = (now: number) => {
+      this.rafId = requestAnimationFrame(tick);
+      if (!usePlayerStore.getState().isPlaying || this.activeDeck.paused) {
+        publishAudioLevel(0, 0, 0);
+        return;
+      }
+      const at = (now / 1000) * 1.6;
+      const beat = Math.exp(-(at % 1) * 5);
+      const onset = Math.floor(at) !== beats ? 0.3 : 0;
+      beats = Math.floor(at);
+      publishAudioLevel(0.3 + 0.1 * Math.sin(now / 1100), 0.18 + 0.4 * beat, onset);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
   private ensureGraph() {
+    if (this.direct) return this.startPulse();
     if (this.ctx) return;
     const AudioCtx =
       window.AudioContext ||
@@ -1019,17 +1119,9 @@ class AudioEngine {
       this.reload(deck, track.source === "radio");
     }
 
+    this.label(track);
     if ("mediaSession" in navigator) {
       try {
-        const absCover = track.coverUrl.startsWith("http")
-          ? track.coverUrl
-          : new URL(track.coverUrl, window.location.origin).href;
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title,
-          artist: track.artist,
-          album: "Aura Music",
-          artwork: [{ src: absCover, sizes: "512x512", type: "image/jpeg" }],
-        });
         navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
       } catch {}
     }
@@ -1050,7 +1142,7 @@ class AudioEngine {
       } catch (err: unknown) {
         const name = (err as { name?: string })?.name;
         if (name === "AbortError") return;
-        if (token === this.playToken) {
+        if (token === this.playToken && !this.needsTap(err)) {
           this.handlePlaybackFailure("Playback blocked or failed");
         }
       }
@@ -1197,6 +1289,10 @@ class AudioEngine {
     this.deckB.playbackRate = clamped;
   }
 
+  public keepPlace() {
+    if (this.pendingSeek === null) this.rememberPosition(this.activeDeck);
+  }
+
   public destroy() {
     // Closing the app: record the exact spot before playback stops.
     if (this.pendingSeek === null) this.rememberPosition(this.activeDeck);
@@ -1224,6 +1320,8 @@ export const audioEngine =
 
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", () => audioEngine.destroy());
+  // iPhones do not send "beforeunload": keep the place in the song on the way out.
+  window.addEventListener("pagehide", () => audioEngine.keepPlace());
 }
 
 let prevStore = usePlayerStore.getState();
