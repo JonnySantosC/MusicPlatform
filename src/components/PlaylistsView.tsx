@@ -5,6 +5,7 @@ import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { PlaylistFolders } from "./PlaylistFolders";
 import { ImportPlaylist } from "./ImportPlaylist";
+import { Collection } from "./Collection";
 
 const songs = (count: number) => `${count} song${count === 1 ? "" : "s"}`;
 
@@ -64,6 +65,8 @@ export function PlaylistsView() {
           }}
         />
       </div>
+
+      <Collection />
 
       <ImportPlaylist />
     </div>

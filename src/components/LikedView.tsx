@@ -34,6 +34,12 @@ export function LikedView() {
   // What is on screen is also what plays.
   const likedTracks = arrange(allLiked, query, sort);
 
+  function playLiked(from: number) {
+    void audioEngine.unlock();
+    replaceQueueAndPlay(likedTracks, from);
+    usePlayerStore.getState().rememberPlace({ type: "liked", id: "liked", name: "Liked Music" });
+  }
+
   return (
     <div
       style={{
@@ -124,16 +130,14 @@ export function LikedView() {
               />
               <div
                 onClick={() => {
-                  void audioEngine.unlock();
-                  replaceQueueAndPlay(likedTracks, idx);
+                  playLiked(idx);
                 }}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    void audioEngine.unlock();
-                    replaceQueueAndPlay(likedTracks, idx);
+                    playLiked(idx);
                   }
                 }}
                 style={{ flex: 1, minWidth: 0, cursor: "pointer" }}

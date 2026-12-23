@@ -15,6 +15,8 @@ import { pushToast } from "../utils/toast";
 import { djSupported, startDj, stopDj } from "../dj";
 import { FLOW_TUNES } from "../picking";
 import { Choices } from "./Choices";
+import { JumpBackIn } from "./JumpBackIn";
+import { Releases } from "./Releases";
 
 export function HomeShelves() {
   const library = usePlayerStore(
@@ -89,6 +91,10 @@ export function HomeShelves() {
           </div>
         </section>
       )}
+
+      <JumpBackIn />
+
+      <Releases />
 
       <div className="mix-cards">
         <section className="glass-panel mix-card mix-card-flow">

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, Play, Save, Shuffle } from "lucide-react";
+import { Check, Loader2, Play, Plus, Save, Shuffle } from "lucide-react";
 import { useUiStore } from "../store/ui";
 import { usePlayerStore } from "../store/player";
 import { useLoad } from "../useLoad";
@@ -16,10 +16,17 @@ export function AlbumView() {
   const id = useUiStore((s) => s.albumId);
   const result = useLoad<Details>(id ? `/api/discover/album?id=${encodeURIComponent(id)}` : null);
   const [saving, setSaving] = useState<number | null>(null);
+  const inLibrary = usePlayerStore((s) => s.savedAlbums.some((a) => a.id === id));
   const album = result.data;
   if (!album) return <LoadState result={result} />;
 
   const songs: SongName[] = album.tracks.map((t) => ({ ...t, artwork: album.artwork }));
+
+  /** Plays from here, and keeps the album in "Jump back in". */
+  function start(list: SongName[], from = 0) {
+    void playSongs(list, from);
+    usePlayerStore.getState().rememberPlace({ type: "album", id: album!.id, name: album!.title, cover: album!.artwork });
+  }
 
   async function save() {
     setSaving(0);
@@ -46,15 +53,25 @@ export function AlbumView() {
           </div>
         </div>
         <div className="pill-row">
-          <button className="pill pill-primary" onClick={() => void playSongs(songs)}>
+          <button className="pill pill-primary" onClick={() => start(songs)}>
             <Play size={15} fill="#0a0a0f" /> Play
           </button>
-          <button className="btn-glass pill" onClick={() => void playSongs(shuffled(songs))}>
+          <button className="btn-glass pill" onClick={() => start(shuffled(songs))}>
             <Shuffle size={15} /> Shuffle
+          </button>
+          <button
+            className={`btn-glass pill ${inLibrary ? "btn-glass-active" : ""}`}
+            aria-pressed={inLibrary}
+            onClick={() => {
+              usePlayerStore.getState().toggleSavedAlbum({ ...album, songs: album.tracks.length });
+              pushToast(inLibrary ? "Removed from your albums" : "Added to your albums", "success");
+            }}
+          >
+            {inLibrary ? <Check size={15} /> : <Plus size={15} />} {inLibrary ? "In Library" : "Add to Library"}
           </button>
           <button className="btn-glass pill" disabled={saving !== null} onClick={() => void save()}>
             {saving !== null ? <Loader2 size={15} className="spin" /> : <Save size={15} />}
-            {saving !== null ? `Saving ${saving}/${songs.length}` : "Save"}
+            {saving !== null ? `Saving ${saving}/${songs.length}` : "Save as Playlist"}
           </button>
         </div>
       </header>
@@ -62,7 +79,7 @@ export function AlbumView() {
       <ol className="song-list">
         {album.tracks.map((track, i) => (
           <li key={`${i}-${track.title}`}>
-            <button className="btn-glass song-row name-row" onClick={() => void playSongs(songs, i)}>
+            <button className="btn-glass song-row name-row" onClick={() => start(songs, i)}>
               <span className="row-number">{i + 1}</span>
               <span className="ellipsis" style={{ flex: 1, textAlign: "left" }}>{track.title}</span>
               <span className="row-time">

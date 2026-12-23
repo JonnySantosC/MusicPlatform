@@ -1,4 +1,6 @@
 import { shuffled, putBack } from "../utils/list";
+import { withPlace, type Place } from "../places";
+import type { Album } from "../discover";
 import { speedKey } from "../speed";
 import { freshShuffle, lastHeard, markHeard, rested, type Heard } from "../utils/heard";
 import { pushToast } from "../utils/toast";
@@ -127,6 +129,11 @@ export interface PlayerState {
   eqPreset: string;
   pins: Pin[];
   followedShows: FollowedShow[];
+  /** Artists whose new releases are wanted, the last followed last. */
+  followedArtists: string[];
+  savedAlbums: Album[];
+  /** What was played from lately, newest first. */
+  recentPlaces: Place[];
   /** The animation behind the app. */
   backgroundStyle: "spiral" | "classic" | "off";
   visualScene: SceneChoice;
@@ -263,6 +270,9 @@ export interface PlayerState {
   /** Pins or unpins. Returns false when there is no room for another. */
   togglePin: (pin: Pin) => boolean;
   toggleFollow: (show: FollowedShow) => void;
+  toggleFollowArtist: (name: string) => void;
+  toggleSavedAlbum: (album: Album) => void;
+  rememberPlace: (place: Place) => void;
   setBackgroundStyle: (style: "spiral" | "classic" | "off") => void;
   setVisuals: (patch: Partial<Pick<PlayerState, "visualScene" | "visualColor" | "visualIntensity" | "visualLyrics">>) => void;
   addSearch: (query: string) => void;
@@ -313,7 +323,7 @@ export interface PlayerState {
 const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
   recentlyPlayed: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
-  followedShows: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
+  followedShows: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
 /**
@@ -333,7 +343,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "iosLiquidGlass", "glassClarity", "compactMode",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
-  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
+  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
   "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "iosEffects", "lockLyrics",
 ];
@@ -571,6 +581,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   blockedArtists: persisted.blockedArtists ?? [],
   pins: persisted.pins ?? [],
   followedShows: persisted.followedShows ?? [],
+  followedArtists: persisted.followedArtists ?? [],
+  savedAlbums: persisted.savedAlbums ?? [],
+  recentPlaces: persisted.recentPlaces ?? [],
   bookmarks: persisted.bookmarks ?? [],
   addBookmark: (track, at) => {
     const { bookmarks } = get();
@@ -923,6 +936,25 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         ? s.followedShows.filter((f) => f.id !== show.id)
         : [...s.followedShows, show].slice(-100),
     })),
+  toggleFollowArtist: (artist) =>
+    set((s) => {
+      const key = artistKey(artist);
+      const name = artistName(artist);
+      if (!key) return s;
+      return s.followedArtists.some((a) => artistKey(a) === key)
+        ? { followedArtists: s.followedArtists.filter((a) => artistKey(a) !== key) }
+        : { followedArtists: [...s.followedArtists, name].slice(-200) };
+    }),
+  toggleSavedAlbum: ({ id, title, artist, artwork, year, songs }) =>
+    set((s) => ({
+      savedAlbums: s.savedAlbums.some((a) => a.id === id)
+        ? s.savedAlbums.filter((a) => a.id !== id)
+        : [...s.savedAlbums, { id, title, artist, artwork, year, songs }].slice(-300),
+    })),
+  rememberPlace: (place) => {
+    if (get().privateSession) return;
+    set((s) => ({ recentPlaces: withPlace(s.recentPlaces, place) }));
+  },
   addSearch: (query) => {
     const clean = query.trim().slice(0, 100);
     if (!clean || get().privateSession) return;

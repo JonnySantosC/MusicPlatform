@@ -13,6 +13,8 @@ import { LoadState } from "./LoadState";
 import { AlbumGrid } from "./AlbumGrid";
 import { Books } from "./Books";
 import { NewEpisodes } from "./NewEpisodes";
+import { useReleases } from "../useReleases";
+import { artistKey } from "../store/blocking";
 
 const TABS: [DiscoverTab, string][] = [
   ["charts", "Charts"],
@@ -112,25 +114,49 @@ function Charts() {
 }
 
 function NewReleases() {
-  const [artists] = useState(() => topArtists(usePlayerStore.getState(), 8));
+  const followed = usePlayerStore((s) => s.followedArtists);
+  const followedList = useReleases([...followed].reverse());
+  // Those followed have their own list; the other one is for the rest you play.
+  const [artists] = useState(() => {
+    const state = usePlayerStore.getState();
+    const has = new Set(state.followedArtists.map(artistKey));
+    return topArtists(state, 8 + has.size).filter((a) => !has.has(artistKey(a))).slice(0, 8);
+  });
   const query = artists.map((a) => `artist=${encodeURIComponent(a)}`).join("&");
   const result = useLoad<{ albums: Album[] }>(artists.length ? `/api/discover/new?${query}` : null);
-  if (!artists.length) {
-    return <div className="glass-panel notice">Play or like a few songs, and new releases from those artists show up here.</div>;
+
+  if (!artists.length && !followed.length) {
+    return (
+      <div className="glass-panel notice">
+        Follow an artist, or play and like a few songs, and their new releases show up here.
+      </div>
+    );
   }
+
+  const note = (text: string) => <div className="glass-panel notice">{text}</div>;
   return (
-    <>
-      <p style={{ opacity: 0.7, fontSize: "0.82rem", marginBottom: "10px" }}>
-        From the last few months, by artists you play.
-      </p>
-      <LoadState result={result} />
-      {result.data &&
-        (result.data.albums.length ? (
-          <AlbumGrid albums={result.data.albums} showArtist />
-        ) : (
-          <div className="glass-panel notice">Nothing new from your artists right now.</div>
-        ))}
-    </>
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+      {followed.length > 0 && (
+        <section aria-label="From artists you follow">
+          <h2 className="section-title">From artists you follow</h2>
+          {followedList.albums === null ? (
+            <div className="glass-panel notice" role="status">Looking for new releases...</div>
+          ) : followedList.albums.length ? (
+            <AlbumGrid albums={followedList.albums} showArtist />
+          ) : (
+            note(followedList.failed ? "Could not look them up just now." : "Nothing new from them right now.")
+          )}
+        </section>
+      )}
+      {artists.length > 0 && (
+        <section aria-label="From artists you play">
+          <h2 className="section-title">From artists you play</h2>
+          <LoadState result={result} />
+          {result.data &&
+            (result.data.albums.length ? <AlbumGrid albums={result.data.albums} showArtist /> : note("Nothing new from your artists right now."))}
+        </section>
+      )}
+    </div>
   );
 }
 

@@ -99,6 +99,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const play = (list: Track[], start = 0) => {
     void audioEngine.unlock();
     usePlayerStore.getState().replaceQueueAndPlay(list, start);
+    usePlayerStore.getState().rememberPlace({ type: "playlist", id: playlist.id, name: playlist.name });
   };
 
   function saveName() {

@@ -2661,3 +2661,22 @@ body.compact-mode.has-bottom-nav .mix-card:active {
 .remote-queue button { display: block; justify-items: normal; width: 100%; text-align: left; padding: 7px 12px; border-radius: 12px; }
 .remote-queue strong, .remote-queue span { display: block; }
 .remote-queue span { font-size: 0.74rem; opacity: 0.7; }
+
+/* "Jump back in": small tiles, two to a row on a phone. */
+.jump-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.jump-tile { display: flex; justify-content: flex-start; align-items: center; gap: 10px; min-width: 0; padding: 6px 10px 6px 6px; border-radius: 14px; color: white; text-align: left; }
+.jump-name { font-weight: 700; font-size: 0.84rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+@media (max-width: 620px) {
+  .jump-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .jump-name { font-size: 0.76rem; }
+}
+
+.release-row { display: grid; grid-auto-flow: column; grid-auto-columns: 140px; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+@media (max-width: 620px) {
+  .release-row { grid-auto-columns: 112px; gap: 8px; }
+}
+
+/* A PIN being typed. */
+.users-row small { flex-basis: 100%; font-size: 0.76rem; opacity: 0.8; }
+.users-row .pin-input { width: 190px; letter-spacing: 0.2em; }
+.users-row .pin-input::placeholder { letter-spacing: normal; }

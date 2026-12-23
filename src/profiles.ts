@@ -1,6 +1,7 @@
 // Several people on one device, each with their own library, settings and
-// downloads. The one signed in stays signed in until someone switches. There
-// are no passwords: this keeps tastes apart, it does not hide them.
+// downloads. The one signed in stays signed in until someone switches. A user
+// may set a PIN, which is asked before switching to them: it stops taps landing
+// in their music, but it is not real security (nothing is encrypted).
 
 const REGISTRY = "aura-profiles";
 /** The first user. What was saved before there were users belongs to them. */
@@ -22,6 +23,8 @@ export interface Profile {
   id: string;
   name: string;
   color: string;
+  /** Set when a PIN is asked; a mark of the PIN, not the PIN. */
+  lock?: string;
 }
 
 export interface Registry {
@@ -56,6 +59,7 @@ export function cleanRegistry(saved: unknown): Registry {
       id: p.id,
       name: p.name.trim().slice(0, MAX_PROFILE_NAME) || "User",
       color: PROFILE_COLORS.includes(p.color) ? p.color : PROFILE_COLORS[0],
+      ...(typeof p.lock === "string" && /^[0-9a-z]{1,16}$/.test(p.lock) && { lock: p.lock }),
     }));
   if (!list.length) list.push(first());
   const current = list.some((p) => p.id === data.current) ? data.current! : list[0].id;
@@ -102,6 +106,34 @@ export function renameProfile(id: string, name: string) {
   const registry = readRegistry();
   writeRegistry({ ...registry, list: registry.list.map((p) => (p.id === id ? { ...p, name: clean } : p)) });
 }
+
+export const PIN_LENGTH = 4;
+export const isPin = (text: string) => new RegExp(`^[0-9]{${PIN_LENGTH}}$`).test(text);
+
+// Phones reach the computer over plain HTTP, where the browser offers no
+// hashing; a simple mark does for a lock that only guards against slips.
+function mark(id: string, pin: string): string {
+  let h = 2166136261;
+  const text = `${id}:${pin}`;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** Sets or, with null, removes a user's PIN. */
+export function setPin(id: string, pin: string | null) {
+  if (pin !== null && !isPin(pin)) return;
+  const registry = readRegistry();
+  writeRegistry({
+    ...registry,
+    list: registry.list.map((p) => {
+      if (p.id !== id) return p;
+      const open = { id: p.id, name: p.name, color: p.color };
+      return pin === null ? open : { ...open, lock: mark(id, pin) };
+    }),
+  });
+}
+
+export const opens = (profile: Profile, pin: string) => !profile.lock || profile.lock === mark(profile.id, pin);
 
 /** Removes someone else and everything of theirs. You cannot remove yourself. */
 export function removeProfile(id: string) {

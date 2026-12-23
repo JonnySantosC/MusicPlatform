@@ -1,9 +1,9 @@
 // Settings: who is listening on this device.
 import { useState } from "react";
-import { Plus, Users as UsersIcon } from "lucide-react";
+import { Lock, Plus, Users as UsersIcon } from "lucide-react";
 import {
-  addProfile, deviceName, LIBRARY_KEY, MAX_PROFILE_NAME, MAX_PROFILES, profileId, readRegistry, removeProfile, renameProfile,
-  scoped, switchProfile,
+  addProfile, deviceName, isPin, LIBRARY_KEY, MAX_PROFILE_NAME, MAX_PROFILES, opens, PIN_LENGTH, profileId, readRegistry,
+  removeProfile, renameProfile, scoped, setPin, switchProfile, type Profile,
 } from "../profiles";
 import { adoptDownloads, downloadedByOthers } from "../offline";
 import { isCopyKept } from "../deviceCopy";
@@ -13,17 +13,122 @@ import { ConfirmButton } from "./ConfirmButton";
 
 const initial = (name: string) => [...name][0]?.toUpperCase() ?? "?";
 
+function PinInput({ label, value, onChange }: { label: string; value: string; onChange: (pin: string) => void }) {
+  return (
+    <input
+      className="text-input pin-input"
+      type="password"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={label}
+      placeholder={label}
+      maxLength={PIN_LENGTH}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+      autoFocus
+    />
+  );
+}
+
+function NewPin({ onSave, onCancel }: { onSave: (pin: string) => void; onCancel: () => void }) {
+  const [pin, setValue] = useState("");
+  return (
+    <form
+      className="users-row"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (isPin(pin)) onSave(pin);
+      }}
+    >
+      <PinInput label={`New ${PIN_LENGTH}-digit PIN`} value={pin} onChange={setValue} />
+      <button type="submit" className="pill pill-primary" disabled={!isPin(pin)}>Save PIN</button>
+      <button type="button" className="btn-glass pill" onClick={onCancel}>Cancel</button>
+      <small>Asked before anyone switches to you. It keeps taps out of your music; it is not real security.</small>
+    </form>
+  );
+}
+
+interface PinPromptProps {
+  user: Profile;
+  verb: string;
+  onRight: () => void;
+  onForgotten: () => void;
+  onCancel: () => void;
+}
+
+function PinPrompt({ user, verb, onRight, onForgotten, onCancel }: PinPromptProps) {
+  const [pin, setValue] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [typed, setTyped] = useState("");
+
+  if (forgot) {
+    return (
+      <form
+        className="users-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (typed.trim() === user.name) onForgotten();
+        }}
+      >
+        <small>Type the name "{user.name}" to take their PIN off.</small>
+        <input className="text-input" aria-label="Their name" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+        <button type="submit" className="pill pill-primary" disabled={typed.trim() !== user.name}>Remove their PIN</button>
+        <button type="button" className="btn-glass pill" onClick={onCancel}>Cancel</button>
+      </form>
+    );
+  }
+
+  return (
+    <form
+      className="users-row"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (opens(user, pin)) return onRight();
+        setWrong(true);
+        setValue("");
+      }}
+    >
+      <PinInput
+        label={`${user.name}'s PIN`}
+        value={pin}
+        onChange={(value) => {
+          setValue(value);
+          setWrong(false);
+        }}
+      />
+      <button type="submit" className="pill pill-primary" disabled={!isPin(pin)}>{verb}</button>
+      <button type="button" className="btn-glass pill" onClick={onCancel}>Cancel</button>
+      <button type="button" className="btn-glass pill" onClick={() => setForgot(true)}>Forgot PIN?</button>
+      {wrong && <small role="alert">That is not the PIN.</small>}
+    </form>
+  );
+}
+
 export function Users() {
   const [registry, setRegistry] = useState(readRegistry);
   const [form, setForm] = useState<"add" | "rename" | null>(null);
+  /** A PIN being asked: to switch to someone or to remove them. */
+  const [asking, setAsking] = useState<{ user: Profile; then: "switch" | "remove" } | null>(null);
+  const [settingPin, setSettingPin] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const me = registry.list.find((p) => p.id === profileId) ?? registry.list[0];
   const others = registry.list.filter((p) => p.id !== profileId);
 
+  const closeForms = () => {
+    setForm(null);
+    setAsking(null);
+    setSettingPin(false);
+  };
   const show = (which: "add" | "rename") => {
+    closeForms();
     setName(which === "rename" ? me.name : "");
     setForm(which);
+  };
+  const ask = (user: Profile, then: "switch" | "remove") => {
+    closeForms();
+    setAsking({ user, then });
   };
 
   async function submit(e: React.SyntheticEvent) {
@@ -80,12 +185,16 @@ export function Users() {
             key={p.id}
             className="user-tile"
             aria-pressed={p.id === profileId}
-            aria-label={p.id === profileId ? `${p.name}, signed in` : `Switch to ${p.name}`}
-            onClick={() => switchProfile(p.id)}
+            aria-label={
+              p.id === profileId ? `${p.name}, signed in` : `Switch to ${p.name}${p.lock ? ", locked" : ""}`
+            }
+            onClick={() => (p.lock && p.id !== profileId ? ask(p, "switch") : switchProfile(p.id))}
           >
             <span className="user-avatar" style={{ background: p.color }}>{initial(p.name)}</span>
             <span className="ellipsis">{p.name}</span>
-            <small>{p.id === profileId ? "Signed in" : "Switch"}</small>
+            <small>
+              {p.lock && <Lock size={10} aria-hidden="true" />} {p.id === profileId ? "Signed in" : "Switch"}
+            </small>
           </button>
         ))}
         {registry.list.length < MAX_PROFILES && (
@@ -95,6 +204,38 @@ export function Users() {
           </button>
         )}
       </div>
+
+      {asking && (
+        <PinPrompt
+          key={`${asking.user.id}:${asking.then}`}
+          user={asking.user}
+          verb={asking.then === "switch" ? "Switch" : `Remove ${asking.user.name} and their music`}
+          onRight={() => {
+            setAsking(null);
+            if (asking.then === "switch") switchProfile(asking.user.id);
+            else void remove(asking.user.id, asking.user.name);
+          }}
+          onForgotten={() => {
+            setPin(asking.user.id, null);
+            setRegistry(readRegistry());
+            setAsking(null);
+            pushToast(`${asking.user.name} has no PIN now`, "info");
+          }}
+          onCancel={closeForms}
+        />
+      )}
+
+      {settingPin && (
+        <NewPin
+          onSave={(pin) => {
+            setPin(me.id, pin);
+            setRegistry(readRegistry());
+            setSettingPin(false);
+            pushToast(`PIN set for ${me.name}`, "success");
+          }}
+          onCancel={closeForms}
+        />
+      )}
 
       {form && (
         <form onSubmit={(e) => void submit(e)} className="users-row">
@@ -116,17 +257,48 @@ export function Users() {
 
       <div className="users-row">
         <button className="btn-glass pill" onClick={() => show("rename")}>Rename {me.name}</button>
-        {others.map((p) => (
-          <ConfirmButton
-            key={p.id}
+        {/* A lock is of use once there is someone to keep out. */}
+        {(registry.list.length > 1 || me.lock) && (
+          <button
             className="btn-glass pill"
-            confirmLabel={`Delete all of ${p.name}'s music?`}
-            aria-label={`Remove ${p.name}`}
-            onConfirm={() => void remove(p.id, p.name)}
+            onClick={() => {
+              closeForms();
+              setSettingPin(true);
+            }}
           >
-            Remove {p.name}
-          </ConfirmButton>
-        ))}
+            <Lock size={13} /> {me.lock ? "Change PIN" : `Lock ${me.name} with a PIN`}
+          </button>
+        )}
+        {me.lock && (
+          <button
+            className="btn-glass pill"
+            onClick={() => {
+              closeForms();
+              setPin(me.id, null);
+              setRegistry(readRegistry());
+              pushToast("PIN removed", "info");
+            }}
+          >
+            Remove PIN
+          </button>
+        )}
+        {others.map((p) =>
+          p.lock ? (
+            <button key={p.id} className="btn-glass pill" onClick={() => ask(p, "remove")}>
+              Remove {p.name}
+            </button>
+          ) : (
+            <ConfirmButton
+              key={p.id}
+              className="btn-glass pill"
+              confirmLabel={`Delete all of ${p.name}'s music?`}
+              aria-label={`Remove ${p.name}`}
+              onConfirm={() => void remove(p.id, p.name)}
+            >
+              Remove {p.name}
+            </ConfirmButton>
+          )
+        )}
       </div>
     </section>
   );

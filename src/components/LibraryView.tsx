@@ -20,6 +20,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { Bookmarks } from "./Bookmarks";
 import { ImportPlaylist } from "./ImportPlaylist";
+import { Collection } from "./Collection";
 import { useUiStore } from "../store/ui";
 
 export function LibraryView() {
@@ -163,6 +164,8 @@ export function LibraryView() {
           Import playlists, add music files and back up your data. Liked Music, Playlists and Downloads have their own pages.
         </p>
       </div>
+
+      <Collection />
 
       <Bookmarks />
 

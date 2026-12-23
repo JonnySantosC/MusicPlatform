@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Ban, Loader2, Play, Radio, Shuffle, User } from "lucide-react";
+import { Ban, Check, Loader2, Play, Plus, Radio, Shuffle, User } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -35,6 +35,7 @@ export function ArtistView() {
     }))
   );
   const blocked = usePlayerStore((s) => s.blockedArtists.some((a) => artistKey(a) === key));
+  const following = usePlayerStore((s) => s.followedArtists.some((a) => artistKey(a) === key));
 
   const yours = useMemo(
     () =>
@@ -79,7 +80,9 @@ export function ArtistView() {
 
   const play = (list: Track[], start = 0) => {
     void audioEngine.unlock();
-    usePlayerStore.getState().replaceQueueAndPlay(list, start);
+    const store = usePlayerStore.getState();
+    store.replaceQueueAndPlay(list, start);
+    store.rememberPlace({ type: "artist", id: name, name, cover: everything[0]?.coverUrl });
   };
 
   function toggleBlock() {
@@ -127,6 +130,14 @@ export function ArtistView() {
           </button>
           <button className="btn-glass pill" onClick={() => void startRadio(`${name} mix`, name)} disabled={blocked}>
             <Radio size={15} /> Radio
+          </button>
+          <button
+            className={`btn-glass pill ${following ? "btn-glass-active" : ""}`}
+            aria-pressed={following}
+            title="Their new releases show up on Home"
+            onClick={() => usePlayerStore.getState().toggleFollowArtist(name)}
+          >
+            {following ? <Check size={15} /> : <Plus size={15} />} {following ? "Following" : "Follow"}
           </button>
           <PinButton pin={{ type: "artist", id: name }} />
           <button className={`btn-glass pill ${blocked ? "btn-glass-active" : ""}`} onClick={toggleBlock}>

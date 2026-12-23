@@ -9,6 +9,7 @@ export interface Album {
   artwork: string;
   year: string | null;
   songs: number;
+  releaseDate?: string;
 }
 
 export interface Station {

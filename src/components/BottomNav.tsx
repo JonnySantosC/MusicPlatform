@@ -50,7 +50,11 @@ export function BottomNav() {
     <>
       <nav className="bottom-nav liquid-glass-ios" aria-label="Main">
         {TABS.map(([id, label, Icon]) => (
-          <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => ui().go(id)}>
+          <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => {
+              // The tab you are already on goes back to its top, as on an iPhone.
+              if (tab === id) document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+              ui().go(id);
+            }}>
             <Icon size={20} />
             {label}
           </button>

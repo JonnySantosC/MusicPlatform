@@ -55,6 +55,7 @@ import { startScrobbling } from "./scrobble";
 import { restoreAlarm } from "./alarm";
 import { bookmarkNow } from "./bookmarks";
 import { startConnect } from "./connect";
+import { useScrollMemory } from "./useScrollMemory";
 import { RemoteCard, RemotePanel } from "./components/RemotePanel";
 import { isAndroidApp, startAndroidBridge } from "./android";
 import { SongInfo } from "./components/SongInfo";
@@ -168,6 +169,7 @@ export default function App() {
   );
 
   const activeNav = useUiStore((s) => s.view);
+  const { ref: pageRef, onScroll: onPageScroll } = useScrollMemory();
   const selectedPlaylistId = useUiStore((s) => s.playlistId);
   const expanded = useUiStore((s) => s.nowPlayingOpen);
   const pickerTrack = useUiStore((s) => s.pickerTrack);
@@ -961,6 +963,8 @@ export default function App() {
           )}
 
           <main
+            ref={pageRef}
+            onScroll={onPageScroll}
             style={{
               flex: 1,
               overflowY: "auto",

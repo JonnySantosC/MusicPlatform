@@ -1,4 +1,6 @@
 import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
+import { MOST_PLACES, type Place } from "../places";
+import type { Album } from "../discover";
 import { isCover } from "../cover";
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
@@ -233,6 +235,37 @@ function toShows(v: unknown): FollowedShow[] {
   ).slice(-100);
 }
 
+const PLACE_TYPES: Place["type"][] = ["playlist", "liked", "album", "artist", "mood"];
+
+function toAlbums(v: unknown): Album[] {
+  if (!Array.isArray(v)) return [];
+  return uniqueById(
+    v
+      .filter(isObj)
+      .filter((a) => typeof a.id === "string" && a.id !== "" && typeof a.title === "string")
+      .map((a) => ({
+        id: a.id as string,
+        title: name(a.title, "Untitled"),
+        artist: name(a.artist, ""),
+        artwork: address(a.artwork),
+        year: str(a.year)?.slice(0, 4) ?? null,
+        songs: Math.round(num(a.songs, 0, 1000) ?? 0),
+      }))
+  ).slice(-300);
+}
+
+function toPlaces(v: unknown): Place[] {
+  if (!Array.isArray(v)) return [];
+  const places = v
+    .filter(isObj)
+    .filter((p) => PLACE_TYPES.includes(p.type as Place["type"]) && typeof p.id === "string" && p.id !== "")
+    .map((p) => {
+      const cover = address(p.cover);
+      return { type: p.type as Place["type"], id: p.id as string, name: name(p.name, "Untitled"), ...(cover && { cover }) };
+    });
+  return places.slice(0, MOST_PLACES);
+}
+
 /**
  * Returns only the fields that are present and valid. Missing or invalid fields
  * are left out, so the caller's defaults (or current values) stay in place.
@@ -292,6 +325,9 @@ export function sanitizePersisted(data: unknown) {
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
     followedShows: list(data.followedShows, toShows),
+    followedArtists: list(data.followedArtists, (v) => toArtists(v).slice(-200)),
+    savedAlbums: list(data.savedAlbums, toAlbums),
+    recentPlaces: list(data.recentPlaces, toPlaces),
     bookmarks: list(data.bookmarks, toBookmarks),
     tasteSkips: list(data.tasteSkips, (v) => [...new Set((v as unknown[]).filter((id): id is string => typeof id === "string"))].slice(-2000)),
     backgroundStyle: oneOf(data.backgroundStyle, ["spiral", "classic", "off"] as const),
