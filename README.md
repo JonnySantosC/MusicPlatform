@@ -47,7 +47,9 @@ on if you would rather have them. Volume follows the side buttons.
   device stays signed in until someone switches. The program running Aura also
   keeps a second copy of the users on that device, so they come back if the
   browser's data is cleared (API keys are not in it). Private Session is the one
-  setting that ends when the app restarts.
+  setting that ends when the app restarts. A user can set a 4-digit PIN, asked
+  before anyone switches to them or removes them; it stops slips, it is not real
+  security.
 - **On the go:** a data saver (Settings > On the go) streams a smaller version
   on mobile data, Smart Downloads keeps your 25 most played songs saved (on
   Wi-Fi only), and with no signal Aura moves on to your downloads by itself.
@@ -57,6 +59,11 @@ on if you would rather have them. Volume follows the side buttons.
 - **Moods and genres:** tiles on the Search page (Chill, Workout, Reggaeton,
   Bachata, Jazz and more) start a mix of single songs, without the hour-long
   compilations.
+- **Follow artists:** their new albums and singles show on Home and in
+  Discover.
+- **Albums:** add one to your library; they are listed with your playlists.
+- **Jump back in:** Home keeps the playlists, albums, artists and moods you
+  played last.
 - **Samples:** swipe through thirty-second clips of songs you do not have; like,
   save or play the whole one.
 - **Discover:** top charts by country, new releases from artists you play,
