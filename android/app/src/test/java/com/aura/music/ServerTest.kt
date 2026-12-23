@@ -1,6 +1,8 @@
 package com.aura.music
 
 import com.aura.music.server.AuraServer
+import com.aura.music.server.NewestFirst
+import com.aura.music.server.isGone
 import com.aura.music.server.SafeStreams
 import com.aura.music.server.Streams
 import com.aura.music.server.Upstream
@@ -223,6 +225,34 @@ class ServerTest {
         val track = get("/api/archive/search?q=jazz&lossless=1").json().getJSONArray("results").getJSONObject(0)
         assertEquals("https://archive.org/download/gig/d%201/b.flac", track.getString("audioUrl"))
         assertEquals("FLAC 24-bit", track.getString("quality"))
+    }
+
+    @Test
+    fun knows_a_withdrawn_video_from_a_passing_fault() {
+        assertTrue(isGone("ERROR: [youtube] abc: Video unavailable"))
+        assertTrue(isGone("ERROR: Private video. Sign in if you've been granted access"))
+        assertTrue(!isGone("Sign in to confirm you're not a bot"))
+        assertTrue(!isGone("Unable to download webpage: timed out"))
+        assertTrue(!isGone(null))
+    }
+
+    @Test
+    fun serves_the_newest_request_first() {
+        val gate = NewestFirst(1)
+        val order = java.util.Collections.synchronizedList(ArrayList<String>())
+        val hold = java.util.concurrent.CountDownLatch(1)
+        fun start(name: String) = kotlin.concurrent.thread {
+            gate.run {
+                if (name == "first") hold.await()
+                order.add(name)
+            }
+        }
+        val threads = listOf("first", "older", "newer").map { name ->
+            start(name).also { Thread.sleep(150) }
+        }
+        hold.countDown()
+        threads.forEach { it.join(5000) }
+        assertEquals(listOf("first", "newer", "older"), order.toList())
     }
 
     @Test

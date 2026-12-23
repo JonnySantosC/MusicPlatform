@@ -390,6 +390,7 @@ body.no-ios-glass .liquid-glass-ios {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: clamp(10px, 1.2vh, 20px);
@@ -552,6 +553,17 @@ body.no-ios-glass .liquid-glass-ios {
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.2);
   border-radius: 999px;
+}
+
+/* Touch screens scroll by finger. A scrollbar that shows for a moment, as when
+   the lyrics move on to the next line, only looks like something loading. */
+@media (pointer: coarse) {
+  * {
+    scrollbar-width: none !important;
+  }
+  ::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes spin {
@@ -2025,4 +2037,167 @@ body.immersive .now-playing-shell.visuals-only {
     align-self: end;
     justify-self: center;
   }
+}
+
+/* ---------- The Playlists tab on phones ---------- */
+.playlist-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.playlist-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px 8px 8px;
+  border-radius: 14px;
+  color: white;
+  text-align: left;
+}
+.playlist-row-name {
+  display: block;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.playlist-row small {
+  opacity: 0.65;
+  font-size: 0.75rem;
+}
+.playlist-rows .playlist-folder-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Compact Mode on phones: Home's boxes become small squares ----------
+   The whole square is the button; descriptions and extra choices are left out. */
+body.compact-mode.has-bottom-nav .mix-cards {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+body.compact-mode.has-bottom-nav .mix-card {
+  position: relative;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  gap: 5px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  text-align: center;
+  overflow: hidden;
+}
+body.compact-mode.has-bottom-nav .mix-card > svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+body.compact-mode.has-bottom-nav .mix-card > div {
+  flex: none !important;
+  width: 100%;
+}
+body.compact-mode.has-bottom-nav .mix-card > div ~ div,
+body.compact-mode.has-bottom-nav .mix-card p,
+body.compact-mode.has-bottom-nav .mix-card > button ~ button {
+  display: none;
+}
+body.compact-mode.has-bottom-nav .mix-card h2 {
+  font-size: 0.68rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+body.compact-mode.has-bottom-nav .mix-card > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* Or the button's own round shape would leave the corners dead. */
+  border-radius: inherit;
+  opacity: 0;
+}
+/* The square itself shows what its hidden button is doing. */
+body.compact-mode.has-bottom-nav .mix-card:has(.spin) > svg {
+  animation: spin 1s linear infinite;
+}
+body.compact-mode.has-bottom-nav .mix-card:has(> button[aria-pressed="true"]),
+body.compact-mode.has-bottom-nav .mix-card:has(> button:focus-visible) {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: -2px;
+}
+body.compact-mode.has-bottom-nav .mix-card:active {
+  filter: brightness(1.25);
+}
+
+/* ---------- Settings: who is listening ---------- */
+.users {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+}
+.users-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.users p {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+.user-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.user-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 84px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: white;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.user-tile .ellipsis {
+  max-width: 100%;
+}
+.user-tile small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  opacity: 0.6;
+}
+.user-avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  border: 2px solid transparent;
+}
+.user-tile[aria-pressed="true"] .user-avatar {
+  border-color: white;
+}
+.user-avatar-add {
+  background: rgba(255, 255, 255, 0.1);
+  border: 2px dashed rgba(255, 255, 255, 0.35);
+}
+.users-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.users-row input {
+  flex: 1;
+  min-width: 140px;
 }

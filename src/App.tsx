@@ -36,6 +36,7 @@ import { SearchView } from "./components/SearchView";
 import { LibraryView } from "./components/LibraryView";
 import { LikedView } from "./components/LikedView";
 import { HomeShelves } from "./components/HomeShelves";
+import { PlaylistsView } from "./components/PlaylistsView";
 import { CommandPalette } from "./components/CommandPalette";
 import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
@@ -951,6 +952,8 @@ export default function App() {
               <SoundView />
             ) : activeNav === "smart" ? (
               <SmartPlaylistsView />
+            ) : activeNav === "playlists" ? (
+              <PlaylistsView />
             ) : activeNav === "playlist" ? (
               <PlaylistView />
             ) : activeNav === "discover" ? (

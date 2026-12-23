@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Play,
@@ -85,11 +85,22 @@ export function PlayerBar({
   const track = tracks[currentIndex];
   const isFav = track ? favorites.includes(track.id) : false;
 
+  // A press anywhere on the bar that is not on a control opens full screen.
+  const onControl = (target: EventTarget) => Boolean((target as Element).closest("button, a, input, select, label"));
+  // A drag begun on a slider and let go beside it is not a tap on the bar.
+  const fromControl = useRef(false);
+
   return (
     <>
       <motion.footer
         className="liquid-glass-ios"
+        onPointerDown={(e) => (fromControl.current = onControl(e.target))}
+        onClick={(e) => {
+          if (track && !fromControl.current && !onControl(e.target)) onExpand();
+          fromControl.current = false;
+        }}
         style={{
+          cursor: track ? "pointer" : undefined,
           position: "fixed",
           left: "clamp(10px, 1.2vw, 24px)",
           right: "clamp(10px, 1.2vw, 24px)",
@@ -114,7 +125,6 @@ export function PlayerBar({
       <img
   src={track.coverUrl}
   alt={track.title}
-  onClick={onExpand}
   style={{
     width: "clamp(44px, 3.8vw, 62px)",
     height: "clamp(44px, 3.8vw, 62px)",

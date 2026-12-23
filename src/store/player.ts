@@ -1,4 +1,5 @@
 import { shuffled, putBack } from "../utils/list";
+import { freshShuffle, lastHeard, markHeard, rested, type Heard } from "../utils/heard";
 import { pushToast } from "../utils/toast";
 import { create } from "zustand";
 import type { FlowTune } from "../picking";
@@ -15,6 +16,7 @@ import {
   MAX_SEARCHES,
 } from "./sanitize";
 import { loadResume } from "../resume";
+import { LIBRARY_KEY, scoped, stillHere } from "../profiles";
 import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 
@@ -78,9 +80,10 @@ export const EQ_PRESETS: Record<string, number[]> = {
   "Lo-Fi": [4, 5, 3, 1, -2, -3, -4, -5, -6, -7],
 };
 
-const PERSIST_KEY = "aura-music-store-v10";
-const LEGACY_KEY = "aura-music-store";
-const CORRUPT_KEY = `${PERSIST_KEY}-unreadable-backup`;
+// Each user of this device has their own.
+const PERSIST_KEY = scoped(LIBRARY_KEY);
+const LEGACY_KEY = scoped("aura-music-store");
+const CORRUPT_KEY = scoped(`${LIBRARY_KEY}-unreadable-backup`);
 
 export interface PlayerState {
   tracks: Track[];
@@ -196,6 +199,8 @@ export interface PlayerState {
   removeFromQueueMany: (ids: Set<string>) => void;
   /** Deals the songs still to come again. */
   reshuffleUpNext: () => void;
+  /** Puts another copy of a song everywhere the one that stopped working was. */
+  replaceTrack: (oldId: string, next: Track) => void;
   addTracksToPlaylist: (playlistId: string, list: Track[]) => void;
   clearQueue: () => void;
   toggleFavorite: (track: Track) => void;
@@ -374,6 +379,7 @@ type NextState = BlockList & {
   repeat: "off" | "all" | "one";
   favorites: string[];
   playCounts: Record<string, { count: number }>;
+  playHistory?: Heard[];
 };
 
 /** Smart shuffle: liked and often-played songs come up more. */
@@ -404,9 +410,12 @@ export function pickNextIndex(state: NextState): number | null {
   if (shuffle && tracks.length > 1) {
     const pool = tracks.map((_, i) => i).filter((i) => i !== currentIndex && allowed(i));
     if (!pool.length) return allowed(currentIndex) ? currentIndex : null;
+    // Nothing comes round again until the rest have had their turn.
+    const when = lastHeard(state.playHistory);
+    const due = rested(pool, (i) => when(tracks[i].id));
     return smartShuffle
-      ? pickWeighted(pool, state)
-      : pool[Math.floor(Math.random() * pool.length)];
+      ? pickWeighted(due, state)
+      : due[Math.floor(Math.random() * due.length)];
   }
 
   for (let i = currentIndex + 1; i < tracks.length; i++) if (allowed(i)) return i;
@@ -434,6 +443,11 @@ export function upNextIndex(state: NextState): number | null {
     (chosen.next !== null && isBlocked(state.tracks[chosen.next], state));
   if (stale) chosen = { key, next: pickNextIndex(state) };
   return chosen!.next;
+}
+
+/** For the Shuffle buttons: what you have just been hearing goes last. */
+export function shuffleForPlay(list: Track[]): Track[] {
+  return freshShuffle(list, lastHeard(usePlayerStore.getState().playHistory));
 }
 
 /** Move on right away when the song playing has just been blocked. */
@@ -739,6 +753,26 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { tracks, currentIndex } = get();
     set({ tracks: [...tracks.slice(0, currentIndex + 1), ...shuffled(tracks.slice(currentIndex + 1))] });
   },
+
+  replaceTrack: (oldId, next) =>
+    set((s) => {
+      const swap = (list: Track[]) =>
+        list.some((t) => t.id === oldId) ? uniqueById(list.map((t) => (t.id === oldId ? next : t))) : list;
+      const tracks = swap(s.tracks);
+      const current = s.tracks[s.currentIndex]?.id;
+      const at = tracks.findIndex((t) => t.id === (current === oldId ? next.id : current));
+      return {
+        tracks,
+        currentIndex: at >= 0 ? at : s.currentIndex,
+        playlists: s.playlists.map((p) => {
+          const songs = swap(p.tracks);
+          return songs === p.tracks ? p : { ...p, tracks: songs };
+        }),
+        favoriteTracks: swap(s.favoriteTracks),
+        favorites: s.favorites.includes(oldId) ? [...new Set(s.favorites.map((id) => (id === oldId ? next.id : id)))] : s.favorites,
+        recentlyPlayed: swap(s.recentlyPlayed),
+      };
+    }),
 
   addTracksToPlaylist: (playlistId, list) =>
     set((s) => ({
@@ -1086,6 +1120,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   toggleSkipSilence: () => set((s) => ({ skipSilence: !s.skipSilence })),
 }));
 
+// Every song that comes up has had its turn, even one skipped straight away.
+let turnOf = "";
+usePlayerStore.subscribe((state) => {
+  const id = state.isPlaying ? state.tracks[state.currentIndex]?.id : undefined;
+  if (id && id !== turnOf) markHeard((turnOf = id));
+});
+
 // Manual, throttled persistence that only saves when persisted fields change.
 if (typeof window !== "undefined") {
   let saveTimer: number | null = null;
@@ -1107,6 +1148,8 @@ if (typeof window !== "undefined") {
 
   const writeNow = () => {
     saveTimer = null;
+    // Removed from another window: writing would bring their things back.
+    if (!stillHere()) return;
     try {
       // The other window may have saved since we last looked: keep its changes.
       const disk = window.localStorage.getItem(PERSIST_KEY);

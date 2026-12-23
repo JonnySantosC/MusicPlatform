@@ -26,6 +26,7 @@ import { songMenu } from "../songMenu";
 import { videoLink } from "../links";
 import { fetchWithin } from "../utils/apiFetch";
 import { followingPage } from "../searchPages";
+import { readRegistry } from "../profiles";
 
 type DurationFilter =
   | "all"
@@ -203,7 +204,13 @@ export function SearchView() {
 
   // Playable without internet: files on this computer and saved downloads.
   // (Rows added by a later page have only their own flag.)
-  const isOffline = (r: Track) => r.source === "local" || (cachedIds[r.id] ?? Boolean(offlineFlags([r])[r.id]));
+  // With several users the file may be someone else's: only your own list says
+  // what you have downloaded.
+  const mineOffline = usePlayerStore((s) => s.offlineTracks);
+  const several = readRegistry().list.length > 1;
+  const downloaded = (r: Track) =>
+    several ? Boolean(mineOffline[r.id]) : (cachedIds[r.id] ?? Boolean(offlineFlags([r])[r.id]));
+  const isOffline = (r: Track) => r.source === "local" || downloaded(r);
 
   const visibleResults = results.filter((r) => {
     const isCached = isOffline(r);
@@ -410,7 +417,7 @@ export function SearchView() {
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         {visibleResults.map((track, index) => {
           const isFav = favorites.includes(track.id);
-          const isCached = cachedIds[track.id] ?? Boolean(offlineFlags([track])[track.id]);
+          const isCached = downloaded(track);
           const mins = track.duration ? Math.floor(track.duration / 60) : 0;
           const secs = track.duration ? Math.floor(track.duration % 60) : 0;
           return (

@@ -1,0 +1,71 @@
+// Phones: the Playlists tab. (On wider screens the sidebar lists them.)
+import { useState, type ReactNode } from "react";
+import { Download, Heart, ListMusic, Plus } from "lucide-react";
+import { usePlayerStore } from "../store/player";
+import { useUiStore } from "../store/ui";
+import { PlaylistFolders } from "./PlaylistFolders";
+import { ImportPlaylist } from "./ImportPlaylist";
+
+const songs = (count: number) => `${count} song${count === 1 ? "" : "s"}`;
+
+export function PlaylistsView() {
+  const playlists = usePlayerStore((s) => s.playlists);
+  const liked = usePlayerStore((s) => s.favorites.length);
+  const downloaded = usePlayerStore((s) => Object.keys(s.offlineTracks).length);
+  const [name, setName] = useState("");
+
+  function create(e: React.SyntheticEvent) {
+    e.preventDefault();
+    const clean = name.trim();
+    if (!clean) return;
+    setName("");
+    useUiStore.getState().openPlaylist(usePlayerStore.getState().createPlaylist(clean));
+  }
+
+  const row = (key: string, title: string, detail: string, art: ReactNode, open: () => void) => (
+    <button key={key} className="btn-glass playlist-row" onClick={open}>
+      <span className="pin-cover">{art}</span>
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <span className="ellipsis playlist-row-name">{title}</span>
+        <small>{detail}</small>
+      </span>
+    </button>
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px" }}>
+      <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)" }}>Playlists</h1>
+
+      <form onSubmit={create} style={{ display: "flex", gap: "8px" }}>
+        <input
+          className="text-input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          aria-label="New playlist name"
+          placeholder="New playlist name"
+          maxLength={80}
+          style={{ flex: 1, minWidth: 0 }}
+        />
+        <button type="submit" className="pill pill-primary" disabled={!name.trim()}>
+          <Plus size={15} /> Create
+        </button>
+      </form>
+
+      <div className="playlist-rows">
+        {row("liked", "Liked Music", songs(liked), <Heart size={18} />, () => useUiStore.getState().go("liked"))}
+        {row("downloaded", "Downloaded", songs(downloaded), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
+        <PlaylistFolders
+          playlists={playlists}
+          item={(p) => {
+            const cover = p.cover ?? p.tracks[0]?.coverUrl;
+            return row(p.id, p.name, songs(p.tracks.length), cover ? <img src={cover} alt="" /> : <ListMusic size={18} />, () =>
+              useUiStore.getState().openPlaylist(p.id)
+            );
+          }}
+        />
+      </div>
+
+      <ImportPlaylist />
+    </div>
+  );
+}

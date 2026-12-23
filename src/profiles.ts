@@ -1,0 +1,128 @@
+// Several people on one device, each with their own library, settings and
+// downloads. The one signed in stays signed in until someone switches. There
+// are no passwords: this keeps tastes apart, it does not hide them.
+
+const REGISTRY = "aura-profiles";
+/** The first user. What was saved before there were users belongs to them. */
+export const MAIN = "main";
+export const MAX_PROFILES = 6;
+export const MAX_PROFILE_NAME = 24;
+export const PROFILE_COLORS = ["#8b5cf6", "#ec4899", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444"];
+
+export const LIBRARY_KEY = "aura-music-store-v10";
+const KEYS_KEY = "aura-music-keys";
+/** Everything saved per person, under its name for the first user. */
+const PERSONAL = [
+  LIBRARY_KEY, "aura-music-store", `${LIBRARY_KEY}-unreadable-backup`, "aura-music-resume",
+  "aura-podcast-progress", "aura-discover-weekly", "aura-folders-shut", "aura-blend-name",
+  "aura-blend-id", "aura-blend-lists", "aura-quiz-best",
+];
+
+export interface Profile {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface Registry {
+  current: string;
+  list: Profile[];
+}
+
+const first = (): Profile => ({ id: MAIN, name: "User 1", color: PROFILE_COLORS[0] });
+
+export function cleanRegistry(saved: unknown): Registry {
+  const data = (saved ?? {}) as Partial<Registry>;
+  const seen = new Set<string>();
+  const list = (Array.isArray(data.list) ? data.list : [])
+    .filter((p): p is Profile => {
+      if (!p || typeof p.id !== "string" || !/^[a-z0-9]{1,24}$/.test(p.id) || seen.has(p.id)) return false;
+      seen.add(p.id);
+      return typeof p.name === "string";
+    })
+    .slice(0, MAX_PROFILES)
+    .map((p) => ({
+      id: p.id,
+      name: p.name.trim().slice(0, MAX_PROFILE_NAME) || "User",
+      color: PROFILE_COLORS.includes(p.color) ? p.color : PROFILE_COLORS[0],
+    }));
+  if (!list.length) list.push(first());
+  const current = list.some((p) => p.id === data.current) ? data.current! : list[0].id;
+  return { current, list };
+}
+
+export function readRegistry(): Registry {
+  try {
+    return cleanRegistry(JSON.parse(window.localStorage.getItem(REGISTRY) ?? "null"));
+  } catch {
+    return cleanRegistry(null);
+  }
+}
+
+function writeRegistry(registry: Registry) {
+  window.localStorage.setItem(REGISTRY, JSON.stringify(registry));
+}
+
+/** Who this window is signed in as. Changing it reloads the app. */
+export const profileId = readRegistry().current;
+
+/** A saved item's name for one user. */
+export const scoped = (key: string, id: string = profileId) => (id === MAIN ? key : `${key}@${id}`);
+
+/** False once this window's user has been removed from another window. */
+export const stillHere = () => readRegistry().list.some((p) => p.id === profileId);
+
+export function addProfile(name: string): Profile | null {
+  const registry = readRegistry();
+  const clean = name.trim().slice(0, MAX_PROFILE_NAME);
+  if (!clean || registry.list.length >= MAX_PROFILES) return null;
+  const profile = {
+    id: `u${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`,
+    name: clean,
+    color: PROFILE_COLORS.find((c) => !registry.list.some((p) => p.color === c)) ?? PROFILE_COLORS[0],
+  };
+  writeRegistry({ ...registry, list: [...registry.list, profile] });
+  return profile;
+}
+
+export function renameProfile(id: string, name: string) {
+  const clean = name.trim().slice(0, MAX_PROFILE_NAME);
+  if (!clean) return;
+  const registry = readRegistry();
+  writeRegistry({ ...registry, list: registry.list.map((p) => (p.id === id ? { ...p, name: clean } : p)) });
+}
+
+/** Removes someone else and everything of theirs. You cannot remove yourself. */
+export function removeProfile(id: string) {
+  const registry = readRegistry();
+  if (id === profileId || !registry.list.some((p) => p.id === id)) return;
+  writeRegistry({ ...registry, list: registry.list.filter((p) => p.id !== id) });
+  const storage = window.localStorage;
+  if (id === MAIN) {
+    PERSONAL.forEach((key) => storage.removeItem(key));
+    // The other keys serve the whole device; the scrobbling account is theirs.
+    try {
+      const keys = JSON.parse(storage.getItem(KEYS_KEY) ?? "{}");
+      delete keys.listenbrainz;
+      storage.setItem(KEYS_KEY, JSON.stringify(keys));
+    } catch {
+      // nothing readable there to remove
+    }
+  } else {
+    Object.keys(storage)
+      .filter((key) => key.endsWith(`@${id}`))
+      .forEach((key) => storage.removeItem(key));
+  }
+}
+
+export function switchProfile(id: string) {
+  const registry = readRegistry();
+  if (id === profileId || !registry.list.some((p) => p.id === id)) return;
+  writeRegistry({ ...registry, current: id });
+  // The phone's notification must not go on naming the last person's song.
+  window.AuraAndroid?.stopSpeaking?.();
+  window.AuraAndroid?.updateNowPlaying(
+    JSON.stringify({ title: "Aura Music", artist: "", cover: "", playing: false, position: 0, duration: 0 })
+  );
+  window.location.reload();
+}

@@ -8,16 +8,16 @@ import { usePlayerStore } from "../store/player";
 import { useUiStore, type View } from "../store/ui";
 import { isAndroidApp } from "../android";
 import { Modal } from "./Modal";
-import { PlaylistFolders } from "./PlaylistFolders";
 
 const TABS: [View, string, typeof Home][] = [
   ["home", "Home", Home],
   ["search", "Search", Search],
   ["discover", "Discover", Compass],
-  ["library", "Library", Library],
+  ["playlists", "Playlists", ListMusic],
 ];
 
 const MORE: [View, string, typeof Home][] = [
+  ["library", "Library", Library],
   ["liked", "Liked Music", Heart],
   ["downloaded", "Downloaded", Download],
   ["smart", "Smart Playlists", Wand2],
@@ -27,8 +27,6 @@ const MORE: [View, string, typeof Home][] = [
 
 export function BottomNav() {
   const view = useUiStore((s) => s.view);
-  const playlistId = useUiStore((s) => s.playlistId);
-  const playlists = usePlayerStore((s) => s.playlists);
   const [more, setMore] = useState(false);
   const privateSession = usePlayerStore((s) => s.privateSession);
   const ui = () => useUiStore.getState();
@@ -39,7 +37,9 @@ export function BottomNav() {
     return () => document.body.classList.remove("has-bottom-nav");
   }, []);
 
-  const inMore = view === "playlist" || MORE.some(([id]) => id === view);
+  const inMore = MORE.some(([id]) => id === view);
+  // A playlist that is open belongs to the Playlists tab.
+  const tab = view === "playlist" ? "playlists" : view;
   const choose = (run: () => void) => () => {
     setMore(false);
     run();
@@ -49,7 +49,7 @@ export function BottomNav() {
     <>
       <nav className="bottom-nav" aria-label="Main">
         {TABS.map(([id, label, Icon]) => (
-          <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => ui().go(id)}>
+          <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => ui().go(id)}>
             <Icon size={20} />
             {label}
           </button>
@@ -84,25 +84,6 @@ export function BottomNav() {
               </button>
             )}
           </div>
-          {playlists.length > 0 && (
-            <>
-              <div className="eyebrow">Playlists</div>
-              <div className="more-list">
-                <PlaylistFolders
-                  playlists={playlists}
-                  item={(p) => (
-                    <button
-                      key={p.id}
-                      className={`btn-glass ${view === "playlist" && playlistId === p.id ? "btn-glass-active" : ""}`}
-                      onClick={choose(() => ui().openPlaylist(p.id))}
-                    >
-                      <ListMusic size={17} /> <span className="ellipsis">{p.name}</span>
-                    </button>
-                  )}
-                />
-              </div>
-            </>
-          )}
         </Modal>
       )}
     </>

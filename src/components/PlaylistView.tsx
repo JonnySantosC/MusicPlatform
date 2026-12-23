@@ -4,10 +4,10 @@ import {
   Download, EyeOff, FileDown, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
   Shuffle, Sparkles, Trash2, X, CheckSquare,
 } from "lucide-react";
-import { usePlayerStore, type Playlist, type Track } from "../store/player";
+import { shuffleForPlay, usePlayerStore, type Playlist, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isBlocked } from "../store/blocking";
-import { arrange, putBack, shuffled, totalTime, type SongSort } from "../utils/list";
+import { arrange, putBack, totalTime, type SongSort } from "../utils/list";
 import { useSelection } from "../useSelection";
 import { BulkBar } from "./BulkBar";
 import { FolderPicker } from "./FolderPicker";
@@ -187,7 +187,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
           <button className="pill pill-primary" onClick={() => play(view)} disabled={!view.length}>
             <Play size={15} fill="#0a0a0f" /> Play All
           </button>
-          <button className="btn-glass pill" onClick={() => play(shuffled(view))} disabled={!view.length}>
+          <button className="btn-glass pill" onClick={() => play(shuffleForPlay(view))} disabled={!view.length}>
             <Shuffle size={15} /> Shuffle
           </button>
           <button

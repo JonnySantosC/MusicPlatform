@@ -1,5 +1,6 @@
 // What the Discover page plays directly: radio stations and podcast episodes.
 import type { Track } from "./store/player";
+import { scoped } from "./profiles";
 
 export interface Album {
   id: string;
@@ -61,7 +62,7 @@ export const episodeTrack = (show: Show, e: Episode): Track => ({
 });
 
 /** Where you stopped in each episode. Kept apart from the library. */
-const KEY = "aura-podcast-progress";
+const KEY = scoped("aura-podcast-progress");
 
 export function loadProgress(): Record<string, number> {
   try {

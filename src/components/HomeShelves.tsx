@@ -2,12 +2,11 @@
 import { useMemo, useState } from "react";
 import { Blend, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { usePlayerStore, type Track } from "../store/player";
+import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { daylist, knownTracks } from "../store/library";
 import { CHOICES, quizPool } from "../quiz";
 import { artistKey, isBlocked } from "../store/blocking";
-import { shuffled } from "../utils/list";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
 import { buildWeekly } from "../weekly";
@@ -207,7 +206,7 @@ export function HomeShelves() {
             <button className="pill pill-primary" onClick={() => play(day.tracks)}>
               <Play size={15} fill="#0a0a0f" /> Play
             </button>
-            <button className="btn-glass pill" aria-label={`Shuffle ${day.name}`} onClick={() => play(shuffled(day.tracks))}>
+            <button className="btn-glass pill" aria-label={`Shuffle ${day.name}`} onClick={() => play(shuffleForPlay(day.tracks))}>
               <Shuffle size={15} />
             </button>
           </section>

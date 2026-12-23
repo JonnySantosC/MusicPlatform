@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.ConsoleMessage
@@ -55,6 +56,10 @@ class MainActivity : Activity() {
         val view = WebView(this)
         web = view
         view.setBackgroundColor(getColor(R.color.aura_background))
+        // No bar or glow drawn by Android itself over the app.
+        view.isVerticalScrollBarEnabled = false
+        view.isHorizontalScrollBarEnabled = false
+        view.overScrollMode = View.OVER_SCROLL_NEVER
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import { Play, Shuffle, Save, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { usePlayerStore, type Track } from "../store/player";
-import { shuffled } from "../utils/list";
+import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { smartPlaylists, type SmartPlaylist } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
@@ -92,7 +91,7 @@ export function SmartPlaylistsView() {
             <button onClick={() => play(active.tracks)} style={primaryPill}>
               <Play size={15} fill="#0a0a0f" /> Play
             </button>
-            <button onClick={() => play(shuffled(active.tracks))} className="btn-glass" style={pill}>
+            <button onClick={() => play(shuffleForPlay(active.tracks))} className="btn-glass" style={pill}>
               <Shuffle size={15} /> Shuffle
             </button>
             <button

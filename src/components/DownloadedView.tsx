@@ -10,10 +10,11 @@ import {
   HardDriveDownload,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { usePlayerStore, type Track } from "../store/player";
+import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { knownTracks, youtubeTrack } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { removeOffline } from "../offline";
+import { readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
 import { TrackRow } from "./TrackRow";
@@ -75,7 +76,10 @@ export function DownloadedView() {
 
   const rows = useMemo(() => {
     const known = knownTracks(library);
-    return files.map((file) => ({
+    // With several users, each sees what they downloaded themselves.
+    const shared = readRegistry().list.length > 1;
+    const mine = shared ? files.filter((file) => library.offlineTracks[file.id]) : files;
+    return mine.map((file) => ({
       file,
       track: {
         ...(known.get(file.id) ?? youtubeTrack(file.id)),
@@ -94,18 +98,13 @@ export function DownloadedView() {
   }
 
   function playAll(shuffle: boolean, start = 0) {
-    const list = rows.map((r) => r.track);
-    if (shuffle) {
-      for (let i = list.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [list[i], list[j]] = [list[j], list[i]];
-      }
-    }
+    const all = rows.map((r) => r.track);
+    const list = shuffle ? shuffleForPlay(all) : all;
     void audioEngine.unlock();
     usePlayerStore.getState().replaceQueueAndPlay(list, start);
   }
 
-  const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
+  const totalBytes = rows.reduce((acc, r) => acc + r.file.size, 0);
 
   return (
     <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "20px" }}>
@@ -132,7 +131,7 @@ export function DownloadedView() {
             Downloaded Offline
           </h1>
           <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-            {files.length} song{files.length === 1 ? "" : "s"} ({formatMB(totalBytes)}) ready to
+            {rows.length} song{rows.length === 1 ? "" : "s"} ({formatMB(totalBytes)}) ready to
             play without internet.
           </p>
         </div>

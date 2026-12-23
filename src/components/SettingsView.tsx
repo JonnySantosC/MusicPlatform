@@ -19,6 +19,7 @@ import {
 import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
 import { Choices } from "./Choices";
+import { Users } from "./Users";
 import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
@@ -133,6 +134,8 @@ export function SettingsView() {
           and button, plus audio & fullscreen behavior.
         </p>
       </div>
+
+      <Users />
 
       <section
         className="liquid-glass-ios"
@@ -261,7 +264,7 @@ export function SettingsView() {
           <SettingToggle
             icon={<LayoutGrid size={16} />}
             label="Compact Mode"
-            sub="Tighter spacing and smaller Now Playing layout"
+            sub="Phones: Home's boxes become small squares. Elsewhere: tighter spacing"
             active={compactMode}
             onClick={toggleCompactMode}
           />

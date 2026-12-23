@@ -1,6 +1,7 @@
 // Optional free API keys the listener pastes in Settings. Kept apart from the
 // library so they never end up in a backup file.
 import { pushToast } from "./utils/toast";
+import { MAIN, profileId, scoped } from "./profiles";
 
 const KEY = "aura-music-keys";
 
@@ -10,20 +11,32 @@ export interface Keys {
   listenbrainz?: string;
 }
 
-export function loadKeys(): Keys {
+function read(key: string): Keys {
   try {
-    return JSON.parse(window.localStorage.getItem(KEY) ?? "{}") ?? {};
+    return JSON.parse(window.localStorage.getItem(key) ?? "{}") ?? {};
   } catch {
     return {};
   }
 }
 
+// The scrobbling token is a person's own account; the other keys serve the device.
+const own = (name: keyof Keys) => name === "listenbrainz";
+
+export function loadKeys(): Keys {
+  const keys = read(KEY);
+  if (profileId === MAIN) return keys;
+  delete keys.listenbrainz;
+  const mine = read(scoped(KEY)).listenbrainz;
+  return mine ? { ...keys, listenbrainz: mine } : keys;
+}
+
 export function saveKey(name: keyof Keys, value: string) {
-  const keys = loadKeys();
+  const where = own(name) ? scoped(KEY) : KEY;
+  const keys = read(where);
   if (value.trim()) keys[name] = value.trim();
   else delete keys[name];
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(keys));
+    window.localStorage.setItem(where, JSON.stringify(keys));
   } catch {
     pushToast("Storage is full, so the key could not be saved.", "warn");
   }

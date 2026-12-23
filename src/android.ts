@@ -60,6 +60,8 @@ export function goBack() {
   else if (ui.pickerTrack) ui.pickPlaylist(null);
   else if (ui.drawerTab) ui.setDrawer(null);
   else if (ui.nowPlayingOpen) ui.setNowPlayingOpen(false);
+  // On a phone, back from a playlist returns to the list of them.
+  else if (ui.view === "playlist" && document.body.classList.contains("has-bottom-nav")) ui.go("playlists");
   else if (ui.view !== "home") ui.go("home");
   else return false;
   return true;

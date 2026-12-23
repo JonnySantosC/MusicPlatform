@@ -9,6 +9,7 @@ export type View =
   | "liked"
   | "downloaded"
   | "library"
+  | "playlists"
   | "playlist"
   | "artist"
   | "discover"

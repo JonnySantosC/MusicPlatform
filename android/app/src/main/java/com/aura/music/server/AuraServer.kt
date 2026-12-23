@@ -70,7 +70,9 @@ class AuraServer(
             error(e.status, e.message ?: "Failed")
         } catch (e: Exception) {
             System.err.println("aura: ${session.uri}: $e")
-            error(502, "That did not work. Check your internet connection.")
+            // 410 tells the player to look for another copy of the song.
+            if (session.uri.startsWith("/api/stream/") && isGone(e.message)) error(410, "YouTube will not play this video.")
+            else error(502, "That did not work. Check your internet connection.")
         }
     }
 

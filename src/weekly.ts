@@ -6,8 +6,9 @@ import { isBlocked } from "./store/blocking";
 import { freshPicks, weekOf } from "./picking";
 import { shuffled } from "./utils/list";
 import { fetchRadio } from "./radio";
+import { scoped } from "./profiles";
 
-const KEY = "aura-discover-weekly";
+const KEY = scoped("aura-discover-weekly");
 
 export function savedWeekly(now = Date.now()): Track[] | null {
   try {

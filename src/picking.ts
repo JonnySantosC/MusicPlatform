@@ -31,6 +31,32 @@ export function bestMatch(results: Track[], wanted: SongName): Track | null {
   return results.map((t, i) => ({ t, i, s: score(t) })).sort((a, b) => b.s - a.s || a.i - b.i)[0]?.t ?? null;
 }
 
+/** A song's own name and artist, from the way uploads are usually labelled. */
+export function songName(track: { title: string; artist: string; duration?: number }): SongName {
+  let artist = track.artist.replace(/\s*-\s*Topic$|VEVO$|\s+Official$/i, "").trim();
+  let title = track.title
+    .replace(/[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|remaster|\bhd\b|\b4k\b)[^)\]]*[)\]]/gi, "")
+    .trim();
+  const dash = /^(.+?)\s+[-–—]\s+(.+)$/.exec(title);
+  if (dash) [, artist, title] = dash;
+  return { title, artist, duration: track.duration };
+}
+
+/** The same song under another upload, or null when nothing is surely it. */
+export function anotherCopy(results: Track[], lost: Track): Track | null {
+  const wanted = songName(lost);
+  const title = plain(wanted.title);
+  const artist = artistKey(wanted.artist.split(/[,&]| feat/i)[0]);
+  if (!title) return null;
+  const same = results.filter((t) => {
+    if (t.id === lost.id || !plain(t.title).includes(title)) return false;
+    const byArtist = Boolean(artist) && (artistKey(t.artist).includes(artist) || plain(t.title).includes(plain(wanted.artist)));
+    const asLong = Boolean(wanted.duration && t.duration) && Math.abs(t.duration! - wanted.duration!) <= 8;
+    return byArtist || asLong;
+  });
+  return bestMatch(same, wanted);
+}
+
 /** The date of this week's Monday. */
 export function weekOf(now: number) {
   const day = new Date(now);

@@ -7,6 +7,9 @@ Android app, a Windows installer and an optional Tauri desktop shell.
 
 ## Features
 
+- **Users:** several people can share one device, each with their own music,
+  playlists, likes, downloads and settings (Settings > Who is listening). The
+  device stays signed in until someone switches.
 - **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
   and album pages, search history, Internet Archive. Scroll down for more
   results, up to 100 a search.
@@ -39,6 +42,12 @@ Android app, a Windows installer and an optional Tauri desktop shell.
   Chinese, Japanese kana, Russian, Greek; kanji stay as written), translation
   and share cards, floating
   mini player, sleep timer, wake-up alarm, resume where you left off.
+- **Shuffle** gives every song a turn before any comes back.
+- **A song that is gone:** if YouTube withdraws an upload, another copy of the
+  same song is found and put in its place.
+- **Phones:** tabs along the bottom (with Playlists), tap anywhere on the
+  playing bar for full screen, and Compact Mode turns Home's boxes into small
+  squares.
 - **Quick ways in:** paste a YouTube link into search to play it; on Android,
   Share from YouTube to Aura; right-click the installed app's icon for Search,
   Liked Music, Library and Discover.

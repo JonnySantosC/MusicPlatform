@@ -154,7 +154,7 @@ export function LibraryView() {
           Your Library
         </h1>
         <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-          Import playlists, add music files and back up your data. Liked Music, Playlists and Downloads are in the sidebar.
+          Import playlists, add music files and back up your data. Liked Music, Playlists and Downloads have their own pages.
         </p>
       </div>
 

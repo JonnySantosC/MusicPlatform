@@ -6,6 +6,9 @@ import java.io.File
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
+import java.util.concurrent.locks.Condition
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 val SAFE_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
 val CACHE_EXTENSIONS = listOf("m4a", "mp4", "mp3", "webm", "opus", "ogg")
@@ -22,6 +25,16 @@ fun playlistId(raw: String): String? {
     val list = url.rawQuery?.split("&")?.firstOrNull { it.startsWith("list=") }?.removePrefix("list=")
     return list?.takeIf { Regex("^[A-Za-z0-9_-]{2,64}$").matches(it) }
 }
+
+private val GONE = Regex(
+    "video unavailable|private video|video is private|has been removed|been terminated|not available in your country|" +
+        "not made this video available|video is not available|confirm your age|age.restricted|members.only|" +
+        "join this channel|premium members|copyright",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Whether yt-dlp was told this one video will not be served, however often it is asked. */
+fun isGone(message: String?) = message != null && GONE.containsMatchIn(message)
 
 /** yt-dlp entries without repeats or anything unsafe to use in a file name. */
 /** The id in a link to one YouTube video, or null. */
@@ -51,13 +64,41 @@ fun entries(json: JSONObject): List<JSONObject> {
 private fun JSONObject.textOr(name: String, fallback: String): String =
     if (isNull(name)) fallback else optString(name).ifBlank { fallback }
 
+/** A limit on work at once where the newest request is served first. */
+class NewestFirst(private var free: Int) {
+    private val lock = ReentrantLock()
+    private val waiting = ArrayDeque<Condition>()
+
+    fun <T> run(task: () -> T): T {
+        lock.withLock {
+            if (free > 0) {
+                free--
+            } else {
+                val turn = lock.newCondition()
+                waiting.addLast(turn)
+                while (turn in waiting) turn.awaitUninterruptibly()
+            }
+        }
+        try {
+            return task()
+        } finally {
+            lock.withLock {
+                // The one asked for last is the one being waited for: songs
+                // skipped past can come after it.
+                val next = waiting.removeLastOrNull()
+                if (next == null) free++ else next.signal()
+            }
+        }
+    }
+}
+
 class Youtube(private val downloader: Downloader, private val dataDir: File) {
     val streamDir = File(dataDir, "stream-cache")
     val offlineDir = File(dataDir, "offline-cache")
 
     private val searches = ConcurrentHashMap<String, Pair<Long, List<JSONObject>>>()
     private val searchSlots = Semaphore(3)
-    private val downloadSlots = Semaphore(3)
+    private val downloadSlots = NewestFirst(3)
     private val locks = ConcurrentHashMap<String, Any>()
 
     fun search(query: String, count: Int = 12): List<JSONObject> {
@@ -128,7 +169,7 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
         synchronized(locks.getOrPut("${dir.name}/$id") { Any() }) {
             find(dir, id)?.let { return it }
             dir.mkdirs()
-            slot(downloadSlots) {
+            downloadSlots.run {
                 downloader.run(listOf(
                     "--no-playlist", "--no-warnings", "--socket-timeout", "15", "--retries", "2",
                     "-f", "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best",

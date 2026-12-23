@@ -4,6 +4,7 @@ import { loudness, watchEnding } from "./silence";
 import { pushToast } from "../utils/toast";
 import { loadResume, saveResume } from "../resume";
 import { createVocalReducer } from "./vocalReducer";
+import { repairSong } from "../repair";
 import { loadProgress, saveProgress } from "../discover";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -61,6 +62,8 @@ class AudioEngine {
   private fadeTimer: number | null = null;
   /** Where the stream last broke off, until it has played on past that. */
   private failedAt = 0;
+  /** Songs already looked into once since they last played. */
+  private looked = new Set<string>();
   /** A new song, counted as played once it is actually heard. */
   private toRecord: Track | null = null;
   private tailAnalyser: AnalyserNode | null = null;
@@ -119,6 +122,8 @@ class AudioEngine {
         this.broken = null;
         if (!this.failedAt) this.retryCount = 0;
         this.consecutiveFailures = 0;
+        const playing = usePlayerStore.getState();
+        this.looked.delete(playing.tracks[playing.currentIndex]?.id ?? "");
         if (this.toRecord && this.toRecord.audioUrl === this.currentLoadedUrl) {
           usePlayerStore.getState().recordPlay(this.toRecord);
           this.toRecord = null;
@@ -559,6 +564,44 @@ class AudioEngine {
       }, 700);
       return;
     }
+    void this.repairOrSkip();
+  }
+
+  /** Before giving up on a song: wait out a slow download, or find another copy. */
+  private async repairOrSkip() {
+    const state = usePlayerStore.getState();
+    const track = state.tracks[state.currentIndex];
+    if (!track || track.source !== "youtube" || this.looked.has(track.id) || !navigator.onLine) {
+      this.skipAfterFailure();
+      return;
+    }
+    this.looked.add(track.id);
+    state.setBuffering(true, "Still looking for this song...");
+    const load = this.loadId;
+    const outcome = await repairSong(track);
+    const now = usePlayerStore.getState();
+    const stillHere = now.tracks[now.currentIndex]?.id === track.id;
+    if (outcome.kind === "replaced") {
+      // Mended wherever it is saved, even if something else is playing by now.
+      this.retryCount = 0;
+      if (stillHere) this.failedAt = 0;
+      now.replaceTrack(track.id, outcome.track);
+      pushToast(`"${track.title}" was unavailable, so another copy of it took its place`, "info");
+      return;
+    }
+    // Something else was chosen, or it was loaded again, while looking.
+    if (!stillHere || load !== this.loadId) return;
+    now.setBuffering(false, "");
+    if (!now.isPlaying) return;
+    if (outcome.kind === "works") {
+      this.reload(this.activeDeck, false);
+      const again = this.loadId;
+      void this.activeDeck.play().catch((err: unknown) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        if (again === this.loadId) this.handlePlaybackFailure("Playback blocked or failed");
+      });
+      return;
+    }
     this.skipAfterFailure();
   }
 
@@ -585,11 +628,12 @@ class AudioEngine {
     state.setBuffering(false, "");
     this.consecutiveFailures += 1;
 
-    if (this.consecutiveFailures >= 3) {
+    // An imported playlist can hold several dead songs in a row.
+    if (this.consecutiveFailures >= 5) {
       this.consecutiveFailures = 0;
       state.setIsPlaying(false);
       this.pauseAllDecks();
-      pushToast("Stopped after 3 failed tracks. Try another source.", "warn");
+      pushToast("Stopped after 5 failed songs. Check your connection.", "warn");
       publishAudioLevel(0, 0, 0);
       return;
     }

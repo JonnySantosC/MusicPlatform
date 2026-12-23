@@ -2,6 +2,8 @@
 import { usePlayerStore, type Track } from "./store/player";
 import { useUiStore } from "./store/ui";
 import { pushToast } from "./utils/toast";
+import { knownTracks, youtubeTrack } from "./store/library";
+import { LIBRARY_KEY, profileId, readRegistry, scoped } from "./profiles";
 
 export async function downloadOffline(track: Track): Promise<boolean> {
   try {
@@ -14,8 +16,47 @@ export async function downloadOffline(track: Track): Promise<boolean> {
   }
 }
 
+/** What another user of this device has downloaded: the files are shared. */
+export function downloadedByOthers(except: string = profileId): Set<string> {
+  const ids = new Set<string>();
+  for (const { id } of readRegistry().list) {
+    if (id === except) continue;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(scoped(LIBRARY_KEY, id)) ?? "null");
+      Object.keys(saved?.offlineTracks ?? {}).forEach((song) => ids.add(song));
+    } catch {
+      // a damaged save claims nothing
+    }
+  }
+  return ids;
+}
+
+/**
+ * Before a second user is added: every file on disk is written down as the
+ * first one's, so that each list afterwards can show only its own.
+ */
+export async function adoptDownloads() {
+  try {
+    const res = await fetch("/api/offline/list");
+    const data = await res.json();
+    if (!res.ok || !Array.isArray(data?.files)) return;
+    const state = usePlayerStore.getState();
+    const known = knownTracks(state);
+    for (const { id } of data.files) {
+      if (!state.offlineTracks[id]) state.markDownloaded({ ...(known.get(id) ?? youtubeTrack(id)), cached: true });
+    }
+  } catch {
+    // Unreadable now: they stay on disk and show while there is one user.
+  }
+}
+
 export async function removeOffline(id: string): Promise<boolean> {
   try {
+    // Someone else here still has it: only take it off your own list.
+    if (downloadedByOthers().has(id)) {
+      usePlayerStore.getState().unmarkDownloaded(id);
+      return true;
+    }
     const res = await fetch(`/api/offline/delete/${id}`);
     if (!res.ok) return false;
     usePlayerStore.getState().unmarkDownloaded(id);

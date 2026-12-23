@@ -311,7 +311,8 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
           finish(null, file);
         } else {
           if (file) await fsp.unlink(file).catch(() => {});
-          finish(new Error(`yt-dlp exited ${code}: ${stderr.slice(0, 240) || "no output"}`));
+          // The reason comes last, after any warnings.
+          finish(new Error(`yt-dlp exited ${code}: ${stderr.slice(-400) || "no output"}`));
         }
       });
     });
@@ -395,6 +396,12 @@ function ytDlpSearch(query, count = 12) {
     })
   );
 }
+
+/** Whether yt-dlp was told this one video will not be served, however often it is asked. */
+export const isGone = (message) =>
+  /video unavailable|private video|video is private|has been removed|been terminated|not available in your country|not made this video available|video is not available|confirm your age|age.restricted|members.only|join this channel|premium members|copyright/i.test(
+    String(message)
+  );
 
 /** Accept only real YouTube / YouTube Music playlist links. */
 export function playlistIdFromUrl(raw) {
@@ -963,10 +970,14 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
             // Marked as just used, so songs played often stay in the cache.
             if (filePath) await fsp.utimes(filePath, new Date(), new Date()).catch(() => {});
           }
-          if (!filePath) filePath = await downloadToDir(id, STREAM_DIR, 25000);
+          // A long song on a slow connection needs well over the few seconds a
+          // short one does.
+          if (!filePath) filePath = await downloadToDir(id, STREAM_DIR, 60000);
           await serveAudioFile(filePath, getMime(path.extname(filePath)), req, res);
         } catch (err) {
-          sendError(res, 504, "Could not load audio stream.", err);
+          // 410 tells the player to look for another copy of the song.
+          if (isGone(err?.message)) sendError(res, 410, "YouTube will not play this video.", err);
+          else sendError(res, 504, "Could not load audio stream.", err);
         }
         return;
       }

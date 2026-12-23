@@ -1,6 +1,7 @@
 // Remembers where you were in a song, so reopening Aura carries on from there.
 // Kept in its own key: it changes every few seconds, the library does not.
-const KEY = "aura-music-resume";
+import { scoped } from "./profiles";
+const KEY = scoped("aura-music-resume");
 
 export function saveResume(id: string, position: number) {
   try {

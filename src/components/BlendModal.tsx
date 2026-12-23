@@ -11,11 +11,12 @@ import { fetchRadio } from "../radio";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { Modal } from "./Modal";
+import { scoped } from "../profiles";
 
-const NAME_KEY = "aura-blend-name";
-const ID_KEY = "aura-blend-id";
+const NAME_KEY = scoped("aura-blend-name");
+const ID_KEY = scoped("aura-blend-id");
 /** Person → the playlist made for them. */
-const MADE_KEY = "aura-blend-lists";
+const MADE_KEY = scoped("aura-blend-lists");
 
 function myId() {
   const fresh = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");

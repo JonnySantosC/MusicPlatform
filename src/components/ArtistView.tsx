@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Ban, Loader2, Play, Radio, Shuffle, User } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { usePlayerStore, type Track } from "../store/player";
+import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { artistKey, artistName } from "../store/blocking";
 import { knownTracks } from "../store/library";
-import { shuffled } from "../utils/list";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
 import { startRadio } from "../radio";
@@ -123,7 +122,7 @@ export function ArtistView() {
           <button className="pill pill-primary" onClick={() => play(everything)} disabled={blocked || !everything.length}>
             <Play size={15} fill="#0a0a0f" /> Play
           </button>
-          <button className="btn-glass pill" onClick={() => play(shuffled(everything))} disabled={blocked || !everything.length}>
+          <button className="btn-glass pill" onClick={() => play(shuffleForPlay(everything))} disabled={blocked || !everything.length}>
             <Shuffle size={15} /> Shuffle
           </button>
           <button className="btn-glass pill" onClick={() => void startRadio(`${name} mix`, name)} disabled={blocked}>
