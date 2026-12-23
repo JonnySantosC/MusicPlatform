@@ -81,7 +81,7 @@ class Bridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun shareText(text: String) {
         activity.runOnUiThread {
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.take(20_000))
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.take(200_000))
             runCatching { activity.startActivity(Intent.createChooser(send, null)) }
         }
     }

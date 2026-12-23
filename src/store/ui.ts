@@ -20,7 +20,7 @@ export type View =
 
 export type SoundTab = "overview" | "history" | "recap";
 export type DrawerTab = "queue" | "eq" | "fx";
-export type DiscoverTab = "charts" | "new" | "radio" | "podcasts";
+export type DiscoverTab = "charts" | "new" | "radio" | "podcasts" | "books";
 
 /** The last search, so leaving the page and coming back keeps the results. */
 export interface SearchState {
@@ -82,6 +82,9 @@ interface UiState {
   promptOpen: boolean;
   /** The Blend window, with a code that was shared to the app. */
   blend: { code: string } | null;
+  /** A shared playlist's message, waiting to be imported. */
+  sharedList: string | null;
+  setSharedList: (message: string | null) => void;
   /** "Guess the Song" is showing. */
   gameOpen: boolean;
   /** The feed of clips is showing. */
@@ -163,6 +166,8 @@ export const useUiStore = create<UiState>((set, get) => {
   setPromptOpen: (promptOpen) => set({ promptOpen, menu: null }),
   showInfo: (infoTrack) => set({ infoTrack, menu: null }),
   blend: null,
+  sharedList: null,
+  setSharedList: (sharedList) => set({ sharedList }),
   gameOpen: false,
   samplesOpen: false,
   carOpen: false,

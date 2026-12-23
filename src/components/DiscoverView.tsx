@@ -1,4 +1,4 @@
-// Charts, new releases, internet radio and podcasts.
+// Charts, new releases, internet radio, podcasts and audiobooks.
 import { useState } from "react";
 import { Check, ChevronLeft, Play, Plus, Radio, Search, Shuffle } from "lucide-react";
 import { useUiStore, type DiscoverTab } from "../store/ui";
@@ -11,12 +11,14 @@ import { audioEngine } from "../audio/audioEngine";
 import { episodeTrack, loadProgress, stationTrack, type Album, type Episode, type Show, type Station } from "../discover";
 import { LoadState } from "./LoadState";
 import { AlbumGrid } from "./AlbumGrid";
+import { Books } from "./Books";
 
 const TABS: [DiscoverTab, string][] = [
   ["charts", "Charts"],
   ["new", "New Releases"],
   ["radio", "Radio"],
   ["podcasts", "Podcasts"],
+  ["books", "Audiobooks"],
 ];
 
 const COUNTRIES: [string, string][] = [
@@ -54,7 +56,17 @@ export function DiscoverView() {
         ))}
       </div>
       <div role="tabpanel">
-        {tab === "charts" ? <Charts /> : tab === "new" ? <NewReleases /> : tab === "radio" ? <Stations /> : <Podcasts />}
+        {tab === "charts" ? (
+          <Charts />
+        ) : tab === "new" ? (
+          <NewReleases />
+        ) : tab === "radio" ? (
+          <Stations />
+        ) : tab === "books" ? (
+          <Books />
+        ) : (
+          <Podcasts />
+        )}
       </div>
     </div>
   );

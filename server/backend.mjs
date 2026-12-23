@@ -15,6 +15,8 @@ import { findConcerts } from "./concerts.mjs";
 import { captionsToLrc, captionTrack, choose, lookups, songFrom } from "./lyrics.mjs";
 import { createDiscover } from "./discover.mjs";
 import { createDeviceSave } from "./device-save.mjs";
+import { BOOK_ID, createBooks } from "./books.mjs";
+import { createSegments } from "./segments.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -778,6 +780,8 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
   const credits = createMusicBrainz();
   const discover = createDiscover();
   const deviceSave = createDeviceSave();
+  const books = createBooks();
+  const segments = createSegments();
   const creditsCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 200 });
 
   return async function auraApi(req, res, next) {
@@ -1135,13 +1139,33 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         return;
       }
 
+      if (url.pathname.startsWith("/api/segments/")) {
+        const id = url.pathname.slice("/api/segments/".length);
+        if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { sendError(res, 400, "Invalid video id"); return; }
+        try {
+          sendJson(res, 200, await segments(id));
+        } catch (err) {
+          sendError(res, 502, "Could not look that up.", err);
+        }
+        return;
+      }
+
       if (url.pathname.startsWith("/api/discover/")) {
         const what = url.pathname.slice("/api/discover/".length);
         const param = (name, max = 100) => (url.searchParams.get(name) || "").trim().slice(0, max);
         const id = param("id", 64);
         const validId = /^[A-Za-z0-9-]{1,64}$/.test(id);
         try {
-          if (what === "charts") {
+          const bookId = param("id");
+          if (what === "books") {
+            sendJson(res, 200, { books: await books.search(param("q"), param("language", 2)) });
+          } else if (what === "book" && BOOK_ID.test(bookId)) {
+            sendJson(res, 200, await books.book(bookId));
+          } else if (what === "book/play" && BOOK_ID.test(bookId)) {
+            const address = await books.address(bookId, url.searchParams.get("file") || "");
+            if (!address) { sendError(res, 404, "Chapter not found"); return; }
+            await discover.pipe(address, req, res);
+          } else if (what === "charts") {
             const country = /^[a-z]{2}$/.test(param("country")) ? param("country") : "us";
             sendJson(res, 200, { songs: await discover.charts(country) });
           } else if (what === "albums") {

@@ -164,6 +164,8 @@ export interface PlayerState {
   /** Downloads you deleted yourself: Smart Downloads leaves them alone. */
   notKept: string[];
   dataSaver: DataSaver;
+  /** Jump over the talking in music videos. */
+  skipTalking: boolean;
   /** Songs that do not shape mixes and suggestions. */
   tasteSkips: string[];
   /** Sleep timer option: pause when the current song finishes. */
@@ -174,6 +176,7 @@ export interface PlayerState {
   toggleAutoOfflineLikes: () => void;
   toggleSmartDownloads: () => void;
   setDataSaver: (value: DataSaver) => void;
+  toggleSkipTalking: () => void;
   sleepAfterTrack: () => void;
   setCurrentIndex: (index: number) => void;
   setIsPlaying: (playing: boolean) => void;
@@ -302,7 +305,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
-  "tasteSkips", "smartDownloads", "notKept", "dataSaver",
+  "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -423,7 +426,8 @@ export function pickNextIndex(state: NextState): number | null {
     noSignal() && tracks.some((t, i) => i !== currentIndex && here(i) && !isBlocked(t, state));
   const allowed = (i: number) => !isBlocked(tracks[i], state) && (!onDevice || here(i));
 
-  if (shuffle && tracks.length > 1) {
+  // A book is read in order, whatever shuffle says.
+  if (shuffle && tracks.length > 1 && !tracks[currentIndex]?.id.startsWith("book-")) {
     const pool = tracks.map((_, i) => i).filter((i) => i !== currentIndex && allowed(i));
     if (!pool.length) return allowed(currentIndex) ? currentIndex : null;
     // Nothing comes round again until the rest have had their turn.
@@ -579,6 +583,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   dataSaver: persisted.dataSaver ?? "off",
   toggleSmartDownloads: () => set((s) => ({ smartDownloads: !s.smartDownloads })),
   setDataSaver: (dataSaver) => set({ dataSaver }),
+  skipTalking: persisted.skipTalking ?? false,
+  toggleSkipTalking: () => set((s) => ({ skipTalking: !s.skipTalking })),
   sleepAfterTrack: () => set({ sleepAtTrackEnd: true, sleepEndsAt: null }),
 
   setCurrentIndex: (index) => {

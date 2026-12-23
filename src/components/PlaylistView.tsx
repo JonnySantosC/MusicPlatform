@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
   Download, EyeOff, FileDown, GripVertical, ListMusic, ListPlus, Loader2, Pencil, Play,
-  Shuffle, Sparkles, Trash2, X, CheckSquare,
+  Share2, Shuffle, Sparkles, Trash2, X, CheckSquare,
 } from "lucide-react";
 import { shuffleForPlay, usePlayerStore, type Playlist, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -18,10 +18,32 @@ import { cancelDownloadMany, downloadMany } from "../offline";
 import { fetchRadio } from "../radio";
 import { ConfirmButton } from "./ConfirmButton";
 import { toCsv } from "../songList";
+import { listMessage } from "../shareList";
 import { saveBlob } from "../utils/save";
 import { PinButton } from "./PinButton";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
+
+/** By message on the phone; copied, or saved as a file, elsewhere. */
+async function sendPlaylist(name: string, tracks: Track[]) {
+  const made = listMessage(name, tracks);
+  if (!made) return pushToast("Only songs from YouTube can be shared.", "warn");
+  const note = made.left ? ` ${made.left} could not be included.` : "";
+  if (window.AuraAndroid?.shareText) {
+    window.AuraAndroid.shareText(made.message);
+    if (note) pushToast(note.trim(), "info");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(made.message);
+    pushToast(`Copied. Send it in a message.${note}`, "success");
+  } catch {
+    // A page opened over plain Wi-Fi may not copy: a file does the same job.
+    const file = `${name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 60)}.txt`;
+    const ok = await saveBlob(file, new Blob([made.message], { type: "text/plain" }));
+    pushToast(ok ? `Saved as ${file}. Send that file.${note}` : "Could not share it.", ok ? "success" : "warn");
+  }
+}
 
 export function PlaylistView() {
   const playlistId = useUiStore((s) => s.playlistId);
@@ -249,6 +271,14 @@ function Contents({ playlist }: { playlist: Playlist }) {
             }}
           >
             <FileDown size={15} /> Export
+          </button>
+          <button
+            className="btn-glass pill"
+            disabled={!tracks.length}
+            title="Send this playlist to another phone or computer"
+            onClick={() => void sendPlaylist(playlist.name, tracks)}
+          >
+            <Share2 size={15} /> Share
           </button>
           <PinButton pin={{ type: "playlist", id: playlist.id }} />
           <ConfirmButton

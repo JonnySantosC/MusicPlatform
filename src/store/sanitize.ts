@@ -297,6 +297,7 @@ export function sanitizePersisted(data: unknown) {
     offlineTracks: record(data.offlineTracks, toTrackRecord),
     autoOfflineLikes: bool(data.autoOfflineLikes),
     smartDownloads: bool(data.smartDownloads),
+    skipTalking: bool(data.skipTalking),
     notKept: list(data.notKept, (v) => (v as unknown[]).filter((id): id is string => typeof id === "string").slice(-500)),
     dataSaver: ["off", "mobile", "always"].includes(data.dataSaver as string) ? (data.dataSaver as "off") : undefined,
   };

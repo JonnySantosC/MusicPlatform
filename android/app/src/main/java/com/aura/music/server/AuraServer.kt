@@ -52,6 +52,7 @@ class AuraServer(
     private val translator = Translator(web)
     private val credits = Credits(web)
     private val archive = Archive(web)
+    private val books = Books(web)
 
     private class Status(private val code: Int, private val text: String) : Response.IStatus {
         override fun getRequestStatus() = code
@@ -94,6 +95,11 @@ class AuraServer(
             route == "info" -> json(JSONObject().put("lanUrl", JSONObject.NULL))
             route == "device/save" -> deviceSave(session)
             route.startsWith("discover/") -> discover(session, route.removePrefix("discover/"))
+            route.startsWith("segments/") -> {
+                val video = id("segments/")
+                if (video.length != 11) throw ApiError(400, "Invalid video id")
+                json(books.segments(video))
+            }
             route == "search" -> {
                 val q = query("q").ifEmpty { throw ApiError(400, "Missing query") }
                 val limit = (query("limit").toIntOrNull() ?: SEARCH_PAGE).coerceIn(SEARCH_PAGE, SEARCH_MOST)
@@ -216,6 +222,12 @@ class AuraServer(
         val id = param("id")
         val validId = Regex("^[A-Za-z0-9-]{1,64}$").matches(id)
         return when {
+            what == "books" -> json(JSONObject().put("books", books.search(param("q"), param("language").take(2))))
+            what == "book" && BOOK_ID.matches(id) -> json(books.book(id))
+            what == "book/play" && BOOK_ID.matches(id) -> {
+                val file = session.parameters["file"]?.firstOrNull().orEmpty()
+                relay(session, books.address(id, file) ?: throw ApiError(404, "Chapter not found"))
+            }
             what == "charts" -> {
                 val country = param("country").takeIf { Regex("^[a-z]{2}$").matches(it) } ?: "us"
                 json(JSONObject().put("songs", discover.charts(country)))

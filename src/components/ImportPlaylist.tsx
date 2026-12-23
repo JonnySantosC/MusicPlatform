@@ -1,24 +1,51 @@
 import { useState } from "react";
 import { DownloadCloud, Loader2 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
+import { useUiStore } from "../store/ui";
+import { LIST_PREFIX, readList } from "../shareList";
 import { pushToast } from "../utils/toast";
 import { MAX_IMPORT, MAX_PLAYLIST_IMPORT, parseSongList } from "../songList";
 import { matchSongs } from "../match";
 import { fetchWithin } from "../utils/apiFetch";
 
-/** Bring a YouTube / YouTube Music playlist over by pasting its link. */
+/** Bring a playlist over: a YouTube link, a shared Aura message, or a file. */
 export function ImportPlaylist() {
-  const [link, setLink] = useState("");
+  // A playlist shared into the phone app arrives here, ready to be added.
+  const shared = useUiStore((s) => s.sharedList);
+  const [link, setLink] = useState(() => useUiStore.getState().sharedList ?? "");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [matching, setMatching] = useState("");
+  const [seen, setSeen] = useState(shared);
+  if (shared !== seen) {
+    setSeen(shared);
+    if (shared) setLink(shared);
+  }
+
+  /** Adds the playlist a message holds. False when it holds none. */
+  function addShared(text: string): boolean {
+    if (!text.includes(LIST_PREFIX)) return false;
+    const list = readList(text);
+    if (!list) {
+      setMessage({ text: "That is not a whole playlist code. Copy the full message and try again.", error: true });
+      return true;
+    }
+    usePlayerStore.getState().createPlaylistWithTracks(list.name, list.tracks);
+    useUiStore.getState().setSharedList(null);
+    setLink("");
+    setMessage({ text: `Added "${list.name}" with ${list.tracks.length} songs. Find it under Playlists.`, error: false });
+    pushToast("Playlist imported", "success");
+    return true;
+  }
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || busy) return;
     setMessage(null);
-    const listed = parseSongList(await file.text(), Infinity);
+    const contents = await file.text();
+    if (addShared(contents)) return;
+    const listed = parseSongList(contents, Infinity);
     const songs = listed.slice(0, MAX_IMPORT);
     if (!songs.length) {
       setMessage({ text: "No songs found in that file.", error: true });
@@ -43,7 +70,7 @@ export function ImportPlaylist() {
   async function handleImport(e: React.SyntheticEvent) {
     e.preventDefault();
     const url = link.trim();
-    if (!url || busy) return;
+    if (!url || busy || addShared(url)) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -73,14 +100,14 @@ export function ImportPlaylist() {
     <section className="glass-panel" style={{ padding: "18px", borderRadius: "18px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px", fontWeight: 700 }}>
         <DownloadCloud size={18} />
-        Import a YouTube Music Playlist
+        Import a playlist
       </div>
       <form onSubmit={handleImport} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
         <input
           value={link}
           onChange={(e) => setLink(e.target.value)}
           aria-label="Playlist link"
-          placeholder="https://music.youtube.com/playlist?list=..."
+          placeholder="A YouTube playlist link, or a shared Aura message"
           style={{
             flex: 1,
             minWidth: "220px",

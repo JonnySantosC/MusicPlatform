@@ -73,6 +73,12 @@ export function goBack() {
 export async function playShared(text: string) {
   // Only opens the window: nothing is blended until you press the button.
   if (text.includes("AURA-BLEND:")) return useUiStore.getState().setBlend({ code: text });
+  // A shared playlist waits in the import box until you press Import.
+  if (text.includes("AURA-LIST:")) {
+    useUiStore.getState().setSharedList(text);
+    useUiStore.getState().go("playlists");
+    return pushToast("Press Import to add the shared playlist.", "info");
+  }
   const link = videoLink(text);
   if (!link) return pushToast("Aura can only open links to a YouTube song.", "warn");
   try {

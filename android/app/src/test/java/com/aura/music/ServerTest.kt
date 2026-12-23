@@ -51,6 +51,9 @@ class ServerTest {
             "entity=podcast" in url -> reply("""{"results":[{"feedUrl":"https://feeds.example/x","artistName":"Host"}]}""")
             "lrclib" in url && "/get?" in url -> reply("""{"id":1,"trackName":"Hola","artistName":"Band","duration":180,"syncedLyrics":"[00:01.00]hola","plainLyrics":"hola"}""")
             "lrclib" in url -> reply("[]")
+            "librivoxaudio" in url -> reply("""{"response":{"docs":[{"identifier":"tale_1","title":"A Tale","creator":["Someone"],"runtime":"1:00:00"},{"identifier":"../bad","title":"x"}]}}""")
+            "metadata/tale_1" in url -> reply("""{"metadata":{"title":"A Tale","creator":"Someone","collection":["librivoxaudio"]},"files":[{"name":"ch10_64kb.mp3","format":"64Kbps MP3","title":"Ten","length":"1:05"},{"name":"ch2_64kb.mp3","format":"64Kbps MP3","title":"Two","length":"61.4"},{"name":"ch2.mp3","format":"VBR MP3"}]}""")
+            "sponsor.ajay.app" in url && "categories=" in url -> reply("""[{"videoID":"dQw4w9WgXcQ","segments":[{"segment":[200,210],"category":"music_offtopic","videoDuration":213.0},{"segment":[0,12.5],"category":"music_offtopic","videoDuration":213.0},{"segment":[20,30],"category":"sponsor"}]}]""")
             "advancedsearch" in url -> reply("""{"response":{"docs":[{"identifier":"gig","title":"Gig","creator":["Band"]}]}}""")
             "metadata" in url -> reply("""{"files":[{"name":"a.mp3","format":"VBR MP3"},{"name":"d 1/b.flac","format":"24bit Flac"}]}""")
             else -> HttpReply(404, ByteArray(0))
@@ -97,6 +100,27 @@ class ServerTest {
         val status = connection.responseCode
         val stream = if (status < 400) connection.inputStream else connection.errorStream
         return Got(status, stream?.readBytes() ?: ByteArray(0), connection.getHeaderField("Content-Range"))
+    }
+
+    @Test
+    fun servesAudiobooks() {
+        val found = get("/api/discover/books?q=tale").json().getJSONArray("books")
+        assertEquals(1, found.length())
+        assertEquals("tale_1", found.getJSONObject(0).getString("id"))
+        val chapters = get("/api/discover/book?id=tale_1").json().getJSONArray("chapters")
+        assertEquals(listOf("Two", "Ten"), (0 until chapters.length()).map { chapters.getJSONObject(it).getString("title") })
+        assertEquals(65, chapters.getJSONObject(1).getInt("duration"))
+        assertEquals(206, get("/api/discover/book/play?id=tale_1&file=ch2_64kb.mp3", range = "bytes=0-4").status)
+        assertEquals(404, get("/api/discover/book/play?id=tale_1&file=..%2Fsecret").status)
+    }
+
+    @Test
+    fun knowsTheTalkingPartsOfAVideo() {
+        val answer = get("/api/segments/dQw4w9WgXcQ").json()
+        assertEquals(213.0, answer.getDouble("duration"), 0.01)
+        assertEquals("[[0,12.5],[200,210]]", answer.getJSONArray("parts").toString())
+        assertEquals(0, get("/api/segments/aaaaaaaaaaa").json().getJSONArray("parts").length())
+        assertEquals(400, get("/api/segments/short").status)
     }
 
     @Test

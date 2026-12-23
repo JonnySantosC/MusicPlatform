@@ -16,6 +16,7 @@ import {
   EyeOff,
   Ear,
   Signal,
+  MicOff,
 } from "lucide-react";
 import { ServiceKeys } from "./ServiceKeys";
 import { useShallow } from "zustand/react/shallow";
@@ -44,6 +45,8 @@ export function SettingsView() {
     preloadNext,
     skipSilence,
     toggleSkipSilence,
+    skipTalking,
+    toggleSkipTalking,
     autoOfflineLikes,
     toggleAutoOfflineLikes,
     privateSession,
@@ -82,6 +85,8 @@ export function SettingsView() {
       preloadNext: s.preloadNext,
       skipSilence: s.skipSilence,
       toggleSkipSilence: s.toggleSkipSilence,
+      skipTalking: s.skipTalking,
+      toggleSkipTalking: s.toggleSkipTalking,
       autoOfflineLikes: s.autoOfflineLikes,
       toggleAutoOfflineLikes: s.toggleAutoOfflineLikes,
       privateSession: s.privateSession,
@@ -284,6 +289,13 @@ export function SettingsView() {
             sub="Start the next song when one ends in silence"
             active={skipSilence}
             onClick={toggleSkipSilence}
+          />
+          <SettingToggle
+            icon={<MicOff size={16} />}
+            label="Skip Talking Parts"
+            sub="Jumps over spoken intros and outros in music videos (SponsorBlock data)"
+            active={skipTalking}
+            onClick={toggleSkipTalking}
           />
         </div>
       </section>

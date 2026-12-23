@@ -105,6 +105,8 @@ export function useLyrics(track: Track | null): Lyrics {
       return res.ok ? res.json() : null;
     };
     const load = async () => {
+      // Spoken words and live radio have no song lyrics to look for.
+      if (source === "podcast" || source === "radio") return show([]);
       if (typeof inline === "string" && inline.trim()) {
         return show([{ id: "file", label: "From the file", exact: true, syncedLyrics: inline, plainLyrics: null }]);
       }

@@ -7,6 +7,8 @@ import { loadResume, saveResume } from "../resume";
 import { createVocalReducer } from "./vocalReducer";
 import { repairSong } from "../repair";
 import { loadProgress, saveProgress } from "../discover";
+import { noteBook } from "../books";
+import { jumpFrom, loadSegments, segmentsOf } from "../segments";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -209,6 +211,7 @@ class AudioEngine {
 
       // Checked here, not in the animation loop, so it also works in the background.
       if (isActive) this.skipSilentEnding(el, cur, dur);
+      if (isActive) this.skipTalking(el, cur, dur);
 
       if (isActive) {
         const now = Date.now();
@@ -258,7 +261,8 @@ class AudioEngine {
 
       // Nothing left to play (shuffle and blocked songs are taken into account).
       if (pickNextIndex(state) === null) {
-        if (state.autoplayRadio && state.tracks.length > 0) {
+        // The end of a book or an episode is not a call for music.
+        if (state.autoplayRadio && state.tracks.length > 0 && state.tracks[state.currentIndex]?.source !== "podcast") {
           const lastTrack = state.tracks[state.currentIndex];
           const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
           // Finding a station takes a while: anything chosen meanwhile wins.
@@ -326,6 +330,7 @@ class AudioEngine {
       // Each episode keeps its own place; near the end it counts as finished.
       const done = el.duration > 0 && el.duration - el.currentTime < Math.min(60, el.duration * 0.05);
       saveProgress(track.id, done ? -1 : el.currentTime);
+      noteBook(track);
     }
     // A song that is nearly over starts again from the top.
     const nearEnd = el.duration > 0 && el.duration - el.currentTime < 5;
@@ -408,6 +413,8 @@ class AudioEngine {
     if (nextIndex === null) return;
     const nextTrack = state.tracks[nextIndex];
     if (!nextTrack || nextTrack.audioUrl === this.currentLoadedUrl) return;
+    // Spoken words are not laid over one another.
+    if (nextTrack.source === "podcast" || state.tracks[state.currentIndex]?.source === "podcast") return;
     if (nextTrack.audioUrl === this.crossfadeSkipUrl) return;
 
     this.startCrossfade(nextTrack, nextIndex, fadeSec);
@@ -1050,6 +1057,19 @@ class AudioEngine {
       standby.load();
       this.standbyLoadedUrl = next.audioUrl;
     } catch {}
+  }
+
+  /** Jumps over the talking in a music video, when that is switched on. */
+  private skipTalking(el: HTMLAudioElement, position: number, duration: number) {
+    const state = usePlayerStore.getState();
+    const track = state.tracks[state.currentIndex];
+    if (!state.skipTalking || !track || (track.source && track.source !== "youtube")) return;
+    loadSegments(track.id);
+    if (!state.isPlaying || el.paused || this.isSeeking || this.pendingSeek !== null || this.crossfadeActive) return;
+    // Not yet the song on screen: its parts would be someone else's.
+    if (this.currentLoadedUrl !== track.audioUrl) return;
+    const to = jumpFrom(segmentsOf(track.id), position, duration);
+    if (to !== null) el.currentTime = to;
   }
 
   private skipSilentEnding(el: HTMLAudioElement, position: number, duration: number) {

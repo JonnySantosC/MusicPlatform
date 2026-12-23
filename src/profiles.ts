@@ -15,7 +15,7 @@ const KEYS_KEY = "aura-music-keys";
 const PERSONAL = [
   LIBRARY_KEY, "aura-music-store", `${LIBRARY_KEY}-unreadable-backup`, "aura-music-resume",
   "aura-podcast-progress", "aura-discover-weekly", "aura-folders-shut", "aura-blend-name",
-  "aura-blend-id", "aura-blend-lists", "aura-quiz-best",
+  "aura-blend-id", "aura-blend-lists", "aura-quiz-best", "aura-books",
 ];
 
 export interface Profile {

@@ -80,6 +80,13 @@ own computer.
   **Blend** swaps a short code with someone else who has Aura (by message, or
   Share to the Android app) and makes one mix from both tastes, with a taste
   match score. Nothing is uploaded.
+  **Share** on a playlist makes a message holding its songs; the other person
+  pastes it under Playlists (Library on a computer), or shares it to the Android
+  app.
+- **Audiobooks:** free public-domain books (LibriVox) under Discover, with each
+  chapter's place remembered and a Continue listening list.
+- **Skip Talking Parts** (Settings, off until you turn it on): jumps over spoken
+  intros and outros in music videos that listeners have marked.
 - **Car mode:** very large buttons, swipe to skip, screen stays on.
 - **Guess the Song:** ten seconds of your own music and four names to pick from,
   with your best streak kept.
@@ -141,6 +148,8 @@ Nothing here needs a paid account.
 | Internet radio | radio-browser.info (no key) |
 | Song credits | MusicBrainz (no key) |
 | Lossless audio | Internet Archive (no key) |
+| Audiobooks | LibriVox recordings on the Internet Archive (no key) |
+| Talking parts of videos | [SponsorBlock](https://sponsor.ajay.app) data, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), personal use (no key) |
 | Lyric translation | The browser's translator, or MyMemory (daily limit) |
 | Prompted playlists, DJ lines | Built-in rules; better with a free Gemini key |
 | Concerts | Search links; dates in the app with a free Ticketmaster key |
