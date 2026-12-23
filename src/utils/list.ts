@@ -54,3 +54,35 @@ export function inOrderOf<T extends { id: string }>(now: T[], before: T[]): T[] 
   const known = now.filter((item) => place.has(item.id)).sort((a, b) => place.get(a.id)! - place.get(b.id)!);
   return [...known, ...now.filter((item) => !place.has(item.id))];
 }
+
+// Words in brackets that describe the upload, not the recording...
+const UPLOAD_NOTE = /\b(official|lyrics?|audio|video|visuali[sz]er|hd|hq|4k|remaster(ed)?)\b/i;
+// ...unless they also say it is another take on the song.
+const OTHER_CUT = /\b(live|remix|acoustic|instrumental|karaoke|cover|version|edit|mix|unplugged|demo)\b/i;
+const bare = (text: string) => text.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+
+function songKey({ title, artist }: { title: string; artist: string }) {
+  const who = artist.toLowerCase().replace(/\s*-\s*topic$|vevo$/g, "").trim();
+  let what = title.toLowerCase().replace(/[([{][^)\]}]*[)\]}]/g, (note) =>
+    UPLOAD_NOTE.test(note) && !OTHER_CUT.test(note) ? " " : note
+  );
+  if (who && what.startsWith(`${who} - `)) what = what.slice(who.length + 3);
+  return bare(what) ? `${bare(who)}|${bare(what)}` : "";
+}
+
+/**
+ * The later copies of songs already in the list: the same name and artist and,
+ * where both are known, within a few seconds of the same length.
+ */
+export function extraCopies<T extends { title: string; artist: string; duration?: number }>(songs: T[]): T[] {
+  const kept = new Map<string, number[]>();
+  return songs.filter((song) => {
+    const key = songKey(song);
+    if (!key) return false;
+    const length = song.duration ?? 0;
+    const lengths = kept.get(key);
+    if (lengths?.some((other) => !other || !length || Math.abs(other - length) <= 10)) return true;
+    kept.set(key, [...(lengths ?? []), length]);
+    return false;
+  });
+}

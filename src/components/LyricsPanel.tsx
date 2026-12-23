@@ -41,7 +41,8 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
   }, [lines]);
 
   const tap = (line: LyricLine) => {
-    if (line.time === null) return;
+    // A break has no words to line up, or to jump to.
+    if (line.time === null || line.until !== undefined) return;
     if (tapToSync) {
       setOffset(track.id, offsetFor(line.time, usePlayerStore.getState().progress), versionId);
       setSyncing(false);
@@ -53,7 +54,10 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     setTranslating(true);
     try {
       const sent = () => pushToast("This device cannot translate, so MyMemory (a free online service) is doing it.", "info");
-      setTranslation({ of: lines, lines: await translateLyrics(lines.map((l) => l.text), sent) });
+      // Breaks have nothing to translate; each answer goes back to its own line.
+      const answers = await translateLyrics(lines.flatMap((l) => (l.text ? [l.text] : [])), sent);
+      let next = 0;
+      setTranslation({ of: lines, lines: lines.map((l) => (l.text ? (answers[next++] ?? "") : "")) });
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Translation failed.", "warn");
     } finally {
@@ -62,8 +66,8 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
   };
 
   const share = async () => {
-    const from = Math.max(0, active);
-    const card = drawLyricCard(lines.slice(from, from + 3).map((l) => l.text), track.title, artistName(track.artist));
+    const words = lines.slice(Math.max(0, active)).filter((l) => l.text).slice(0, 3);
+    const card = drawLyricCard(words.map((l) => l.text), track.title, artistName(track.artist));
     const ok = await saveCanvas(card, "aura-lyrics.png");
     pushToast(ok ? "Lyric card saved to your downloads" : "Could not make the picture.", ok ? "success" : "warn");
   };
@@ -79,7 +83,10 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
   return (
     <div className="now-playing-lyrics">
       <div ref={scrollRef} className="lyrics-scroll">
-        {lines.map((line, i) => (
+        {lines.map((line, i) =>
+          line.until !== undefined ? (
+            <Break key={`break-${i}`} line={line} until={line.until} active={i === active} offset={offset} />
+          ) : (
           <div
             key={`${line.text}-${i}`}
             className={`lyric-line ${i === active ? "active" : ""} ${line.time !== null ? "seekable" : ""} ${trusted ? "" : "untimed"}`}
@@ -89,7 +96,8 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
             {line.text}
             {translated?.[i] && translated[i] !== line.text && <div className="lyric-translation">{translated[i]}</div>}
           </div>
-        ))}
+          )
+        )}
       </div>
 
       {note && (
@@ -142,6 +150,22 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
           Share
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Three dots that light up as an instrumental stretch goes by. */
+function Break({ line, until, active, offset }: { line: LyricLine; until: number; active: boolean; offset: number }) {
+  const lit = usePlayerStore((s) => {
+    if (!active || line.time === null) return 0;
+    const through = (s.progress + offset - line.time) / (until - line.time);
+    return Math.max(1, Math.min(3, Math.floor(through * 3) + 1));
+  });
+  return (
+    <div className={`lyric-line lyric-break ${active ? "active" : ""}`} role="img" aria-label="Instrumental break">
+      {[1, 2, 3].map((dot) => (
+        <span key={dot} className={dot <= lit ? "lit" : ""} />
+      ))}
     </div>
   );
 }

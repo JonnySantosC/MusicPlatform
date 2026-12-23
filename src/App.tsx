@@ -52,6 +52,7 @@ import { IOS } from "./platform";
 import { LockScreenLyrics } from "./components/LockScreenLyrics";
 import { startScrobbling } from "./scrobble";
 import { restoreAlarm } from "./alarm";
+import { bookmarkNow } from "./bookmarks";
 import { isAndroidApp, startAndroidBridge } from "./android";
 import { SongInfo } from "./components/SongInfo";
 import { resumeJam } from "./jam";
@@ -335,6 +336,8 @@ export default function App() {
         useUiStore.getState().toggleDrawer("queue");
       } else if (e.key.toLowerCase() === "x") {
         s.toggleShuffle();
+      } else if (e.key.toLowerCase() === "b") {
+        bookmarkNow();
       } else if (e.key.toLowerCase() === "r") {
         s.cycleRepeat();
       } else if (e.key.toLowerCase() === "s") {
@@ -1546,6 +1549,7 @@ export default function App() {
                 ["Q", "Toggle Queue Drawer"],
                 ["E", "Toggle Equalizer"],
                 ["X", "Toggle Shuffle"],
+                ["B", "Bookmark this moment"],
                 ["R", "Cycle Repeat (Off / All / One)"],
                 ["S", "Your Sound Stats"],
                 ["Ctrl / ⌘ + K", "Quick Search"],

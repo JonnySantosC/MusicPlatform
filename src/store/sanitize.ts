@@ -3,11 +3,12 @@ import { isCover } from "../cover";
 // Everything read from localStorage or a backup file passes through here, so a
 // damaged or hand-edited value can never reach the player or the audio graph.
 import { artistKey, type BlockedSong } from "./blocking";
-import type { EQPreset, FollowedShow, Pin, PlayHistoryEntry, Playlist, Track } from "./player";
+import type { Bookmark, EQPreset, FollowedShow, Pin, PlayHistoryEntry, Playlist, Track } from "./player";
 
 export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
 export const MAX_HISTORY = 3000;
 export const MAX_PINS = 12;
+export const MAX_BOOKMARKS = 200;
 export const MAX_SEARCHES = 8;
 export const MAX_EQ_PRESETS = 20;
 export const MAX_EQ_NAME = 30;
@@ -107,6 +108,17 @@ function toPlaylists(v: unknown): Playlist[] {
       ...(p.noTaste === true ? { noTaste: true } : {}),
     }))
   );
+}
+
+function toBookmarks(v: unknown): Bookmark[] {
+  if (!Array.isArray(v)) return [];
+  const marks = v.filter(isObj).flatMap((b) => {
+    const track = toTrack(b.track);
+    const at = num(b.at, 0, 10_000_000);
+    const id = str(b.id)?.slice(0, 100);
+    return track && id && at !== undefined ? [{ id, at, made: num(b.made, 0, Number.MAX_SAFE_INTEGER) ?? 0, track }] : [];
+  });
+  return uniqueById(marks).slice(0, MAX_BOOKMARKS);
 }
 
 type PlayCounts = Record<string, { count: number; title: string; artist: string }>;
@@ -272,6 +284,7 @@ export function sanitizePersisted(data: unknown) {
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
     followedShows: list(data.followedShows, toShows),
+    bookmarks: list(data.bookmarks, toBookmarks),
     tasteSkips: list(data.tasteSkips, (v) => [...new Set((v as unknown[]).filter((id): id is string => typeof id === "string"))].slice(-2000)),
     backgroundStyle: oneOf(data.backgroundStyle, ["spiral", "classic", "off"] as const),
     visualScene: oneOf(data.visualScene, SCENE_CHOICES.map(([id]) => id)),

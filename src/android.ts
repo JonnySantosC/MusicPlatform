@@ -46,6 +46,7 @@ export function handleMedia(command: string) {
   } else if (command === "next") state.nextTrack();
   else if (command === "prev") state.prevTrack();
   else if (command.startsWith("seek:")) audioEngine.seek(Number(command.slice(5)));
+  else if (command.startsWith("skip:")) audioEngine.skip(Number(command.slice(5)));
 }
 
 /** Closes whatever is on top. Returns false when there is nothing to close. */
@@ -106,6 +107,8 @@ function report() {
       playing: state.isPlaying,
       position: state.progress,
       duration: state.duration || track.duration || 0,
+      // Podcasts and books get 15 and 30 second buttons on the lock screen.
+      spoken: track.source === "podcast",
     })
   );
 }

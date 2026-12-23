@@ -14,6 +14,7 @@ import {
   MAX_LYRIC_OFFSET,
   MAX_PINS,
   MAX_SEARCHES,
+  MAX_BOOKMARKS,
 } from "./sanitize";
 import { loadResume } from "../resume";
 import { LIBRARY_KEY, scoped, stillHere } from "../profiles";
@@ -36,6 +37,15 @@ export interface Track {
 }
 
 export type QueueSnapshot = { tracks: Track[]; currentIndex: number };
+
+export interface Bookmark {
+  id: string;
+  /** Seconds into the song or episode. */
+  at: number;
+  /** When it was saved. */
+  made: number;
+  track: Track;
+}
 
 export interface Playlist {
   id: string;
@@ -178,6 +188,11 @@ export interface PlayerState {
   /** Sleep timer option: pause when the current song finishes. */
   sleepAtTrackEnd: boolean;
 
+  /** Saved moments, newest first. */
+  bookmarks: Bookmark[];
+  /** False when that moment is already saved. */
+  addBookmark: (track: Track, at: number) => boolean;
+  removeBookmark: (id: string) => void;
   markDownloaded: (track: Track) => void;
   unmarkDownloaded: (id: string) => void;
   toggleAutoOfflineLikes: () => void;
@@ -291,7 +306,7 @@ export interface PlayerState {
 const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
   recentlyPlayed: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
-  followedShows: [], lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [],
+  followedShows: [], lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
 /**
@@ -302,6 +317,7 @@ const repeatWindow = (track: Track) =>
   Math.min(60_000, Math.max(5_000, (track.duration || 75) * 800));
 
 const PERSIST_KEYS: (keyof PlayerState)[] = [
+  "bookmarks",
   "tracks", "currentIndex", "volume", "enableBeat", "fluidSensitivity",
   "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle",
   "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",
@@ -548,6 +564,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   blockedArtists: persisted.blockedArtists ?? [],
   pins: persisted.pins ?? [],
   followedShows: persisted.followedShows ?? [],
+  bookmarks: persisted.bookmarks ?? [],
+  addBookmark: (track, at) => {
+    const { bookmarks } = get();
+    if (bookmarks.some((b) => b.track.id === track.id && Math.abs(b.at - at) < 3)) return false;
+    const made = Date.now();
+    set({ bookmarks: [{ id: `bm-${made}-${Math.random().toString(36).slice(2, 7)}`, at, made, track }, ...bookmarks].slice(0, MAX_BOOKMARKS) });
+    return true;
+  },
+  removeBookmark: (id) => set((s) => ({ bookmarks: s.bookmarks.filter((b) => b.id !== id) })),
   tasteSkips: persisted.tasteSkips ?? [],
   backgroundStyle: persisted.backgroundStyle ?? "spiral",
   visualScene: persisted.visualScene ?? "spiral",

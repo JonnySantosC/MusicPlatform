@@ -19,6 +19,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -59,6 +60,7 @@ class PlaybackService : Service() {
                 override fun onSkipToNext() = command("next")
                 override fun onSkipToPrevious() = command("prev")
                 override fun onSeekTo(pos: Long) = command("seek:${pos / 1000.0}")
+                override fun onCustomAction(action: String, extras: Bundle?) = command(action)
             })
             isActive = true
         }
@@ -95,23 +97,42 @@ class PlaybackService : Service() {
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
                 .build(),
         )
-        session.setPlaybackState(
-            PlaybackState.Builder()
-                .setActions(
-                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO,
-                )
-                .setState(
-                    if (state.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
-                    (state.position * 1000).toLong(), 1f,
-                )
-                .build(),
-        )
+        val playback = PlaybackState.Builder()
+            .setActions(
+                PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+                    PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO,
+            )
+            .setState(
+                if (state.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
+                (state.position * 1000).toLong(), 1f,
+            )
+        // Android 13 and later draws its buttons from these.
+        if (state.spoken) {
+            playback
+                .addCustomAction(PlaybackState.CustomAction.Builder(BACK, "Back 15 seconds", android.R.drawable.ic_media_rew).build())
+                .addCustomAction(PlaybackState.CustomAction.Builder(FORWARD, "Forward 30 seconds", android.R.drawable.ic_media_ff).build())
+        }
+        session.setPlaybackState(playback.build())
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = Notification.Builder(this, CHANNEL)
+        val toggle =
+            if (state.playing) action(android.R.drawable.ic_media_pause, "Pause", "pause", 2)
+            else action(android.R.drawable.ic_media_play, "Play", "play", 3)
+        val buttons = mutableListOf(
+            action(android.R.drawable.ic_media_previous, "Previous", "prev", 1),
+            toggle,
+            action(android.R.drawable.ic_media_next, "Next", "next", 4),
+        )
+        if (state.spoken) {
+            buttons.add(1, action(android.R.drawable.ic_media_rew, "Back 15 seconds", BACK, 5))
+            buttons.add(3, action(android.R.drawable.ic_media_ff, "Forward 30 seconds", FORWARD, 6))
+        }
+        // The small view has room for three: for spoken words, the seconds.
+        val small = if (state.spoken) intArrayOf(1, 2, 3) else intArrayOf(0, 1, 2)
+
+        val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_note)
             .setContentTitle(state.title)
             .setContentText(state.artist)
@@ -120,14 +141,9 @@ class PlaybackService : Service() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(state.playing)
-            .addAction(action(android.R.drawable.ic_media_previous, "Previous", "prev", 1))
-            .addAction(
-                if (state.playing) action(android.R.drawable.ic_media_pause, "Pause", "pause", 2)
-                else action(android.R.drawable.ic_media_play, "Play", "play", 3),
-            )
-            .addAction(action(android.R.drawable.ic_media_next, "Next", "next", 4))
-            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
-            .build()
+            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(*small))
+        buttons.forEach { builder.addAction(it) }
+        val notification = builder.build()
 
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         else startForeground(ID, notification)
@@ -197,12 +213,16 @@ class PlaybackService : Service() {
         val playing: Boolean = false,
         val position: Double = 0.0,
         val duration: Double = 0.0,
+        /** A podcast or audiobook. */
+        val spoken: Boolean = false,
     )
 
     companion object {
         private const val CHANNEL = "playback"
         private const val COMMAND = "command"
         private const val ID = 1
+        private const val BACK = "skip:-15"
+        private const val FORWARD = "skip:30"
 
         @Volatile
         var now = NowPlaying()

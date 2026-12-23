@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { motion } from "framer-motion";
 import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
-  Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2,
+  Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2, Bookmark,
 } from "lucide-react";
 import { putBack } from "../utils/list";
 import { usePlayerStore } from "../store/player";
@@ -14,6 +14,7 @@ import { pushToast, pushUndo } from "../utils/toast";
 import { downloadOffline, removeOffline } from "../offline";
 import { startRadio } from "../radio";
 import { shareSong } from "../shareSong";
+import { bookmarkNow } from "../bookmarks";
 
 export function TrackContextMenu() {
   const menu = useUiStore((s) => s.menu);
@@ -163,6 +164,9 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
         entry(<User size={14} />, "Go to Artist", () => useUiStore.getState().openArtist(track.artist))}
       {!spoken && entry(<Info size={14} />, "Song Info", () => useUiStore.getState().showInfo(track))}
       {entry(<Share2 size={14} />, "Share Song", () => void shareSong(track))}
+      {player.tracks[player.currentIndex]?.id === track.id &&
+        track.source !== "radio" &&
+        entry(<Bookmark size={14} />, "Bookmark This Moment", bookmarkNow)}
       {track.source === "youtube" &&
         entry(
           <Download size={14} />,

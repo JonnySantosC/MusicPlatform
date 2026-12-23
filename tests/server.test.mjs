@@ -1,5 +1,7 @@
 import fs from "node:fs/promises";
 import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuraApiMiddleware, playlistIdFromUrl, videoIdFromUrl } from "../server/backend.mjs";
 import { isAllowedRequest } from "../server/security.mjs";
@@ -109,5 +111,35 @@ describe("stylesheet", () => {
   it("lists -webkit-backdrop-filter before backdrop-filter", async () => {
     const css = await fs.readFile(new URL("../src/index.css", import.meta.url), "utf8");
     expect(css).not.toMatch(/[\s{;]backdrop-filter:[^;]*;\s*-webkit-backdrop-filter:/);
+  });
+});
+
+describe("music files on this computer", () => {
+  let server;
+  let base;
+  let folder;
+
+  beforeAll(async () => {
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), "aura-scan-"));
+    // One ID3 tag holding only the album's artist (TPE2), then silence.
+    const text = Buffer.from("\0Band Name", "latin1");
+    const frame = Buffer.concat([Buffer.from("TPE2"), Buffer.from([0, 0, 0, text.length, 0, 0]), text]);
+    const head = Buffer.concat([Buffer.from("ID3"), Buffer.from([3, 0, 0, 0, 0, 0, frame.length])]);
+    await fs.writeFile(path.join(folder, "Song.mp3"), Buffer.concat([head, frame, Buffer.alloc(2000)]));
+    const api = createAuraApiMiddleware();
+    server = http.createServer((req, res) => api(req, res));
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  afterAll(async () => {
+    server.close();
+    await fs.rm(folder, { recursive: true, force: true });
+  });
+
+  it("names the album's artist when a file gives no other", async () => {
+    const res = await fetch(`${base}/api/local/scan?dir=${encodeURIComponent(folder)}`);
+    const data = await res.json();
+    expect(data.tracks.map((t) => [t.title, t.artist])).toEqual([["Song", "Band Name"]]);
   });
 });

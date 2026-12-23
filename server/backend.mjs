@@ -711,9 +711,7 @@ async function scanLocalFolder(dir) {
       const meta = await mm.parseFile(file, { skipCovers: true });
       quality = localQuality(meta.format);
       if (meta.common.title) title = meta.common.title;
-      if (meta.common.artist || meta.common.albumartist) {
-        artist = meta.common.artist || meta.common.albumartist || artist;
-      }
+      artist = meta.common.artist || meta.common.albumArtist || artist;
       if (meta.format.duration) duration = meta.format.duration;
     } catch {}
     return {

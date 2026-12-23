@@ -2572,3 +2572,31 @@ body.compact-mode.has-bottom-nav .mix-card:active {
   flex: 1;
   min-width: 140px;
 }
+
+/* Back 15 / forward 30: the number sits inside its arrow. */
+.skip-by { position: relative; display: grid; place-items: center; }
+.skip-by span {
+  position: absolute;
+  font-size: 0.56rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* Instrumental break in the lyrics. */
+.lyric-break { display: flex; gap: 10px; align-items: center; min-height: 1.6em; }
+.lyric-break span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.lyric-break span.lit { opacity: 1; transform: scale(1.25); }
+
+.bookmarks { padding: 18px; border-radius: 18px; display: flex; flex-direction: column; gap: 10px; }
+.bookmarks ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+.bookmarks li { display: flex; align-items: center; gap: 10px; }
+.mark-button { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
+.twice-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }

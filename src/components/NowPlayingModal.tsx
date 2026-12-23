@@ -25,6 +25,8 @@ import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink, Quality } from "./SongActions";
 import { useLyrics } from "../lyrics";
 import { MusicVideo, SongOrVideo } from "./MusicVideo";
+import { SkipBy } from "./SkipBy";
+import { bookmarkNow } from "../bookmarks";
 import { LyricsPanel } from "./LyricsPanel";
 import { FullSeek } from "./SeekBar";
 import { VisualsOverlay } from "./VisualsOverlay";
@@ -97,6 +99,8 @@ export function NowPlayingModal({
 
   const currentTrack: Track | null = tracks[currentIndex] ?? null;
   const isLiked = currentTrack ? favorites.includes(currentTrack.id) : false;
+  // Podcasts and audiobooks: skipping seconds matters, shuffle and repeat do not.
+  const spoken = currentTrack?.source === "podcast";
 
   const lyrics = useLyrics(currentTrack);
   // Videos come from the computer: none with Offline Only on.
@@ -454,6 +458,9 @@ export function NowPlayingModal({
                   >
                     <Plus size={16} />
                   </button>
+                  {spoken ? (
+                    <SkipBy seconds={-15} size={16} />
+                  ) : (
                   <button
                     onClick={toggleShuffle}
                     className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
@@ -462,6 +469,7 @@ export function NowPlayingModal({
                   >
                     <Shuffle size={16} />
                   </button>
+                  )}
                 </div>
 
                 <div className="fs-transport">
@@ -484,6 +492,9 @@ export function NowPlayingModal({
                 </div>
 
                 <div className="fs-side fs-after">
+                  {spoken ? (
+                    <SkipBy seconds={30} size={16} />
+                  ) : (
                   <button
                     onClick={cycleRepeat}
                     className={`btn-glass ${repeat !== "off" ? "btn-glass-active" : ""}`}
@@ -492,6 +503,7 @@ export function NowPlayingModal({
                   >
                     {repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
                   </button>
+                  )}
                   <button
                     onClick={() => onToggleDrawer("queue")}
                     className="btn-glass"
@@ -586,6 +598,16 @@ export function NowPlayingModal({
                   {rate === 1 ? "1×" : `${rate}×`}
                 </button>
               ))}
+              {currentTrack && currentTrack.source !== "radio" && (
+                <button
+                  onClick={bookmarkNow}
+                  className="btn-glass"
+                  title="Save this moment (B). You will find it in Library."
+                  style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "0.7rem", fontWeight: 700 }}
+                >
+                  Bookmark
+                </button>
+              )}
             </div>
           </div>
 

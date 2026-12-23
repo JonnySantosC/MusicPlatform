@@ -7,7 +7,7 @@ import {
 import { shuffleForPlay, usePlayerStore, type Playlist, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isBlocked } from "../store/blocking";
-import { arrange, putBack, totalTime, type SongSort } from "../utils/list";
+import { arrange, extraCopies, putBack, totalTime, type SongSort } from "../utils/list";
 import { useSelection } from "../useSelection";
 import { BulkBar } from "./BulkBar";
 import { FolderPicker } from "./FolderPicker";
@@ -83,6 +83,16 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const allDownloaded = downloadable.length > 0 && downloadable.every((t) => offlineTracks[t.id]);
   const covers = [...new Set(tracks.map((t) => t.coverUrl).filter(Boolean))].slice(0, 4);
   const length = totalTime(tracks);
+  const twice = extraCopies(tracks);
+
+  function removeCopies() {
+    const ids = new Set(twice.map((t) => t.id));
+    usePlayerStore.getState().setPlaylistTracks(playlist.id, tracks.filter((t) => !ids.has(t.id)));
+    pushUndo(`Removed ${ids.size} extra cop${ids.size === 1 ? "y" : "ies"}`, () => {
+      const now = usePlayerStore.getState().playlists.find((p) => p.id === playlist.id)?.tracks;
+      if (now) usePlayerStore.getState().setPlaylistTracks(playlist.id, putBack(now, tracks));
+    });
+  }
 
   const play = (list: Track[], start = 0) => {
     void audioEngine.unlock();
@@ -125,7 +135,11 @@ function Contents({ playlist }: { playlist: Playlist }) {
         return;
       }
       state.setPlaylistTracks(playlist.id, [...now, ...additions]);
-      pushToast(`Added ${additions.length} songs to "${playlist.name}"`, "success");
+      const added = new Set(additions.map((t) => t.id));
+      pushUndo(`Added ${additions.length} songs to "${playlist.name}"`, () => {
+        const later = usePlayerStore.getState().playlists.find((p) => p.id === playlist.id)?.tracks;
+        if (later) usePlayerStore.getState().setPlaylistTracks(playlist.id, later.filter((t) => !added.has(t.id)));
+      });
     } catch {
       pushToast("Could not enhance this playlist. Try again.", "warn");
     } finally {
@@ -315,6 +329,18 @@ function Contents({ playlist }: { playlist: Playlist }) {
             <option value="artist">Artist</option>
             <option value="duration">Length</option>
           </select>
+        </div>
+      )}
+
+      {twice.length > 0 && !pick.selecting && (
+        <div className="glass-panel notice twice-notice" role="status">
+          <span>
+            {twice.length === 1 ? "One song is" : `${twice.length} songs are`} here more than once: {twice.slice(0, 3).map((t) => t.title).join(", ")}
+            {twice.length > 3 ? "…" : ""}
+          </span>
+          <button className="btn-glass pill" onClick={removeCopies}>
+            Remove the extra {twice.length === 1 ? "copy" : "copies"}
+          </button>
         </div>
       )}
 

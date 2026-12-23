@@ -191,11 +191,7 @@ function Stations() {
               onClick={() => play(stations.map(stationTrack), i)}
             >
               {station.icon ? (
-                <img src={station.icon} alt="" loading="lazy" className="row-cover" onError={(e) => {
-                  // Once: if the stand-in fails too, leave it.
-                  e.currentTarget.onerror = null;
-                  if (!e.currentTarget.src.endsWith("/icon.svg")) e.currentTarget.src = "/icon.svg";
-                }} />
+                <img src={station.icon} alt="" loading="lazy" className="row-cover" />
               ) : (
                 <span className="row-cover" style={{ display: "grid", placeItems: "center" }}>
                   <Radio size={18} />

@@ -21,8 +21,12 @@ export function HomeScreenHint() {
         className="btn-glass ios-hint-close"
         aria-label="Dismiss"
         onClick={() => {
-          localStorage.setItem(DISMISSED, "1");
           setShow(false);
+          try {
+            localStorage.setItem(DISMISSED, "1");
+          } catch {
+            // storage full: it is offered again next time
+          }
         }}
       >
         <X size={15} />

@@ -18,6 +18,7 @@ import { isAndroidApp } from "../android";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
+import { Bookmarks } from "./Bookmarks";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { useUiStore } from "../store/ui";
 
@@ -162,6 +163,8 @@ export function LibraryView() {
           Import playlists, add music files and back up your data. Liked Music, Playlists and Downloads have their own pages.
         </p>
       </div>
+
+      <Bookmarks />
 
       <ImportPlaylist />
 

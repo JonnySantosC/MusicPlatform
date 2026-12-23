@@ -108,6 +108,15 @@ on if you would rather have them. Volume follows the side buttons.
 - **Lock screen lyrics** (Settings): the line being sung shows on the lock screen
   and on a car's display.
 - **Share a song:** from its menu, as a link anyone can open.
+- **Bookmarks:** save a moment in a song, episode or chapter (the Bookmark
+  button in full screen, the song's menu, or B) and play from there later; they
+  are listed in Library.
+- **Skip 15 / 30 seconds:** on podcasts and audiobooks the shuffle and repeat
+  buttons become back 15 and forward 30, on the lock screen too.
+- **Instrumental breaks:** synced lyrics show three dots filling up while there
+  is no singing.
+- **Duplicates:** a playlist that holds the same song twice says so and removes
+  the extra copies (live versions and remixes are left alone).
 - **Car mode:** very large buttons, swipe to skip, screen stays on.
 - **Guess the Song:** ten seconds of your own music and four names to pick from,
   with your best streak kept.

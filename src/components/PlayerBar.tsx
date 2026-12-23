@@ -18,6 +18,7 @@ import {
   Loader2,
   PictureInPicture2,
 } from "lucide-react";
+import { SkipBy } from "./SkipBy";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
@@ -84,6 +85,8 @@ export function PlayerBar({
 
   const track = tracks[currentIndex];
   const isFav = track ? favorites.includes(track.id) : false;
+  // Podcasts and audiobooks: skipping seconds matters, shuffle and repeat do not.
+  const spoken = track?.source === "podcast";
 
   // A press anywhere on the bar that is not on a control opens full screen.
   const onControl = (target: EventTarget) => Boolean((target as Element).closest("button, a, input, select, label"));
@@ -226,6 +229,9 @@ export function PlayerBar({
                 gap: "clamp(8px, 0.9vw, 14px)",
               }}
             >
+              {spoken ? (
+                <SkipBy seconds={-15} size={15} style={iconBtnStyle} />
+              ) : (
               <button
                 onClick={toggleShuffle}
                 className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
@@ -235,6 +241,7 @@ export function PlayerBar({
               >
                 <Shuffle size={15} />
               </button>
+              )}
 
               <button
                 onClick={prevTrack}
@@ -282,6 +289,9 @@ export function PlayerBar({
                 <SkipForward size={17} />
               </button>
 
+              {spoken ? (
+                <SkipBy seconds={30} size={15} style={iconBtnStyle} />
+              ) : (
               <button
                 onClick={cycleRepeat}
                 className={`btn-glass ${
@@ -299,6 +309,7 @@ export function PlayerBar({
               >
                 {repeat === "one" ? <Repeat1 size={15} /> : <Repeat size={15} />}
               </button>
+              )}
             </div>
 
             <BarSeek track={track} />

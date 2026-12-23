@@ -15,20 +15,37 @@ export function MusicVideo({ id, title }: { id: string; title: string }) {
   useEffect(() => {
     const el = video.current;
     if (!el) return;
+    // How long the last jump took to arrive: the next one aims that far ahead.
+    let asked = 0;
+    let lead = 0;
+    const arrived = () => {
+      if (asked) lead = Math.min(3, (performance.now() - asked) / 1000);
+      asked = 0;
+    };
+    el.addEventListener("seeked", arrived);
     const follow = () => {
       const { isPlaying, buffering, playbackRate } = usePlayerStore.getState();
       const at = audioEngine.position();
-      if (el.readyState < 1 || at === null) return;
+      // A jump still on its way: asking again would only start it over.
+      if (el.readyState < 1 || at === null || el.seeking) return;
       el.playbackRate = playbackRate;
       // A video can end a moment before its sound does.
       const target = Number.isFinite(el.duration) ? Math.min(at, el.duration - 0.05) : at;
-      if (Math.abs(el.currentTime - target) > 0.3) el.currentTime = target;
       const run = isPlaying && !buffering && target === at;
+      // While data is still arriving, a small gap is not worth throwing it away.
+      const slack = el.readyState < 3 ? 2 : 0.3;
+      if (Math.abs(el.currentTime - target) > slack) {
+        asked = performance.now();
+        el.currentTime = run ? target + lead : target;
+      }
       if (run && el.paused) void el.play().catch(() => {});
       else if (!run && !el.paused) el.pause();
     };
     const timer = window.setInterval(follow, 250);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      el.removeEventListener("seeked", arrived);
+    };
   }, [id]);
 
   return (

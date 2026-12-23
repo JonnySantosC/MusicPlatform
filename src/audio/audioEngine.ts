@@ -142,6 +142,7 @@ class AudioEngine {
   /** Tells the lock screen (and a car's display) what is playing. */
   private label(track: Track) {
     this.labelled = track;
+    this.setSkipHandlers(track.source === "podcast");
     if (!("mediaSession" in navigator)) return;
     try {
       const cover = track.coverUrl.startsWith("http")
@@ -791,16 +792,28 @@ class AudioEngine {
       navigator.mediaSession.setActionHandler("nexttrack", () =>
         usePlayerStore.getState().nextTrack()
       );
-      navigator.mediaSession.setActionHandler("seekbackward", () =>
-        this.seek(Math.max(0, this.activeDeck.currentTime - 10))
-      );
-      navigator.mediaSession.setActionHandler("seekforward", () =>
-        // seek() applies the limit itself once the length is known.
-        this.seek(this.activeDeck.currentTime + 10)
-      );
+      this.setSkipHandlers(false);
       navigator.mediaSession.setActionHandler("seekto", (d) => {
         if (typeof d.seekTime === "number") this.seek(d.seekTime);
       });
+    } catch {}
+  }
+
+  private skipHandlers: boolean | null = null;
+
+  /**
+   * The lock screen's skip buttons: 15 and 30 seconds for podcasts and books.
+   * iPhones show them in place of Next and Previous, so music goes without.
+   */
+  private setSkipHandlers(spoken: boolean) {
+    if (!("mediaSession" in navigator) || this.skipHandlers === spoken) return;
+    this.skipHandlers = spoken;
+    const wanted = spoken || !IOS;
+    const jump = (by: number) => (d: MediaSessionActionDetails) =>
+      this.skip(Math.sign(by) * (d.seekOffset || Math.abs(by)));
+    try {
+      navigator.mediaSession.setActionHandler("seekbackward", wanted ? jump(spoken ? -15 : -10) : null);
+      navigator.mediaSession.setActionHandler("seekforward", wanted ? jump(spoken ? 30 : 10) : null);
     } catch {}
   }
 
@@ -1233,6 +1246,11 @@ class AudioEngine {
       }
       this.setVolume(usePlayerStore.getState().volume);
     }, 250);
+  }
+
+  /** Back or forward by some seconds: presses add up while the last is loading. */
+  public skip(seconds: number) {
+    this.seek(Math.max(0, usePlayerStore.getState().progress + seconds));
   }
 
   /** Turns the music down while the DJ is talking. */

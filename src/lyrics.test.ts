@@ -30,7 +30,26 @@ describe("lyrics", () => {
     // A music video with a 30 second story before the song.
     const offset = offsetFor(10, 40.3);
     expect(offset).toBeCloseTo(-30.15, 0);
-    expect(lyricIndexAt(parseLyrics("[00:10.00]now\n[00:20.00]later"), 40.3, offset)).toBe(0);
+    const story = parseLyrics("[00:10.00]now\n[00:20.00]later");
+    expect(story[lyricIndexAt(story, 40.3, offset)].text).toBe("now");
     expect(offsetFor(10, 10.15)).toBe(0.1);
+  });
+});
+
+describe("instrumental breaks", () => {
+  it("marks a long opening and a long gap after the words stop", () => {
+    const lines = parseLyrics("[00:12.00]first\n[00:16.00]\n[00:30.00]second");
+    expect(lines).toEqual([
+      { time: 0, text: "", until: 12 },
+      { time: 12, text: "first" },
+      { time: 16, text: "", until: 30 },
+      { time: 30, text: "second" },
+    ]);
+  });
+
+  it("leaves short pauses, endings and untimed words alone", () => {
+    expect(parseLyrics("[00:02.00]a\n[00:05.00]\n[00:09.00]b\n[00:14.00]").map((l) => l.text)).toEqual(["a", "b"]);
+    expect(parseLyrics("one\n\ntwo").map((l) => l.text)).toEqual(["one", "two"]);
+    expect(parseLyrics("[00:30.00]\n[00:40.00]")).toEqual([]);
   });
 });
