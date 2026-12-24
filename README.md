@@ -112,9 +112,13 @@ and recordings over 15 minutes). Volume follows the side buttons.
   offline, including ones you add later (on Wi-Fi only).
 - **Podcasts:** New Episodes lists the last month of the shows you follow, and
   each show and audiobook remembers its own speed, apart from your music.
-- **Music videos with talking:** with **Skip Talking Parts** on, a music video
-  that runs longer than its song plays the song's own audio upload, so there is
-  no talking and the lyrics line up.
+- **Song instead of the music video** (on unless you switch it off in
+  Settings): a video that runs longer than its song plays the song's own audio
+  upload, so there is no talking and the lyrics line up. If the app cannot tell,
+  or picks wrong, **Song Version...** in a song's menu (or under the lyrics)
+  lets you choose.
+- **Background sounds** (in the queue): rain, ocean waves, brown or white noise,
+  made on the device, alone or under the music; the sleep timer ends them.
 - **Storage and reset** (Settings): delete all downloads, clear temporary files,
   reset Home and recommendations (likes and playlists stay), or erase everything.
 - **Voice search** (Android app, and the browser on the computer itself) and
@@ -124,8 +128,10 @@ and recordings over 15 minutes). Volume follows the side buttons.
   same song is found and put in its place.
 - **iPhone and iPad:** press and hold a song for its menu.
 - **Compact Mode:** smaller Home boxes, and tighter lists and settings.
-- **Phones:** tabs along the bottom (with Playlists), tap anywhere on the
-  playing bar for full screen (swipe down to leave it). Swipe a song right to
+- **Phones:** a floating glass tab bar (with Playlists) that folds into the
+  page you are on while music plays, with the player beside it; press it to
+  open it again. Tap or swipe up on the player for full screen (swipe down to
+  leave it). Swipe a song right to
   queue it or left to like it; double-tap the big cover to like. On Android,
   press and hold the app's icon for Search, Liked Music, Playlists and
   Discover.

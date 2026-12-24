@@ -360,6 +360,7 @@ export function sanitizePersisted(data: unknown) {
     autoOfflineLikes: bool(data.autoOfflineLikes),
     smartDownloads: bool(data.smartDownloads),
     skipTalking: bool(data.skipTalking),
+    songForVideos: bool(data.songForVideos),
     iosEffects: bool(data.iosEffects),
     lockLyrics: bool(data.lockLyrics),
     notKept: list(data.notKept, (v) => (v as unknown[]).filter((id): id is string => typeof id === "string").slice(-500)),

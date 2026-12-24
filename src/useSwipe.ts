@@ -59,3 +59,36 @@ export function useSwipeDown(onDown: () => void) {
     },
   };
 }
+
+/**
+ * Swipe the player up to open it, with the bar following the finger a little.
+ * Moved with "translate", which leaves the bar's own animations alone.
+ */
+export function useSwipeUp(onUp: () => void, off: boolean) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const put = (el: HTMLElement, by: number) => (el.style.translate = by ? `0 ${by}px` : "");
+  return {
+    onTouchStart: (e: React.TouchEvent<HTMLElement>) => {
+      const touch = e.touches[0];
+      const slider = (e.target as Element).closest("input");
+      start.current = !off && e.touches.length === 1 && !slider ? { x: touch.clientX, y: touch.clientY } : null;
+    },
+    onTouchMove: (e: React.TouchEvent<HTMLElement>) => {
+      if (!start.current) return;
+      const dy = e.touches[0].clientY - start.current.y;
+      put(e.currentTarget, dy < 0 ? Math.max(-28, dy * 0.4) : 0);
+    },
+    onTouchEnd: (e: React.TouchEvent<HTMLElement>) => {
+      const from = start.current;
+      start.current = null;
+      put(e.currentTarget, 0);
+      if (!from) return;
+      const dy = e.changedTouches[0].clientY - from.y;
+      if (dy < -44 && -dy > Math.abs(e.changedTouches[0].clientX - from.x) * 1.2) onUp();
+    },
+    onTouchCancel: (e: React.TouchEvent<HTMLElement>) => {
+      start.current = null;
+      put(e.currentTarget, 0);
+    },
+  };
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPendingReset, askReset } from "./reset";
 import { formatSize } from "./utils/size";
-import { isMusicVideo, pickAudio, songAudioOf, songParts, withSongAudio } from "./songAudio";
+import { isMusicVideo, mayBeVideo, pickAudio, songAudioOf, songParts, withSongAudio } from "./songAudio";
 import { lighter } from "./dataSaver";
 
 function storage(items: Record<string, string>) {
@@ -81,21 +81,33 @@ describe("a music video plays its song's own audio", () => {
     expect(songParts({ title: "Ride to It", artist: "Kiss - Topic" })).toEqual({ artist: "Kiss", title: "Ride to It" });
   });
 
-  it("picks the label's upload of the song, at the song's length", () => {
+  it("picks the upload of the song, at the song's length", () => {
     const results = [
       video,
       upload("vid00000002", "KISS - Ride to It (Official Video)", "Kiss", 214),
       upload("vid00000003", "Ride to It (Live)", "Kiss - Topic", 214),
       upload("vid00000004", "Ride to It", "Somebody Else", 214),
       upload("vid00000005", "Kiss - Ride to It (Lyrics)", "Lyric Place", 215),
-      upload("vid00000006", "Ride to It", "Kiss - Topic", 213),
+      upload("vid00000006", "Ride to It", "Kiss - Topic", 218),
       upload("vid00000007", "Ride to It", "Kiss - Topic", 300),
     ];
-    expect(pickAudio(results, video, 214)?.id).toBe("vid00000006");
+    const best = pickAudio(results, video, [214]);
+    // A few seconds longer is still the song, and keeps the lyrics' length.
+    expect([best?.track.id, best?.length]).toEqual(["vid00000006", 214]);
     // With no length to go by, only the label's own upload will do.
-    expect(pickAudio(results.slice(0, 5), video, null)).toBeNull();
-    expect(pickAudio(results, video, null)?.id).toBe("vid00000006");
-    expect(pickAudio([upload("vid00000008", "Another Song", "Kiss - Topic", 214)], video, 214)).toBeNull();
+    expect(pickAudio(results.slice(0, 5), video, [])).toBeNull();
+    expect(pickAudio(results, video, [])?.track.id).toBe("vid00000006");
+    expect(pickAudio([upload("vid00000008", "Another Song", "Kiss - Topic", 214)], video, [214])).toBeNull();
+    // A shorter edit's length serves when nothing matches the likeliest one.
+    expect(pickAudio([upload("vid00000009", "Kiss - Ride to It", "A Fan", 185)], video, [214, 185])?.length).toBe(185);
+    // Nothing as long as the video itself.
+    expect(pickAudio([upload("vid00000010", "Ride to It", "Kiss - Topic", 258)], video, [258])).toBeNull();
+  });
+
+  it("looks at videos, not at the label's own uploads", () => {
+    expect(mayBeVideo({ ...video, artist: "Kiss", title: "Kiss - Ride to It" })).toBe(true);
+    expect(mayBeVideo({ ...video, artist: "Kiss - Topic" })).toBe(false);
+    expect(mayBeVideo({ ...video, source: "archive" as never })).toBe(false);
   });
 
   it("marks what is swapped, and data saver still asks for the light copy", () => {

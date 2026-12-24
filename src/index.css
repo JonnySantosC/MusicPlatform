@@ -1808,37 +1808,61 @@ a.pill {
 }
 
 /* ---------- Phones: bottom tabs ---------- */
-/* One dock with the player above it, flush with the edge of the screen, so
-   nothing ever shows underneath or between them. */
+/* Two drops of glass floating over the page: the tabs, and the player above
+   them. While music plays the tabs fold into the one you are on and the player
+   comes down beside it. */
+body.has-bottom-nav {
+  --dock-bottom: max(8px, calc(var(--safe-bottom) - 12px));
+  --dock-side: 10px;
+}
+/* Android's navigation bar has buttons in it: stay above all of it. */
+body.has-bottom-nav.android-edge {
+  --dock-bottom: calc(var(--safe-bottom) + 6px);
+}
 .bottom-nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: calc(var(--dock-side) + var(--safe-left));
+  bottom: var(--dock-bottom);
+  width: calc(100% - 2 * var(--dock-side) - var(--safe-left) - var(--safe-right));
   z-index: 45;
-  height: calc(60px + var(--safe-bottom));
-  padding: 0 calc(4px + var(--safe-right)) var(--safe-bottom) calc(4px + var(--safe-left));
-  border-radius: 0 !important;
-  border-width: 1px 0 0 !important;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  height: 62px;
+  padding: 0 4px;
+  border-radius: 31px !important;
+  display: flex;
   align-items: center;
+  overflow: hidden;
 }
 .bottom-nav button {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 50px;
-  border-radius: 20px;
+  height: 52px;
+  padding: 0;
+  border-radius: 26px;
   background: none;
   border: 1px solid transparent;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.82);
   font-size: 0.68rem;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
+}
+.bottom-nav button svg {
+  flex: none;
+}
+.bottom-nav button span {
+  display: block;
+  max-width: 100%;
+  max-height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bottom-nav button:active {
+  transform: scale(0.92);
 }
 /* The tab you are on sits in its own drop of glass. */
 .bottom-nav button[aria-current="page"] {
@@ -1849,28 +1873,89 @@ a.pill {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 .has-bottom-nav footer {
-  left: 0 !important;
-  right: 0 !important;
-  bottom: calc(60px + var(--safe-bottom)) !important;
-  border-radius: 22px 22px 0 0 !important;
-  border-width: 1px 0 0 !important;
-  padding-left: calc(14px + var(--safe-left)) !important;
-  padding-right: calc(14px + var(--safe-right)) !important;
+  left: calc(var(--dock-side) + var(--safe-left)) !important;
+  right: calc(var(--dock-side) + var(--safe-right)) !important;
+  bottom: calc(var(--dock-bottom) + 70px) !important;
+  height: 62px !important;
+  border-radius: 31px !important;
+  padding: 0 12px 0 9px !important;
 }
-/* A shade behind the dock's glass, so the page under it never competes with
-   the song and the tabs. */
+.has-bottom-nav footer img {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+}
+.has-bottom-nav footer .btn-glass {
+  border-radius: 50% !important;
+}
+/* A shade behind the glass, so the page under it never competes with the song
+   and the tabs. */
 .has-bottom-nav footer,
 .has-bottom-nav .bottom-nav {
-  background-color: rgba(10, 12, 28, 0.42) !important;
+  background-color: rgba(10, 12, 28, 0.55) !important;
+}
+/* The fold, and back. */
+.has-bottom-nav .bottom-nav,
+.has-bottom-nav footer {
+  transition:
+    width 0.46s cubic-bezier(0.32, 0.72, 0, 1),
+    left 0.46s cubic-bezier(0.32, 0.72, 0, 1),
+    bottom 0.46s cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+.bottom-nav button {
+  transition:
+    flex-grow 0.46s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.28s ease,
+    visibility 0.46s,
+    transform 0.16s ease,
+    background 0.2s ease,
+    border-width 0.46s;
+}
+.bottom-nav button span {
+  transition:
+    max-height 0.3s ease,
+    opacity 0.2s ease,
+    margin 0.3s ease;
+}
+body.dock-folded .bottom-nav {
+  width: 62px;
+}
+body.dock-folded .bottom-nav button:not([aria-current="page"]) {
+  flex-grow: 0;
+  border-width: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+body.dock-folded .bottom-nav button span {
+  max-height: 0;
+  margin-top: -3px;
+  opacity: 0;
+}
+body.dock-folded footer {
+  left: calc(var(--dock-side) + var(--safe-left) + 70px) !important;
+  bottom: var(--dock-bottom) !important;
+}
+/* Beside the tab there is room for the song and play and next. A tap on the
+   bar still opens full screen, where the queue is. */
+body.dock-folded footer .dock-extra {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .has-bottom-nav .bottom-nav,
+  .has-bottom-nav footer,
+  .bottom-nav button,
+  .bottom-nav button span {
+    transition: none !important;
+  }
 }
 /* Pages scroll on underneath the glass bars, and end clear of them. */
 .has-bottom-nav .app-layout {
   padding-bottom: 0 !important;
 }
 .has-bottom-nav .app-layout main {
-  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(150px + var(--safe-bottom))
+  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(156px + var(--dock-bottom))
     calc(16px + var(--safe-left)) !important;
-  scroll-padding-bottom: calc(150px + var(--safe-bottom));
+  scroll-padding-bottom: calc(156px + var(--dock-bottom));
 }
 .more-list {
   display: grid;
@@ -1920,7 +2005,7 @@ a.pill {
   }
 }
 .has-bottom-nav .toast-item {
-  transform: translateY(calc(-68px - var(--safe-bottom)));
+  transform: translateY(calc(-68px - var(--dock-bottom)));
 }
 
 /* ---------- Status and messages keep off the buttons ---------- */
@@ -2124,7 +2209,7 @@ body.immersive .ios-hint {
   visibility: hidden;
 }
 .has-bottom-nav .ios-hint {
-  bottom: calc(146px + var(--safe-bottom));
+  bottom: calc(148px + var(--dock-bottom));
 }
 
 /* ---------- Song or Video ---------- */
@@ -2186,15 +2271,12 @@ body.immersive .ios-hint {
 @media (orientation: landscape) and (max-height: 520px) {
   /* The two bars share one line, so the page keeps its height. */
   .has-bottom-nav .bottom-nav {
-    left: 50%;
-    padding-left: 4px;
+    left: calc(50% + 4px);
+    width: calc(50% - 4px - var(--dock-side) - var(--safe-right));
   }
   .has-bottom-nav footer {
-    right: 50% !important;
-    bottom: 0 !important;
-    height: calc(60px + var(--safe-bottom)) !important;
-    padding: 0 10px var(--safe-bottom) calc(10px + var(--safe-left)) !important;
-    border-radius: 22px 0 0 0 !important;
+    right: calc(50% + 4px) !important;
+    bottom: var(--dock-bottom) !important;
   }
   .has-bottom-nav footer img {
     width: 40px !important;
@@ -2209,14 +2291,14 @@ body.immersive .ios-hint {
     gap: 6px;
   }
   .has-bottom-nav .app-layout main {
-    padding-bottom: calc(76px + var(--safe-bottom)) !important;
-    scroll-padding-bottom: calc(76px + var(--safe-bottom));
+    padding-bottom: calc(80px + var(--dock-bottom)) !important;
+    scroll-padding-bottom: calc(80px + var(--dock-bottom));
   }
   .has-bottom-nav .toast-item {
-    transform: translateY(calc(10px - var(--safe-bottom)));
+    transform: translateY(calc(10px - var(--dock-bottom)));
   }
   .has-bottom-nav .ios-hint {
-    bottom: calc(68px + var(--safe-bottom));
+    bottom: calc(72px + var(--dock-bottom));
   }
   /* Full screen: the cover on the left, the song and its buttons on the right. */
   .now-playing-center,
@@ -3251,4 +3333,88 @@ body.compact-mode .quick-pick img {
   50% {
     box-shadow: 0 0 0 6px rgba(255, 80, 110, 0.18);
   }
+}
+
+/* ---------- Song version ---------- */
+.sheet .version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.version-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.version-row strong,
+.version-row small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.version-row small {
+  opacity: 0.75;
+}
+.version-row em {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(110, 231, 183, 0.22);
+  color: #a7f3d0;
+  font-style: normal;
+  font-weight: 700;
+}
+.version-row > svg {
+  flex: none;
+}
+/* The narrowest phones: the play button is its picture, so the title can be read. */
+@media (max-width: 360px) {
+  .search-row .play-word {
+    display: none;
+  }
+}
+
+/* ---------- Background sounds ---------- */
+.ambient {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+.ambient-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ambient-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ambient-choices button {
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.ambient p {
+  margin: 0;
+  font-size: 0.72rem;
+  opacity: 0.7;
+}
+/* A finger dragging the player up is not scrolling the page. */
+.has-bottom-nav footer {
+  touch-action: none;
 }

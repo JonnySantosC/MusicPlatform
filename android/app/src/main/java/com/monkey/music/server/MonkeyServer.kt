@@ -132,7 +132,9 @@ class MonkeyServer(
                 // Data saver: a copy already on the phone costs nothing, so it
                 // is used; otherwise the small version is fetched.
                 // As server/backend.mjs: "as" is the video a song's own audio plays for.
-                val kept = query("as").takeIf { SAFE_ID.matches(it) }?.let { youtube.find(youtube.offlineDir, it) }
+                // Only when that download really is this audio, not the video.
+                val kept = query("as").takeIf { SAFE_ID.matches(it) && File(youtube.offlineDir, "$it.from").let { mark -> mark.isFile && mark.readText() == song } }
+                    ?.let { youtube.find(youtube.offlineDir, it) }
                 val file = kept ?: youtube.find(youtube.offlineDir, song)
                     ?: if (query("quality") == "low") youtube.find(youtube.streamDir, song) ?: youtube.fetch(song, youtube.lightDir, LIGHT)
                     else youtube.fetch(song, youtube.streamDir)
@@ -167,6 +169,7 @@ class MonkeyServer(
                     val source = youtube.find(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
                     youtube.offlineDir.mkdirs()
                     CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
+                    File(youtube.offlineDir, "$song.from").writeText(audio)
                     source.copyTo(File(youtube.offlineDir, "$song.${source.extension}"), overwrite = true)
                 } else youtube.find(youtube.offlineDir, song) ?: youtube.find(youtube.streamDir, song)?.let {
                     youtube.offlineDir.mkdirs()
@@ -180,6 +183,7 @@ class MonkeyServer(
                 var deleted = false
                 CACHE_EXTENSIONS.forEach { if (File(youtube.offlineDir, "$song.$it").delete()) deleted = true }
                 coverFile(song).delete()
+                File(youtube.offlineDir, "$song.from").delete()
                 json(JSONObject().put("deleted", deleted))
             }
             route == "archive/search" ->

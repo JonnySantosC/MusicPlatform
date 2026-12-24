@@ -45,6 +45,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
+import { SongVersion } from "./components/SongVersion";
 import { BlendModal } from "./components/BlendModal";
 import { GuessGame } from "./components/GuessGame";
 import { Samples } from "./components/Samples";
@@ -79,7 +80,7 @@ import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
 import { AlbumView, ArtistView, DiscoverView, DownloadedView, PageLoader, SettingsView, SmartPlaylistsView, SoundView } from "./components/LazyPages";
-import { startAutoOffline } from "./offline";
+import { startAutoOffline, downloadOffline, removeOffline } from "./offline";
 import { usePlayerStore } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
@@ -260,7 +261,7 @@ export default function App() {
   useEffect(() => startAutoOffline(), []);
   useEffect(() => void resumeJam(), []);
   useEffect(() => startAndroidBridge(), []);
-  useEffect(() => startSongAudio(), []);
+  useEffect(() => startSongAudio({ save: downloadOffline, remove: removeOffline }), []);
   useEffect(() => startScrobbling(), []);
   useEffect(() => startConnect(), []);
   useEffect(() => restoreAlarm(), []);
@@ -1498,6 +1499,7 @@ export default function App() {
       <Samples />
       <CarMode />
       <SongInfo />
+      <SongVersion />
 
       <AnimatePresence>
         {shortcutsOpen && (

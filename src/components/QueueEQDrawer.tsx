@@ -26,6 +26,7 @@ import { songMenu } from "../songMenu";
 import { useSelection } from "../useSelection";
 import { inOrderOf } from "../utils/list";
 import { BulkBar } from "./BulkBar";
+import { BackgroundSounds } from "./BackgroundSounds";
 import { tr, locale, said } from "../i18n";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
@@ -411,6 +412,8 @@ export function QueueEQDrawer({
               )}
             </div>
           </div>
+
+          <BackgroundSounds />
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "0.76rem" }}>
               <span style={{ opacity: 0.85 }}>{tr("Wake-up alarm")}</span>

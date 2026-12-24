@@ -19,7 +19,7 @@ import {
   Ear,
   Signal,
   MicOff,
-  CloudOff,
+  CloudOff, Music2,
 } from "lucide-react";
 import { rateOf } from "../speed";
 import { ServiceKeys } from "./ServiceKeys";
@@ -53,6 +53,8 @@ export function SettingsView() {
     toggleSkipSilence,
     skipTalking,
     toggleSkipTalking,
+    songForVideos,
+    toggleSongForVideos,
     lockLyrics,
     toggleLockLyrics,
     autoOfflineLikes,
@@ -95,6 +97,8 @@ export function SettingsView() {
       toggleSkipSilence: s.toggleSkipSilence,
       skipTalking: s.skipTalking,
       toggleSkipTalking: s.toggleSkipTalking,
+      songForVideos: s.songForVideos,
+      toggleSongForVideos: s.toggleSongForVideos,
       lockLyrics: s.lockLyrics,
       toggleLockLyrics: s.toggleLockLyrics,
       autoOfflineLikes: s.autoOfflineLikes,
@@ -304,9 +308,16 @@ export function SettingsView() {
             onClick={toggleSkipSilence}
           />
           <SettingToggle
+            icon={<Music2 size={16} />}
+            label={tr("Song Instead of Music Video")}
+            sub={tr("A video that runs longer than its song plays the song alone, so there is no talking and lyrics fit")}
+            active={songForVideos}
+            onClick={toggleSongForVideos}
+          />
+          <SettingToggle
             icon={<MicOff size={16} />}
             label={tr("Skip Talking Parts")}
-            sub={tr("A music video with talking plays the song's own audio instead, so lyrics fit; other spoken parts are skipped (SponsorBlock data)")}
+            sub={tr("Jumps over spoken intros and outros in music videos (SponsorBlock data)")}
             active={skipTalking}
             onClick={toggleSkipTalking}
           />

@@ -25,7 +25,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pipSupported, toggleFloatingPlayer } from "../pip";
 import { BarSeek } from "./SeekBar";
-import { useSongSwipe } from "../useSwipe";
+import { useSongSwipe, useSwipeUp } from "../useSwipe";
 import { ArtistLink, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { tr } from "../i18n";
@@ -82,6 +82,7 @@ export function PlayerBar({
   );
 
   const swipe = useSongSwipe();
+  const swipeUp = useSwipeUp(onExpand, !tracks[currentIndex]);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const track = tracks[currentIndex];
@@ -98,6 +99,7 @@ export function PlayerBar({
     <>
       <motion.footer
         className="liquid-glass-ios"
+        {...swipeUp}
         onPointerDown={(e) => (fromControl.current = onControl(e.target))}
         onClick={(e) => {
           if (track && !fromControl.current && !onControl(e.target)) onExpand();
@@ -346,7 +348,7 @@ export function PlayerBar({
             </button>
             <button
               onClick={() => onToggleDrawer("queue")}
-              className="btn-glass"
+              className="btn-glass dock-extra"
               style={iconBtnStyle}
               aria-label={tr("Queue")}
               title={tr("Queue (Q)")}
@@ -397,7 +399,7 @@ export function PlayerBar({
             </div>
             <button
               onClick={onExpand}
-              className="btn-glass"
+              className="btn-glass dock-extra"
               style={iconBtnStyle}
               aria-label={tr("Fullscreen now playing")}
               title={tr("Fullscreen Now Playing (F)")}

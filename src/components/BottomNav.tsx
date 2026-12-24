@@ -1,5 +1,7 @@
-// Phones: tabs along the bottom, with everything else under "More".
-import { useEffect, useState } from "react";
+// Phones: tabs along the bottom, with everything else under "More". While a
+// song plays the tabs fold into the one you are on, beside the player; a press
+// on it brings them all back.
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Compass, EyeOff, Home, Library, ListMusic, Menu, Search, Settings,
   Monitor, TrendingUp, Users, Wand2,
@@ -24,7 +26,63 @@ const MORE: [View, string, typeof Home][] = [
   ["settings", tr("Settings"), Settings],
 ];
 
+/** On its side a phone already has both bars on one line. */
+const SIDEWAYS = "(orientation: landscape) and (max-height: 520px)";
+const watchSideways = (changed: () => void) => {
+  const query = window.matchMedia(SIDEWAYS);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+
+/** Whether the tabs are folded away: when music starts, or the page is scrolled down. */
+function useFolded() {
+  const [folded, setFolded] = useState(false);
+  const sideways = useSyncExternalStore(watchSideways, () => window.matchMedia(SIDEWAYS).matches);
+
+  useEffect(() => {
+    const playing = () => {
+      const s = usePlayerStore.getState();
+      return s.isPlaying && s.tracks.length > 0;
+    };
+    let from = 0;
+    // A page that opens where it was left has not been scrolled by anyone.
+    let settling = 0;
+    const onScroll = (e: Event) => {
+      const page = e.target as HTMLElement;
+      if (page.tagName !== "MAIN") return;
+      const top = page.scrollTop;
+      if (Date.now() < settling || top < from) from = top;
+      else if (top - from > 40) {
+        from = top;
+        if (playing()) setFolded(true);
+      }
+    };
+    document.addEventListener("scroll", onScroll, true);
+    const player = usePlayerStore.subscribe((s, before) => {
+      if (!s.tracks.length) setFolded(false);
+      else if (s.isPlaying && !before.isPlaying) setFolded(true);
+    });
+    const pages = useUiStore.subscribe((s, before) => {
+      if (s.view !== before.view) settling = Date.now() + 400;
+    });
+    return () => {
+      document.removeEventListener("scroll", onScroll, true);
+      player();
+      pages();
+    };
+  }, []);
+
+  const on = folded && !sideways;
+  useEffect(() => {
+    document.body.classList.toggle("dock-folded", on);
+    return () => document.body.classList.remove("dock-folded");
+  }, [on]);
+
+  return { folded: on, unfold: () => setFolded(false) };
+}
+
 export function BottomNav() {
+  const { folded, unfold } = useFolded();
   const view = useUiStore((s) => s.view);
   const [more, setMore] = useState(false);
   const privateSession = usePlayerStore((s) => s.privateSession);
@@ -37,9 +95,16 @@ export function BottomNav() {
     return () => document.body.classList.remove("has-bottom-nav");
   }, []);
 
-  const inMore = MORE.some(([id]) => id === view);
+  const page = MORE.find(([id]) => id === view);
   // An open playlist, Liked Music and Downloaded are all reached from Playlists.
   const tab = view === "playlist" || view === "liked" || view === "downloaded" ? "playlists" : view;
+  // An artist or album page belongs to the tab it was opened from.
+  const known = TABS.some(([id]) => id === tab) ? tab : page ? "more" : null;
+  const [last, setLast] = useState<string>("home");
+  if (known && known !== last) setLast(known);
+  const current = known ?? last;
+  // Folded, the one tab left is the page you are on, with its own picture.
+  const MoreIcon = folded && page ? page[2] : Menu;
   const choose = (run: () => void) => () => {
     setMore(false);
     run();
@@ -49,18 +114,32 @@ export function BottomNav() {
     <>
       <nav className="bottom-nav liquid-glass-ios" aria-label={tr("Main")}>
         {TABS.map(([id, label, Icon]) => (
-          <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => {
+          <button
+            key={id}
+            aria-current={current === id ? "page" : undefined}
+            aria-label={label}
+            aria-expanded={folded && current === id ? false : undefined}
+            onClick={() => {
+              // Folded, the press only opens the bar again.
+              if (folded) return unfold();
               // The tab you are already on goes back to its top, as on an iPhone.
               if (tab === id) document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
               ui().go(id);
-            }}>
+            }}
+          >
             <Icon size={20} />
-            {label}
+            <span>{label}</span>
           </button>
         ))}
-        <button aria-current={inMore ? "page" : undefined} aria-haspopup="dialog" onClick={() => setMore(true)}>
-          <Menu size={20} />
-          {tr("More")}
+        <button
+          aria-current={current === "more" ? "page" : undefined}
+          aria-label={tr("More")}
+          aria-haspopup="dialog"
+          aria-expanded={folded && current === "more" ? false : undefined}
+          onClick={() => (folded ? unfold() : setMore(true))}
+        >
+          <MoreIcon size={20} />
+          <span>{tr("More")}</span>
         </button>
       </nav>
 

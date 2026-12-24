@@ -1,10 +1,11 @@
 // The song menu: right-click a song, or press its ⋯ button.
+import { mayBeVideo } from "../songAudio";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
   Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2, Bookmark, Monitor, MonitorUp,
-  Disc3,
+  Disc3, Music2,
 } from "lucide-react";
 import { putBack } from "../utils/list";
 import { usePlayerStore } from "../store/player";
@@ -186,6 +187,8 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       {hasArtist && navigator.onLine && !player.offlineOnly &&
         entry(<Disc3 size={14} />, tr("Go to Album"), () => void goToAlbum(track))}
       {!spoken && entry(<Info size={14} />, tr("Song Info"), () => useUiStore.getState().showInfo(track))}
+      {!spoken && mayBeVideo(track) && !player.offlineOnly &&
+        entry(<Music2 size={14} />, tr("Song Version..."), () => useUiStore.getState().setSongVersionFor(track))}
       {entry(<Share2 size={14} />, tr("Share Song"), () => void shareSong(track))}
       {player.tracks[player.currentIndex]?.id === track.id &&
         track.source !== "radio" &&

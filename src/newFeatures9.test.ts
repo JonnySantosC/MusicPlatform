@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { usePlayerStore, type Track } from "./store/player";
 import { topArtists } from "./store/library";
+import { noise, SOUNDS, wav } from "./ambient";
 
 const song = (id: string, artist = "Artist"): Track => ({ id, title: id, artist, coverUrl: "", audioUrl: `/a/${id}` });
 const queue = () => usePlayerStore.getState().tracks.map((t) => t.id).join(" ");
@@ -34,5 +35,24 @@ describe("top artists", () => {
     usePlayerStore.setState({ favorites: [], favoriteTracks: [], playCounts: {}, playlists: [] });
     for (const artist of ["A", "B", "C"]) usePlayerStore.getState().toggleFavorite(song(artist, artist));
     expect(topArtists(usePlayerStore.getState(), 8)).toEqual(["C", "B", "A"]);
+  });
+});
+
+describe("background sounds", () => {
+  it("makes a loop for each sound that stays in range and joins up", () => {
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (const sound of SOUNDS) {
+      const loop = noise(sound, random);
+      expect(loop.length).toBe(22050 * 20);
+      let loud = 0;
+      for (const v of loop) loud = Math.max(loud, Math.abs(v));
+      expect(loud).toBeGreaterThan(0.05);
+      expect(loud).toBeLessThanOrEqual(1);
+      // No jump where the end meets the start, beyond what neighbours have.
+      expect(Math.abs(loop[0] - loop[loop.length - 1])).toBeLessThan(sound === "white" || sound === "rain" ? 1 : 0.2);
+    }
+    const file = new DataView(wav(new Float32Array([0, 1, -1])));
+    expect([file.byteLength, file.getInt16(46, true), file.getInt16(48, true)]).toEqual([50, 32767, -32767]);
   });
 });

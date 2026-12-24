@@ -204,6 +204,8 @@ export interface PlayerState {
   toggleLockLyrics: () => void;
   /** Jump over the talking in music videos. */
   skipTalking: boolean;
+  /** A music video longer than its song plays the song's own audio. */
+  songForVideos: boolean;
   /** Songs that do not shape mixes and suggestions. */
   tasteSkips: string[];
   /** Sleep timer option: pause when the current song finishes. */
@@ -220,6 +222,7 @@ export interface PlayerState {
   toggleSmartDownloads: () => void;
   setDataSaver: (value: DataSaver) => void;
   toggleSkipTalking: () => void;
+  toggleSongForVideos: () => void;
   sleepAfterTrack: () => void;
   setCurrentIndex: (index: number) => void;
   setIsPlaying: (playing: boolean) => void;
@@ -355,7 +358,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
-  "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "iosEffects", "lockLyrics",
+  "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "songForVideos", "iosEffects", "lockLyrics",
 ];
 
 // The browser and the installed app can be open together. Each keeps its own
@@ -663,6 +666,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setDataSaver: (dataSaver) => set({ dataSaver }),
   skipTalking: persisted.skipTalking ?? false,
   toggleSkipTalking: () => set((s) => ({ skipTalking: !s.skipTalking })),
+  songForVideos: persisted.songForVideos ?? true,
+  toggleSongForVideos: () => set((s) => ({ songForVideos: !s.songForVideos })),
   sleepAfterTrack: () => set({ sleepAtTrackEnd: true, sleepEndsAt: null }),
 
   setCurrentIndex: (index) => {

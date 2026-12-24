@@ -529,13 +529,14 @@ export function SearchView() {
                 }}
               >
                 <button
+                  aria-label={tr("Play")}
                   onClick={() => {
                     void audioEngine.unlock();
                     playTrackNow(track);
                   }}
                   style={actionPillPrimary}
                 >
-                  <Play size={14} fill="#0a0a0f" /> {tr("Play")}
+                  <Play size={14} fill="#0a0a0f" /> <span className="play-word">{tr("Play")}</span>
                 </button>
 
                 <button

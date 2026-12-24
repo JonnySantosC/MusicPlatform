@@ -1072,7 +1072,9 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           // A song's own audio played for its video: what was downloaded under
           // the video's name is that audio, and works with no signal.
           const as = url.searchParams.get("as") || "";
-          let filePath = saved && SAFE_ID_RE.test(as) ? usable(await findInDirAsync(OFFLINE_DIR, as)) : null;
+          // Only when that download really is this audio, not the video.
+          const from = saved && SAFE_ID_RE.test(as) ? await fsp.readFile(path.join(OFFLINE_DIR, `${as}.from`), "utf8").catch(() => "") : "";
+          let filePath = from === id ? usable(await findInDirAsync(OFFLINE_DIR, as)) : null;
           if (!filePath && saved) filePath = usable(await findInDirAsync(OFFLINE_DIR, id));
           if (!filePath && saved) {
             filePath = usable(await findInDirAsync(cacheDir, id));
@@ -1146,6 +1148,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
             })
           );
           await fsp.unlink(coverPath(id)).catch(() => {});
+          await fsp.unlink(path.join(OFFLINE_DIR, `${id}.from`)).catch(() => {});
           sendJson(res, 200, { deleted });
         } catch (err) {
           sendError(res, 500, "Could not delete offline track.", err);
@@ -1179,6 +1182,8 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           } else {
             dest = await downloadToDir(id, OFFLINE_DIR, 120000);
           }
+          const mark = path.join(OFFLINE_DIR, `${id}.from`);
+          if (from !== id) await fsp.writeFile(mark, from);
           await saveOfflineCover(id);
           const st = await fsp.stat(dest);
           sendJson(res, 200, { id, size: st.size });

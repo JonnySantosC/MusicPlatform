@@ -1,5 +1,7 @@
 // The scrolling lyrics, with their tools in a row of their own underneath so
 // nothing sits on top of the words.
+import { mayBeVideo } from "../songAudio";
+import { useUiStore } from "../store/ui";
 import { useEffect, useRef, useState } from "react";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
@@ -132,6 +134,11 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
         {offset !== 0 && (
           <button className="btn-glass" onClick={() => setOffset(track.id, 0)}>
             {tr("Reset")}
+          </button>
+        )}
+        {mayBeVideo(track) && (
+          <button className="btn-glass" onClick={() => useUiStore.getState().setSongVersionFor(track)} title={tr("Words out of step with the video? Play the song alone")}>
+            {tr("Song version")}
           </button>
         )}
         {lyrics.versions > 1 && (

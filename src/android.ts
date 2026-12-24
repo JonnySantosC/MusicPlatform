@@ -1,5 +1,6 @@
 // Links the web app to the Android app around it: lock screen controls, the
 // back button, saving files and the DJ's voice. Does nothing in a browser.
+import { playSound, soundName, useAmbient } from "./ambient";
 import { settle } from "./transition";
 import { onLyricLine, shownAs } from "./nowShowing";
 import { usePlayerStore } from "./store/player";
@@ -52,6 +53,8 @@ export const isAndroidApp = () => typeof window !== "undefined" && Boolean(windo
 /** Play, pause, next and so on, from the lock screen or a headset. */
 export function handleMedia(command: string) {
   const state = usePlayerStore.getState();
+  // "Pause" on a background sound stops it.
+  if (command === "pause" && useAmbient.getState().sound) playSound(null);
   if (command === "play" || command === "pause") {
     void audioEngine.unlock();
     state.setIsPlaying(command === "play");
@@ -128,7 +131,18 @@ export async function playShared(text: string) {
 function report() {
   const state = usePlayerStore.getState();
   const track = state.tracks[state.currentIndex];
-  if (!track) return;
+  // A background sound on its own keeps the app awake, and has a stop button.
+  const { sound } = useAmbient.getState();
+  if (sound && !state.isPlaying) {
+    return window.MonkeyAndroid!.updateNowPlaying(
+      JSON.stringify({ title: soundName(sound), artist: "Monkey Music", cover: "", playing: true, position: 0, duration: 0 })
+    );
+  }
+  if (!track) {
+    return window.MonkeyAndroid!.updateNowPlaying(
+      JSON.stringify({ title: "Monkey Music", artist: "", cover: "", playing: false, position: 0, duration: 0 })
+    );
+  }
   window.MonkeyAndroid!.updateNowPlaying(
     JSON.stringify({
       // With lyrics on the lock screen, the line being sung.
@@ -213,9 +227,11 @@ export function startAndroidBridge() {
     }
   });
   const unline = onLyricLine(report);
+  const unsound = useAmbient.subscribe((s, before) => s.sound !== before.sound && report());
   return () => {
     unsubscribe();
     unline();
+    unsound();
     delete window.monkeyMedia;
     delete window.monkeyBack;
     delete window.monkeyShare;

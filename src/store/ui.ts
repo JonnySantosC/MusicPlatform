@@ -99,6 +99,9 @@ interface UiState {
   /** The running Jam, with the newest guest songs first. */
   jam: { url: string; added: { name: string; title: string }[] } | null;
   jamOpen: boolean;
+  /** The song whose other uploads are being offered. */
+  songVersionFor: Track | null;
+  setSongVersionFor: (track: Track | null) => void;
   djOn: boolean;
   /** When the wake-up alarm goes off, or null. */
   alarmAt: number | null;
@@ -182,6 +185,7 @@ export const useUiStore = create<UiState>((set, get) => {
   pipWindow: null,
   jam: null,
   jamOpen: false,
+  songVersionFor: null,
   djOn: false,
   alarmAt: null,
   setAlarm: (alarmAt) => set({ alarmAt }),
@@ -213,6 +217,7 @@ export const useUiStore = create<UiState>((set, get) => {
   addJamSong: (song) =>
     set((s) => (s.jam ? { jam: { ...s.jam, added: [song, ...s.jam.added].slice(0, 20) } } : s)),
   setJamOpen: (jamOpen) => set({ jamOpen, menu: null }),
+  setSongVersionFor: (songVersionFor) => set({ songVersionFor, menu: null }),
 
   setPipWindow: (pipWindow) => set({ pipWindow }),
 
