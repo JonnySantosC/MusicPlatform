@@ -149,6 +149,13 @@ export function Users() {
       if (registry.list.length === 1) await adoptDownloads();
       const added = addProfile(name);
       if (added) switchProfile(added.id);
+      else {
+        // Filled up from another window while this form was open.
+        setBusy(false);
+        setRegistry(readRegistry());
+        setForm(null);
+        pushToast(tr("There is no room for another user."), "warn");
+      }
     } catch {
       setBusy(false);
       pushToast(tr("Storage is full, so that could not be saved."), "warn");

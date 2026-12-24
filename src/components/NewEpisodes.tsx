@@ -7,6 +7,7 @@ import { newest, SHOWS_ASKED } from "../newEpisodes";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { tr, locale } from "../i18n";
+import { useNow } from "../useNow";
 
 export function NewEpisodes({ shows }: { shows: Show[] }) {
   const asked = shows.slice(-SHOWS_ASKED);
@@ -15,7 +16,7 @@ export function NewEpisodes({ shows }: { shows: Show[] }) {
   // Positions change while a podcast plays; only then is the list refreshed.
   usePlayerStore((s) => (s.tracks[s.currentIndex]?.source === "podcast" ? Math.floor(s.progress / 15) : 0));
   const playing = usePlayerStore((s) => s.tracks[s.currentIndex]?.id);
-  const [now] = useState(() => Date.now());
+  const now = useNow();
 
   useEffect(() => {
     const controller = new AbortController();

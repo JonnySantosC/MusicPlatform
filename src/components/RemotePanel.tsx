@@ -43,6 +43,8 @@ function Slider({ label, value, max, step, onSet }: { label: string; value: numb
       value={held ?? Math.min(value, max)}
       onChange={(e) => setHeld(Number(e.target.value))}
       onPointerUp={commit}
+      // The finger was taken for a scroll: leave the computer as it was.
+      onPointerCancel={() => setHeld(null)}
       onKeyUp={commit}
       onBlur={commit}
     />

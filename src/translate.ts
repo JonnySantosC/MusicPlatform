@@ -2,7 +2,7 @@
 // the server asks MyMemory, which has a small free daily allowance.
 
 import { fetchWithin } from "./utils/apiFetch";
-import { tr } from "./i18n";
+import { tr, language } from "./i18n";
 
 interface TranslatorInstance {
   translate(text: string): Promise<string>;
@@ -65,14 +65,13 @@ async function detect(text: string) {
   return guessLanguage(text);
 }
 
-export const myLanguage = () => (navigator.language || "en").split("-")[0];
 
 /**
- * English or Spanish: the one this device is set to, or the other one when the
+ * English or Spanish: the one Monkey Music is set to, or the other one when the
  * words are already in it.
  */
-export function translationTarget(from: string, device = myLanguage()): "en" | "es" {
-  const mine = device === "es" ? "es" : "en";
+export function translationTarget(from: string, mineNow: string = language()): "en" | "es" {
+  const mine = mineNow === "es" ? "es" : "en";
   if (from !== mine) return mine;
   return mine === "en" ? "es" : "en";
 }

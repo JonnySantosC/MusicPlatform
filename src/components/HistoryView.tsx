@@ -8,6 +8,7 @@ import { pushUndo } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
 import { TrackRow } from "./TrackRow";
 import { tr, locale } from "../i18n";
+import { useNow } from "../useNow";
 
 const PAGE = 100;
 
@@ -35,7 +36,7 @@ export function HistoryView() {
     }))
   );
   const privateSession = usePlayerStore((s) => s.privateSession);
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const [limit, setLimit] = useState(PAGE);
   const known = useMemo(() => knownTracks(library), [library]);
 

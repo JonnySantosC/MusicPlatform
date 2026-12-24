@@ -10,6 +10,7 @@ import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
 import { ArtistLink } from "./SongActions";
 import { tr, trn, locale } from "../i18n";
+import { useNow } from "../useNow";
 
 type Period = "month" | "year" | "all";
 
@@ -29,7 +30,7 @@ export function RecapView() {
     }))
   );
   const [period, setPeriod] = useState<Period>("month");
-  const [now] = useState(() => Date.now());
+  const now = useNow();
 
   const year = new Date(now).getFullYear();
   const since =

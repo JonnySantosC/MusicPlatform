@@ -270,6 +270,14 @@ body.no-ios-glass .liquid-glass-ios {
     0 0 34px rgba(150, 110, 255, 0.26);
 }
 
+/* A button on glass needs no blur of its own: it would only see the panel it
+   sits on. A blur inside a blur also makes Chrome redraw the panel in parts,
+   which shows as a bright block across it. */
+:is(.glass-panel, .liquid-glass-ios, .now-playing-shell) .btn-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Fullscreen Now Playing */
 .now-playing-shell {
   position: fixed;
@@ -585,6 +593,12 @@ html:has(.now-playing-shell) {
 .lyric-line.seekable {
   cursor: pointer;
 }
+.lyric-line[role="button"]:focus-visible {
+  outline: 2px solid rgba(190, 160, 255, 0.9);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
 .lyric-line.active {
   font-size: clamp(1.15rem, 1.6vw, 1.65rem);
   font-weight: 800;

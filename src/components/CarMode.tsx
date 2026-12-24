@@ -1,5 +1,5 @@
 // Car mode: a few very large buttons, readable at a glance, screen kept on.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Heart, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
@@ -9,6 +9,8 @@ import { audioEngine } from "../audio/audioEngine";
 import { useSongSwipe } from "../useSwipe";
 import { useWakeLock } from "../useWakeLock";
 import { tr } from "../i18n";
+
+const PAUSE_BEFORE_SLEEP = 5 * 60_000;
 
 export function CarMode() {
   const open = useUiStore((s) => s.carOpen);
@@ -30,8 +32,18 @@ function Screen() {
   );
   const swipe = useSongSwipe();
   const close = () => useUiStore.getState().setCarOpen(false);
-  // Nothing playing means nothing to look at: let the screen sleep.
-  useWakeLock(Boolean(track));
+  // A short pause keeps the screen on, so play is one tap away. A long one, or
+  // nothing to play, lets it sleep.
+  const [rested, setRested] = useState(false);
+  useEffect(() => {
+    if (isPlaying) return;
+    const timer = window.setTimeout(() => setRested(true), PAUSE_BEFORE_SLEEP);
+    return () => {
+      window.clearTimeout(timer);
+      setRested(false);
+    };
+  }, [isPlaying]);
+  useWakeLock(Boolean(track) && !rested);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

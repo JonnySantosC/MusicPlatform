@@ -76,6 +76,7 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     let asked = false;
     let reloaded = false;
     let registration: ServiceWorkerRegistration | null = null;
+    const gone = new AbortController();
 
     const reload = () => {
       if (reloaded) return;
@@ -109,6 +110,7 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     };
 
     const watch = (reg: ServiceWorkerRegistration) => {
+      if (gone.signal.aborted) return;
       registration = reg;
       if (reg.waiting) offer(reg.waiting);
       reg.addEventListener("updatefound", () => {
@@ -116,8 +118,8 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
         if (!installing) return;
         installing.addEventListener("statechange", () => {
           if (installing.state === "installed") offer(installing);
-        });
-      });
+        }, { signal: gone.signal });
+      }, { signal: gone.signal });
     };
 
     const checkForUpdate = () => {
@@ -136,6 +138,7 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     document.addEventListener("visibilitychange", checkForUpdate);
 
     return () => {
+      gone.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", checkForUpdate);
       navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);

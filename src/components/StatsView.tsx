@@ -1,5 +1,5 @@
 import { fetchRadio } from "../radio";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Headphones,
   Music2,
@@ -19,6 +19,8 @@ import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { ArtistLink } from "./SongActions";
+import { useNow } from "../useNow";
+import { artistKey, artistName } from "../store/blocking";
 
 function hourLabel(h: number) {
   const h12 = (h % 12) || 12;
@@ -59,14 +61,7 @@ export function StatsView() {
 
   const [radioArtist, setRadioArtist] = useState<string | null>(null);
 
-  // "now" cannot be read during render (react-hooks/purity), so keep it in
-  // state and refresh it once a minute — same pattern as the sleep timer.
-  const [nowMs, setNowMs] = useState(0);
-  useEffect(() => {
-    setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
+  const nowMs = useNow();
 
   // Every Track object we know about, so we can show covers and replay
   // songs even when they are no longer in the current queue.
@@ -94,15 +89,16 @@ export function StatsView() {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
-    const artistAgg = new Map<string, { plays: number; tracks: number }>();
+    // One row for an artist however a song spells them, as in the recap.
+    const artistAgg = new Map<string, { name: string; plays: number; tracks: number }>();
     for (const [, v] of entries) {
-      const cur = artistAgg.get(v.artist) ?? { plays: 0, tracks: 0 };
+      const key = artistKey(v.artist);
+      const cur = artistAgg.get(key) ?? { name: artistName(v.artist), plays: 0, tracks: 0 };
       cur.plays += v.count;
       cur.tracks += 1;
-      artistAgg.set(v.artist, cur);
+      artistAgg.set(key, cur);
     }
-    const topArtists = [...artistAgg.entries()]
-      .map(([name, v]) => ({ name, ...v }))
+    const topArtists = [...artistAgg.values()]
       .sort((a, b) => b.plays - a.plays)
       .slice(0, 5);
 
@@ -117,26 +113,18 @@ export function StatsView() {
 
     const daySet = new Set(playHistory.map((h) => localDayKey(h.at)));
     let streak = 0;
-    if (nowMs > 0) {
-      const cursor = new Date(nowMs);
-      if (!daySet.has(localDayKey(cursor.getTime()))) {
-        cursor.setDate(cursor.getDate() - 1);
-      }
-      while (daySet.has(localDayKey(cursor.getTime()))) {
-        streak += 1;
-        cursor.setDate(cursor.getDate() - 1);
-      }
+    const cursor = new Date(nowMs);
+    if (!daySet.has(localDayKey(cursor.getTime()))) {
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    while (daySet.has(localDayKey(cursor.getTime()))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
     }
 
     const week = 7 * 24 * 60 * 60 * 1000;
-    const thisWeek =
-      nowMs > 0 ? playHistory.filter((h) => h.at >= nowMs - week).length : 0;
-    const lastWeek =
-      nowMs > 0
-        ? playHistory.filter(
-            (h) => h.at >= nowMs - 2 * week && h.at < nowMs - week
-          ).length
-        : 0;
+    const thisWeek = playHistory.filter((h) => h.at >= nowMs - week).length;
+    const lastWeek = playHistory.filter((h) => h.at >= nowMs - 2 * week && h.at < nowMs - week).length;
 
     // All time: songs whose length is not known count as an average one.
     const lengths = entries.map(([id]) => trackById.get(id)?.duration ?? 0).filter((d) => d > 0);
@@ -358,7 +346,7 @@ export function StatsView() {
           </span>
         </div>
         <div style={{ fontSize: "0.88rem", opacity: 0.85 }}>
-          {tr("{now} plays this week vs {before} last week —", { now: stats.thisWeek, before: stats.lastWeek })}{" "}
+          {trn(stats.thisWeek, "{n} play this week vs {before} last week —", "{n} plays this week vs {before} last week —", { before: stats.lastWeek })}{" "}
           {trendUp ? tr("you are on a roll") : tr("spin something and turn it around")}
         </div>
       </div>

@@ -10,6 +10,7 @@ import { fetchWithin } from "../utils/apiFetch";
 import { clipStart } from "../quiz";
 import { newToYou, sampleQueries, SAMPLE_SECONDS } from "../samples";
 import { useQuietPlayer } from "../useQuietPlayer";
+import { onMobileData } from "../dataSaver";
 import { shuffled } from "../utils/list";
 import { pushToast, pushUndo } from "../utils/toast";
 import { audioEngine } from "../audio/audioEngine";
@@ -26,6 +27,16 @@ export function Samples() {
   }, [open, offlineOnly]);
   return open && !offlineOnly ? <Feed /> : null;
 }
+
+/** Stops a clip and the download behind it. */
+function release(el: HTMLAudioElement | null) {
+  if (!el) return;
+  el.removeAttribute("src");
+  el.load();
+}
+
+/** Only the cards within reach are drawn; the rest hold their place. */
+const DRAWN = 3;
 
 async function searched(endpoint: string): Promise<Track[]> {
   const res = await fetchWithin(60_000, endpoint);
@@ -104,6 +115,8 @@ function Feed() {
     if (!url) return;
     const ready = ahead.current?.dataset.url === url ? ahead.current : null;
     const el = ready ?? new Audio(url);
+    // Swiped somewhere else: what was fetched ahead is not wanted now.
+    if (!ready) release(ahead.current);
     ahead.current = null;
     audio.current = el;
     el.volume = usePlayerStore.getState().volume;
@@ -140,13 +153,18 @@ function Feed() {
   }, [url]);
 
   useEffect(() => {
-    if (!nextUrl || clip !== "playing") return;
+    // Once for each song, however often this one is paused. Not on mobile data.
+    if (!nextUrl || clip !== "playing" || ahead.current?.dataset.url === nextUrl || onMobileData()) return;
+    release(ahead.current);
     const el = new Audio();
     el.preload = "auto";
     el.dataset.url = nextUrl;
     el.src = nextUrl;
     ahead.current = el;
   }, [nextUrl, clip]);
+
+  // Closing the feed stops that download too.
+  useEffect(() => () => release(ahead.current), []);
 
   const toggle = useCallback(() => {
     const el = audio.current;
@@ -209,6 +227,9 @@ function Feed() {
         {songs.map((track, index) => {
           const liked = favorites.includes(track.id);
           const here = index === active;
+          if (Math.abs(index - active) > DRAWN) {
+            return <section key={track.id} className="sample" data-index={index} aria-label={track.title} inert />;
+          }
           return (
             <section key={track.id} className="sample" data-index={index} aria-label={track.title} inert={!here}>
               <img className="sample-back" src={track.coverUrl} alt="" loading="lazy" />

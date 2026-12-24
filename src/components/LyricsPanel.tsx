@@ -75,6 +75,20 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     pushToast(ok ? tr("Lyric card saved to your downloads") : tr("Could not make the picture."), ok ? "success" : "warn");
   };
 
+  // One tab stop for the words; the arrows move between lines.
+  const jumps = (line: LyricLine | undefined) => line !== undefined && line.time !== null && line.until === undefined;
+  const tabStop = jumps(lines[active]) ? active : lines.findIndex(jumps);
+  const onLineKey = (e: React.KeyboardEvent<HTMLDivElement>, line: LyricLine) => {
+    if (e.key === "Enter" || e.key === " ") tap(line);
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      const all = [...(scrollRef.current?.querySelectorAll<HTMLElement>('[role="button"]') ?? [])];
+      all[all.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+    } else return;
+    // Not also play/pause or the volume.
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   const note = !timed
     ? tr("These words have no timing, so no line is highlighted.")
     : syncing
@@ -95,6 +109,7 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
             key={`${line.text}-${i}`}
             className={`lyric-line ${i === active ? "active" : ""} ${line.time !== null ? "seekable" : ""} ${trusted ? "" : "untimed"}`}
             onClick={() => tap(line)}
+            {...(line.time === null ? {} : { role: "button", tabIndex: i === tabStop ? 0 : -1, onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => onLineKey(e, line) })}
             title={line.time === null ? undefined : tapToSync ? tr("I am hearing this line") : tr("Jump to {value}", { value: formatTime(line.time) })}
           >
             {line.text}

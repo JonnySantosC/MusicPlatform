@@ -1,6 +1,6 @@
 // Ctrl+K (or Cmd+K): find a song, artist, playlist or action from anywhere.
 import { useLostEscape } from "../useLostEscape";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Clock, Download, EyeOff, Heart, Home, Keyboard, Library, ListMusic, Maximize2, Moon, Music2, Play, Radio, Search, Settings, Shuffle, SkipBack, SkipForward, Sliders, Sparkles, TrendingUp, User, Users, Wand2, Blend, Car, Gamepad2,
 } from "lucide-react";
@@ -73,19 +73,27 @@ function actions(showShortcuts: () => void): Item[] {
   ];
 }
 
-function results(query: string, showShortcuts: () => void): Item[] {
+/** Everything that can be found, gathered once each time the box is opened. */
+function searchable() {
+  const state = usePlayerStore.getState();
+  return {
+    songs: [...knownTracks(state).values()].map((track) => ({ track, text: `${track.title} ${track.artist}`.toLowerCase() })),
+    playlists: state.playlists,
+    artists: topArtists(state, 500),
+  };
+}
+
+function results(query: string, showShortcuts: () => void, found: ReturnType<typeof searchable>): Item[] {
   const all = actions(showShortcuts);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return all;
   const matches = (text: string) => words.every((w) => text.toLowerCase().includes(w));
 
-  const state = usePlayerStore.getState();
   const ui = useUiStore.getState();
-  const known = [...knownTracks(state).values()];
-  const songs: Item[] = known
-    .filter((t) => matches(`${t.title} ${t.artist}`))
+  const songs: Item[] = found.songs
+    .filter((s) => matches(s.text))
     .slice(0, 8)
-    .map((t) => ({
+    .map(({ track: t }) => ({
       id: `song:${t.id}`,
       label: t.title,
       hint: artistName(t.artist),
@@ -95,14 +103,14 @@ function results(query: string, showShortcuts: () => void): Item[] {
         usePlayerStore.getState().playTrackNow(t);
       },
     }));
-  const playlists: Item[] = state.playlists
+  const playlists: Item[] = found.playlists
     .filter((p) => matches(p.name))
     .slice(0, 4)
     .map((p) => ({
       id: `playlist:${p.id}`, label: p.name, hint: tr("Playlist"), icon: <ListMusic size={15} />,
       run: () => ui.openPlaylist(p.id),
     }));
-  const artists: Item[] = topArtists(state, 500)
+  const artists: Item[] = found.artists
     .filter(matches)
     .slice(0, 4)
     .map((name) => ({
@@ -134,7 +142,10 @@ function Panel({ onShowShortcuts }: { onShowShortcuts: () => void }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLUListElement>(null);
-  const items = useMemo(() => results(query, onShowShortcuts), [query, onShowShortcuts]);
+  const [found] = useState(searchable);
+  // Typing comes first; the list catches up.
+  const asked = useDeferredValue(query);
+  const items = useMemo(() => results(asked, onShowShortcuts, found), [asked, onShowShortcuts, found]);
   const close = closePalette;
 
   // Read while first drawing: by the time effects run the search box has focus.
@@ -163,7 +174,8 @@ function Panel({ onShowShortcuts }: { onShowShortcuts: () => void }) {
       setSelected((n) => (n + step + items.length) % items.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      run(items[selected]);
+      // Enter straight after typing means the list for what is in the box.
+      run((asked === query ? items : results(query, onShowShortcuts, found))[selected]);
     } else if (e.key === "Tab") {
       e.preventDefault(); // keep typing in the box
     }

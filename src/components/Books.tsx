@@ -9,7 +9,7 @@ import { loadProgress } from "../discover";
 import { bookCover, chapterTrack, forgetBook, keepBook, keptBooks, openBooks, type Book, type FullBook } from "../books";
 import { cancelDownloadMany, downloadMany } from "../offline";
 import { LoadState } from "./LoadState";
-import { tr } from "../i18n";
+import { language as appLanguage, tr } from "../i18n";
 
 const LANGUAGES: [string, string][] = [["en", tr("English")], ["es", "Español"]];
 
@@ -43,7 +43,7 @@ export function Books() {
   const bookId = useUiStore((s) => s.showId);
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [language, setLanguage] = useState(() => (navigator.language.startsWith("es") ? "es" : "en"));
+  const [language, setLanguage] = useState<string>(appLanguage);
   const [mine, setMine] = useState(openBooks);
   const saved = usePlayerStore((s) => s.offlineTracks);
   // Books with at least one chapter downloaded.

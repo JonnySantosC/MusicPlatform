@@ -25,6 +25,7 @@ import { IOS } from "./platform";
 import { LockScreenLyrics } from "./components/LockScreenLyrics";
 import { startScrobbling } from "./scrobble";
 import { restoreAlarm } from "./alarm";
+import { storageBlocked } from "./storageGuard";
 import { startConnect } from "./connect";
 import { useScrollMemory } from "./useScrollMemory";
 import { startLongPress } from "./longPress";
@@ -43,6 +44,8 @@ import { PwaManager } from "./components/PwaManager";
 import { startAutoOffline, adoptDownloads, downloadOffline, removeOffline } from "./offline";
 import { readRegistry } from "./profiles";
 import { usePlayerStore } from "./store/player";
+import { tr } from "./i18n";
+import { pushToast } from "./utils/toast";
 import { audioEngine } from "./audio/audioEngine";
 
 export default function App() {
@@ -132,6 +135,11 @@ export default function App() {
   useEffect(() => startScrobbling(), []);
   useEffect(() => startConnect(), []);
   useEffect(() => restoreAlarm(), []);
+  useEffect(() => {
+    if (storageBlocked) {
+      pushToast(tr("This browser is blocking storage, so nothing will be saved. Allow cookies to keep your music."), "warn");
+    }
+  }, []);
   // The tab and taskbar show what is playing.
   const nowTitle = currentTrack?.title;
   const nowArtist = currentTrack?.artist;

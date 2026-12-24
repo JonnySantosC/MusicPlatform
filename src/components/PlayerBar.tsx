@@ -99,7 +99,7 @@ export function PlayerBar({
   return (
     <>
       <motion.footer
-        className="liquid-glass-ios"
+        className="liquid-glass-ios player-bar"
         {...swipeUp}
         onPointerDown={(e) => (fromControl.current = onControl(e.target))}
         onClick={(e) => {

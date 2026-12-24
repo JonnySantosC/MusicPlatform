@@ -34,6 +34,20 @@ async function goToAlbum(track: Track) {
   }
 }
 
+/**
+ * The lowest the menu may reach: the top of the player bar, so it never covers
+ * the controls and its repaints stay off the bar's glass.
+ */
+function menuFloor(): number {
+  const safe = parseInt(document.documentElement.style.getPropertyValue("--safe-bottom")) || 0;
+  const bottom = window.innerHeight - 8 - safe;
+  // The full screen player covers the bar.
+  if (document.querySelector(".now-playing-shell")) return bottom;
+  const bar = document.querySelector("footer.player-bar")?.getBoundingClientRect();
+  // In a very short window the menu needs the whole height.
+  return bar && bar.height > 0 && bar.top > 360 ? Math.min(bottom, bar.top - 6) : bottom;
+}
+
 export function TrackContextMenu() {
   const menu = useUiStore((s) => s.menu);
   if (!menu) return null;
@@ -58,10 +72,12 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   useLayoutEffect(() => {
     const el = panel.current;
     if (!el) return;
+    const floor = menuFloor();
+    // A tall menu scrolls rather than reach over the player bar.
+    el.style.maxHeight = `${floor - 8}px`;
     setPosition({
       left: Math.max(8, Math.min(menu.x, window.innerWidth - el.offsetWidth - 8)),
-      // Above the navigation bar, where the page runs under it.
-      top: Math.max(8, Math.min(menu.y, window.innerHeight - el.offsetHeight - 8 - (parseInt(document.documentElement.style.getPropertyValue("--safe-bottom")) || 0))),
+      top: Math.max(8, Math.min(menu.y, floor - el.offsetHeight)),
     });
     el.querySelector("button")?.focus({ preventScroll: true });
   }, [menu.x, menu.y]);

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { loadKeys } from "../keys";
-import { tr, said } from "../i18n";
+import { tr, said, locale } from "../i18n";
 
 interface Event {
   name: string;
@@ -11,6 +11,13 @@ interface Event {
   venue: string;
   city: string;
   url: string | null;
+}
+
+/** "2027-03-05" as this language writes it. Built from its parts: read whole, it would be midnight in London. */
+function day(date: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  const at = new Date(y, m - 1, d);
+  return Number.isNaN(at.getTime()) ? date : at.toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 
 export function Concerts({ artist }: { artist: string }) {
@@ -55,7 +62,7 @@ export function Concerts({ artist }: { artist: string }) {
               <ul style={{ listStyle: "none", padding: 0 }}>
                 {current.events.map((e, i) => (
                   <li key={i}>
-                    <strong>{e.date ?? tr("Date to be announced")}</strong> · {[e.venue, e.city].filter(Boolean).join(", ")}
+                    <strong>{e.date ? day(e.date) : tr("Date to be announced")}</strong> · {[e.venue, e.city].filter(Boolean).join(", ")}
                     {e.url && (
                       <>
                         {" · "}
