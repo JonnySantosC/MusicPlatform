@@ -1,13 +1,14 @@
-// The parts of Aura that only iPhones and iPads see.
+// The parts of Monkey Music that only iPhones and iPads see.
 
 import { useState } from "react";
 import { Share, Smartphone, X } from "lucide-react";
 import { IOS, onHomeScreen } from "../platform";
 import { usePlayerStore } from "../store/player";
+import { tr } from "../i18n";
 
 const DISMISSED = "aura-ios-hint";
 
-/** In Safari: how to get Aura on the Home Screen, where it fills the screen. */
+/** In Safari: how to get Monkey Music on the Home Screen, where it fills the screen. */
 export function HomeScreenHint() {
   const [show, setShow] = useState(() => IOS && !onHomeScreen() && localStorage.getItem(DISMISSED) !== "1");
   if (!show) return null;
@@ -15,11 +16,11 @@ export function HomeScreenHint() {
     <div className="ios-hint liquid-glass-ios" role="note">
       <Share size={18} aria-hidden="true" />
       <span>
-        For the full app: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+        {tr("For the full app: tap")} <strong>{tr("Share|button")}</strong>{tr(", then")} <strong>{tr("Add to Home Screen")}</strong>.
       </span>
       <button
         className="btn-glass ios-hint-close"
-        aria-label="Dismiss"
+        aria-label={tr("Dismiss")}
         onClick={() => {
           setShow(false);
           try {
@@ -42,11 +43,11 @@ export function AppleSettings() {
   return (
     <section
       className="glass-panel"
-      aria-label="iPhone and iPad"
+      aria-label={tr("iPhone and iPad")}
       style={{ padding: "18px", borderRadius: "18px", display: "flex", flexDirection: "column", gap: "10px" }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
-        <Smartphone size={18} /> iPhone and iPad
+        <Smartphone size={18} /> {tr("iPhone and iPad")}
       </div>
       <button
         className={`btn-glass ${iosEffects ? "btn-glass-active" : ""}`}
@@ -58,12 +59,10 @@ export function AppleSettings() {
           window.setTimeout(() => window.location.reload(), 200);
         }}
       >
-        Equalizer: {iosEffects ? "On" : "Off"}
+        {tr("Equalizer:")} {iosEffects ? tr("On") : tr("Off")}
       </button>
       <p style={{ fontSize: "0.76rem", opacity: 0.75, margin: 0 }}>
-        Off keeps music playing with the screen locked or while you use other apps. On adds the equalizer,
-        effects and crossfade, but iOS then stops the sound when the screen locks. The full screen
-        animation follows the beat either way. Volume follows the buttons on the side of your device.
+        {tr("Off keeps music playing with the screen locked or while you use other apps. On adds the equalizer, effects and crossfade, but iOS then stops the sound when the screen locks. The full screen animation follows the beat either way. Volume follows the buttons on the side of your device.")}
       </p>
     </section>
   );

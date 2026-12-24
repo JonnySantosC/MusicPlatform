@@ -9,7 +9,7 @@ const song = { id: "v1", title: "Song", artist: "Band", audioUrl: "/api/stream/v
 const playing = (id, extra = {}) => ({ id, song, playing: true, position: 10, duration: 200, volume: 0.5, ...extra });
 
 describe("what may pass between phone and computer", () => {
-  it("takes only songs Aura itself could have made", () => {
+  it("takes only songs Monkey Music itself could have made", () => {
     expect(connectSong(song)).toEqual(song);
     expect(connectSong({ ...song, audioUrl: "https://archive.org/download/a/b.mp3", source: "archive" })).toBeTruthy();
     expect(connectSong({ ...song, audioUrl: "/api/local/stream?path=C%3A%5CWait%20for%20it...mp3", source: "local" })).toBeTruthy();
@@ -52,7 +52,7 @@ describe("the computer's queue", () => {
   });
 });
 
-describe("Aura Connect", () => {
+describe("Monkey Connect", () => {
   it("shows what is playing, moving on between reports", () => {
     let time = 1000;
     const connect = createConnect({ now: () => time });
@@ -132,7 +132,7 @@ describe("Aura Connect", () => {
   });
 });
 
-describe("Aura Connect over real HTTP", () => {
+describe("Monkey Connect over real HTTP", () => {
   let server;
   let base;
 

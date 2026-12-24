@@ -60,7 +60,7 @@ describe("phones on the Wi-Fi", () => {
 });
 
 describe("the app's pages", () => {
-  it("only run Aura's own scripts and cannot be framed", async () => {
+  it("only run Monkey Music's own scripts and cannot be framed", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-dist-"));
     fs.writeFileSync(path.join(dir, "index.html"), "<!doctype html>");
     const serve = createStaticHandler(dir);

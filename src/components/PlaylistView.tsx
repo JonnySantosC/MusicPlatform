@@ -26,12 +26,13 @@ import { AddSongs } from "./AddSongs";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { rowSwipe } from "../rowSwipe";
+import { tr, trn } from "../i18n";
 
 /** By message on the phone; copied, or saved as a file, elsewhere. */
 async function sendPlaylist(name: string, tracks: Track[]) {
   const made = listMessage(name, tracks);
-  if (!made) return pushToast("Only songs from YouTube can be shared.", "warn");
-  const note = made.left ? ` ${made.left} could not be included.` : "";
+  if (!made) return pushToast(tr("Only songs from YouTube can be shared."), "warn");
+  const note = made.left ? " " + tr("{n} could not be included.", { n: made.left }) : "";
   if (window.AuraAndroid?.shareText) {
     window.AuraAndroid.shareText(made.message);
     if (note) pushToast(note.trim(), "info");
@@ -39,12 +40,12 @@ async function sendPlaylist(name: string, tracks: Track[]) {
   }
   try {
     await navigator.clipboard.writeText(made.message);
-    pushToast(`Copied. Send it in a message.${note}`, "success");
+    pushToast(tr("Copied. Send it in a message.{note}", { note }), "success");
   } catch {
     // A page opened over plain Wi-Fi may not copy: a file does the same job.
     const file = `${name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 60)}.txt`;
     const ok = await saveBlob(file, new Blob([made.message], { type: "text/plain" }));
-    pushToast(ok ? `Saved as ${file}. Send that file.${note}` : "Could not share it.", ok ? "success" : "warn");
+    pushToast(ok ? tr("Saved as {file}. Send that file.{note}", { file, note }) : tr("Could not share it."), ok ? "success" : "warn");
   }
 }
 
@@ -52,7 +53,7 @@ export function PlaylistView() {
   const playlistId = useUiStore((s) => s.playlistId);
   const playlist = usePlayerStore((s) => s.playlists.find((p) => p.id === playlistId));
   if (!playlist) {
-    return <div className="glass-panel notice">That playlist is gone. Pick another from the list.</div>;
+    return <div className="glass-panel notice">{tr("That playlist is gone. Pick another from the list.")}</div>;
   }
   // Keyed so the filter and rename box reset when switching playlists.
   return <Contents key={playlist.id} playlist={playlist} />;
@@ -77,7 +78,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
   function removeChosen() {
     const ids = new Set(chosen.map((t) => t.id));
     usePlayerStore.getState().setPlaylistTracks(playlist.id, tracks.filter((t) => !ids.has(t.id)));
-    pushUndo(`Removed ${ids.size} song${ids.size === 1 ? "" : "s"}`, () => {
+    pushUndo(trn(ids.size, "Removed {n} song", "Removed {n} songs"), () => {
       const now = usePlayerStore.getState().playlists.find((p) => p.id === playlist.id)?.tracks;
       if (now) usePlayerStore.getState().setPlaylistTracks(playlist.id, putBack(now, tracks));
     });
@@ -93,7 +94,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
   function removeCopies() {
     const ids = new Set(twice.map((t) => t.id));
     usePlayerStore.getState().setPlaylistTracks(playlist.id, tracks.filter((t) => !ids.has(t.id)));
-    pushUndo(`Removed ${ids.size} extra cop${ids.size === 1 ? "y" : "ies"}`, () => {
+    pushUndo(trn(ids.size, "Removed {n} extra copy", "Removed {n} extra copies"), () => {
       const now = usePlayerStore.getState().playlists.find((p) => p.id === playlist.id)?.tracks;
       if (now) usePlayerStore.getState().setPlaylistTracks(playlist.id, putBack(now, tracks));
     });
@@ -115,7 +116,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
     const index = store.playlists.findIndex((p) => p.id === playlist.id);
     store.deletePlaylist(playlist.id);
     useUiStore.getState().go("home");
-    pushUndo(`Deleted "${playlist.name}"`, () => {
+    pushUndo(tr("Deleted \"{name}\"", { name: playlist.name }), () => {
       usePlayerStore.getState().restorePlaylist(playlist, index);
       useUiStore.getState().openPlaylist(playlist.id);
     });
@@ -137,17 +138,17 @@ function Contents({ playlist }: { playlist: Playlist }) {
         .filter((t) => !have.has(t.id) && !have.has(key(t)) && !isBlocked(t, state))
         .slice(0, 6);
       if (!additions.length) {
-        pushToast("No fresh recommendations found. Add a few more songs first.", "warn");
+        pushToast(tr("No fresh recommendations found. Add a few more songs first."), "warn");
         return;
       }
       state.setPlaylistTracks(playlist.id, [...now, ...additions]);
       const added = new Set(additions.map((t) => t.id));
-      pushUndo(`Added ${additions.length} songs to "${playlist.name}"`, () => {
+      pushUndo(tr("Added {n} songs to \"{name}\"", { n: additions.length, name: playlist.name }), () => {
         const later = usePlayerStore.getState().playlists.find((p) => p.id === playlist.id)?.tracks;
         if (later) usePlayerStore.getState().setPlaylistTracks(playlist.id, later.filter((t) => !added.has(t.id)));
       });
     } catch {
-      pushToast("Could not enhance this playlist. Try again.", "warn");
+      pushToast(tr("Could not enhance this playlist. Try again."), "warn");
     } finally {
       setEnhancing(false);
     }
@@ -173,7 +174,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
         <div className="cover-slot">
           <div className={`cover-collage ${!playlist.cover && covers.length === 4 ? "cover-collage-4" : ""}`}>
             {playlist.cover ? (
-              <img src={playlist.cover} alt="Playlist picture" />
+              <img src={playlist.cover} alt={tr("Playlist picture")} />
             ) : covers.length === 4 ? (
               covers.map((src) => <img key={src} src={src} alt="" />)
             ) : covers.length ? (
@@ -185,13 +186,13 @@ function Contents({ playlist }: { playlist: Playlist }) {
           <CoverPicker playlist={playlist} />
         </div>
         <div style={{ flex: 1, minWidth: "220px" }}>
-          <div className="eyebrow">Playlist</div>
+          <div className="eyebrow">{tr("Playlist")}</div>
           {renaming ? (
             <input
               autoFocus
               value={draft}
               maxLength={80}
-              aria-label="Playlist name"
+              aria-label={tr("Playlist name")}
               className="text-input"
               style={{ fontSize: "1.4rem", fontWeight: 800, width: "100%" }}
               onChange={(e) => setDraft(e.target.value)}
@@ -206,8 +207,8 @@ function Contents({ playlist }: { playlist: Playlist }) {
               <h1 style={{ fontSize: "clamp(1.5rem, 2.2vw, 2.3rem)" }}>{playlist.name}</h1>
               <button
                 className="btn-glass"
-                aria-label="Rename playlist"
-                title="Rename"
+                aria-label={tr("Rename playlist")}
+                title={tr("Rename")}
                 style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0 }}
                 onClick={() => {
                   setDraft(playlist.name);
@@ -219,7 +220,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
             </div>
           )}
           <div style={{ fontSize: "0.85rem", opacity: 0.76 }}>
-            {tracks.length} song{tracks.length === 1 ? "" : "s"}
+            {trn(tracks.length, "{n} song", "{n} songs")}
             {length ? ` · ${length}` : ""}
           </div>
           <Description key={playlist.id} playlist={playlist} />
@@ -227,17 +228,17 @@ function Contents({ playlist }: { playlist: Playlist }) {
         </div>
         <div className="pill-row">
           <button className="pill pill-primary" onClick={() => play(view)} disabled={!view.length}>
-            <Play size={15} fill="#0a0a0f" /> Play All
+            <Play size={15} fill="#0a0a0f" /> {tr("Play All")}
           </button>
           <button className="btn-glass pill" onClick={() => play(shuffleForPlay(view))} disabled={!view.length}>
-            <Shuffle size={15} /> Shuffle
+            <Shuffle size={15} /> {tr("Shuffle")}
           </button>
           <button
             className={`btn-glass pill ${adding ? "btn-glass-active" : ""}`}
             aria-expanded={adding}
             onClick={() => setAdding(!adding)}
           >
-            <Plus size={15} /> Add Songs
+            <Plus size={15} /> {tr("Add Songs")}
           </button>
           <button
             className={`btn-glass pill ${pick.selecting ? "btn-glass-active" : ""}`}
@@ -245,7 +246,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
             onClick={pick.selecting ? pick.stop : pick.start}
             disabled={!tracks.length}
           >
-            <CheckSquare size={15} /> {pick.selecting ? "Done" : "Select"}
+            <CheckSquare size={15} /> {pick.selecting ? tr("Done") : tr("Select")}
           </button>
           <button
             className="btn-glass pill"
@@ -253,26 +254,26 @@ function Contents({ playlist }: { playlist: Playlist }) {
             onClick={() => {
               const store = usePlayerStore.getState();
               tracks.forEach((t) => store.addToQueue(t));
-              pushToast("Added to the queue", "success");
+              pushToast(tr("Added to the queue"), "success");
             }}
           >
-            <ListPlus size={15} /> Queue
+            <ListPlus size={15} /> {tr("Queue")}
           </button>
           <button
             className={`btn-glass pill ${playlist.noTaste ? "btn-glass-active" : ""}`}
             aria-pressed={Boolean(playlist.noTaste)}
-            title="Songs in this playlist will not shape your mixes and suggestions"
+            title={tr("Songs in this playlist will not shape your mixes and suggestions")}
             onClick={() => {
               usePlayerStore.getState().setPlaylistNoTaste(playlist.id, !playlist.noTaste);
-              pushToast(playlist.noTaste ? "This playlist shapes your mixes again" : "Your mixes will ignore this playlist", "info");
+              pushToast(playlist.noTaste ? tr("This playlist shapes your mixes again") : tr("Your mixes will ignore this playlist"), "info");
             }}
           >
-            <EyeOff size={15} /> {playlist.noTaste ? "Left out of mixes" : "Leave out of mixes"}
+            <EyeOff size={15} /> {playlist.noTaste ? tr("Left out of mixes") : tr("Leave out of mixes")}
           </button>
           {job ? (
             <button className="btn-glass pill btn-glass-active" onClick={cancelDownloadMany}>
               <Loader2 size={15} className="spin" /> {job.done}/{job.total}
-              <X size={14} aria-label="Stop downloading" />
+              <X size={14} aria-label={tr("Stop downloading")} />
             </button>
           ) : (
             <button
@@ -280,60 +281,60 @@ function Contents({ playlist }: { playlist: Playlist }) {
               disabled={!downloadable.length || allDownloaded}
               onClick={() => void downloadMany(playlist.id, tracks)}
             >
-              <Download size={15} /> {allDownloaded ? "Downloaded" : "Download All"}
+              <Download size={15} /> {allDownloaded ? tr("Downloaded") : tr("Download All")}
             </button>
           )}
           <button
             className={`btn-glass pill ${playlist.keep ? "btn-glass-active" : ""}`}
             aria-pressed={Boolean(playlist.keep)}
-            title="Save this playlist's songs for offline, including ones you add later"
+            title={tr("Save this playlist's songs for offline, including ones you add later")}
             onClick={() => {
               const keep = !playlist.keep;
               usePlayerStore.getState().setPlaylistKeep(playlist.id, keep);
               pushToast(
                 !keep
-                  ? "New songs will no longer download by themselves"
+                  ? tr("New songs will no longer download by themselves")
                   : onMobileData()
-                    ? "Will download on Wi-Fi, and keep up as you add songs"
-                    : "Keeping this playlist downloaded",
+                    ? tr("Will download on Wi-Fi, and keep up as you add songs")
+                    : tr("Keeping this playlist downloaded"),
                 "info"
               );
             }}
           >
-            <HardDriveDownload size={15} /> Keep Downloaded
+            <HardDriveDownload size={15} /> {tr("Keep Downloaded")}
             {playlist.keep && !allDownloaded && downloadable.length > 0 ? ` · ${saved}/${downloadable.length}` : ""}
           </button>
           <button className="btn-glass pill" onClick={() => void enhance()} disabled={enhancing}>
             {enhancing ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
-            {enhancing ? "Enhancing..." : "Enhance"}
+            {enhancing ? tr("Enhancing...") : tr("Enhance")}
           </button>
           <button
             className="btn-glass pill"
             disabled={!tracks.length}
-            title="Save as a CSV file other apps can read"
+            title={tr("Save as a CSV file other apps can read")}
             onClick={async () => {
               const file = `${playlist.name.replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 60)}.csv`;
               const ok = await saveBlob(file, new Blob([toCsv(tracks)], { type: "text/csv" }));
-              pushToast(ok ? "Playlist exported" : "Could not export it.", ok ? "success" : "warn");
+              pushToast(ok ? tr("Playlist exported") : tr("Could not export it."), ok ? "success" : "warn");
             }}
           >
-            <FileDown size={15} /> Export
+            <FileDown size={15} /> {tr("Export")}
           </button>
           <button
             className="btn-glass pill"
             disabled={!tracks.length}
-            title="Send this playlist to another phone or computer"
+            title={tr("Send this playlist to another phone or computer")}
             onClick={() => void sendPlaylist(playlist.name, tracks)}
           >
-            <Share2 size={15} /> Share
+            <Share2 size={15} /> {tr("Share")}
           </button>
           <PinButton pin={{ type: "playlist", id: playlist.id }} />
           <ConfirmButton
             onConfirm={remove}
-            confirmLabel="Delete?"
+            confirmLabel={tr("Delete?")}
             className="btn-glass"
-            aria-label="Delete playlist"
-            title="Delete playlist"
+            aria-label={tr("Delete playlist")}
+            title={tr("Delete playlist")}
             style={{ width: 38, height: 38, borderRadius: "50%", color: "#ff8a9b" }}
           >
             <Trash2 size={16} />
@@ -346,21 +347,21 @@ function Contents({ playlist }: { playlist: Playlist }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Find in playlist"
-            placeholder="Find in playlist..."
+            aria-label={tr("Find in playlist")}
+            placeholder={tr("Find in playlist...")}
             className="text-input"
             style={{ flex: 1, minWidth: "180px" }}
           />
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as SongSort)}
-            aria-label="Sort playlist"
+            aria-label={tr("Sort playlist")}
             className="text-input"
           >
-            <option value="custom">My order</option>
-            <option value="title">Title</option>
-            <option value="artist">Artist</option>
-            <option value="duration">Length</option>
+            <option value="custom">{tr("My order")}</option>
+            <option value="title">{tr("Title")}</option>
+            <option value="artist">{tr("Artist")}</option>
+            <option value="duration">{tr("Length")}</option>
           </select>
         </div>
       )}
@@ -368,11 +369,11 @@ function Contents({ playlist }: { playlist: Playlist }) {
       {twice.length > 0 && !pick.selecting && (
         <div className="glass-panel notice twice-notice" role="status">
           <span>
-            {twice.length === 1 ? "One song is" : `${twice.length} songs are`} here more than once: {twice.slice(0, 3).map((t) => t.title).join(", ")}
+            {trn(twice.length, "One song is here more than once:", "{n} songs are here more than once:")} {twice.slice(0, 3).map((t) => t.title).join(", ")}
             {twice.length > 3 ? "…" : ""}
           </span>
           <button className="btn-glass pill" onClick={removeCopies}>
-            Remove the extra {twice.length === 1 ? "copy" : "copies"}
+            {trn(twice.length, "Remove the extra copy", "Remove the extra copies")}
           </button>
         </div>
       )}
@@ -391,10 +392,10 @@ function Contents({ playlist }: { playlist: Playlist }) {
 
       {tracks.length === 0 ? (
         <div className="glass-panel notice">
-          This playlist is empty. Tap <b>Add Songs</b>, or open any song's menu and choose <b>Add to Playlist</b>.
+          {tr("This playlist is empty. Tap")} <b>{tr("Add Songs")}</b>{tr(", or open any song's menu and choose")} <b>{tr("Add to Playlist")}</b>.
         </div>
       ) : view.length === 0 ? (
-        <div className="glass-panel notice">No songs match "{query}".</div>
+        <div className="glass-panel notice">{tr('No songs match "{query}".', { query })}</div>
       ) : draggable ? (
         <Reorder.Group
           axis="y"
@@ -443,14 +444,14 @@ function Row({
           type="checkbox"
           className="row-number"
           checked={ticked}
-          aria-label={`Select ${track.title}`}
+          aria-label={tr("Select {title}", { title: track.title })}
           onClick={(e) => e.stopPropagation()}
           onChange={onPlay}
         />
       ) : draggable ? (
         <button
           className="drag-handle"
-          aria-label={`Move ${track.title}. Use the up and down arrows.`}
+          aria-label={tr("Move {title}. Use the up and down arrows.", { title: track.title })}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => drag.start(e)}
           onKeyDown={(e) => {
@@ -483,7 +484,7 @@ function Row({
         </div>
         <div className="ellipsis" style={{ fontSize: "0.8rem", opacity: 0.74 }}>
           <ArtistLink artist={track.artist} />
-          {downloaded ? " · Downloaded" : ""}
+          {downloaded ? tr(" · Downloaded") : ""}
         </div>
       </div>
       {track.duration ? (

@@ -52,7 +52,7 @@ describe("the second copy on the device", () => {
     expect(used.getItem("aura-music-store-v10")).toBe("mine");
   });
 
-  it("takes only Aura's own text from a copy", () => {
+  it("takes only Monkey Music's own text from a copy", () => {
     const empty = storage();
     expect(restore(empty, { items: { "other-app": "z", "aura-music-keys": "k", "aura-profiles": 5 } })).toBe(false);
     expect(restore(empty, null)).toBe(false);

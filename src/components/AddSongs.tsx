@@ -8,6 +8,7 @@ import { knownTracks } from "../store/library";
 import { libraryMatches } from "../libraryMatches";
 import { fetchWithin } from "../utils/apiFetch";
 import { useOnline } from "../useOnline";
+import { tr, said } from "../i18n";
 
 type Found = { asked: string; songs: Track[]; error: string | null; busy: boolean };
 
@@ -47,10 +48,10 @@ export function AddSongs({ playlist }: { playlist: Playlist }) {
     try {
       const res = await fetchWithin(60_000, `/api/search?q=${encodeURIComponent(asked)}`, { signal: abort.signal });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data) throw new Error(data?.error || "Search failed.");
+      if (!res.ok || !data) throw new Error(data?.error || tr("Search failed."));
       if (!abort.signal.aborted) setFound({ asked, songs: data.results ?? [], error: null, busy: false });
     } catch (err) {
-      if (!abort.signal.aborted) setFound({ asked, songs: [], error: err instanceof Error ? err.message : "Search failed.", busy: false });
+      if (!abort.signal.aborted) setFound({ asked, songs: [], error: err instanceof Error ? err.message : tr("Search failed."), busy: false });
     }
   }
 
@@ -66,7 +67,7 @@ export function AddSongs({ playlist }: { playlist: Playlist }) {
         <button
           className={`btn-glass add-button ${added ? "btn-glass-active" : ""}`}
           disabled={added}
-          aria-label={added ? `${track.title} is in this playlist` : `Add ${track.title}`}
+          aria-label={added ? tr("{title} is in this playlist", { title: track.title }) : tr("Add {title}", { title: track.title })}
           onClick={() => usePlayerStore.getState().addTrackToPlaylist(playlist.id, track)}
         >
           {added ? <Check size={16} /> : <Plus size={16} />}
@@ -78,7 +79,7 @@ export function AddSongs({ playlist }: { playlist: Playlist }) {
   const yours = new Set(mine.map((t) => t.id));
 
   return (
-    <section className="glass-panel add-songs" aria-label="Add songs">
+    <section className="glass-panel add-songs" aria-label={tr("Add songs")}>
       <form onSubmit={search} style={{ display: "flex", gap: "8px" }}>
         <input
           autoFocus
@@ -86,35 +87,35 @@ export function AddSongs({ playlist }: { playlist: Playlist }) {
           style={{ flex: 1, minWidth: 0 }}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Find songs to add"
-          placeholder="Find songs to add..."
+          aria-label={tr("Find songs to add")}
+          placeholder={tr("Find songs to add...")}
           enterKeyHint="search"
         />
         {canSearch && (
           <button type="submit" className="pill pill-primary" disabled={!query.trim()}>
-            <Search size={15} /> Search
+            <Search size={15} /> {tr("Search")}
           </button>
         )}
       </form>
       {mine.length > 0 && (
         <>
-          <div className="eyebrow">In your library</div>
+          <div className="eyebrow">{tr("In your library")}</div>
           <ul className="add-list">{mine.map(row)}</ul>
         </>
       )}
       {online?.busy && (
         <p role="status" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-          <Loader2 size={15} className="spin" /> Searching...
+          <Loader2 size={15} className="spin" /> {tr("Searching...")}
         </p>
       )}
-      {online?.error && <p role="alert">{online.error}</p>}
+      {online?.error && <p role="alert">{said(online.error)}</p>}
       {online && !online.busy && !online.error && (
         <>
-          <div className="eyebrow">Search results</div>
+          <div className="eyebrow">{tr("Search results")}</div>
           {online.songs.length ? (
             <ul className="add-list">{online.songs.filter((t) => !yours.has(t.id)).map(row)}</ul>
           ) : (
-            <p>Nothing found.</p>
+            <p>{tr("Nothing found.")}</p>
           )}
         </>
       )}

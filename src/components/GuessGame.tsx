@@ -8,6 +8,7 @@ import { CHOICES, CLIP_SECONDS, clipStart, quizPool, quizRound } from "../quiz";
 import { Modal } from "./Modal";
 import { useQuietPlayer } from "../useQuietPlayer";
 import { scoped } from "../profiles";
+import { tr } from "../i18n";
 
 const BEST_KEY = scoped("aura-quiz-best");
 /** The first play of a song may have to fetch all of it. */
@@ -123,28 +124,28 @@ function Game() {
   }
 
   return (
-    <Modal title="Guess the Song" icon={<Gamepad2 size={20} />} onClose={() => useUiStore.getState().setGameOpen(false)}>
+    <Modal title={tr("Guess the Song")} icon={<Gamepad2 size={20} />} onClose={() => useUiStore.getState().setGameOpen(false)}>
       {!round ? (
         <p className="sheet-note">
           {offlineOnly
-            ? `Offline Only is on: download at least ${CHOICES} different songs to play.`
-            : `Play or like at least ${CHOICES} different songs, then come back for a round.`}
+            ? tr("Offline Only is on: download at least {CHOICES} different songs to play.", { CHOICES })
+            : tr("Play or like at least {CHOICES} different songs, then come back for a round.", { CHOICES })}
         </p>
       ) : (
         <>
           <p className="sheet-note">
-            {score.right} of {score.played} right · streak {score.streak} · best streak {best}
+            {tr("{right} of {played} right · streak {streak} · best streak {best}", { right: score.right, played: score.played, streak: score.streak, best })}
           </p>
           <div className="quiz-clip">
             {clip === "loading" ? (
               <span role="status">
-                <Loader2 size={16} className="spin" /> Getting the song ready...
+                <Loader2 size={16} className="spin" /> {tr("Getting the song ready...")}
               </span>
             ) : clip === "failed" ? (
-              <span role="status">That one would not load.</span>
+              <span role="status">{tr("That one would not load.")}</span>
             ) : (
               <button className="btn-glass pill" onClick={play} disabled={clip === "playing"}>
-                <RotateCcw size={14} /> {clip === "playing" ? "Listen..." : "Play the clip"}
+                <RotateCcw size={14} /> {clip === "playing" ? tr("Listen...") : tr("Play the clip")}
               </button>
             )}
           </div>
@@ -161,12 +162,12 @@ function Game() {
           </div>
           {picked && (
             <div role="status" className="sheet-status">
-              {picked.id === round.answer.id ? "Right!" : `It was "${round.answer.title}".`}
+              {picked.id === round.answer.id ? tr("Right!") : tr("It was \"{title}\".", { title: round.answer.title })}
             </div>
           )}
           {(picked || clip === "failed") && (
             <button className="pill pill-primary" style={{ alignSelf: "flex-start" }} onClick={next}>
-              <SkipForward size={14} fill="#0a0a0f" /> Next song
+              <SkipForward size={14} fill="#0a0a0f" /> {tr("Next song")}
             </button>
           )}
         </>

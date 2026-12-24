@@ -1,6 +1,7 @@
 // The floating mini player: a small always-on-top window (Chrome and Edge).
 import { useUiStore } from "./store/ui";
 import { pushToast } from "./utils/toast";
+import { tr } from "./i18n";
 
 declare global {
   interface Window {
@@ -39,10 +40,10 @@ export async function toggleFloatingPlayer() {
     win.document.head.append(base, style);
     win.document.documentElement.style.cssText = document.documentElement.style.cssText;
     win.document.body.className = "pip-body";
-    win.document.title = "Aura Music";
+    win.document.title = "Monkey Music";
     win.addEventListener("pagehide", () => useUiStore.getState().setPipWindow(null));
     useUiStore.getState().setPipWindow(win);
   } catch {
-    pushToast("Could not open the floating player.", "warn");
+    pushToast(tr("Could not open the floating player."), "warn");
   }
 }

@@ -1,24 +1,25 @@
 // What the listener can choose about the visualizer.
 import { DEFAULT_COLORS, fromHsl, toHsl, type Color } from "./colors";
+import { tr } from "../i18n";
 
 export const SCENES = [
-  ["spiral", "Spiral Light"],
-  ["aurora", "Aurora"],
-  ["rings", "Pulse Rings"],
-  ["stars", "Starlight"],
+  ["spiral", tr("Spiral Light")],
+  ["aurora", tr("Aurora")],
+  ["rings", tr("Pulse Rings")],
+  ["stars", tr("Starlight")],
 ] as const;
 
-export const SCENE_CHOICES = [...SCENES, ["auto", "Auto"]] as const;
+export const SCENE_CHOICES = [...SCENES, ["auto", tr("Auto")]] as const;
 export const COLOR_CHOICES = [
-  ["cover", "From cover"],
-  ["rainbow", "Rainbow"],
-  ["gold", "Gold"],
-  ["blue", "Blue"],
+  ["cover", tr("From cover")],
+  ["rainbow", tr("Rainbow")],
+  ["gold", tr("Gold")],
+  ["blue", tr("Blue")],
 ] as const;
 export const INTENSITY_CHOICES = [
-  ["calm", "Calm"],
-  ["normal", "Normal"],
-  ["lively", "Lively"],
+  ["calm", tr("Calm")],
+  ["normal", tr("Normal")],
+  ["lively", tr("Lively")],
 ] as const;
 
 export type Scene = (typeof SCENES)[number][0];

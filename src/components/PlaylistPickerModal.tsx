@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { X, Plus, Check, ListMusic } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
+import { tr } from "../i18n";
 
 interface Props {
   track: Track;
@@ -47,7 +48,7 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Add to playlist"
+      aria-label={tr("Add to playlist")}
       style={{
         position: "fixed",
         inset: 0,
@@ -81,11 +82,11 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
           }}
         >
           <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>
-            Add to Playlist
+            {tr("Add to Playlist")}
           </div>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label={tr("Close")}
             className="btn-glass"
             style={{
               width: 30,
@@ -143,7 +144,7 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="New playlist name..."
+            placeholder={tr("New playlist name...")}
             style={{
               flex: 1,
               padding: "10px 12px",
@@ -170,7 +171,7 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
               cursor: "pointer",
             }}
           >
-            <Plus size={15} /> Create
+            <Plus size={15} /> {tr("Create")}
           </button>
         </form>
 
@@ -185,7 +186,7 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
         >
           {playlists.length === 0 ? (
             <div style={{ fontSize: "0.84rem", opacity: 0.65 }}>
-              No playlists yet. Create one above to add this song.
+              {tr("No playlists yet. Create one above to add this song.")}
             </div>
           ) : (
             playlists.map((pl) => {

@@ -3,6 +3,7 @@ import { MoreHorizontal } from "lucide-react";
 import type { Track } from "../store/player";
 import { useUiStore, type TrackMenu } from "../store/ui";
 import { artistName } from "../store/blocking";
+import { tr, said } from "../i18n";
 
 type Where = Pick<TrackMenu, "queueIndex" | "playlistId">;
 
@@ -11,9 +12,9 @@ export function MoreButton({ track, size = 32, ...where }: { track: Track; size?
     <button
       type="button"
       className="btn-glass"
-      aria-label={`More options for ${track.title}`}
+      aria-label={tr("More options for {title}", { title: track.title })}
       aria-haspopup="menu"
-      title="More"
+      title={tr("More")}
       // Stops the menu from closing itself on the way down.
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
@@ -35,12 +36,12 @@ export function Quality({ value }: { value?: string }) {
 
 export function ArtistLink({ artist }: { artist: string }) {
   const name = artistName(artist);
-  if (!name || name === "Unknown Artist") return <>{artist}</>;
+  if (!name || name === "Unknown Artist") return <>{said(artist)}</>;
   return (
     <button
       type="button"
       className="artist-link"
-      title={`Go to ${name}`}
+      title={tr("Go to {name}", { name })}
       onClick={(e) => {
         e.stopPropagation();
         useUiStore.getState().openArtist(artist);

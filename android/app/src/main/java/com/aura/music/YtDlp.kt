@@ -55,7 +55,7 @@ class YtDlp(private val context: Context) : Downloader {
     }
 
     private companion object {
-        const val TAG = "Aura"
+        const val TAG = "Monkey"
         const val WEEK = 7L * 24 * 60 * 60 * 1000
     }
 }

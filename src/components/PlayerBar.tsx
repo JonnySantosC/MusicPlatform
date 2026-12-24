@@ -28,6 +28,7 @@ import { BarSeek } from "./SeekBar";
 import { useSongSwipe } from "../useSwipe";
 import { ArtistLink, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
+import { tr } from "../i18n";
 
 interface PlayerBarProps {
   onExpand: () => void;
@@ -173,7 +174,7 @@ export function PlayerBar({
                         }}
                       >
                         <Loader2 size={12} className="spin" />
-                        {bufferingText || "Buffering..."}
+                        {bufferingText || tr("Buffering...")}
                       </span>
                     ) : (
                       <>
@@ -186,7 +187,7 @@ export function PlayerBar({
                 <button
                   onClick={() => toggleFavorite(track)}
                   className={`btn-glass player-bar-extra ${isFav ? "btn-glass-active" : ""}`}
-                  aria-label="Favorite"
+                  aria-label={tr("Favorite")}
                   style={{
                     ...iconBtnStyle,
                     color: isFav ? "#ff6b9d" : "#ffffff",
@@ -197,7 +198,7 @@ export function PlayerBar({
                 <button
                   onClick={() => setPickerOpen(true)}
                   className="btn-glass player-bar-extra"
-                  aria-label="Add to playlist"
+                  aria-label={tr("Add to playlist")}
                   style={iconBtnStyle}
                 >
                   <Plus size={16} />
@@ -205,7 +206,7 @@ export function PlayerBar({
               </>
             ) : (
               <div style={{ fontSize: "0.84rem", opacity: 0.75 }}>
-                Queue is empty — Search for a song or scan a local folder.
+                {tr("Queue is empty — Search for a song or scan a local folder.")}
               </div>
             )}
           </div>
@@ -236,8 +237,8 @@ export function PlayerBar({
                 onClick={toggleShuffle}
                 className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
                 style={iconBtnStyle}
-                aria-label="Toggle shuffle"
-                title={`Shuffle: ${shuffle ? "ON" : "OFF"}`}
+                aria-label={tr("Toggle shuffle")}
+                title={shuffle ? tr("Shuffle: ON") : tr("Shuffle: OFF")}
               >
                 <Shuffle size={15} />
               </button>
@@ -247,7 +248,7 @@ export function PlayerBar({
                 onClick={prevTrack}
                 className="btn-glass"
                 style={iconBtnStyle}
-                aria-label="Previous track"
+                aria-label={tr("Previous track")}
               >
                 <SkipBack size={17} />
               </button>
@@ -259,7 +260,7 @@ export function PlayerBar({
                   void audioEngine.unlock();
                   setIsPlaying(!isPlaying);
                 }}
-                aria-label={isPlaying ? "Pause" : "Play"}
+                aria-label={isPlaying ? tr("Pause") : tr("Play")}
                 style={{
                   width: "clamp(36px, 2.9vw, 44px)",
                   height: "clamp(36px, 2.9vw, 44px)",
@@ -284,7 +285,7 @@ export function PlayerBar({
                 onClick={nextTrack}
                 className="btn-glass"
                 style={iconBtnStyle}
-                aria-label="Next track"
+                aria-label={tr("Next track")}
               >
                 <SkipForward size={17} />
               </button>
@@ -298,14 +299,8 @@ export function PlayerBar({
                   repeat !== "off" ? "btn-glass-active" : ""
                 }`}
                 style={iconBtnStyle}
-                aria-label="Cycle repeat mode"
-                title={`Repeat: ${
-                  repeat === "off"
-                    ? "OFF"
-                    : repeat === "all"
-                    ? "ALL"
-                    : "ONE"
-                }`}
+                aria-label={tr("Cycle repeat mode")}
+                title={repeat === "off" ? tr("Repeat: OFF") : repeat === "all" ? tr("Repeat: ALL") : tr("Repeat: ONE")}
               >
                 {repeat === "one" ? <Repeat1 size={15} /> : <Repeat size={15} />}
               </button>
@@ -332,11 +327,11 @@ export function PlayerBar({
                 }}
                 className="btn-glass"
                 style={iconBtnStyle}
-                aria-label={isPlaying ? "Pause" : "Play"}
+                aria-label={isPlaying ? tr("Pause") : tr("Play")}
               >
                 {isPlaying ? <Pause size={16} /> : <Play size={16} />}
               </button>
-              <button onClick={nextTrack} className="btn-glass" style={iconBtnStyle} aria-label="Next track">
+              <button onClick={nextTrack} className="btn-glass" style={iconBtnStyle} aria-label={tr("Next track")}>
                 <SkipForward size={16} />
               </button>
             </div>
@@ -344,8 +339,8 @@ export function PlayerBar({
               onClick={() => onToggleDrawer("fx")}
               className="btn-glass player-bar-extra"
               style={iconBtnStyle}
-              aria-label="Spatial and reverb effects"
-              title="Spatial / Reverb FX"
+              aria-label={tr("Spatial and reverb effects")}
+              title={tr("Spatial / Reverb FX")}
             >
               <SlidersHorizontal size={16} />
             </button>
@@ -353,8 +348,8 @@ export function PlayerBar({
               onClick={() => onToggleDrawer("queue")}
               className="btn-glass"
               style={iconBtnStyle}
-              aria-label="Queue"
-              title="Queue (Q)"
+              aria-label={tr("Queue")}
+              title={tr("Queue (Q)")}
             >
               <ListMusic size={16} />
             </button>
@@ -363,8 +358,8 @@ export function PlayerBar({
                 onClick={() => void toggleFloatingPlayer()}
                 className="btn-glass player-bar-extra"
                 style={iconBtnStyle}
-                aria-label="Floating mini player"
-                title="Floating mini player (stays on top of other windows)"
+                aria-label={tr("Floating mini player")}
+                title={tr("Floating mini player (stays on top of other windows)")}
               >
                 <PictureInPicture2 size={16} />
               </button>
@@ -382,9 +377,9 @@ export function PlayerBar({
                 fontSize: "0.74rem",
                 fontWeight: 700,
               }}
-              title="Toggle beat-reactive 3D background"
+              title={tr("Toggle beat-reactive 3D background")}
             >
-              <Activity size={14} /> Beat
+              <Activity size={14} /> {tr("Beat")}
             </button>
             <div className="player-bar-extra volume-control" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Volume2 size={17} style={{ opacity: 0.85 }} />
@@ -394,7 +389,7 @@ export function PlayerBar({
                 max={1}
                 step={0.01}
                 value={volume}
-                aria-label="Volume"
+                aria-label={tr("Volume")}
                 onChange={(e) => setVolume(Number(e.target.value))}
                 style={{ width: "clamp(54px, 4.8vw, 92px)" }}
               />
@@ -403,8 +398,8 @@ export function PlayerBar({
               onClick={onExpand}
               className="btn-glass"
               style={iconBtnStyle}
-              aria-label="Fullscreen now playing"
-              title="Fullscreen Now Playing (F)"
+              aria-label={tr("Fullscreen now playing")}
+              title={tr("Fullscreen Now Playing (F)")}
             >
               <Maximize2 size={16} />
             </button>

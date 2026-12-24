@@ -10,15 +10,15 @@ describe("blend codes", () => {
   it("survive the trip, accents and emoji included, inside a message", () => {
     const mine = { name: "Zoë 🎧", artists: ["Beyoncé", "방탄소년단"], songs: [song(1, "Beyoncé")] };
     const code = tasteCode(mine);
-    expect(code).toMatch(/^AURA-BLEND:[A-Za-z0-9_-]+$/);
+    expect(code).toMatch(/^MONKEY-BLEND:[A-Za-z0-9_-]+$/);
     expect(readTasteCode(`Blend with me:\n${code}\n`)).toEqual(mine);
   });
 
   it("refuse anything that is not a clean code", () => {
-    const raw = (data: unknown) => "AURA-BLEND:" + btoa(JSON.stringify(data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const raw = (data: unknown) => "MONKEY-BLEND:" + btoa(JSON.stringify(data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     expect(readTasteCode("hello")).toBeNull();
-    expect(readTasteCode("AURA-BLEND:%%%")).toBeNull();
-    expect(readTasteCode("AURA-BLEND:aGVsbG8")).toBeNull();
+    expect(readTasteCode("MONKEY-BLEND:%%%")).toBeNull();
+    expect(readTasteCode("MONKEY-BLEND:aGVsbG8")).toBeNull();
     expect(readTasteCode(raw({ v: 2, a: [], s: [] }))).toBeNull();
     expect(readTasteCode(raw({ v: 1, a: [], s: [["../../etc", "x", "y"]] }))).toBeNull();
     const huge = readTasteCode(raw({ v: 1, n: "x".repeat(500), a: Array(99).fill("A"), s: [["abcdefghijk", "<img src=x>", 5]] }))!;

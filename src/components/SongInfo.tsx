@@ -5,6 +5,7 @@ import { useUiStore } from "../store/ui";
 import { artistName } from "../store/blocking";
 import type { Track } from "../store/player";
 import { Modal } from "./Modal";
+import { tr, said } from "../i18n";
 
 interface Credits {
   title: string;
@@ -30,12 +31,12 @@ function Sheet({ track }: { track: Track }) {
     fetch(`/api/credits?${query}`, { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || "Song details are unavailable.");
+        if (!res.ok) throw new Error(data?.error || tr("Song details are unavailable."));
         setState({ credits: data.credits });
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setState({ credits: null, error: err instanceof Error ? err.message : "Unavailable." });
+          setState({ credits: null, error: err instanceof Error ? err.message : tr("Unavailable.") });
         }
       });
     return () => controller.abort();
@@ -43,35 +44,35 @@ function Sheet({ track }: { track: Track }) {
 
   const credits = state?.credits;
   return (
-    <Modal title="Song info" icon={<Info size={20} />} onClose={close}>
+    <Modal title={tr("Song info")} icon={<Info size={20} />} onClose={close}>
       <div>
         <strong>{track.title}</strong>
         <div style={{ opacity: 0.7 }}>{artistName(track.artist)}</div>
       </div>
       {!state ? (
         <div className="sheet-status">
-          <Loader2 size={15} className="spin" /> Looking it up...
+          <Loader2 size={15} className="spin" /> {tr("Looking it up...")}
         </div>
       ) : state.error ? (
-        <div className="sheet-status">{state.error}</div>
+        <div className="sheet-status">{said(state.error)}</div>
       ) : !credits ? (
-        <div className="sheet-status">No credits found for this song.</div>
+        <div className="sheet-status">{tr("No credits found for this song.")}</div>
       ) : (
         <>
           <dl className="credits">
             {credits.album && (
               <>
-                <dt>Album</dt>
+                <dt>{tr("Album")}</dt>
                 <dd>{credits.album}</dd>
               </>
             )}
             {credits.released && (
               <>
-                <dt>Released</dt>
+                <dt>{tr("Released")}</dt>
                 <dd>{credits.released}</dd>
               </>
             )}
-            <dt>Performed by</dt>
+            <dt>{tr("Performed by")}</dt>
             <dd>{credits.artists.join(", ")}</dd>
             {credits.roles.map(({ role, names }) => (
               <div key={role} style={{ display: "contents" }}>
@@ -81,7 +82,7 @@ function Sheet({ track }: { track: Track }) {
             ))}
           </dl>
           <a className="sheet-note" href={credits.url} target="_blank" rel="noreferrer">
-            From MusicBrainz
+            {tr("From MusicBrainz")}
           </a>
         </>
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { tr } from "../i18n";
 
 interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
   onConfirm: () => void;
@@ -10,7 +11,7 @@ interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">
 /** A button for destructive actions: the first click asks, the second does it. */
 export function ConfirmButton({
   onConfirm,
-  confirmLabel = "Sure?",
+  confirmLabel = tr("Sure?"),
   children,
   style,
   title,
@@ -29,8 +30,8 @@ export function ConfirmButton({
     <button
       {...rest}
       type="button"
-      title={armed ? "Click again to confirm" : title}
-      aria-label={armed ? `${confirmLabel} Click again to confirm` : ariaLabel}
+      title={armed ? tr("Click again to confirm") : title}
+      aria-label={armed ? tr("{confirmLabel} Click again to confirm", { confirmLabel }) : ariaLabel}
       onBlur={() => setArmed(false)}
       onClick={(e) => {
         e.stopPropagation();

@@ -1,3 +1,4 @@
+import { tr, said } from "../i18n";
 export interface ToastMessage {
   id: number;
   text: string;
@@ -27,7 +28,7 @@ export function pushToast(
   tone: ToastMessage["tone"] = "info",
   action?: ToastMessage["action"]
 ) {
-  const item: ToastMessage = { id: nextId++, text, tone, action };
+  const item: ToastMessage = { id: nextId++, text: said(text), tone, action };
   toasts = [...toasts.slice(-3), item];
   emit();
   // Leave time to reach an Undo button.
@@ -35,7 +36,7 @@ export function pushToast(
 }
 
 export const pushUndo = (text: string, undo: () => void) =>
-  pushToast(text, "info", { label: "Undo", run: undo });
+  pushToast(text, "info", { label: tr("Undo"), run: undo });
 
 export function subscribeToasts(fn: Listener) {
   listeners.add(fn);

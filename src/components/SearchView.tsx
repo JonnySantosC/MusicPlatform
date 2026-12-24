@@ -30,6 +30,7 @@ import { followingPage } from "../searchPages";
 import { readRegistry } from "../profiles";
 import { MoodTiles } from "./MoodTiles";
 import { LibraryMatches } from "./LibraryMatches";
+import { tr, trn, said } from "../i18n";
 
 type DurationFilter =
   | "all"
@@ -110,7 +111,7 @@ export function SearchView() {
       if (mine !== newestSearch.id) return;
       // An answer cut off half way has no results to read.
       if (!res.ok || !data) {
-        throw new Error(data?.error || "Search failed. Try again.");
+        throw new Error(data?.error || tr("Search failed. Try again."));
       }
       const list: Track[] = data.results || [];
       setSearch({ results: list, next: data.more ? followingPage(endpoint) : undefined });
@@ -119,7 +120,7 @@ export function SearchView() {
       else if (list[0]) usePlayerStore.getState().playTrackNow(list[0]);
     } catch (err) {
       if (mine !== newestSearch.id) return;
-      setError(err instanceof Error ? err.message : "Search failed. Try again.");
+      setError(err instanceof Error ? err.message : tr("Search failed. Try again."));
       setSearch({ results: [] });
     } finally {
       if (mine === newestSearch.id) setLoading(false);
@@ -137,7 +138,7 @@ export function SearchView() {
       const res = await fetchWithin(60_000, endpoint, { signal: newestSearch.abort?.signal });
       const data = await res.json();
       if (mine !== newestSearch.id) return; // a new search has started
-      if (!res.ok) throw new Error(data?.error || "Search failed");
+      if (!res.ok) throw new Error(data?.error || tr("Search failed"));
       const shown = useUiStore.getState().search.results;
       const known = new Set(shown.map((t) => t.id));
       const added = ((data.results || []) as Track[]).filter((t) => !known.has(t.id));
@@ -189,9 +190,9 @@ export function SearchView() {
     setDownloadingId(track.id);
     if (await downloadOffline(track)) {
       setCachedIds((p) => ({ ...p, [track.id]: true }));
-      pushToast(`Downloaded "${track.title}" offline`, "success");
+      pushToast(tr("Downloaded \"{title}\" offline", { title: track.title }), "success");
     } else {
-      pushToast("Download failed. Try again.", "warn");
+      pushToast(tr("Download failed. Try again."), "warn");
     }
     setDownloadingId(null);
   }
@@ -199,9 +200,9 @@ export function SearchView() {
   async function handleRemoveDownload(track: Track) {
     if (await removeOffline(track.id)) {
       setCachedIds((p) => ({ ...p, [track.id]: false }));
-      pushToast(`Removed "${track.title}" from offline`, "info");
+      pushToast(tr("Removed \"{title}\" from offline", { title: track.title }), "info");
     } else {
-      pushToast("Could not remove offline track.", "warn");
+      pushToast(tr("Could not remove offline track."), "warn");
     }
   }
 
@@ -241,10 +242,10 @@ export function SearchView() {
       >
         <div>
           <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.2rem)" }}>
-            Search Music
+            {tr("Search Music")}
           </h1>
           <p style={{ opacity: 0.75, fontSize: "0.9rem" }}>
-            Stream on-demand without saving, or click Download to keep offline.
+            {tr("Stream on-demand without saving, or click Download to keep offline.")}
           </p>
         </div>
 
@@ -269,9 +270,9 @@ export function SearchView() {
               className={`btn-glass ${lossless ? "btn-glass-active" : ""}`}
               aria-pressed={lossless}
               style={tabPill}
-              title="Only show recordings with FLAC files"
+              title={tr("Only show recordings with FLAC files")}
             >
-              Lossless only
+              {tr("Lossless only")}
             </button>
           )}
         </div>
@@ -299,8 +300,8 @@ export function SearchView() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               sourceMode === "archive"
-                ? "Search public-domain recordings..."
-                : "Search any artist, song, or album..."
+                ? tr("Search public-domain recordings...")
+                : tr("Search any artist, song, or album...")
             }
             style={{
               flex: 1,
@@ -330,15 +331,15 @@ export function SearchView() {
             gap: "8px",
           }}
         >
-          {loading ? <Loader2 size={17} className="spin" /> : "Search"}
+          {loading ? <Loader2 size={17} className="spin" /> : tr("Search")}
         </button>
       </form>
 
       {!loading && query.trim() !== asked && <LibraryMatches query={query} />}
 
       {!results.length && !loading && recentSearches.length > 0 && (
-        <section style={{ marginBottom: "16px" }} aria-label="Recent searches">
-          <div className="eyebrow" style={{ marginBottom: "8px" }}>Recent searches</div>
+        <section style={{ marginBottom: "16px" }} aria-label={tr("Recent searches")}>
+          <div className="eyebrow" style={{ marginBottom: "8px" }}>{tr("Recent searches")}</div>
           <div className="pill-row">
             {recentSearches.map((q) => (
               <button
@@ -353,7 +354,7 @@ export function SearchView() {
               </button>
             ))}
             <button className="btn-glass pill" onClick={() => usePlayerStore.getState().clearSearches()}>
-              Clear
+              {tr("Clear")}
             </button>
           </div>
         </section>
@@ -371,12 +372,12 @@ export function SearchView() {
           }}
         >
           {[
-            { id: "all", label: "All Results" },
-            { id: "short", label: "< 3 min" },
-            { id: "medium", label: "3–10 min" },
-            { id: "long", label: "> 10 min" },
-            { id: "unknown", label: "Unknown duration" },
-            { id: "downloaded", label: "Downloaded Only" },
+            { id: "all", label: tr("All Results") },
+            { id: "short", label: tr("< 3 min") },
+            { id: "medium", label: tr("3–10 min") },
+            { id: "long", label: tr("> 10 min") },
+            { id: "unknown", label: tr("Unknown duration") },
+            { id: "downloaded", label: tr("Downloaded Only") },
           ].map((f) => (
             <button
               key={f.id}
@@ -403,7 +404,7 @@ export function SearchView() {
             fontSize: "0.85rem",
           }}
         >
-          {error}
+          {said(error)}
         </div>
       )}
 
@@ -417,7 +418,7 @@ export function SearchView() {
           }}
         >
           <Disc3 size={18} className="spin" />
-          Searching...
+          {tr("Searching...")}
         </div>
       )}
 
@@ -478,10 +479,10 @@ export function SearchView() {
                 <div style={{ opacity: 0.75, fontSize: "0.82rem" }}>
                   <ArtistLink artist={track.artist} /> <Quality value={track.quality} /> ·{" "}
                   {track.source === "local"
-                    ? "On this computer"
+                    ? tr("On this computer")
                     : isCached
-                    ? "Downloaded Offline"
-                    : "Online Stream"}
+                    ? tr("Downloaded Offline")
+                    : tr("Online Stream")}
                   {track.duration
                     ? ` · ${mins}:${secs.toString().padStart(2, "0")}`
                     : ""}
@@ -504,7 +505,7 @@ export function SearchView() {
                   }}
                   style={actionPillPrimary}
                 >
-                  <Play size={14} fill="#0a0a0f" /> Play
+                  <Play size={14} fill="#0a0a0f" /> {tr("Play")}
                 </button>
 
                 <button
@@ -517,8 +518,8 @@ export function SearchView() {
                   }}
                   className="btn-glass row-extra"
                   style={actionIconBtn}
-                  aria-label="Play all results starting here"
-                  title="Play all results starting here"
+                  aria-label={tr("Play all results starting here")}
+                  title={tr("Play all results starting here")}
                 >
                   <ListMusic size={15} />
                 </button>
@@ -526,12 +527,12 @@ export function SearchView() {
                 <button
                   onClick={() => {
                     playNext(track);
-                    pushToast("Will play next", "info");
+                    pushToast(tr("Will play next"), "info");
                   }}
                   className="btn-glass row-extra"
                   style={actionIconBtn}
-                  aria-label="Play next"
-                  title="Play next"
+                  aria-label={tr("Play next")}
+                  title={tr("Play next")}
                 >
                   <ListEnd size={15} />
                 </button>
@@ -539,12 +540,12 @@ export function SearchView() {
                 <button
                   onClick={() => {
                     addToQueue(track);
-                    pushToast("Added to queue", "success");
+                    pushToast(tr("Added to queue"), "success");
                   }}
                   className="btn-glass row-extra"
                   style={actionIconBtn}
-                  aria-label="Add to queue"
-                  title="Add to queue"
+                  aria-label={tr("Add to queue")}
+                  title={tr("Add to queue")}
                 >
                   <ListPlus size={15} />
                 </button>
@@ -553,8 +554,8 @@ export function SearchView() {
                   onClick={() => setPickerTrack(track)}
                   className="btn-glass row-extra"
                   style={actionIconBtn}
-                  aria-label="Add to playlist"
-                  title="Add to playlist"
+                  aria-label={tr("Add to playlist")}
+                  title={tr("Add to playlist")}
                 >
                   <Plus size={15} />
                 </button>
@@ -566,8 +567,8 @@ export function SearchView() {
                     ...actionIconBtn,
                     color: isFav ? "#ff6b9d" : "#ffffff",
                   }}
-                  aria-label="Favorite"
-                  title="Favorite"
+                  aria-label={tr("Favorite")}
+                  title={tr("Favorite")}
                 >
                   <Heart size={15} fill={isFav ? "#ff6b9d" : "none"} />
                 </button>
@@ -576,11 +577,11 @@ export function SearchView() {
                   (isCached ? (
                     <ConfirmButton
                       onConfirm={() => handleRemoveDownload(track)}
-                      confirmLabel="Remove?"
+                      confirmLabel={tr("Remove?")}
                       className="btn-glass"
                       style={{ ...actionIconBtn, color: "#6ee7b7" }}
-                      aria-label="Remove offline download"
-                      title="Remove offline download"
+                      aria-label={tr("Remove offline download")}
+                      title={tr("Remove offline download")}
                     >
                       <Trash2 size={15} />
                     </ConfirmButton>
@@ -591,8 +592,8 @@ export function SearchView() {
                       // On the narrowest phones it lives in the song's menu only.
                       className="btn-glass row-download"
                       style={actionIconBtn}
-                      aria-label="Download offline"
-                      title="Download offline"
+                      aria-label={tr("Download offline")}
+                      title={tr("Download offline")}
                     >
                       {downloadingId === track.id ? (
                         <Loader2 size={15} className="spin" />
@@ -612,14 +613,14 @@ export function SearchView() {
         <div ref={end} className="search-end" aria-live="polite">
           {more === "loading" ? (
             <>
-              <Disc3 size={18} className="spin" /> Loading more...
+              <Disc3 size={18} className="spin" /> {tr("Loading more...")}
             </>
           ) : next ? (
             <button className="btn-glass pill" onClick={() => void loadMore()}>
-              {more === "failed" ? "Could not load more. Try again" : "Load more results"}
+              {more === "failed" ? tr("Could not load more. Try again") : tr("Load more results")}
             </button>
           ) : (
-            <span>That is all {results.length} results.</span>
+            <span>{trn(results.length, "That is all {n} result.", "That is all {n} results.")}</span>
           )}
         </div>
       )}

@@ -19,6 +19,7 @@ import { readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
 import { TrackRow } from "./TrackRow";
+import { tr, trn } from "../i18n";
 
 interface CachedFile {
   id: string;
@@ -59,12 +60,12 @@ export function DownloadedView() {
     setError(null);
     try {
       const res = await fetch("/api/offline/list");
-      if (!res.ok) throw new Error("list failed");
+      if (!res.ok) throw new Error(tr("list failed"));
       const data = await res.json();
       setFiles(Array.isArray(data.files) ? data.files : []);
     } catch {
       setFiles([]);
-      setError("Could not load offline downloads.");
+      setError(tr("Could not load offline downloads."));
     } finally {
       setLoading(false);
     }
@@ -99,10 +100,10 @@ export function DownloadedView() {
 
   async function handleDelete(id: string) {
     if (await removeOffline(id)) {
-      pushToast("Removed offline download", "info");
+      pushToast(tr("Removed offline download"), "info");
       await loadList();
     } else {
-      pushToast("Could not delete offline file.", "warn");
+      pushToast(tr("Could not delete offline file."), "warn");
     }
   }
 
@@ -111,7 +112,6 @@ export function DownloadedView() {
   const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
   const chapters = rows.filter((r) => isChapter(r.track)).length;
   const songCount = rows.length - chapters;
-  const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
   /** A chapter plays on through its book; songs play among songs. */
   function playRow(track: Track) {
@@ -153,11 +153,13 @@ export function DownloadedView() {
             }}
           >
             <HardDrive size={26} />
-            Downloaded Offline
+            {tr("Downloaded Offline")}
           </h1>
           <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-            {[counted(songCount, "song"), chapters ? counted(chapters, "chapter") : ""].filter(Boolean).join(" and ")} (
-            {formatMB(totalBytes)}) ready to play without internet.
+            {tr("{what} ({size}) ready to play without internet.", {
+              what: [trn(songCount, "{n} song", "{n} songs"), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : ""].filter(Boolean).join(tr(" and ")),
+              size: formatMB(totalBytes),
+            })}
           </p>
         </div>
 
@@ -169,7 +171,7 @@ export function DownloadedView() {
             style={pill}
           >
             <HardDriveDownload size={14} />
-            Auto-download Liked: {autoOfflineLikes ? "ON" : "OFF"}
+            {autoOfflineLikes ? tr("Auto-download Liked: ON") : tr("Auto-download Liked: OFF")}
           </button>
           <button
             onClick={toggleOfflineOnly}
@@ -178,13 +180,13 @@ export function DownloadedView() {
             style={pill}
           >
             <CheckCircle2 size={14} />
-            Offline Only: {offlineOnly ? "ON" : "OFF"}
+            {offlineOnly ? tr("Offline Only: ON") : tr("Offline Only: OFF")}
           </button>
           <button
             onClick={loadList}
             className="btn-glass"
             style={{ width: 32, height: 32, borderRadius: 9 }}
-            aria-label="Refresh downloads"
+            aria-label={tr("Refresh downloads")}
           >
             {loading ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
           </button>
@@ -208,8 +210,7 @@ export function DownloadedView() {
       {rows.length === 0 ? (
         !loading && (
           <div className="glass-panel" style={{ padding: "28px", borderRadius: "18px", opacity: 0.75 }}>
-            No downloaded tracks yet. Click the Download icon on any search result or
-            right-click a track to keep it offline.
+            {tr("No downloaded tracks yet. Click the Download icon on any search result or right-click a track to keep it offline.")}
           </div>
         )
       ) : (
@@ -218,8 +219,8 @@ export function DownloadedView() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Find in Downloads"
-              placeholder="Find in Downloads..."
+              aria-label={tr("Find in Downloads")}
+              placeholder={tr("Find in Downloads...")}
               className="text-input"
             />
           )}
@@ -229,14 +230,14 @@ export function DownloadedView() {
               onClick={() => playAll(false)}
               style={{ ...pill, border: "none", background: "#fff", color: "#0a0a0f", fontWeight: 700 }}
             >
-              <Play size={14} fill="#0a0a0f" /> Play All
+              <Play size={14} fill="#0a0a0f" /> {tr("Play All")}
             </button>
             <button disabled={!shown.length} onClick={() => playAll(true)} className="btn-glass" style={pill}>
-              <Shuffle size={14} /> Shuffle
+              <Shuffle size={14} /> {tr("Shuffle")}
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {!shown.length && <div className="glass-panel notice">No downloads match "{query}".</div>}
+            {!shown.length && <div className="glass-panel notice">{tr('No downloads match "{query}".', { query })}</div>}
             {shown.map(({ file, track }) => (
               <TrackRow
                 key={file.fileName}
@@ -246,11 +247,11 @@ export function DownloadedView() {
               >
                 <ConfirmButton
                   onConfirm={() => handleDelete(file.id)}
-                  confirmLabel="Delete?"
+                  confirmLabel={tr("Delete?")}
                   className="btn-glass"
                   style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0 }}
-                  aria-label={`Delete download of ${track.title}`}
-                  title="Delete download"
+                  aria-label={tr("Delete download of {title}", { title: track.title })}
+                  title={tr("Delete download")}
                 >
                   <Trash2 size={15} />
                 </ConfirmButton>

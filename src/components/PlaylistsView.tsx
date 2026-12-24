@@ -6,6 +6,7 @@ import { useUiStore } from "../store/ui";
 import { PlaylistFolders } from "./PlaylistFolders";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { Collection } from "./Collection";
+import { tr } from "../i18n";
 
 const songs = (count: number) => `${count} song${count === 1 ? "" : "s"}`;
 
@@ -35,26 +36,26 @@ export function PlaylistsView() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px" }}>
-      <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)" }}>Playlists</h1>
+      <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)" }}>{tr("Playlists")}</h1>
 
       <form onSubmit={create} style={{ display: "flex", gap: "8px" }}>
         <input
           className="text-input"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          aria-label="New playlist name"
-          placeholder="New playlist name"
+          aria-label={tr("New playlist name")}
+          placeholder={tr("New playlist name")}
           maxLength={80}
           style={{ flex: 1, minWidth: 0 }}
         />
         <button type="submit" className="pill pill-primary" disabled={!name.trim()}>
-          <Plus size={15} /> Create
+          <Plus size={15} /> {tr("Create")}
         </button>
       </form>
 
       <div className="playlist-rows">
-        {row("liked", "Liked Music", songs(liked), <Heart size={18} />, () => useUiStore.getState().go("liked"))}
-        {row("downloaded", "Downloaded", songs(downloaded), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
+        {row("liked", tr("Liked Music"), songs(liked), <Heart size={18} />, () => useUiStore.getState().go("liked"))}
+        {row("downloaded", tr("Downloaded"), songs(downloaded), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
         <PlaylistFolders
           playlists={playlists}
           item={(p) => {

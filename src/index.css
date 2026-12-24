@@ -1962,7 +1962,7 @@ body .toasts-up .toast-item {
 }
 
 /* ---------- iPhone and iPad ---------- */
-/* Dropdowns look like the rest of Aura, not like a white system box. */
+/* Dropdowns look like the rest of Monkey Music, not like a white system box. */
 select {
   -webkit-appearance: none;
   appearance: none;
@@ -2844,7 +2844,7 @@ body.compact-mode .playlist-row {
 .mark-button { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
 .twice-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 
-/* Aura Connect: the computer, as seen from a phone. */
+/* Monkey Connect: the computer, as seen from a phone. */
 .remote { display: flex; flex-direction: column; gap: 14px; }
 .remote-song { display: flex; gap: 12px; align-items: center; }
 .remote-song img { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; flex-shrink: 0; }

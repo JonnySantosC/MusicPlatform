@@ -5,6 +5,7 @@ import { Copy, Loader2, Users, X } from "lucide-react";
 import { useUiStore } from "../store/ui";
 import { startJam, stopJam } from "../jam";
 import { pushToast } from "../utils/toast";
+import { tr } from "../i18n";
 
 function qrImage(text: string) {
   const code = qrcode(0, "M");
@@ -32,9 +33,9 @@ function Panel() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(jam!.url);
-      pushToast("Link copied", "success");
+      pushToast(tr("Link copied"), "success");
     } catch {
-      pushToast("Select the link and copy it by hand.", "warn");
+      pushToast(tr("Select the link and copy it by hand."), "warn");
     }
   }
 
@@ -44,7 +45,7 @@ function Panel() {
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-label="Jam"
+        aria-label={tr("Jam")}
         tabIndex={-1}
         className="palette jam-panel"
         onClick={(e) => e.stopPropagation()}
@@ -55,27 +56,27 @@ function Panel() {
       >
         <header>
           <Users size={20} />
-          <h2>Jam</h2>
-          <button className="btn-glass jam-close" aria-label="Close" onClick={close}>
+          <h2>{tr("Jam")}</h2>
+          <button className="btn-glass jam-close" aria-label={tr("Close")} onClick={close}>
             <X size={15} />
           </button>
         </header>
 
         {jam ? (
           <>
-            <p>Scan with a phone on the same Wi-Fi to add songs to your queue.</p>
-            <img src={qrImage(jam.url)} alt="QR code for the Jam link" className="jam-qr" />
+            <p>{tr("Scan with a phone on the same Wi-Fi to add songs to your queue.")}</p>
+            <img src={qrImage(jam.url)} alt={tr("QR code for the Jam link")} className="jam-qr" />
             <div className="jam-link">
-              <input readOnly value={jam.url} aria-label="Jam link" className="text-input" onFocus={(e) => e.target.select()} />
+              <input readOnly value={jam.url} aria-label={tr("Jam link")} className="text-input" onFocus={(e) => e.target.select()} />
               <button className="btn-glass pill" onClick={() => void copy()}>
-                <Copy size={14} /> Copy
+                <Copy size={14} /> {tr("Copy")}
               </button>
             </div>
             <p className="jam-note">
-              If a phone cannot open it, allow Node.js on private networks when Windows asks.
+              {tr("If a phone cannot open it, allow Node.js on private networks when Windows asks.")}
             </p>
             {jam.added.length > 0 && (
-              <ul aria-label="Added by guests">
+              <ul aria-label={tr("Added by guests")}>
                 {jam.added.map((song, i) => (
                   <li key={jam.added.length - i}>
                     <span className="ellipsis" style={{ flex: 1 }}>{song.title}</span>
@@ -85,14 +86,13 @@ function Panel() {
               </ul>
             )}
             <button className="btn-glass pill" style={{ alignSelf: "center" }} onClick={() => void stopJam()}>
-              End Jam
+              {tr("End Jam")}
             </button>
           </>
         ) : (
           <>
             <p>
-              Friends on your Wi-Fi open a link on their phone, search, and add songs to what
-              you are playing. They cannot see your library or change anything else.
+              {tr("Friends on your Wi-Fi open a link on their phone, search, and add songs to what you are playing. They cannot see your library or change anything else.")}
             </p>
             <button
               className="pill pill-primary"
@@ -104,7 +104,7 @@ function Panel() {
                 setBusy(false);
               }}
             >
-              {busy ? <Loader2 size={15} className="spin" /> : <Users size={15} />} Start a Jam
+              {busy ? <Loader2 size={15} className="spin" /> : <Users size={15} />} {tr("Start a Jam")}
             </button>
           </>
         )}

@@ -5,6 +5,7 @@ import { youtubeTrack } from "./store/library";
 import { isBlocked } from "./store/blocking";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
+import { tr } from "./i18n";
 
 interface Addition {
   seq: number;
@@ -48,7 +49,7 @@ function queue(addition: Addition) {
     state.insertInQueue(track, at);
   }
   useUiStore.getState().addJamSong({ name: addition.name, title: addition.title });
-  pushToast(`${addition.name} added "${addition.title}"`, "success");
+  pushToast(tr("{name} added \"{title}\"", { name: addition.name, title: addition.title }), "success");
 }
 
 async function sync() {
@@ -69,7 +70,7 @@ async function sync() {
     if (!useUiStore.getState().jam) return; // ended while waiting
     if (data.active === false) {
       clear();
-      pushToast("The Jam ended because the server restarted.", "warn");
+      pushToast(tr("The Jam ended because the server restarted."), "warn");
       return;
     }
     for (const addition of (data.additions as Addition[] | undefined) ?? []) {
@@ -98,10 +99,10 @@ export async function startJam() {
   try {
     const res = await fetch("/api/jam/start", { method: "POST" });
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.url) throw new Error(data?.error || "Could not start a Jam.");
+    if (!res.ok || !data?.url) throw new Error(data?.error || tr("Could not start a Jam."));
     begin(data.url);
   } catch (err) {
-    pushToast(err instanceof Error ? err.message : "Could not start a Jam.", "warn");
+    pushToast(err instanceof Error ? err.message : tr("Could not start a Jam."), "warn");
   }
 }
 

@@ -3,6 +3,7 @@
 import type { Track } from "./store/player";
 import { knownTracks, tasteLibrary, topArtists, youtubeTrack, type LibrarySource } from "./store/library";
 import { artistKey, artistName } from "./store/blocking";
+import { tr } from "./i18n";
 
 export interface Taste {
   /** Tells two people with the same name apart. Older codes have none. */
@@ -12,7 +13,7 @@ export interface Taste {
   songs: { id: string; title: string; artist: string }[];
 }
 
-const PREFIX = "AURA-BLEND:";
+const PREFIX = "MONKEY-BLEND:";
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 /** Longer than any real code: stops a huge paste from being worked through. */
 export const MAX_CODE = 20000;
@@ -49,7 +50,7 @@ const text = (value: unknown, max: number) => (typeof value === "string" ? value
 
 /** Reads a code out of a message. It comes from outside, so every part is checked. */
 export function readTasteCode(message: string): Taste | null {
-  const found = /AURA-BLEND:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
+  const found = /(?:MONKEY|AURA)-BLEND:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
   if (!found) return null;
   try {
     const raw = atob(found[1].replace(/-/g, "+").replace(/_/g, "/"));
@@ -84,7 +85,7 @@ export function blendTarget(
   const person = blendPerson(other);
   const last = person ? playlists.find((p) => p.id === made[person]) : undefined;
   if (last) return { id: last.id, title: last.name };
-  const base = `Blend with ${other.name}`;
+  const base = tr("Blend with {name}", { name: other.name });
   const taken = new Set(playlists.map((p) => p.name));
   let title = base;
   for (let n = 2; taken.has(title); n++) title = `${base} (${n})`;

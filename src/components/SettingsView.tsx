@@ -1,3 +1,4 @@
+import { LanguagePicker } from "./LanguagePicker";
 import {
   Sliders,
   Sparkles,
@@ -28,6 +29,7 @@ import { AppleSettings } from "./AppleDevice";
 import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
+import { tr } from "../i18n";
 
 export function SettingsView() {
   const {
@@ -141,13 +143,14 @@ export function SettingsView() {
             marginBottom: "6px",
           }}
         >
-          Settings & Personalization
+          {tr("Settings & Personalization")}
         </h1>
         <p style={{ opacity: 0.78, fontSize: "0.9rem" }}>
-          Adjust iOS Liquid Glass transparency globally across every bar, card,
-          and button, plus audio & fullscreen behavior.
+          {tr("Adjust iOS Liquid Glass transparency globally across every bar, card, and button, plus audio & fullscreen behavior.")}
         </p>
       </div>
+
+      <LanguagePicker />
 
       <Users />
 
@@ -173,7 +176,7 @@ export function SettingsView() {
           }}
         >
           <GlassWater size={18} />
-          iOS Liquid Glass Transparency
+          {tr("iOS Liquid Glass Transparency")}
         </div>
 
         <div
@@ -196,14 +199,14 @@ export function SettingsView() {
               fontWeight: 700,
             }}
           >
-            <span>Glass Clarity / Transparency</span>
+            <span>{tr("Glass Clarity / Transparency")}</span>
             <span style={{ color: "#9ae6ff" }}>
-              {glassClarity}% Clear{" "}
+              {tr("{n}% Clear", { n: glassClarity })}{" "}
               {glassClarity >= 75
-                ? "(Ultra Clear iOS)"
+                ? tr("(Ultra Clear iOS)")
                 : glassClarity >= 45
-                ? "(Balanced Glass)"
-                : "(Frosted)"}
+                ? tr("(Balanced Glass)")
+                : tr("(Frosted)")}
             </span>
           </div>
 
@@ -213,7 +216,7 @@ export function SettingsView() {
             max={100}
             step={1}
             value={glassClarity}
-            aria-label="Glass clarity"
+            aria-label={tr("Glass clarity")}
             onChange={(e) => setGlassClarity(Number(e.target.value))}
             style={{ width: "100%" }}
           />
@@ -226,8 +229,8 @@ export function SettingsView() {
               opacity: 0.7,
             }}
           >
-            <span>Frosted / Less Clear</span>
-            <span>Crystal Clear / Lens-like</span>
+            <span>{tr("Frosted / Less Clear")}</span>
+            <span>{tr("Crystal Clear / Lens-like")}</span>
           </div>
 
           <div
@@ -248,7 +251,7 @@ export function SettingsView() {
                 fontWeight: 700,
               }}
             >
-              Live Glass Preview
+              {tr("Live Glass Preview")}
             </div>
             <button
               className="btn-glass"
@@ -259,7 +262,7 @@ export function SettingsView() {
                 fontWeight: 600,
               }}
             >
-              Button Glass
+              {tr("Button Glass")}
             </button>
           </div>
         </div>
@@ -273,43 +276,43 @@ export function SettingsView() {
         >
           <SettingToggle
             icon={<GlassWater size={16} />}
-            label="iOS Liquid Glass Surfaces"
-            sub="Specular borders, saturate boost, clear lens look"
+            label={tr("iOS Liquid Glass Surfaces")}
+            sub={tr("Specular borders, saturate boost, clear lens look")}
             active={iosLiquidGlass}
             onClick={toggleIosLiquidGlass}
           />
           <SettingToggle
             icon={<LayoutGrid size={16} />}
-            label="Compact Mode"
-            sub="Small Home boxes, and tighter lists and settings everywhere"
+            label={tr("Compact Mode")}
+            sub={tr("Small Home boxes, and tighter lists and settings everywhere")}
             active={compactMode}
             onClick={toggleCompactMode}
           />
           <SettingToggle
             icon={<FastForward size={16} />}
-            label="Preload Next Track"
-            sub="Warm up next queued stream for smoother switching"
+            label={tr("Preload Next Track")}
+            sub={tr("Warm up next queued stream for smoother switching")}
             active={preloadNext}
             onClick={togglePreloadNext}
           />
           <SettingToggle
             icon={<SkipForward size={16} />}
-            label="Skip Silent Endings"
-            sub="Start the next song when one ends in silence"
+            label={tr("Skip Silent Endings")}
+            sub={tr("Start the next song when one ends in silence")}
             active={skipSilence}
             onClick={toggleSkipSilence}
           />
           <SettingToggle
             icon={<MicOff size={16} />}
-            label="Skip Talking Parts"
-            sub="Jumps over spoken intros and outros in music videos (SponsorBlock data)"
+            label={tr("Skip Talking Parts")}
+            sub={tr("Jumps over spoken intros and outros in music videos (SponsorBlock data)")}
             active={skipTalking}
             onClick={toggleSkipTalking}
           />
           <SettingToggle
             icon={<Mic2 size={16} />}
-            label="Lyrics on the Lock Screen"
-            sub="The line being sung shows there, and on a car's display"
+            label={tr("Lyrics on the Lock Screen")}
+            sub={tr("The line being sung shows there, and on a car's display")}
             active={lockLyrics}
             onClick={toggleLockLyrics}
           />
@@ -335,7 +338,7 @@ export function SettingsView() {
           }}
         >
           <Sparkles size={18} />
-          Visuals & Fullscreen Layout
+          {tr("Visuals & Fullscreen Layout")}
         </div>
 
         <div className="setting-grid"
@@ -347,15 +350,15 @@ export function SettingsView() {
         >
           <SettingToggle
             icon={<Sliders size={16} />}
-            label="16-Band Spectrum Bars"
-            sub="Desktop only (hidden automatically on phone)"
+            label={tr("16-Band Spectrum Bars")}
+            sub={tr("Desktop only (hidden automatically on phone)")}
             active={showSpectrum}
             onClick={toggleShowSpectrum}
           />
           <SettingToggle
             icon={<Mic2 size={16} />}
-            label="Lyrics Column in Fullscreen"
-            sub="Auto-scrolls with singing; hides column when off"
+            label={tr("Lyrics Column in Fullscreen")}
+            sub={tr("Auto-scrolls with singing; hides column when off")}
             active={showLyrics}
             onClick={toggleShowLyrics}
           />
@@ -381,7 +384,7 @@ export function SettingsView() {
           }}
         >
           <Activity size={18} />
-          Fluid Reactivity, Sleep Fade & Audio Engine
+          {tr("Fluid Reactivity, Sleep Fade & Audio Engine")}
         </div>
 
         <div className="setting-grid"
@@ -393,43 +396,43 @@ export function SettingsView() {
         >
           <SettingToggle
             icon={<Activity size={16} />}
-            label="Fluid Beat Reactivity"
-            sub="Pulse background with bass & kick drums"
+            label={tr("Fluid Beat Reactivity")}
+            sub={tr("Pulse background with bass & kick drums")}
             active={enableBeat}
             onClick={toggleBeat}
           />
           <SettingToggle
             icon={<Volume2 size={16} />}
-            label="Loudness Normalization"
-            sub="Compressor evens track loudness and prevents clipping"
+            label={tr("Loudness Normalization")}
+            sub={tr("Compressor evens track loudness and prevents clipping")}
             active={normalizeAudio}
             onClick={toggleNormalizeAudio}
           />
           <SettingToggle
             icon={<Radio size={16} />}
-            label="Autoplay Radio Mix"
-            sub="Continue with similar tracks when queue ends"
+            label={tr("Autoplay Radio Mix")}
+            sub={tr("Continue with similar tracks when queue ends")}
             active={autoplayRadio}
             onClick={toggleAutoplayRadio}
           />
           <SettingToggle
             icon={<Ear size={16} />}
-            label="Mono Audio"
-            sub="Plays both channels in each ear, for one earbud or hearing in one ear"
+            label={tr("Mono Audio")}
+            sub={tr("Plays both channels in each ear, for one earbud or hearing in one ear")}
             active={monoAudio}
             onClick={toggleMonoAudio}
           />
           <SettingToggle
             icon={<EyeOff size={16} />}
-            label="Private Session"
-            sub="Nothing you play or search is remembered until you turn it off or close Aura"
+            label={tr("Private Session")}
+            sub={tr("Nothing you play or search is remembered until you turn it off or close Monkey Music")}
             active={privateSession}
             onClick={togglePrivateSession}
           />
           <SettingToggle
             icon={<HardDriveDownload size={16} />}
-            label="Auto-Download Liked Songs"
-            sub="Keeps your hearts playable without internet. Waits for Wi-Fi"
+            label={tr("Auto-Download Liked Songs")}
+            sub={tr("Keeps your hearts playable without internet. Waits for Wi-Fi")}
             active={autoOfflineLikes}
             onClick={toggleAutoOfflineLikes}
           />
@@ -445,16 +448,16 @@ export function SettingsView() {
           }}
         >
           <Choices
-            label="Background animation"
-            options={[["spiral", "Music Visualizer"], ["classic", "Classic"], ["off", "Off"]]}
+            label={tr("Background animation")}
+            options={[["spiral", tr("Music Visualizer")], ["classic", tr("Classic")], ["off", tr("Off")]]}
             value={backgroundStyle}
             onPick={setBackgroundStyle}
           />
           {backgroundStyle === "spiral" && (
             <>
-              <Choices label="Style" options={SCENE_CHOICES} value={visuals.visualScene} onPick={(visualScene) => setVisuals({ visualScene })} />
-              <Choices label="Colors" options={COLOR_CHOICES} value={visuals.visualColor} onPick={(visualColor) => setVisuals({ visualColor })} />
-              <Choices label="Reaction" options={INTENSITY_CHOICES} value={visuals.visualIntensity} onPick={(visualIntensity) => setVisuals({ visualIntensity })} />
+              <Choices label={tr("Style")} options={SCENE_CHOICES} value={visuals.visualScene} onPick={(visualScene) => setVisuals({ visualScene })} />
+              <Choices label={tr("Colors")} options={COLOR_CHOICES} value={visuals.visualColor} onPick={(visualColor) => setVisuals({ visualColor })} />
+              <Choices label={tr("Reaction")} options={INTENSITY_CHOICES} value={visuals.visualIntensity} onPick={(visualIntensity) => setVisuals({ visualIntensity })} />
             </>
           )}
 
@@ -466,14 +469,14 @@ export function SettingsView() {
               fontSize: "0.84rem",
             }}
           >
-            <span>Fluid Sensitivity ({fluidSensitivity.toFixed(2)}x)</span>
+            <span>{tr("Fluid Sensitivity ({n}x)", { n: fluidSensitivity.toFixed(2) })}</span>
             <input
               type="range"
               min={0.4}
               max={2.2}
               step={0.05}
               value={fluidSensitivity}
-              aria-label="Fluid sensitivity"
+              aria-label={tr("Fluid sensitivity")}
               onChange={(e) => setFluidSensitivity(Number(e.target.value))}
               style={{ width: "120px" }}
             />
@@ -487,14 +490,14 @@ export function SettingsView() {
               fontSize: "0.84rem",
             }}
           >
-            <span>Dual-Deck Crossfade ({crossfadeSeconds}s)</span>
+            <span>{tr("Dual-Deck Crossfade ({n}s)", { n: crossfadeSeconds })}</span>
             <input
               type="range"
               min={0}
               max={10}
               step={1}
               value={crossfadeSeconds}
-              aria-label="Dual-deck crossfade seconds"
+              aria-label={tr("Dual-deck crossfade seconds")}
               onChange={(e) => setCrossfadeSeconds(Number(e.target.value))}
               style={{ width: "110px" }}
             />
@@ -509,14 +512,14 @@ export function SettingsView() {
             }}
           >
             <Moon size={15} />
-            <span>Sleep Fade-Out ({sleepFadeSeconds}s)</span>
+            <span>{tr("Sleep Fade-Out ({n}s)", { n: sleepFadeSeconds })}</span>
             <input
               type="range"
               min={0}
               max={15}
               step={1}
               value={sleepFadeSeconds}
-              aria-label="Sleep fade-out seconds"
+              aria-label={tr("Sleep fade-out seconds")}
               onChange={(e) => setSleepFadeSeconds(Number(e.target.value))}
               style={{ width: "100px" }}
             />
@@ -531,10 +534,10 @@ export function SettingsView() {
             }}
           >
             <Gauge size={15} />
-            <span>Speed</span>
+            <span>{tr("Speed")}</span>
             <select
               value={playbackRate}
-              aria-label="Playback speed"
+              aria-label={tr("Playback speed")}
               onChange={(e) => {
                 const r = Number(e.target.value);
                 setPlaybackRate(r);
@@ -577,11 +580,11 @@ export function SettingsView() {
         }}
       >
         <div>
-          <div style={{ fontWeight: 600 }}>Apply & Refresh UI</div>
+          <div style={{ fontWeight: 600 }}>{tr("Apply & Refresh UI")}</div>
           <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
-            Reloads the page while keeping your playlists and favorites.
+            {tr("Reloads the page while keeping your playlists and favorites.")}
             <br />
-            Version {__AURA_BUILD_ID__} — the browser and the installed app should show the same one.
+            {tr("Version {version} — the browser and the installed app should show the same one.", { version: __AURA_BUILD_ID__ })}
           </div>
         </div>
         <button
@@ -597,7 +600,7 @@ export function SettingsView() {
             cursor: "pointer",
           }}
         >
-          <RefreshCw size={15} /> Reload App
+          <RefreshCw size={15} /> {tr("Reload App")}
         </button>
       </section>
     </div>
@@ -619,37 +622,37 @@ function OnTheGo() {
   return (
     <section
       className="glass-panel"
-      aria-label="On the go"
+      aria-label={tr("On the go")}
       style={{ padding: "18px", borderRadius: "18px", display: "flex", flexDirection: "column", gap: "12px" }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
-        <Signal size={18} /> On the go
+        <Signal size={18} /> {tr("On the go")}
       </div>
       <Choices
-        label="Data saver"
-        options={[["off", "Off"], ["mobile", "On mobile data"], ["always", "Always"]]}
+        label={tr("Data saver")}
+        options={[["off", tr("Off")], ["mobile", tr("On mobile data")], ["always", tr("Always")]]}
         value={dataSaver}
         onPick={setDataSaver}
       />
       <p style={{ fontSize: "0.76rem", opacity: 0.72, margin: 0 }}>
-        Fetches a smaller version of each song, about half as much data. Songs you have downloaded use none.
+        {tr("Fetches a smaller version of each song, about half as much data. Songs you have downloaded use none.")}
       </p>
       <SettingToggle
         icon={<CloudOff size={16} />}
-        label="Offline Only"
-        sub="Plays only what is downloaded, so music uses no data"
+        label={tr("Offline Only")}
+        sub={tr("Plays only what is downloaded, so music uses no data")}
         active={offlineOnly}
         onClick={toggleOfflineOnly}
       />
       <SettingToggle
         icon={<HardDriveDownload size={16} />}
-        label="Smart Downloads"
-        sub="Saves your 25 most played songs. Waits for Wi-Fi"
+        label={tr("Smart Downloads")}
+        sub={tr("Saves your 25 most played songs. Waits for Wi-Fi")}
         active={smartDownloads}
         onClick={toggleSmartDownloads}
       />
       <p style={{ fontSize: "0.76rem", opacity: 0.72, margin: 0 }}>
-        With no signal at all, Aura moves on to your downloaded songs by itself.
+        {tr("With no signal at all, Monkey Music moves on to your downloaded songs by itself.")}
       </p>
     </section>
   );
@@ -712,7 +715,7 @@ function SettingToggle({
           flexShrink: 0,
         }}
       >
-        {active ? "ON" : "OFF"}
+        {active ? tr("ON") : tr("OFF")}
       </span>
     </button>
   );

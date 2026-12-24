@@ -40,7 +40,7 @@ describe("Jam", () => {
     expect((await jam.start()).url).toBe(url);
     const page = await fetch(url);
     expect(page.headers.get("content-security-policy")).toContain("default-src 'none'");
-    expect(await page.text()).toContain("Aura Jam");
+    expect(await page.text()).toContain("Monkey Jam");
 
     const origin = new URL(url).origin;
     for (const path of ["/", "/api/health", `/j/${"0".repeat(32)}`, `/j/${"0".repeat(32)}/state`]) {

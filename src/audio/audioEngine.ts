@@ -16,6 +16,7 @@ import { IOS } from "../platform";
 import { onLyricLine, shownAs } from "../nowShowing";
 import { noteBook } from "../books";
 import { jumpFrom, loadSegments, segmentsOf } from "../segments";
+import { tr } from "../i18n";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -159,7 +160,7 @@ class AudioEngine {
         : new URL(track.coverUrl, window.location.origin).href;
       navigator.mediaSession.metadata = new MediaMetadata({
         ...shownAs(track),
-        album: "Aura Music",
+        album: "Monkey Music",
         artwork: [{ src: cover, sizes: "512x512", type: "image/jpeg" }],
       });
     } catch {}
@@ -178,7 +179,7 @@ class AudioEngine {
     state.setBuffering(false, "");
     if (state.isPlaying) {
       state.setIsPlaying(false);
-      pushToast("Tap play to start the music.", "info");
+      pushToast(tr("Tap play to start the music."), "info");
     }
     return true;
   }
@@ -280,7 +281,7 @@ class AudioEngine {
         this.retryCount = 0;
       }
       if (isActive && state.singMode && this.vocalReducer?.check()) {
-        pushToast("This recording is mono, so the voice cannot be taken out.", "info");
+        pushToast(tr("This recording is mono, so the voice cannot be taken out."), "info");
       }
       const dur = real ?? (el.duration || (isActive ? state.duration : 0) || 0);
 
@@ -332,7 +333,7 @@ class AudioEngine {
             this.pauseAllDecks();
             this.endSleepFade();
             publishAudioLevel(0, 0, 0);
-            pushToast("Sleep timer ended — playback paused", "info");
+            pushToast(tr("Sleep timer ended — playback paused"), "info");
           }
         }
       }
@@ -351,7 +352,7 @@ class AudioEngine {
         state.clearSleepTimer();
         state.setIsPlaying(false);
         publishAudioLevel(0, 0, 0);
-        pushToast("Sleep timer ended — playback paused", "info");
+        pushToast(tr("Sleep timer ended — playback paused"), "info");
         return;
       }
       if (state.repeat === "one") {
@@ -456,7 +457,7 @@ class AudioEngine {
       if (!s.isPlaying) return;
       const deck = this.activeDeck;
       if (deck.readyState >= 3 && !deck.paused) return;
-      this.handlePlaybackFailure("Stream took too long to respond");
+      this.handlePlaybackFailure(tr("Stream took too long to respond"));
     }, ms);
   }
 
@@ -643,8 +644,8 @@ class AudioEngine {
     if (!state.isPlaying) return;
     if (this.retryCount < 1) {
       this.retryCount += 1;
-      state.setBuffering(true, "Retrying stream...");
-      pushToast(`${reason} — retrying once...`, "warn");
+      state.setBuffering(true, tr("Retrying stream..."));
+      pushToast(tr("{reason} — retrying once...", { reason }), "warn");
       const url = this.currentLoadedUrl;
       window.setTimeout(() => {
         const now = usePlayerStore.getState();
@@ -657,7 +658,7 @@ class AudioEngine {
           void deck.play().catch((err: unknown) => {
             // Pausing interrupts play(): that is not a failure.
             if ((err as { name?: string })?.name === "AbortError" || this.needsTap(err)) return;
-            if (load === this.loadId) this.handlePlaybackFailure("Playback blocked or failed");
+            if (load === this.loadId) this.handlePlaybackFailure(tr("Playback blocked or failed"));
           });
         } catch {
           this.skipAfterFailure();
@@ -677,7 +678,7 @@ class AudioEngine {
       return;
     }
     this.looked.add(track.id);
-    state.setBuffering(true, "Still looking for this song...");
+    state.setBuffering(true, tr("Still looking for this song..."));
     const load = this.loadId;
     const outcome = await repairSong(track);
     const now = usePlayerStore.getState();
@@ -687,7 +688,7 @@ class AudioEngine {
       this.retryCount = 0;
       if (stillHere) this.failedAt = 0;
       now.replaceTrack(track.id, outcome.track);
-      pushToast(`"${track.title}" was unavailable, so another copy of it took its place`, "info");
+      pushToast(tr("\"{title}\" was unavailable, so another copy of it took its place", { title: track.title }), "info");
       return;
     }
     // Something else was chosen, or it was loaded again, while looking.
@@ -699,7 +700,7 @@ class AudioEngine {
       const again = this.loadId;
       void this.activeDeck.play().catch((err: unknown) => {
         if ((err as { name?: string })?.name === "AbortError" || this.needsTap(err)) return;
-        if (again === this.loadId) this.handlePlaybackFailure("Playback blocked or failed");
+        if (again === this.loadId) this.handlePlaybackFailure(tr("Playback blocked or failed"));
       });
       return;
     }
@@ -730,14 +731,14 @@ class AudioEngine {
     if (saved(current)) return false;
     const next = pickNextIndex({ ...state, repeat: "all" });
     if (next !== null && saved(state.tracks[next])) {
-      usePlayerStore.setState({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
+      usePlayerStore.setState({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
     } else {
       // Music only: a downloaded book's chapters are not shuffled into it.
       const downloads = Object.values(state.offlineTracks).filter((t) => !t.id.startsWith("book-") && !isBlocked(t, state));
       if (!downloads.length) return false;
       state.replaceQueueAndPlay(shuffleForPlay(downloads), 0);
     }
-    pushToast("No signal: playing your downloads", "info");
+    pushToast(tr("No signal: playing your downloads"), "info");
     return true;
   }
 
@@ -755,17 +756,17 @@ class AudioEngine {
       this.consecutiveFailures = 0;
       state.setIsPlaying(false);
       this.pauseAllDecks();
-      pushToast("Stopped after 5 failed songs. Check your connection.", "warn");
+      pushToast(tr("Stopped after 5 failed songs. Check your connection."), "warn");
       publishAudioLevel(0, 0, 0);
       return;
     }
 
     const next = upNextIndex(state);
     if (state.tracks.length > 1 && next !== null && next !== state.currentIndex) {
-      pushToast("Skipping unavailable track...", "warn");
+      pushToast(tr("Skipping unavailable track..."), "warn");
       state.nextTrack();
     } else {
-      pushToast("Could not play this track. Try another source.", "warn");
+      pushToast(tr("Could not play this track. Try another source."), "warn");
       state.setIsPlaying(false);
       publishAudioLevel(0, 0, 0);
     }
@@ -1083,7 +1084,7 @@ class AudioEngine {
       state.setBuffering(false, "");
       if (state.isPlaying) {
         state.setIsPlaying(false);
-        pushToast("Not downloaded. Turn off Offline Only to stream it.", "warn");
+        pushToast(tr("Not downloaded. Turn off Offline Only to stream it."), "warn");
       }
       return;
     }
@@ -1134,7 +1135,7 @@ class AudioEngine {
       this.toRecord = track;
 
       if (state.isPlaying) {
-        state.setBuffering(true, "Loading stream...");
+        state.setBuffering(true, tr("Loading stream..."));
       }
     } else if (state.isPlaying && this.broken !== null) {
       // Asked for again: it gets its retry again.
@@ -1166,7 +1167,7 @@ class AudioEngine {
         const name = (err as { name?: string })?.name;
         if (name === "AbortError") return;
         if (token === this.playToken && !this.needsTap(err)) {
-          this.handlePlaybackFailure("Playback blocked or failed");
+          this.handlePlaybackFailure(tr("Playback blocked or failed"));
         }
       }
     } else {

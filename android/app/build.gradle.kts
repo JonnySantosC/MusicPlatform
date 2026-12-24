@@ -46,7 +46,7 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName(if (keystore != null) "own" else "debug")
             if (keystore == null) {
-                logger.warn("WARNING: no AURA_KEYSTORE, so this APK is signed with a test key. It will not update an installed Aura.")
+                logger.warn("WARNING: no AURA_KEYSTORE, so this APK is signed with a test key. It will not update an installed Monkey Music.")
             }
         }
     }

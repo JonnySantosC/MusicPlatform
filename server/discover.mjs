@@ -9,7 +9,7 @@ import { readText, safeFetch } from "./safe-fetch.mjs";
 
 const ITUNES = "https://itunes.apple.com";
 const RADIO = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info"];
-const HEADERS = { "User-Agent": "AuraMusic/1.0" };
+const HEADERS = { "User-Agent": "MonkeyMusic/1.0" };
 const DAY = 24 * 60 * 60 * 1000;
 
 const artwork = (url) => String(url || "").replace(/\/\d+x\d+bb/, "/600x600bb");
@@ -293,7 +293,7 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
       }
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("X-Content-Type-Options", "nosniff");
-      // Never let a stream be shown as a web page from Aura's own address.
+      // Never let a stream be shown as a web page from Monkey Music's own address.
       const type = upstream.headers.get("content-type") || "";
       if (!/^(audio|video|application\/(ogg|octet-stream))/i.test(type)) res.setHeader("Content-Type", "audio/mpeg");
       let stalled = false;

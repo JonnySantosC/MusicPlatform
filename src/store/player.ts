@@ -26,6 +26,7 @@ import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options"
 import { lighter, type DataSaver } from "../dataSaver";
 import { appleAddress, IOS } from "../platform";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
+import { tr } from "../i18n";
 
 export interface Track {
   id: string;
@@ -544,7 +545,7 @@ function skipIfBlocked() {
     progress: 0,
     isPlaying: true,
     buffering: true,
-    bufferingText: "Loading track...",
+    bufferingText: tr("Loading track..."),
   });
 }
 
@@ -668,7 +669,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set((s) => ({ progress: 0, isPlaying: true, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
-    set({ currentIndex: safe, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
+    set({ currentIndex: safe, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
   },
   // With nothing queued there is nothing to play.
   setIsPlaying: (isPlaying) => set((s) => ({ isPlaying: isPlaying && s.tracks.length > 0 })),
@@ -707,7 +708,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set((s) => ({ progress: 0, isPlaying: true, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
-    set({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
+    set({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
   },
 
   prevTrack: () => {
@@ -724,7 +725,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         set((s) => ({ progress: 0, isPlaying: true, restartEpoch: s.restartEpoch + 1 }));
         return;
       }
-      set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: "Loading track..." });
+      set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
       return;
     }
   },
@@ -739,14 +740,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           progress: 0,
           restartEpoch: s.restartEpoch + 1,
           buffering: true,
-          bufferingText: "Loading track...",
+          bufferingText: tr("Loading track..."),
         }));
       } else {
-        set({ currentIndex: idx, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
+        set({ currentIndex: idx, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track...") });
       }
     } else {
       tracks.unshift(track);
-      set({ tracks, currentIndex: 0, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track..." });
+      set({ tracks, currentIndex: 0, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track...") });
     }
   },
 
@@ -755,7 +756,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const startId = list[Math.min(Math.max(0, startIndex), list.length - 1)].id;
     const tracks = uniqueById(list);
     const currentIndex = Math.max(0, tracks.findIndex((t) => t.id === startId));
-    set((s) => ({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track...", queueEpoch: s.queueEpoch + 1 }));
+    set((s) => ({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1 }));
   },
 
   playNext: (track) => {
@@ -1146,7 +1147,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const pl = get().playlists.find((p) => p.id === playlistId);
     if (!pl || !pl.tracks.length) return;
     const safeIndex = Math.min(Math.max(0, startIndex), pl.tracks.length - 1);
-    set((s) => ({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: "Loading track...", queueEpoch: s.queueEpoch + 1 }));
+    set((s) => ({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1 }));
   },
 
   setEQBand: (bandIndex, value) =>
@@ -1163,12 +1164,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   saveEQPreset: (rawName) => {
     const name = rawName.trim().slice(0, MAX_EQ_NAME);
-    if (!name) return "Type a name first.";
+    if (!name) return tr("Type a name first.");
     const lower = name.toLowerCase();
     const reserved = ["custom", ...Object.keys(EQ_PRESETS).map((n) => n.toLowerCase())];
-    if (reserved.includes(lower)) return "That name is taken by a built-in preset.";
+    if (reserved.includes(lower)) return tr("That name is taken by a built-in preset.");
     const others = get().customEqPresets.filter((p) => p.name.toLowerCase() !== lower);
-    if (others.length >= MAX_EQ_PRESETS) return "Delete a saved sound first (20 is the most).";
+    if (others.length >= MAX_EQ_PRESETS) return tr("Delete a saved sound first (20 is the most).");
     set({
       customEqPresets: [...others, { name, bands: [...get().eqBands] }],
       eqPreset: name,
@@ -1226,7 +1227,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     try {
       const parsed = JSON.parse(json);
       const found = sanitizePersisted(parsed?.state ?? parsed) as Partial<PlayerState>;
-      // A file with nothing we recognise is not an Aura backup.
+      // A file with nothing we recognise is not an Monkey Music backup.
       if (!found.tracks && !found.playlists && !found.favorites && !found.playCounts) {
         return false;
       }
@@ -1309,7 +1310,7 @@ if (typeof window !== "undefined") {
     } catch {
       if (warnedFull) return;
       warnedFull = true;
-      pushToast("Storage is full, so changes are not being saved. Export a backup in Library.", "warn");
+      pushToast(tr("Storage is full, so changes are not being saved. Export a backup in Library."), "warn");
     }
   };
 
@@ -1349,7 +1350,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", writeNow);
   // iPhones do not send "beforeunload" when the app is closed.
   window.addEventListener("pagehide", writeNow);
-  // Phones close apps without warning: save as soon as Aura is put away.
+  // Phones close apps without warning: save as soon as Monkey Music is put away.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "hidden" || saveTimer === null) return;
     window.clearTimeout(saveTimer);

@@ -3,18 +3,19 @@ import { useUiStore, type SoundTab } from "../store/ui";
 import { StatsView } from "./StatsView";
 import { HistoryView } from "./HistoryView";
 import { RecapView } from "./RecapView";
+import { tr } from "../i18n";
 
 const TABS: [SoundTab, string][] = [
-  ["overview", "Overview"],
-  ["history", "History"],
-  ["recap", "Recap"],
+  ["overview", tr("Overview")],
+  ["history", tr("History")],
+  ["recap", tr("Recap")],
 ];
 
 export function SoundView() {
   const tab = useUiStore((s) => s.soundTab);
   return (
     <div style={{ maxWidth: "980px", display: "flex", flexDirection: "column", gap: "18px" }}>
-      <div className="pill-row" role="tablist" aria-label="Your Sound">
+      <div className="pill-row" role="tablist" aria-label={tr("Your Sound")}>
         {TABS.map(([id, label]) => (
           <button
             key={id}

@@ -42,9 +42,9 @@ class MainActivity : Activity() {
         try {
             app.server
         } catch (e: Exception) {
-            Log.e("Aura", "server failed", e)
+            Log.e("Monkey", "server failed", e)
             setContentView(TextView(this).apply {
-                text = "Aura Music could not start. Restart the phone and try again."
+                text = Words.of(this@MainActivity).getString(R.string.could_not_start)
                 setPadding(48, 96, 48, 48)
             })
             return
@@ -78,7 +78,7 @@ class MainActivity : Activity() {
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                // Only Aura's own server may run inside the app: the page can
+                // Only Monkey Music's own server may run inside the app: the page can
                 // ask Android to do things, and another app could serve a page
                 // on this phone too.
                 if (url.scheme == "http" && url.host == "127.0.0.1" && url.port == AuraApp.PORT) return false
@@ -87,7 +87,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                Log.i("Aura", "PAGE_LOADED")
+                Log.i("Monkey", "PAGE_LOADED")
                 loaded = true
                 deliverShared()
                 deliverShortcut()
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         }
         view.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.w("Aura", "js: ${message.message()}")
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.w("Monkey", "js: ${message.message()}")
                 return true
             }
 
@@ -217,7 +217,7 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, url))
         } catch (_: ActivityNotFoundException) {
-            Log.w("Aura", "nothing can open $url")
+            Log.w("Monkey", "nothing can open $url")
         }
     }
 

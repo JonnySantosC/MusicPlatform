@@ -1,8 +1,9 @@
 // Upcoming shows on an artist page. Free search links always; a list inside
-// Aura once you add a free Ticketmaster key in Settings.
+// Monkey Music once you add a free Ticketmaster key in Settings.
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { loadKeys } from "../keys";
+import { tr, said } from "../i18n";
 
 interface Event {
   name: string;
@@ -25,12 +26,12 @@ export function Concerts({ artist }: { artist: string }) {
     })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || "Concert listings are unavailable.");
+        if (!res.ok) throw new Error(data?.error || tr("Concert listings are unavailable."));
         setResult({ artist, events: data.events });
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setResult({ artist, events: [], error: err instanceof Error ? err.message : "Unavailable." });
+          setResult({ artist, events: [], error: err instanceof Error ? err.message : tr("Unavailable.") });
         }
       });
     return () => controller.abort();
@@ -46,20 +47,20 @@ export function Concerts({ artist }: { artist: string }) {
 
   return (
     <section>
-      <h2 className="section-title">Concerts</h2>
+      <h2 className="section-title">{tr("Concerts")}</h2>
       {current && (
         <div className="glass-panel notice" style={{ marginBottom: "10px" }}>
-          {current.error ??
+          {(current.error && said(current.error)) ??
             (current.events.length ? (
               <ul style={{ listStyle: "none", padding: 0 }}>
                 {current.events.map((e, i) => (
                   <li key={i}>
-                    <strong>{e.date ?? "Date to be announced"}</strong> · {[e.venue, e.city].filter(Boolean).join(", ")}
+                    <strong>{e.date ?? tr("Date to be announced")}</strong> · {[e.venue, e.city].filter(Boolean).join(", ")}
                     {e.url && (
                       <>
                         {" · "}
                         <a href={e.url} target="_blank" rel="noreferrer">
-                          Tickets
+                          {tr("Tickets")}
                         </a>
                       </>
                     )}
@@ -67,14 +68,14 @@ export function Concerts({ artist }: { artist: string }) {
                 ))}
               </ul>
             ) : (
-              "No upcoming concerts listed."
+              tr("No upcoming concerts listed.")
             ))}
         </div>
       )}
       <div className="pill-row">
         {links.map(([name, href]) => (
           <a key={name} className="btn-glass pill" href={href} target="_blank" rel="noreferrer">
-            <ExternalLink size={13} /> Search {name}
+            <ExternalLink size={13} /> {tr("Search {name}", { name })}
           </a>
         ))}
       </div>

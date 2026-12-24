@@ -2,6 +2,7 @@
 import { useUiStore } from "../store/ui";
 import { usePlayerStore } from "../store/player";
 import { useReleases } from "../useReleases";
+import { tr } from "../i18n";
 
 export function Releases() {
   const followed = usePlayerStore((s) => s.followedArtists);
@@ -10,8 +11,8 @@ export function Releases() {
   const { albums } = useReleases(offline ? [] : [...followed].reverse());
   if (!albums?.length) return null;
   return (
-    <section aria-label="New from artists you follow">
-      <div className="eyebrow" style={{ marginBottom: "8px" }}>New from artists you follow</div>
+    <section aria-label={tr("New from artists you follow")}>
+      <div className="eyebrow" style={{ marginBottom: "8px" }}>{tr("New from artists you follow")}</div>
       <div className="release-row">
         {albums.slice(0, 12).map((album) => (
           <button key={album.id} className="btn-glass album-card" onClick={() => useUiStore.getState().openAlbum(album.id)}>

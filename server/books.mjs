@@ -3,7 +3,7 @@
 import { createTtlCache } from "./limit.mjs";
 
 const ARCHIVE = "https://archive.org";
-const HEADERS = { "User-Agent": "AuraMusic/1.0" };
+const HEADERS = { "User-Agent": "MonkeyMusic/1.0" };
 export const BOOK_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const LANGUAGES = { en: "(eng OR English)", es: "(spa OR Spanish)" };
 

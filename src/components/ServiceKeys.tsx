@@ -3,27 +3,28 @@ import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { loadKeys, saveKey, type Keys } from "../keys";
 import { pushToast } from "../utils/toast";
+import { tr } from "../i18n";
 
 const SERVICES: { id: keyof Keys; name: string; unlocks: string; where: string; url: string }[] = [
   {
     id: "gemini",
-    name: "Google Gemini key",
-    unlocks: "Smarter \"Describe a playlist\". Your request and, if ticked, your top artists are sent to Google.",
-    where: "Get a free key",
+    name: tr("Google Gemini key"),
+    unlocks: tr("Smarter \"Describe a playlist\". Your request and, if ticked, your top artists are sent to Google."),
+    where: tr("Get a free key"),
     url: "https://aistudio.google.com/apikey",
   },
   {
     id: "ticketmaster",
-    name: "Ticketmaster key",
-    unlocks: "Upcoming concerts listed on artist pages.",
-    where: "Get a free key",
+    name: tr("Ticketmaster key"),
+    unlocks: tr("Upcoming concerts listed on artist pages."),
+    where: tr("Get a free key"),
     url: "https://developer.ticketmaster.com/",
   },
   {
     id: "listenbrainz",
-    name: "ListenBrainz token",
-    unlocks: "Keeps your listening history at ListenBrainz, a free open service.",
-    where: "Get your token",
+    name: tr("ListenBrainz token"),
+    unlocks: tr("Keeps your listening history at ListenBrainz, a free open service."),
+    where: tr("Get your token"),
     url: "https://listenbrainz.org/settings/",
   },
 ];
@@ -34,7 +35,7 @@ export function ServiceKeys() {
   return (
     <section className="glass-panel" style={{ padding: "18px", borderRadius: "18px", display: "flex", flexDirection: "column", gap: "14px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
-        <KeyRound size={16} /> Free extras (optional)
+        <KeyRound size={16} /> {tr("Free extras (optional)")}
       </div>
       {SERVICES.map((service) => (
         <form
@@ -45,12 +46,12 @@ export function ServiceKeys() {
             const input = e.currentTarget.elements.namedItem(service.id) as HTMLInputElement;
             saveKey(service.id, input.value);
             setSaved(loadKeys());
-            pushToast(input.value.trim() ? "Key saved on this device" : "Key removed", "success");
+            pushToast(input.value.trim() ? tr("Key saved on this device") : tr("Key removed"), "success");
             input.value = "";
           }}
         >
           <label htmlFor={service.id} style={{ fontSize: "0.86rem", fontWeight: 600 }}>
-            {service.name} {saved[service.id] ? "(saved)" : ""}
+            {service.name} {saved[service.id] ? tr("(saved)") : ""}
           </label>
           <div style={{ fontSize: "0.76rem", opacity: 0.7 }}>
             {service.unlocks}{" "}
@@ -64,17 +65,17 @@ export function ServiceKeys() {
               name={service.id}
               type="password"
               autoComplete="off"
-              placeholder={saved[service.id] ? "Paste a new key, or save empty to remove" : "Paste your key"}
+              placeholder={saved[service.id] ? tr("Paste a new key, or save empty to remove") : tr("Paste your key")}
               className="text-input"
               style={{ flex: 1, minWidth: 0 }}
             />
             <button type="submit" className="btn-glass pill">
-              Save
+              {tr("Save")}
             </button>
           </div>
         </form>
       ))}
-      <div style={{ fontSize: "0.72rem", opacity: 0.6 }}>Keys stay on this device and are left out of backups.</div>
+      <div style={{ fontSize: "0.72rem", opacity: 0.6 }}>{tr("Keys stay on this device and are left out of backups.")}</div>
     </section>
   );
 }

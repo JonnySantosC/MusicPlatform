@@ -31,7 +31,7 @@ async function handle(req, res) {
   if (lanBlocked(req, res)) return;
   const origin = req.headers.origin;
 
-  // CORS is only granted to Aura's own pages (Tauri uses a different origin).
+  // CORS is only granted to Monkey Music's own pages (Tauri uses a different origin).
   if (origin && isAllowedRequest(req)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
@@ -76,7 +76,7 @@ for (const host of HOSTS) {
   });
   server.listen(PORT, host, () => {
     listening += 1;
-    if (listening === 1) console.log(`[aura-server] Aura Music is at http://localhost:${PORT}`);
+    if (listening === 1) console.log(`[aura-server] Monkey Music is at http://localhost:${PORT}`);
   });
 }
 

@@ -35,7 +35,11 @@ class NowWidget : AppWidgetProvider() {
             val state = if (running) PlaybackService.now else PlaybackService.NowPlaying()
             val views = RemoteViews(context.packageName, R.layout.widget_now_playing)
             views.setTextViewText(R.id.widget_title, state.title.ifEmpty { context.getString(R.string.app_name) })
-            views.setTextViewText(R.id.widget_artist, if (running) state.artist else context.getString(R.string.tap_to_open))
+            views.setTextViewText(R.id.widget_artist, if (running) state.artist else Words.of(context).getString(R.string.tap_to_open))
+            val words = Words.of(context)
+            views.setContentDescription(R.id.widget_prev, words.getString(R.string.previous))
+            views.setContentDescription(R.id.widget_play, words.getString(R.string.play_pause))
+            views.setContentDescription(R.id.widget_next, words.getString(R.string.next))
             views.setImageViewResource(
                 R.id.widget_play,
                 if (state.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,

@@ -23,6 +23,6 @@ class UrlWeb(private val timeoutMs: Int = 12_000) : Web {
     }
 
     companion object {
-        const val USER_AGENT = "AuraMusic/1.0 (personal music player)"
+        const val USER_AGENT = "MonkeyMusic/1.0 (personal music player)"
     }
 }

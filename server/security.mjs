@@ -1,7 +1,7 @@
-// Decides which HTTP requests may reach the Aura API.
+// Decides which HTTP requests may reach the Monkey Music API.
 //
 // The server only listens on this computer by default, but every website you
-// visit can still send requests to localhost. These checks make sure only Aura
+// visit can still send requests to localhost. These checks make sure only Monkey Music
 // itself (browser tab, installed app, or the Tauri desktop shell) gets through.
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);

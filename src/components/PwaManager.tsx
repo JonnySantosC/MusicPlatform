@@ -5,6 +5,7 @@ import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isAndroidApp } from "../android";
 import { pushToast } from "../utils/toast";
+import { tr } from "../i18n";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -37,15 +38,15 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     };
     const onInstalled = () => {
       setDeferredPrompt(null);
-      pushToast("Aura Music installed!", "success");
+      pushToast(tr("Monkey Music installed!"), "success");
     };
     const onOnline = () => {
       setOffline(false);
-      pushToast("Back online", "success");
+      pushToast(tr("Back online"), "success");
     };
     const onOffline = () => {
       setOffline(true);
-      pushToast("Offline mode — downloaded music still works", "warn");
+      pushToast(tr("Offline mode — downloaded music still works"), "warn");
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
@@ -190,25 +191,25 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
           className="btn-glass btn-glass-active"
           style={pill}
         >
-          <RefreshCw size={14} /> New version ready — Reload
+          <RefreshCw size={14} /> {tr("New version ready — Reload")}
         </button>
       )}
 
       {deferredPrompt && (
         <button onClick={handleInstall} className="btn-glass btn-glass-active" style={pill}>
-          <Download size={14} /> Install Aura Music App
+          <Download size={14} /> {tr("Install Monkey Music App")}
         </button>
       )}
 
       {serverDown && (
         <div className="liquid-glass-ios" role="status" style={{ ...pill, color: "#ff9aab" }}>
-          <ServerOff size={14} /> Aura server is not running — run “npm run app”
+          <ServerOff size={14} /> {tr("Monkey Music server is not running — run “npm run app”")}
         </div>
       )}
 
       {offline && (
         <div className="liquid-glass-ios" style={{ ...pill, color: "#fbbf24" }}>
-          <WifiOff size={14} /> Offline Mode
+          <WifiOff size={14} /> {tr("Offline Mode")}
         </div>
       )}
     </div>,

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { getAudioLevel } from "../aura-background/renderer/audioLevelBridge";
 import { usePlayerStore } from "../store/player";
+import { tr } from "../i18n";
 
 export function SpectrumVisualizer({
   height = 64,
@@ -45,7 +46,7 @@ export function SpectrumVisualizer({
         background: "rgba(0,0,0,0.32)",
         border: "1px solid rgba(255,255,255,0.08)",
       }}
-      title="Live 16-band Spectrum (Desktop)"
+      title={tr("Live 16-band Spectrum (Desktop)")}
     >
       {Array.from({ length: 16 }).map((_, i) => (
         <div

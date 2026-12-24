@@ -10,7 +10,7 @@ import { createLimiter, createTtlCache } from "../server/limit.mjs";
 const ask = (headers) => isAllowedRequest({ headers: { host: "127.0.0.1:4173", ...headers } });
 
 describe("request guard", () => {
-  it("allows Aura itself", () => {
+  it("allows Monkey Music itself", () => {
     expect(ask({})).toBe(true);
     expect(ask({ origin: "http://127.0.0.1:4173" })).toBe(true);
     expect(ask({ "sec-fetch-site": "same-origin" })).toBe(true);

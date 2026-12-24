@@ -7,6 +7,7 @@ import { isBlocked } from "../store/blocking";
 import { uniqueById } from "../store/sanitize";
 import { loadKeys } from "../keys";
 import { parsePrompt } from "./prompt";
+import { tr } from "../i18n";
 
 export type Engine = "Gemini" | "Chrome on-device AI" | "Built-in";
 
@@ -69,9 +70,9 @@ export function pickGeminiModel(models: { name: string; supportedGenerationMetho
 async function fromGemini(key: string, text: string, signal?: AbortSignal): Promise<Suggestion[]> {
   const headers = { "x-goog-api-key": key, "Content-Type": "application/json" };
   const list = await fetchWithin(20_000, `${GOOGLE}/models?pageSize=200`, { headers, signal });
-  if (!list.ok) throw new Error("Gemini did not accept that key.");
+  if (!list.ok) throw new Error(tr("Gemini did not accept that key."));
   const model = pickGeminiModel((await list.json()).models ?? []);
-  if (!model) throw new Error("No free Gemini model is available for that key.");
+  if (!model) throw new Error(tr("No free Gemini model is available for that key."));
   const res = await fetchWithin(60_000, `${GOOGLE}/models/${model}:generateContent`, {
     signal,
     method: "POST",
@@ -81,7 +82,7 @@ async function fromGemini(key: string, text: string, signal?: AbortSignal): Prom
       generationConfig: { responseMimeType: "application/json" },
     }),
   });
-  if (!res.ok) throw new Error(res.status === 429 ? "Gemini's free limit is used up for now." : "Gemini failed.");
+  if (!res.ok) throw new Error(res.status === 429 ? tr("Gemini's free limit is used up for now.") : tr("Gemini failed."));
   const data = await res.json();
   return readSuggestions(data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "[]");
 }
@@ -111,7 +112,7 @@ async function fromDevice(text: string): Promise<Suggestion[]> {
 async function search(query: string, signal?: AbortSignal): Promise<Track[]> {
   const res = await fetchWithin(60_000, `/api/search?q=${encodeURIComponent(query)}`, { signal });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || "Search failed.");
+  if (!res.ok) throw new Error(data?.error || tr("Search failed."));
   // Single songs only: searches also return hour-long mixes.
   return (data.results as Track[]).filter((t) => !t.duration || (t.duration >= 60 && t.duration <= 720));
 }
@@ -146,30 +147,30 @@ export async function generatePlaylist(
   const { gemini } = loadKeys();
   try {
     if (gemini) {
-      onProgress("Asking Gemini...");
+      onProgress(tr("Asking Gemini..."));
       suggestions = await fromGemini(gemini, question(prompt, artists, parsed.count), signal);
       engine = "Gemini";
     } else if (await onDeviceReady()) {
-      onProgress("Thinking on this computer...");
+      onProgress(tr("Thinking on this computer..."));
       suggestions = await fromDevice(question(prompt, artists, parsed.count));
       engine = "Chrome on-device AI";
     }
   } catch (err) {
-    onProgress(err instanceof Error ? err.message : "The AI did not answer.");
+    onProgress(err instanceof Error ? err.message : tr("The AI did not answer."));
   }
 
   let found: Track[];
   if (suggestions.length) {
     const results = await searchAll(
       suggestions.slice(0, parsed.count).map((s) => `${s.artist} ${s.title}`),
-      (done) => onProgress(`Finding songs ${done}/${Math.min(suggestions.length, parsed.count)}...`),
+      (done) => onProgress(tr("Finding songs {done}/{total}...", { done, total: Math.min(suggestions.length, parsed.count) })),
       signal
     );
     found = results.flatMap((list) => list.slice(0, 1));
   } else {
     engine = "Built-in";
-    if (!parsed.queries.length) throw new Error("Try describing a mood, genre, decade or artist.");
-    const results = await searchAll(parsed.queries, (done) => onProgress(`Searching ${done}/${parsed.queries.length}...`), signal);
+    if (!parsed.queries.length) throw new Error(tr("Try describing a mood, genre, decade or artist."));
+    const results = await searchAll(parsed.queries, (done) => onProgress(tr("Searching {done}/{total}...", { done, total: parsed.queries.length })), signal);
     // Take turns between the searches so no single one dominates.
     found = [];
     for (let i = 0; i < 12; i++) for (const list of results) if (list[i]) found.push(list[i]);

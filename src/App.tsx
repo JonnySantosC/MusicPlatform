@@ -79,12 +79,13 @@ import { startAutoOffline } from "./offline";
 import { usePlayerStore } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
+import { tr, trn, locale } from "./i18n";
 
 const QUICK_MIXES = [
-  { label: "Synthwave", seed: "synthwave retrowave mix" },
-  { label: "Lo-Fi Study", seed: "lofi hip hop chill beats" },
-  { label: "Electronic", seed: "electronic dance music mix" },
-  { label: "Jazz Cafe", seed: "smooth jazz cafe music" },
+  { label: tr("Synthwave"), seed: "synthwave retrowave mix" },
+  { label: tr("Lo-Fi Study"), seed: "lofi hip hop chill beats" },
+  { label: tr("Electronic"), seed: "electronic dance music mix" },
+  { label: tr("Jazz Cafe"), seed: "smooth jazz cafe music" },
 ];
 
 /**
@@ -108,7 +109,7 @@ function getDailyMixes(playCounts: Record<string, { artist: string; count: numbe
 
   const pool = topArtists.length >= 1 ? topArtists : favoriteArtists.slice(0, 2);
   const artistMixes = pool.map((artist) => ({
-    label: `More ${artist}`,
+    label: tr("More {artist}", { artist }),
     seed: `${artist} mix`,
   }));
 
@@ -262,7 +263,7 @@ export default function App() {
   const nowTitle = tracks[currentIndex]?.title;
   const nowArtist = tracks[currentIndex]?.artist;
   useEffect(() => {
-    document.title = isPlaying && nowTitle ? `${nowTitle} · ${artistName(nowArtist ?? "")}` : "Aura Music";
+    document.title = isPlaying && nowTitle ? `${nowTitle} · ${artistName(nowArtist ?? "")}` : "Monkey Music";
   }, [isPlaying, nowTitle, nowArtist]);
 
   useEffect(() => {
@@ -394,23 +395,23 @@ export default function App() {
         ? `${currentTrack.title} ${currentTrack.artist}`
         : "chill synthwave electronic");
     setRadioLoading(true);
-    await playRadio(seed, `"${customSeed?.trim() || radioSeed.trim() || currentTrack?.title || "your mix"}"`);
+    await playRadio(seed, `"${customSeed?.trim() || radioSeed.trim() || currentTrack?.title || tr("your mix")}"`);
     setRadioLoading(false);
   }
 
   function handleSaveRadioAsPlaylist() {
     if (tracks.length === 0) {
-      pushToast("Queue is empty — start a mix or play a song first", "warn");
+      pushToast(tr("Queue is empty — start a mix or play a song first"), "warn");
       return;
     }
     const label =
       radioSeed.trim() ||
       (currentTrack
-        ? `Mix: ${currentTrack.title}`
-        : `Radio Mix ${new Date().toLocaleTimeString()}`);
+        ? tr("Mix: {title}", { title: currentTrack.title })
+        : tr("Radio Mix {time}", { time: new Date().toLocaleTimeString(locale()) }));
     const id = createPlaylistWithTracks(label, tracks);
     openPlaylist(id);
-    pushToast(`Saved ${tracks.length} tracks to playlist "${label}"`, "success");
+    pushToast(tr("Saved {n} tracks to playlist \"{label}\"", { n: tracks.length, label }), "success");
   }
 
   function handleCreateSidebarPlaylist(e: React.SyntheticEvent) {
@@ -421,7 +422,7 @@ export default function App() {
     setNewPlaylistTitle("");
     setCreatingPlaylist(false);
     openPlaylist(id);
-    pushToast(`Playlist "${clean}" created`, "success");
+    pushToast(tr("Playlist \"{clean}\" created", { clean }), "success");
   }
 
   const fullScreen = expanded && Boolean(currentTrack) && !miniPlayerMode;
@@ -475,7 +476,7 @@ export default function App() {
                   opacity: 0.78,
                 }}
               >
-                Aura Mini Player
+                {tr("Monkey Mini Player")}
               </div>
               <button
                 onClick={toggleMiniPlayerMode}
@@ -489,7 +490,7 @@ export default function App() {
                   fontSize: "0.76rem",
                 }}
               >
-                <Maximize2 size={14} /> Full App
+                <Maximize2 size={14} /> {tr("Full App")}
               </button>
             </div>
 
@@ -548,7 +549,7 @@ export default function App() {
                   <button
                     onClick={prevTrack}
                     className="btn-glass"
-                    aria-label="Previous track"
+                    aria-label={tr("Previous track")}
                     style={{
                       width: 38,
                       height: 38,
@@ -562,7 +563,7 @@ export default function App() {
                       void audioEngine.unlock();
                       setIsPlaying(!isPlaying);
                     }}
-                    aria-label={isPlaying ? "Pause" : "Play"}
+                    aria-label={isPlaying ? tr("Pause") : tr("Play")}
                     style={{
                       width: 52,
                       height: 52,
@@ -584,7 +585,7 @@ export default function App() {
                   <button
                     onClick={nextTrack}
                     className="btn-glass"
-                    aria-label="Next track"
+                    aria-label={tr("Next track")}
                     style={{
                       width: 38,
                       height: 38,
@@ -597,7 +598,7 @@ export default function App() {
               </>
             ) : (
               <div style={{ opacity: 0.78, fontSize: "0.9rem" }}>
-                No track playing. Exit mini player to pick a song.
+                {tr("No track playing. Exit mini player to pick a song.")}
               </div>
             )}
           </motion.div>
@@ -644,19 +645,19 @@ export default function App() {
                 marginRight: isMobile ? "auto" : 0,
               }}
             >
-              Aura Music
+              Monkey Music
             </div>
 
             {[
-              { id: "home", label: "Home", icon: Home },
-              { id: "search", label: "Search", icon: Search },
-              { id: "discover", label: "Discover", icon: Compass },
-              { id: "liked", label: "Liked Music", icon: Heart },
-              { id: "downloaded", label: "Downloaded", icon: Download },
-              { id: "library", label: "Library", icon: Library },
-              { id: "smart", label: "Smart Playlists", icon: Wand2 },
-              { id: "stats", label: "Your Sound", icon: TrendingUp },
-              { id: "settings", label: "Settings", icon: Settings },
+              { id: "home", label: tr("Home"), icon: Home },
+              { id: "search", label: tr("Search"), icon: Search },
+              { id: "discover", label: tr("Discover"), icon: Compass },
+              { id: "liked", label: tr("Liked Music"), icon: Heart },
+              { id: "downloaded", label: tr("Downloaded"), icon: Download },
+              { id: "library", label: tr("Library"), icon: Library },
+              { id: "smart", label: tr("Smart Playlists"), icon: Wand2 },
+              { id: "stats", label: tr("Your Sound"), icon: TrendingUp },
+              { id: "settings", label: tr("Settings"), icon: Settings },
             ].map(({ id, label, icon: Icon }) => {
               const active = activeNav === id;
               return (
@@ -697,9 +698,9 @@ export default function App() {
               className="btn-glass pill"
               style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
               onClick={() => setPaletteOpen(true)}
-              title="Quick search (Ctrl+K)"
+              title={tr("Quick search (Ctrl+K)")}
             >
-              <Search size={13} /> Quick Search
+              <Search size={13} /> {tr("Quick Search")}
             </button>
             {remote && (
               <button
@@ -707,7 +708,7 @@ export default function App() {
                 style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
                 onClick={() => useUiStore.getState().setRemoteOpen(true)}
               >
-                <Monitor size={13} /> Computer
+                <Monitor size={13} /> {tr("Computer")}
               </button>
             )}
             {/* A Jam is started on the computer itself. */}
@@ -716,9 +717,9 @@ export default function App() {
               className={`btn-glass pill ${jamRunning ? "btn-glass-active" : ""}`}
               style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
               onClick={() => useUiStore.getState().setJamOpen(true)}
-              title="Let friends on your Wi-Fi add songs"
+              title={tr("Let friends on your Wi-Fi add songs")}
             >
-              <Users size={13} /> {jamRunning ? "Jam On" : "Jam"}
+              <Users size={13} /> {jamRunning ? tr("Jam On") : tr("Jam")}
             </button>
             )}
             {privateSession && (
@@ -726,9 +727,9 @@ export default function App() {
                 className="btn-glass btn-glass-active pill"
                 style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.74rem", flexShrink: 0 }}
                 onClick={() => usePlayerStore.getState().togglePrivateSession()}
-                title="Nothing you play is remembered. Click to turn off."
+                title={tr("Nothing you play is remembered. Click to turn off.")}
               >
-                Private Session
+                {tr("Private Session")}
               </button>
             )}
 
@@ -753,9 +754,9 @@ export default function App() {
                     justifyContent: "center",
                     gap: "5px",
                   }}
-                  title="Switch to compact Mini-Player Widget"
+                  title={tr("Switch to compact Mini-Player Widget")}
                 >
-                  <Minimize2 size={13} /> Mini
+                  <Minimize2 size={13} /> {tr("Mini")}
                 </button>
                 <button
                   onClick={() => setShortcutsOpen(true)}
@@ -770,9 +771,9 @@ export default function App() {
                     justifyContent: "center",
                     gap: "5px",
                   }}
-                  title="Keyboard Shortcuts (?)"
+                  title={tr("Keyboard Shortcuts (?)")}
                 >
-                  <Keyboard size={13} /> Keys
+                  <Keyboard size={13} /> {tr("Keys")}
                 </button>
               </div>
             )}
@@ -807,18 +808,18 @@ export default function App() {
                       fontWeight: 700,
                     }}
                   >
-                    Playlists
+                    {tr("Playlists")}
                   </span>
                   <button
                     onClick={() => setCreatingPlaylist((v) => !v)}
                     className="btn-glass"
-                    aria-label="Create playlist"
+                    aria-label={tr("Create playlist")}
                     style={{
                       width: "24px",
                       height: "24px",
                       borderRadius: "7px",
                     }}
-                    title="Create playlist"
+                    title={tr("Create playlist")}
                   >
                     <Plus size={14} />
                   </button>
@@ -836,7 +837,7 @@ export default function App() {
                     <input
                       value={newPlaylistTitle}
                       onChange={(e) => setNewPlaylistTitle(e.target.value)}
-                      placeholder="Playlist name..."
+                      placeholder={tr("Playlist name...")}
                       autoFocus
                       style={{
                         flex: 1,
@@ -862,7 +863,7 @@ export default function App() {
                         cursor: "pointer",
                       }}
                     >
-                      Add
+                      {tr("Add")}
                     </button>
                   </form>
                 )}
@@ -884,7 +885,7 @@ export default function App() {
                         padding: "4px 8px",
                       }}
                     >
-                      No playlists yet. Click + above or save from any track.
+                      {tr("No playlists yet. Click + above or save from any track.")}
                     </div>
                   ) : (
                     <PlaylistFolders
@@ -959,7 +960,7 @@ export default function App() {
                                 opacity: 0.65,
                               }}
                             >
-                              {pl.tracks.length} tracks
+                              {trn(pl.tracks.length, "{n} song", "{n} songs")}
                             </div>
                           </div>
                         </button>
@@ -1031,8 +1032,8 @@ export default function App() {
                     }}
                   >
                     {isMobile
-                      ? "Tap a song to play it, or ⋯ for more."
-                      : "Right-click any track for quick actions. Press ? for shortcuts."}
+                      ? tr("Tap a song to play it, or ⋯ for more.")
+                      : tr("Right-click any track for quick actions. Press ? for shortcuts.")}
                   </p>
                 </header>
 
@@ -1059,10 +1060,10 @@ export default function App() {
                         fontWeight: 600,
                       }}
                     >
-                      <Sparkles size={15} /> Made For You
+                      <Sparkles size={15} /> {tr("Made For You")}
                     </span>
                     <span style={{ fontSize: "0.72rem", opacity: 0.6 }}>
-                      Daily mixes — new picks every day
+                      {tr("Daily mixes — new picks every day")}
                     </span>
                   </div>
                   <div
@@ -1122,7 +1123,7 @@ export default function App() {
                   <input
                     value={radioSeed}
                     onChange={(e) => setRadioSeed(e.target.value)}
-                    placeholder="Start a Radio Mix from any artist / vibe (or leave blank to use current song)..."
+                    placeholder={tr("Start a Radio Mix from any artist / vibe (or leave blank to use current song)...")}
                     style={{
                       flex: 1,
                       minWidth: "200px",
@@ -1156,7 +1157,7 @@ export default function App() {
                     ) : (
                       <Radio size={15} />
                     )}
-                    Play Radio Mix
+                    {tr("Play Radio Mix")}
                   </button>
                   <button
                     onClick={handleSaveRadioAsPlaylist}
@@ -1170,9 +1171,9 @@ export default function App() {
                       fontSize: "0.82rem",
                       fontWeight: 600,
                     }}
-                    title="Save current radio mix / queue as a Playlist"
+                    title={tr("Save current radio mix / queue as a Playlist")}
                   >
-                    <Save size={15} /> Save Mix
+                    <Save size={15} /> {tr("Save Mix")}
                   </button>
                 </section>
 
@@ -1192,7 +1193,7 @@ export default function App() {
                         opacity: 0.94,
                       }}
                     >
-                      <Clock size={15} /> Recently Played
+                      <Clock size={15} /> {tr("Recently Played")}
                     </h3>
                     <div
                       style={{
@@ -1298,7 +1299,7 @@ export default function App() {
                           letterSpacing: "0.06em",
                         }}
                       >
-                        {isPlaying ? "PLAYING NOW" : "PAUSED"}
+                        {isPlaying ? tr("PLAYING NOW") : tr("PAUSED")}
                       </div>
                       <h2
                         style={{
@@ -1347,7 +1348,7 @@ export default function App() {
                           }}
                         >
                           {isPlaying ? <Pause size={16} fill="#0a0a0f" /> : <Play size={16} fill="#0a0a0f" />}
-                          {isPlaying ? "Pause" : "Play Now"}
+                          {isPlaying ? tr("Pause") : tr("Play Now")}
                         </button>
 
                         <button
@@ -1378,8 +1379,8 @@ export default function App() {
                             }
                           />
                           {favorites.includes(currentTrack.id)
-                            ? "Loved"
-                            : "Love"}
+                            ? tr("Loved")
+                            : tr("Love")}
                         </button>
                         <MoreButton track={currentTrack} size={38} />
                       </div>
@@ -1396,7 +1397,7 @@ export default function App() {
                     }}
                   >
                     <h2 style={{ marginBottom: "8px", fontSize: "1.25rem" }}>
-                      Ready when you are
+                      {tr("Ready when you are")}
                     </h2>
                     <p
                       style={{
@@ -1405,8 +1406,7 @@ export default function App() {
                         marginBottom: "16px",
                       }}
                     >
-                      Pick a Quick Mix above, search any artist, or scan your
-                      local folder.
+                      {tr("Pick a Quick Mix above, search any artist, or scan your local folder.")}
                     </p>
                     <div
                       style={{
@@ -1428,7 +1428,7 @@ export default function App() {
                           cursor: "pointer",
                         }}
                       >
-                        Go to Search
+                        {tr("Go to Search")}
                       </button>
                       <button
                         onClick={() => setActiveNav("library")}
@@ -1440,7 +1440,7 @@ export default function App() {
                           cursor: "pointer",
                         }}
                       >
-                        Open Local Library
+                        {tr("Open Local Library")}
                       </button>
                     </div>
                   </section>
@@ -1455,7 +1455,7 @@ export default function App() {
                         opacity: 0.94,
                       }}
                     >
-                      Your Queue / Tracks ({tracks.length})
+                      {tr("Your Queue ({n})", { n: tracks.length })}
                     </h3>
                     <QueueGrid />
                   </section>
@@ -1535,7 +1535,7 @@ export default function App() {
             onClick={() => setShortcutsOpen(false)}
             role="dialog"
             aria-modal="true"
-            aria-label="Keyboard shortcuts"
+            aria-label={tr("Keyboard shortcuts")}
             style={{
               position: "fixed",
               inset: 0,
@@ -1569,35 +1569,35 @@ export default function App() {
                 }}
               >
                 <div style={{ fontWeight: 800, fontSize: "1.05rem" }}>
-                  Keyboard Shortcuts
+                  {tr("Keyboard Shortcuts")}
                 </div>
                 <button
                   onClick={() => setShortcutsOpen(false)}
                   className="btn-glass"
-                  aria-label="Close shortcuts"
+                  aria-label={tr("Close shortcuts")}
                   style={{ width: 30, height: 30, borderRadius: 8 }}
                 >
                   <X size={15} />
                 </button>
               </div>
               {[
-                ["Space", "Play / Pause"],
-                ["← / →", "Seek -5s / +5s"],
-                ["Shift + ← / →", "Previous / Next Track"],
-                ["↑ / ↓", "Volume Up / Down"],
-                ["M", "Mute / Unmute"],
-                ["L", "Like the Current Song"],
-                ["F", "Fullscreen Now Playing"],
-                ["V", "Visuals Only, in full screen"],
-                ["Esc", "Close a window, then leave full screen"],
-                ["Q", "Toggle Queue Drawer"],
-                ["E", "Toggle Equalizer"],
-                ["X", "Toggle Shuffle"],
-                ["B", "Bookmark this moment"],
-                ["R", "Cycle Repeat (Off / All / One)"],
-                ["S", "Your Sound Stats"],
-                ["Ctrl / ⌘ + K", "Quick Search"],
-                ["?", "Toggle Shortcuts Cheat Sheet"],
+                [tr("Space"), tr("Play / Pause")],
+                ["← / →", tr("Seek -5s / +5s")],
+                ["Shift + ← / →", tr("Previous / Next Track")],
+                ["↑ / ↓", tr("Volume Up / Down")],
+                ["M", tr("Mute / Unmute")],
+                ["L", tr("Like the Current Song")],
+                ["F", tr("Fullscreen Now Playing")],
+                ["V", tr("Visuals Only, in full screen")],
+                ["Esc", tr("Close a window, then leave full screen")],
+                ["Q", tr("Toggle Queue Drawer")],
+                ["E", tr("Toggle Equalizer")],
+                ["X", tr("Toggle Shuffle")],
+                ["B", tr("Bookmark this moment")],
+                ["R", tr("Cycle Repeat (Off / All / One)")],
+                ["S", tr("Your Sound Stats")],
+                ["Ctrl / ⌘ + K", tr("Quick Search")],
+                ["?", tr("Toggle Shortcuts Cheat Sheet")],
               ].map(([key, desc]) => (
                 <div
                   key={key}

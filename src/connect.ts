@@ -1,4 +1,4 @@
-// Aura Connect. On the computer: report what plays and carry out orders. On a
+// Monkey Connect. On the computer: report what plays and carry out orders. On a
 // phone using the computer's link: watch it, press its buttons, and move the
 // song from one to the other.
 import { usePlayerStore, type Track } from "./store/player";
@@ -8,6 +8,7 @@ import { audioEngine } from "./audio/audioEngine";
 import { rateOf } from "./speed";
 import { isAndroidApp } from "./android";
 import { pushToast } from "./utils/toast";
+import { tr } from "./i18n";
 
 export type Order =
   | { type: "play" | "pause" | "next" | "prev" }
@@ -51,7 +52,7 @@ export function carryOut(order: Order) {
       const track = toTrack(order.song);
       if (!track) return;
       state.addToQueue(track);
-      return pushToast("Your phone added a song to the queue", "info");
+      return pushToast(tr("Your phone added a song to the queue"), "info");
     }
     case "jump": {
       const track = state.tracks.find((t) => t.id === order.id);
@@ -65,7 +66,7 @@ export function carryOut(order: Order) {
       void audioEngine.unlock();
       state.playTrackNow(track);
       audioEngine.seek(order.at);
-      return pushToast("Playing what your phone sent", "info");
+      return pushToast(tr("Playing what your phone sent"), "info");
     }
   }
 }
@@ -262,11 +263,11 @@ export async function order(command: Order): Promise<boolean> {
   }
   try {
     const res = await post("order", command);
-    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "The computer did not answer.");
+    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || tr("The computer did not answer."));
     window.setTimeout(() => lookNow?.(), 400);
     return true;
   } catch (err) {
-    pushToast(err instanceof Error ? err.message : "The computer did not answer.", "warn");
+    pushToast(err instanceof Error ? err.message : tr("The computer did not answer."), "warn");
     return false;
   }
 }
@@ -286,13 +287,13 @@ export function playHere() {
 export async function playThere(song: Track, at = 0) {
   if (await order({ type: "song", song, at })) {
     usePlayerStore.getState().setIsPlaying(false);
-    pushToast("Playing on your computer", "success");
+    pushToast(tr("Playing on your computer"), "success");
   }
 }
 
 /** Lines a song up on the computer without interrupting it. */
 export async function queueThere(song: Track) {
-  if (await order({ type: "queue", song })) pushToast("Added to your computer's queue", "success");
+  if (await order({ type: "queue", song })) pushToast(tr("Added to your computer's queue"), "success");
 }
 
 // ------------------------------------------------------------------------------

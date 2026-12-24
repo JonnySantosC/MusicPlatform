@@ -81,7 +81,7 @@ class ServerTest {
 
     @Before
     fun start() {
-        val pages = mapOf("index.html" to "<title>Aura Music</title>", "assets/app.js" to "1")
+        val pages = mapOf("index.html" to "<title>Monkey Music</title>", "assets/app.js" to "1")
         server = AuraServer(0, folder.root, { path -> pages[path]?.let { ByteArrayInputStream(it.toByteArray()) } }, downloader, null, "secret", web, streams)
         server.start()
         base = "http://127.0.0.1:${server.listeningPort}"
@@ -220,8 +220,8 @@ class ServerTest {
 
     @Test
     fun serves_the_app_but_guards_the_api() {
-        assertTrue(String(get("/", cookie = null).body).contains("Aura Music"))
-        assertTrue(String(get("/some/page", cookie = null).body).contains("Aura Music"))
+        assertTrue(String(get("/", cookie = null).body).contains("Monkey Music"))
+        assertTrue(String(get("/some/page", cookie = null).body).contains("Monkey Music"))
         assertEquals(404, get("/missing.js").status)
         assertEquals(404, get("/..%2F..%2Fsecret.txt").status)
         assertEquals(200, get("/api/health", cookie = null).status)

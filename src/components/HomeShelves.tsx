@@ -19,8 +19,9 @@ import { JumpBackIn } from "./JumpBackIn";
 import { Releases } from "./Releases";
 import { buildDrive } from "../dailyDrive";
 import { HOME_CARDS, type HomeCard } from "../homeCards";
+import { tr, trn } from "../i18n";
 
-const SIZES = [["large", "Large"], ["compact", "Compact"]] as const;
+const SIZES = [["large", tr("Large")], ["compact", tr("Compact")]] as const;
 
 export function HomeShelves() {
   const library = usePlayerStore(
@@ -49,7 +50,7 @@ export function HomeShelves() {
     void audioEngine.unlock();
     try {
       const tracks = await buildWeekly();
-      if (!usePlayerStore.getState().playMix(tracks)) pushToast("Could not build it. Check your connection.", "warn");
+      if (!usePlayerStore.getState().playMix(tracks)) pushToast(tr("Could not build it. Check your connection."), "warn");
     } finally {
       setWeeklyBusy(false);
     }
@@ -81,7 +82,7 @@ export function HomeShelves() {
     void audioEngine.unlock(); // while the click still counts
     try {
       const tracks = await buildDrive();
-      if (!tracks) pushToast("Nothing new from your shows, or no connection.", "warn");
+      if (!tracks) pushToast(tr("Nothing new from your shows, or no connection."), "warn");
       else {
         usePlayerStore.getState().replaceQueueAndPlay(tracks, 0);
       }
@@ -114,8 +115,8 @@ export function HomeShelves() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "clamp(16px, 2vh, 26px)" }}>
       {shelf.length > 0 && (
-        <section aria-label="Pinned">
-          <div className="eyebrow" style={{ marginBottom: "8px" }}>Pinned</div>
+        <section aria-label={tr("Pinned")}>
+          <div className="eyebrow" style={{ marginBottom: "8px" }}>{tr("Pinned")}</div>
           <div className="pin-row">
             {shelf.map((item) => (
               <button key={item.key} className="btn-glass pin-card" onClick={item.open}>
@@ -134,23 +135,23 @@ export function HomeShelves() {
       <Releases />
 
       <div className="shelf-head">
-        <span className="eyebrow">For you</span>
+        <span className="eyebrow">{tr("For you")}</span>
         <button className="btn-glass pill" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-          <SlidersHorizontal size={14} /> {editing ? "Done" : "Customize"}
+          <SlidersHorizontal size={14} /> {editing ? tr("Done") : tr("Customize")}
         </button>
       </div>
       {editing && (
-        <div className="glass-panel home-edit" role="group" aria-label="Customize Home">
+        <div className="glass-panel home-edit" role="group" aria-label={tr("Customize Home")}>
           <Choices
-            label="Box size"
+            label={tr("Box size")}
             options={SIZES}
             value={compact ? "compact" : "large"}
             onPick={(size) => {
               if ((size === "compact") !== compact) usePlayerStore.getState().toggleCompactMode();
             }}
           />
-          <div className="pill-row" role="group" aria-label="Boxes shown" style={{ alignItems: "center", fontSize: "0.84rem" }}>
-            <span>Show</span>
+          <div className="pill-row" role="group" aria-label={tr("Boxes shown")} style={{ alignItems: "center", fontSize: "0.84rem" }}>
+            <span>{tr("Show")}</span>
             {HOME_CARDS.filter(([id]) => available[id]).map(([id, name]) => (
               <button
                 key={id}
@@ -170,8 +171,8 @@ export function HomeShelves() {
         <section className="glass-panel mix-card mix-card-flow">
           <InfinityIcon size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2>My Flow</h2>
-            <p>An endless mix of your favourites and new finds.</p>
+            <h2>{tr("My Flow")}</h2>
+            <p>{tr("An endless mix of your favourites and new finds.")}</p>
           </div>
           <button
             className="pill pill-primary"
@@ -182,23 +183,23 @@ export function HomeShelves() {
               setBusy(false);
             }}
           >
-            {busy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play My Flow
+            {busy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} {tr("Play My Flow")}
           </button>
           <div style={{ width: "100%" }}>
-            <Choices label="Lean" options={FLOW_TUNES} value={flowTune} onPick={(t) => usePlayerStore.getState().setFlowTune(t)} />
+            <Choices label={tr("Lean")} options={FLOW_TUNES} value={flowTune} onPick={(t) => usePlayerStore.getState().setFlowTune(t)} />
           </div>
         </section>
         )}
 
         {shows("weekly") && (
-          <section className="glass-panel mix-card mix-card-night" aria-label="Discover Weekly">
+          <section className="glass-panel mix-card mix-card-night" aria-label={tr("Discover Weekly")}>
             <Compass size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h2>Discover Weekly</h2>
-              <p>New songs for you, fresh every Monday.</p>
+              <h2>{tr("Discover Weekly")}</h2>
+              <p>{tr("New songs for you, fresh every Monday.")}</p>
             </div>
             <button className="pill pill-primary" disabled={weeklyBusy} onClick={() => void playWeekly()}>
-              {weeklyBusy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play
+              {weeklyBusy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} {tr("Play")}
             </button>
           </section>
         )}
@@ -207,8 +208,8 @@ export function HomeShelves() {
           <section className="glass-panel mix-card mix-card-evening">
             <Mic size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h2>Aura DJ</h2>
-              <p>Your Flow, with a voice between songs.</p>
+              <h2>{tr("Monkey DJ")}</h2>
+              <p>{tr("Your Flow, with a voice between songs.")}</p>
             </div>
             <button
               className={djOn ? "btn-glass pill btn-glass-active" : "pill pill-primary"}
@@ -222,7 +223,7 @@ export function HomeShelves() {
               }}
             >
               {djBusy ? <Loader2 size={15} className="spin" /> : <Mic size={15} />}
-              {djOn ? "Stop DJ" : "Start DJ"}
+              {djOn ? tr("Stop DJ") : tr("Start DJ")}
             </button>
           </section>
         )}
@@ -231,78 +232,78 @@ export function HomeShelves() {
         <section className="glass-panel mix-card mix-card-morning">
           <Wand2 size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2>Describe a playlist</h2>
-            <p>Say what you want to hear and get a list.</p>
+            <h2>{tr("Describe a playlist")}</h2>
+            <p>{tr("Say what you want to hear and get a list.")}</p>
           </div>
           <button className="pill pill-primary" onClick={() => useUiStore.getState().setPromptOpen(true)}>
-            <Sparkles size={15} /> Create
+            <Sparkles size={15} /> {tr("Create")}
           </button>
         </section>
         )}
 
         {shows("blend") && (
-        <section className="glass-panel mix-card mix-card-afternoon" aria-label="Blend">
+        <section className="glass-panel mix-card mix-card-afternoon" aria-label={tr("Blend")}>
           <Blend size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2>Blend</h2>
-            <p>One mix from your taste and someone else's.</p>
+            <h2>{tr("Blend")}</h2>
+            <p>{tr("One mix from your taste and someone else's.")}</p>
           </div>
           <button className="pill pill-primary" onClick={() => useUiStore.getState().setBlend({ code: "" })}>
-            <Blend size={15} /> Start
+            <Blend size={15} /> {tr("Start")}
           </button>
         </section>
         )}
 
         {shows("samples") && (
-        <section className="glass-panel mix-card mix-card-morning" aria-label="Samples">
+        <section className="glass-panel mix-card mix-card-morning" aria-label={tr("Samples")}>
           <GalleryVerticalEnd size={26} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2>Samples</h2>
-            <p>Swipe through 30-second clips of songs you do not have.</p>
+            <h2>{tr("Samples")}</h2>
+            <p>{tr("Swipe through 30-second clips of songs you do not have.")}</p>
           </div>
           <button className="pill pill-primary" onClick={() => useUiStore.getState().setSamplesOpen(true)}>
-            <Play size={15} fill="#0a0a0f" /> Open
+            <Play size={15} fill="#0a0a0f" /> {tr("Open")}
           </button>
         </section>
         )}
 
         {shows("game") && (
-          <section className="glass-panel mix-card mix-card-evening" aria-label="Guess the Song">
+          <section className="glass-panel mix-card mix-card-evening" aria-label={tr("Guess the Song")}>
             <Gamepad2 size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h2>Guess the Song</h2>
-              <p>Ten seconds of your own music. Which one is it?</p>
+              <h2>{tr("Guess the Song")}</h2>
+              <p>{tr("Ten seconds of your own music. Which one is it?")}</p>
             </div>
             <button className="pill pill-primary" onClick={() => useUiStore.getState().setGameOpen(true)}>
-              <Play size={15} fill="#0a0a0f" /> Play
+              <Play size={15} fill="#0a0a0f" /> {tr("Play")}
             </button>
           </section>
         )}
 
         {shows("drive") && (
-          <section className="glass-panel mix-card mix-card-afternoon" aria-label="Daily Drive">
+          <section className="glass-panel mix-card mix-card-afternoon" aria-label={tr("Daily Drive")}>
             <Car size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h2>Daily Drive</h2>
-              <p>News from your shows, with your songs in between.</p>
+              <h2>{tr("Daily Drive")}</h2>
+              <p>{tr("News from your shows, with your songs in between.")}</p>
             </div>
             <button className="pill pill-primary" disabled={driveBusy} onClick={() => void playDrive()}>
-              {driveBusy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play
+              {driveBusy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} {tr("Play")}
             </button>
           </section>
         )}
 
         {shows("daylist") && (
-          <section className={`glass-panel mix-card daylist mix-card-${day.part}`} aria-label="Daylist">
+          <section className={`glass-panel mix-card daylist mix-card-${day.part}`} aria-label={tr("Daylist")}>
             <Sunrise size={26} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <h2>{day.name}</h2>
-              <p>{day.tracks.length} songs you reach for around now.</p>
+              <p>{trn(day.tracks.length, "{n} song you reach for around now.", "{n} songs you reach for around now.")}</p>
             </div>
             <button className="pill pill-primary" onClick={() => play(day.tracks)}>
-              <Play size={15} fill="#0a0a0f" /> Play
+              <Play size={15} fill="#0a0a0f" /> {tr("Play")}
             </button>
-            <button className="btn-glass pill" aria-label={`Shuffle ${day.name}`} onClick={() => play(shuffleForPlay(day.tracks))}>
+            <button className="btn-glass pill" aria-label={tr("Shuffle {name}", { name: day.name })} onClick={() => play(shuffleForPlay(day.tracks))}>
               <Shuffle size={15} />
             </button>
           </section>

@@ -13,6 +13,7 @@ import { playFlow } from "../flow";
 import { startRadio } from "../radio";
 import { startDj, stopDj } from "../dj";
 import { pipSupported, toggleFloatingPlayer } from "../pip";
+import { tr } from "../i18n";
 
 interface Item {
   id: string;
@@ -26,49 +27,49 @@ function actions(showShortcuts: () => void): Item[] {
   const ui = () => useUiStore.getState();
   const player = () => usePlayerStore.getState();
   const item = (label: string, icon: ReactNode, run: () => void): Item => ({
-    id: `action:${label}`, label, hint: "Action", icon, run,
+    id: `action:${label}`, label, hint: tr("Action"), icon, run,
   });
-  const page = (label: string, icon: ReactNode, run: () => void) => item(`Go to ${label}`, icon, run);
+  const page = (label: string, icon: ReactNode, run: () => void) => item(tr("Go to {label}", { label }), icon, run);
   return [
-    item("Play or Pause", <Play size={15} />, () => {
+    item(tr("Play or Pause"), <Play size={15} />, () => {
       void audioEngine.unlock();
       player().setIsPlaying(!player().isPlaying);
     }),
-    item("Next Song", <SkipForward size={15} />, () => player().nextTrack()),
-    item("Previous Song", <SkipBack size={15} />, () => player().prevTrack()),
-    item("Play My Flow", <Sparkles size={15} />, () => void playFlow()),
-    item("Describe a Playlist", <Sparkles size={15} />, () => ui().setPromptOpen(true)),
-    item("DJ On or Off", <Radio size={15} />, () => (ui().djOn ? stopDj() : void startDj())),
-    item("Shuffle On or Off", <Shuffle size={15} />, () => player().toggleShuffle()),
-    item("Sleep Timer: 30 Minutes", <Moon size={15} />, () => player().startSleepTimer(30)),
-    item("Private Session On or Off", <EyeOff size={15} />, () => player().togglePrivateSession()),
-    item("Sing Mode On or Off", <Music2 size={15} />, () => player().toggleSingMode()),
+    item(tr("Next Song"), <SkipForward size={15} />, () => player().nextTrack()),
+    item(tr("Previous Song"), <SkipBack size={15} />, () => player().prevTrack()),
+    item(tr("Play My Flow"), <Sparkles size={15} />, () => void playFlow()),
+    item(tr("Describe a Playlist"), <Sparkles size={15} />, () => ui().setPromptOpen(true)),
+    item(tr("DJ On or Off"), <Radio size={15} />, () => (ui().djOn ? stopDj() : void startDj())),
+    item(tr("Shuffle On or Off"), <Shuffle size={15} />, () => player().toggleShuffle()),
+    item(tr("Sleep Timer: 30 Minutes"), <Moon size={15} />, () => player().startSleepTimer(30)),
+    item(tr("Private Session On or Off"), <EyeOff size={15} />, () => player().togglePrivateSession()),
+    item(tr("Sing Mode On or Off"), <Music2 size={15} />, () => player().toggleSingMode()),
     ...(pipSupported()
-      ? [item("Floating Mini Player", <Maximize2 size={15} />, () => void toggleFloatingPlayer())]
+      ? [item(tr("Floating Mini Player"), <Maximize2 size={15} />, () => void toggleFloatingPlayer())]
       : []),
-    item("Open Full Screen Player", <Maximize2 size={15} />, () => ui().setNowPlayingOpen(true)),
-    item("Start or Show a Jam", <Users size={15} />, () => ui().setJamOpen(true)),
-    item("Blend with Someone", <Blend size={15} />, () => ui().setBlend({ code: "" })),
-    item("Car Mode", <Car size={15} />, () => ui().setCarOpen(true)),
-    item("Guess the Song", <Gamepad2 size={15} />, () => ui().setGameOpen(true)),
-    item("Samples: Swipe Through New Songs", <Sparkles size={15} />, () => ui().setSamplesOpen(true)),
-    item("Open Queue", <ListMusic size={15} />, () => ui().setDrawer("queue")),
-    item("Open Equalizer", <Sliders size={15} />, () => ui().setDrawer("eq")),
-    page("Home", <Home size={15} />, () => ui().go("home")),
-    page("Search", <Search size={15} />, () => ui().go("search")),
-    page("Charts", <TrendingUp size={15} />, () => ui().openDiscover("charts")),
-    page("New Releases", <Sparkles size={15} />, () => ui().openDiscover("new")),
-    page("Internet Radio", <Radio size={15} />, () => ui().openDiscover("radio")),
-    page("Podcasts", <Music2 size={15} />, () => ui().openDiscover("podcasts")),
-    page("Liked Music", <Heart size={15} />, () => ui().go("liked")),
-    page("Downloaded", <Download size={15} />, () => ui().go("downloaded")),
-    page("Library", <Library size={15} />, () => ui().go("library")),
-    page("Smart Playlists", <Wand2 size={15} />, () => ui().go("smart")),
-    page("Your Sound", <TrendingUp size={15} />, () => ui().openSound("overview")),
-    page("History", <Clock size={15} />, () => ui().openSound("history")),
-    page("Recap", <Sparkles size={15} />, () => ui().openSound("recap")),
-    page("Settings", <Settings size={15} />, () => ui().go("settings")),
-    item("Keyboard Shortcuts", <Keyboard size={15} />, showShortcuts),
+    item(tr("Open Full Screen Player"), <Maximize2 size={15} />, () => ui().setNowPlayingOpen(true)),
+    item(tr("Start or Show a Jam"), <Users size={15} />, () => ui().setJamOpen(true)),
+    item(tr("Blend with Someone"), <Blend size={15} />, () => ui().setBlend({ code: "" })),
+    item(tr("Car Mode"), <Car size={15} />, () => ui().setCarOpen(true)),
+    item(tr("Guess the Song"), <Gamepad2 size={15} />, () => ui().setGameOpen(true)),
+    item(tr("Samples: Swipe Through New Songs"), <Sparkles size={15} />, () => ui().setSamplesOpen(true)),
+    item(tr("Open Queue"), <ListMusic size={15} />, () => ui().setDrawer("queue")),
+    item(tr("Open Equalizer"), <Sliders size={15} />, () => ui().setDrawer("eq")),
+    page(tr("Home"), <Home size={15} />, () => ui().go("home")),
+    page(tr("Search"), <Search size={15} />, () => ui().go("search")),
+    page(tr("Charts"), <TrendingUp size={15} />, () => ui().openDiscover("charts")),
+    page(tr("New Releases"), <Sparkles size={15} />, () => ui().openDiscover("new")),
+    page(tr("Internet Radio"), <Radio size={15} />, () => ui().openDiscover("radio")),
+    page(tr("Podcasts"), <Music2 size={15} />, () => ui().openDiscover("podcasts")),
+    page(tr("Liked Music"), <Heart size={15} />, () => ui().go("liked")),
+    page(tr("Downloaded"), <Download size={15} />, () => ui().go("downloaded")),
+    page(tr("Library"), <Library size={15} />, () => ui().go("library")),
+    page(tr("Smart Playlists"), <Wand2 size={15} />, () => ui().go("smart")),
+    page(tr("Your Sound"), <TrendingUp size={15} />, () => ui().openSound("overview")),
+    page(tr("History"), <Clock size={15} />, () => ui().openSound("history")),
+    page(tr("Recap"), <Sparkles size={15} />, () => ui().openSound("recap")),
+    page(tr("Settings"), <Settings size={15} />, () => ui().go("settings")),
+    item(tr("Keyboard Shortcuts"), <Keyboard size={15} />, showShortcuts),
   ];
 }
 
@@ -98,14 +99,14 @@ function results(query: string, showShortcuts: () => void): Item[] {
     .filter((p) => matches(p.name))
     .slice(0, 4)
     .map((p) => ({
-      id: `playlist:${p.id}`, label: p.name, hint: "Playlist", icon: <ListMusic size={15} />,
+      id: `playlist:${p.id}`, label: p.name, hint: tr("Playlist"), icon: <ListMusic size={15} />,
       run: () => ui.openPlaylist(p.id),
     }));
   const artists: Item[] = topArtists(state, 500)
     .filter(matches)
     .slice(0, 4)
     .map((name) => ({
-      id: `artist:${name}`, label: name, hint: "Artist", icon: <User size={15} />,
+      id: `artist:${name}`, label: name, hint: tr("Artist"), icon: <User size={15} />,
       run: () => ui.openArtist(name),
     }));
 
@@ -115,9 +116,9 @@ function results(query: string, showShortcuts: () => void): Item[] {
     ...playlists,
     ...artists,
     ...songs,
-    { id: "search", label: `Search YouTube Music for "${q}"`, hint: "Online", icon: <Search size={15} />,
+    { id: "search", label: tr("Search YouTube Music for \"{q}\"", { q }), hint: tr("Online"), icon: <Search size={15} />,
       run: () => ui.searchFor(q) },
-    { id: "radio", label: `Start a "${q}" radio mix`, hint: "Online", icon: <Radio size={15} />,
+    { id: "radio", label: tr("Start a \"{q}\" radio mix", { q }), hint: tr("Online"), icon: <Radio size={15} />,
       run: () => void startRadio(q, `"${q}"`) },
   ];
 }
@@ -174,7 +175,7 @@ function Panel({ onShowShortcuts }: { onShowShortcuts: () => void }) {
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-label="Quick search"
+        aria-label={tr("Quick search")}
         className="palette"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
@@ -185,8 +186,8 @@ function Panel({ onShowShortcuts }: { onShowShortcuts: () => void }) {
           aria-expanded="true"
           aria-controls="palette-list"
           aria-activedescendant={items[selected] ? `palette-${selected}` : undefined}
-          aria-label="Search songs, artists, playlists and actions"
-          placeholder="Songs, artists, playlists, actions..."
+          aria-label={tr("Search songs, artists, playlists and actions")}
+          placeholder={tr("Songs, artists, playlists, actions...")}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

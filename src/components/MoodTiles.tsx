@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { GENRES, MOODS, type Mood } from "../moods";
 import { playMood } from "../playMood";
+import { tr } from "../i18n";
 
 export function MoodTiles() {
   const [busy, setBusy] = useState<string | null>(null);
@@ -15,7 +16,7 @@ export function MoodTiles() {
 
   return (
     <>
-      {([["Moods", MOODS], ["Genres", GENRES]] as const).map(([title, list]) => (
+      {([[tr("Moods"), MOODS], [tr("Genres"), GENRES]] as const).map(([title, list]) => (
         <section key={title} aria-label={title} style={{ marginBottom: "18px" }}>
           <h2 className="section-title">{title}</h2>
           <div className="mood-grid">

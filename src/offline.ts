@@ -8,6 +8,7 @@ import { onMobileData } from "./dataSaver";
 import { mostPlayed } from "./smartDownloads";
 import { isBlocked } from "./store/blocking";
 import { keepLyrics } from "./lyrics";
+import { tr, trn } from "./i18n";
 
 export const isChapter = (track: { id: string }) => track.id.startsWith("book-");
 
@@ -88,7 +89,7 @@ async function alreadyDownloaded(ids: string[]): Promise<Set<string>> {
   const done = new Set<string>();
   for (let i = 0; i < ids.length; i += 100) {
     const res = await fetch(`/api/cached/batch?ids=${ids.slice(i, i + 100).join(",")}`);
-    if (!res.ok) throw new Error("cache check failed");
+    if (!res.ok) throw new Error(tr("cache check failed"));
     const data: { results: Record<string, boolean> } = await res.json();
     for (const [id, cached] of Object.entries(data.results)) if (cached) done.add(id);
   }
@@ -165,7 +166,7 @@ export function startAutoOffline(): () => void {
           if (await downloadOffline(track)) saved += 1;
           else failed.add(track.id);
         }
-        if (saved) pushToast(`Saved ${saved} song${saved === 1 ? "" : "s"} for offline`, "success");
+        if (saved) pushToast(trn(saved, "Saved {n} song for offline", "Saved {n} songs for offline"), "success");
       } while (again && !stopped);
     } catch {
       // The server is not reachable; the next change or reconnect retries.
@@ -220,13 +221,13 @@ export function cancelDownloadMany() {
 /** Download a whole list, one song at a time, with progress shown under `key`. */
 export async function downloadMany(key: string, tracks: Track[]) {
   if (useUiStore.getState().downloadJob) {
-    pushToast("Another download is still running.", "warn");
+    pushToast(tr("Another download is still running."), "warn");
     return;
   }
   const saved = usePlayerStore.getState().offlineTracks;
   const todo = tracks.filter((t) => (t.source === "youtube" || isChapter(t)) && !saved[t.id]);
   if (!todo.length) {
-    pushToast("Everything here is already downloaded.", "success");
+    pushToast(tr("Everything here is already downloaded."), "success");
     return;
   }
   const job = (activeJob = Date.now());
@@ -239,9 +240,11 @@ export async function downloadMany(key: string, tracks: Track[]) {
   activeJob = 0;
   useUiStore.getState().setDownloadJob(null);
   const ok = todo.length - failed;
-  const noun = isChapter(todo[0]) ? "chapter" : "song";
+  const done = isChapter(todo[0])
+    ? trn(ok, "Downloaded {n} chapter", "Downloaded {n} chapters")
+    : trn(ok, "Downloaded {n} song", "Downloaded {n} songs");
   pushToast(
-    failed ? `Downloaded ${ok} ${noun}s, ${failed} failed.` : `Downloaded ${ok} ${noun}${ok === 1 ? "" : "s"}`,
+    failed ? tr("{done}, {failed} failed.", { done, failed }) : done,
     failed ? "warn" : "success"
   );
 }

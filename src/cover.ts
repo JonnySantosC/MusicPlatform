@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 // A playlist's own picture: cut square and shrunk on the device before it is kept.
 
 const SIZE = 320;
@@ -19,7 +20,7 @@ export async function coverFromFile(file: File): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("no canvas");
+  if (!context) throw new Error(tr("no canvas"));
   const { x, y, side } = middleSquare(picture.width, picture.height);
   context.drawImage(picture, x, y, side, side, 0, 0, SIZE, SIZE);
   picture.close();
@@ -27,5 +28,5 @@ export async function coverFromFile(file: File): Promise<string> {
     const data = canvas.toDataURL("image/jpeg", quality);
     if (data.length <= MAX_COVER) return data;
   }
-  throw new Error("picture too detailed");
+  throw new Error(tr("picture too detailed"));
 }

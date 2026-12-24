@@ -6,6 +6,7 @@ import { smartPlaylists, type SmartPlaylist } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
+import { tr, trn } from "../i18n";
 
 export function SmartPlaylistsView() {
   const library = usePlayerStore(
@@ -43,10 +44,10 @@ export function SmartPlaylistsView() {
             gap: "10px",
           }}
         >
-          <Wand2 size={26} /> Smart Playlists
+          <Wand2 size={26} /> {tr("Smart Playlists")}
         </h1>
         <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-          These update themselves from what you play and like.
+          {tr("These update themselves from what you play and like.")}
         </p>
       </header>
 
@@ -75,7 +76,7 @@ export function SmartPlaylistsView() {
             <span style={{ fontWeight: 800 }}>{list.name}</span>
             <span style={{ fontSize: "0.76rem", opacity: 0.72 }}>{list.description}</span>
             <span style={{ fontSize: "0.72rem", opacity: 0.6 }}>
-              {list.tracks.length} song{list.tracks.length === 1 ? "" : "s"}
+              {trn(list.tracks.length, "{n} song", "{n} songs")}
             </span>
           </button>
         ))}
@@ -83,26 +84,26 @@ export function SmartPlaylistsView() {
 
       {active.tracks.length === 0 ? (
         <div className="glass-panel" style={{ padding: "24px", borderRadius: "18px", opacity: 0.75 }}>
-          Nothing here yet. Play and like a few songs and this list fills itself.
+          {tr("Nothing here yet. Play and like a few songs and this list fills itself.")}
         </div>
       ) : (
         <>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <button onClick={() => play(active.tracks)} style={primaryPill}>
-              <Play size={15} fill="#0a0a0f" /> Play
+              <Play size={15} fill="#0a0a0f" /> {tr("Play")}
             </button>
             <button onClick={() => play(shuffleForPlay(active.tracks))} className="btn-glass" style={pill}>
-              <Shuffle size={15} /> Shuffle
+              <Shuffle size={15} /> {tr("Shuffle")}
             </button>
             <button
               onClick={() => {
                 usePlayerStore.getState().createPlaylistWithTracks(active.name, active.tracks);
-                pushToast(`Saved "${active.name}" to your playlists`, "success");
+                pushToast(tr("Saved \"{name}\" to your playlists", { name: active.name }), "success");
               }}
               className="btn-glass"
               style={pill}
             >
-              <Save size={15} /> Save as Playlist
+              <Save size={15} /> {tr("Save as Playlist")}
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>

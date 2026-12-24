@@ -4,6 +4,7 @@ import { ImagePlus, X } from "lucide-react";
 import { usePlayerStore, type Playlist } from "../store/player";
 import { coverFromFile, MAX_ALL_COVERS } from "../cover";
 import { pushToast } from "../utils/toast";
+import { tr } from "../i18n";
 
 export function CoverPicker({ playlist }: { playlist: Playlist }) {
   async function choose(file: File | undefined) {
@@ -12,23 +13,23 @@ export function CoverPicker({ playlist }: { playlist: Playlist }) {
       const cover = await coverFromFile(file);
       const others = usePlayerStore.getState().playlists.reduce((sum, p) => sum + (p.id === playlist.id ? 0 : (p.cover?.length ?? 0)), 0);
       if (others + cover.length > MAX_ALL_COVERS) {
-        pushToast("No room for more pictures. Remove one from another playlist.", "warn");
+        pushToast(tr("No room for more pictures. Remove one from another playlist."), "warn");
         return;
       }
       usePlayerStore.getState().setPlaylistLook(playlist.id, { cover });
     } catch {
-      pushToast("Could not use that picture.", "warn");
+      pushToast(tr("Could not use that picture."), "warn");
     }
   }
 
   return (
     <div className="cover-tools">
-      <label className="btn-glass" title="Choose a picture for this playlist">
+      <label className="btn-glass" title={tr("Choose a picture for this playlist")}>
         <ImagePlus size={15} />
         <input
           type="file"
           accept="image/*"
-          aria-label="Choose a playlist picture"
+          aria-label={tr("Choose a playlist picture")}
           onChange={(e) => {
             void choose(e.target.files?.[0]);
             e.target.value = "";
@@ -38,8 +39,8 @@ export function CoverPicker({ playlist }: { playlist: Playlist }) {
       {playlist.cover && (
         <button
           className="btn-glass"
-          aria-label="Remove the playlist picture"
-          title="Remove the picture"
+          aria-label={tr("Remove the playlist picture")}
+          title={tr("Remove the picture")}
           onClick={() => usePlayerStore.getState().setPlaylistLook(playlist.id, { cover: "" })}
         >
           <X size={15} />
@@ -54,8 +55,8 @@ export function Description({ playlist }: { playlist: Playlist }) {
 
   if (draft === null) {
     return (
-      <button className={`playlist-about ${playlist.about ? "" : "playlist-about-empty"}`} title="Edit the description" onClick={() => setDraft(playlist.about ?? "")}>
-        {playlist.about || "Add a description"}
+      <button className={`playlist-about ${playlist.about ? "" : "playlist-about-empty"}`} title={tr("Edit the description")} onClick={() => setDraft(playlist.about ?? "")}>
+        {playlist.about || tr("Add a description")}
       </button>
     );
   }
@@ -68,7 +69,7 @@ export function Description({ playlist }: { playlist: Playlist }) {
     <textarea
       autoFocus
       className="text-input playlist-about-edit"
-      aria-label="Playlist description"
+      aria-label={tr("Playlist description")}
       maxLength={300}
       rows={2}
       value={draft}

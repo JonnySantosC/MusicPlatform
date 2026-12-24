@@ -1,4 +1,4 @@
-// "Aura Connect": a phone sees what the computer is playing and controls it.
+// "Monkey Connect": a phone sees what the computer is playing and controls it.
 //
 // A window on the computer reports what it plays and waits here for orders; the
 // request is held open until there is one, so a press on the phone arrives at
@@ -20,10 +20,10 @@ const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : 
 const number = (value, min, max) =>
   typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : null;
 
-// Aura's own addresses, or an Internet Archive recording.
+// Monkey Music's own addresses, or an Internet Archive recording.
 const PLAYABLE = /^(\/api\/[A-Za-z0-9]|https:\/\/archive\.org\/)/;
 
-/** A song as it may pass between devices: only addresses Aura itself makes. */
+/** A song as it may pass between devices: only addresses Monkey Music itself makes. */
 export function connectSong(value) {
   const id = text(value?.id, 200);
   const audioUrl = text(value?.audioUrl, 4000);

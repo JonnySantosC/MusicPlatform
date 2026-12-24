@@ -1,6 +1,7 @@
-// Loads JSON from Aura's server, with loading and error states.
+// Loads JSON from Monkey Music's server, with loading and error states.
 import { useEffect, useState } from "react";
 import { fetchWithin } from "./utils/apiFetch";
+import { tr } from "./i18n";
 
 export interface Loaded<T> {
   data: T | null;
@@ -20,12 +21,12 @@ export function useLoad<T>(url: string | null): Loaded<T> {
     fetchWithin(60_000, url, { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
-        if (!res.ok || !data) throw new Error(data?.error || "That is unavailable right now.");
+        if (!res.ok || !data) throw new Error(data?.error || tr("That is unavailable right now."));
         setState({ url, data, error: null });
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setState({ url, data: null, error: err instanceof Error ? err.message : "Unavailable." });
+        setState({ url, data: null, error: err instanceof Error ? err.message : tr("Unavailable.") });
       });
     return () => controller.abort();
   }, [url, attempt]);

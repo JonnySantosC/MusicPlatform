@@ -8,21 +8,22 @@ import { usePlayerStore } from "../store/player";
 import { useUiStore, type View } from "../store/ui";
 import { isAndroidApp } from "../android";
 import { Modal } from "./Modal";
+import { tr } from "../i18n";
 
 const TABS: [View, string, typeof Home][] = [
-  ["home", "Home", Home],
-  ["search", "Search", Search],
-  ["discover", "Discover", Compass],
-  ["playlists", "Playlists", ListMusic],
+  ["home", tr("Home"), Home],
+  ["search", tr("Search"), Search],
+  ["discover", tr("Discover"), Compass],
+  ["playlists", tr("Playlists"), ListMusic],
 ];
 
 const MORE: [View, string, typeof Home][] = [
-  ["library", "Library", Library],
-  ["liked", "Liked Music", Heart],
-  ["downloaded", "Downloaded", Download],
-  ["smart", "Smart Playlists", Wand2],
-  ["stats", "Your Sound", TrendingUp],
-  ["settings", "Settings", Settings],
+  ["library", tr("Library"), Library],
+  ["liked", tr("Liked Music"), Heart],
+  ["downloaded", tr("Downloaded"), Download],
+  ["smart", tr("Smart Playlists"), Wand2],
+  ["stats", tr("Your Sound"), TrendingUp],
+  ["settings", tr("Settings"), Settings],
 ];
 
 export function BottomNav() {
@@ -48,7 +49,7 @@ export function BottomNav() {
 
   return (
     <>
-      <nav className="bottom-nav liquid-glass-ios" aria-label="Main">
+      <nav className="bottom-nav liquid-glass-ios" aria-label={tr("Main")}>
         {TABS.map(([id, label, Icon]) => (
           <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => {
               // The tab you are already on goes back to its top, as on an iPhone.
@@ -61,16 +62,16 @@ export function BottomNav() {
         ))}
         <button aria-current={inMore ? "page" : undefined} aria-haspopup="dialog" onClick={() => setMore(true)}>
           <Menu size={20} />
-          More
+          {tr("More")}
         </button>
       </nav>
 
       {more && (
-        <Modal title="More" icon={<Menu size={20} />} onClose={() => setMore(false)}>
+        <Modal title={tr("More")} icon={<Menu size={20} />} onClose={() => setMore(false)}>
           <div className="more-list">
             {remote && (
               <button className="btn-glass" onClick={choose(() => ui().setRemoteOpen(true))}>
-                <Monitor size={17} /> Your Computer
+                <Monitor size={17} /> {tr("Your Computer")}
               </button>
             )}
             {MORE.map(([id, label, Icon]) => (
@@ -79,18 +80,18 @@ export function BottomNav() {
               </button>
             ))}
             <button className="btn-glass" onClick={choose(() => ui().setPaletteOpen(true))}>
-              <Search size={17} /> Quick Search
+              <Search size={17} /> {tr("Quick Search")}
             </button>
             <button
               className={`btn-glass ${privateSession ? "btn-glass-active" : ""}`}
               aria-pressed={privateSession}
               onClick={choose(() => usePlayerStore.getState().togglePrivateSession())}
             >
-              <EyeOff size={17} /> Private Session {privateSession ? "On" : "Off"}
+              <EyeOff size={17} /> {tr("Private Session")} {privateSession ? tr("On") : tr("Off")}
             </button>
             {!isAndroidApp() && !remote && (
               <button className="btn-glass" onClick={choose(() => ui().setJamOpen(true))}>
-                <Users size={17} /> Jam
+                <Users size={17} /> {tr("Jam")}
               </button>
             )}
           </div>

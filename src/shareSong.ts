@@ -1,9 +1,10 @@
 // Sends one song to someone: its name and a link that opens it anywhere,
-// including in their Aura (paste it in Search, or share it to the Android app).
+// including in their Monkey Music (paste it in Search, or share it to the Android app).
 
 import type { Track } from "./store/player";
 import { artistName } from "./store/blocking";
 import { pushToast } from "./utils/toast";
+import { tr } from "./i18n";
 
 export function songMessage(track: Pick<Track, "id" | "title" | "artist" | "source">): string {
   const name = `${track.title} – ${artistName(track.artist)}`;
@@ -43,6 +44,6 @@ export async function shareSong(track: Track) {
       if ((err as { name?: string })?.name === "AbortError") return;
     }
   }
-  if (await copy(text)) pushToast("Song link copied. Paste it to send it.", "success");
-  else pushToast("Could not copy the link.", "warn");
+  if (await copy(text)) pushToast(tr("Song link copied. Paste it to send it."), "success");
+  else pushToast(tr("Could not copy the link."), "warn");
 }

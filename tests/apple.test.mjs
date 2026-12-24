@@ -15,16 +15,16 @@ function ask(gate, url, { cookie } = {}) {
   return { blocked, status: res.statusCode, headers, body: res.body };
 }
 
-describe("adding Aura to an iPhone's Home Screen", () => {
+describe("adding Monkey Music to an iPhone's Home Screen", () => {
   const key = "abcdefgh23";
   const manifestFile = path.join(dir, "manifest.json");
-  fs.writeFileSync(manifestFile, JSON.stringify({ name: "Aura Music", start_url: "/" }));
+  fs.writeFileSync(manifestFile, JSON.stringify({ name: "Monkey Music", start_url: "/" }));
   const gate = createLanGate(key, { manifestFile });
 
   it("puts the key in the address the Home Screen app opens, for a phone already let in", () => {
     const reply = ask(gate, "/manifest.json", { cookie: `aura_key=${key}` });
     expect(reply.blocked).toBe(true);
-    expect(JSON.parse(reply.body)).toEqual({ name: "Aura Music", start_url: `/?key=${key}` });
+    expect(JSON.parse(reply.body)).toEqual({ name: "Monkey Music", start_url: `/?key=${key}` });
     expect(reply.headers["Cache-Control"]).toBe("no-store");
   });
 

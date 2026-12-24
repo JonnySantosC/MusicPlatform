@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Monkey Music</string>
+    <string name="channel_playback">Reproducción</string>
+    <string name="previous">Anterior</string>
+    <string name="play">Reproducir</string>
+    <string name="pause">Pausar</string>
+    <string name="play_pause">Reproducir o pausar</string>
+    <string name="next">Siguiente</string>
+    <string name="back_15">Retroceder 15 segundos</string>
+    <string name="forward_30">Adelantar 30 segundos</string>
+    <string name="tap_to_open">Toca para abrir</string>
+    <string name="saved_to_downloads">Guardado en Descargas: %1$s</string>
+    <string name="could_not_save">No se pudo guardar el archivo</string>
+    <string name="could_not_start">Monkey Music no pudo iniciar. Reinicia el teléfono e inténtalo de nuevo.</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_liked">Tus me gusta</string>
+    <string name="shortcut_playlists">Playlists</string>
+    <string name="shortcut_discover">Descubrir</string>
+</resources>

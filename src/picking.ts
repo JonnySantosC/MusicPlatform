@@ -2,6 +2,7 @@
 import type { Track } from "./store/player";
 import { artistKey } from "./store/blocking";
 import { uniqueById } from "./store/sanitize";
+import { tr } from "./i18n";
 
 export interface SongName {
   title: string;
@@ -90,9 +91,9 @@ export function nextAt(time: string, now: number) {
 
 export type FlowTune = "familiar" | "balanced" | "discover";
 export const FLOW_TUNES = [
-  ["familiar", "Familiar"],
-  ["balanced", "Balanced"],
-  ["discover", "Discover"],
+  ["familiar", tr("Familiar")],
+  ["balanced", tr("Balanced")],
+  ["discover", tr("Discover")],
 ] as const;
 
 /**

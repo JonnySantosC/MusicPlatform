@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { usePlayerStore, type Playlist } from "../store/player";
+import { tr } from "../i18n";
 
 const NEW = "\u0000new";
 
@@ -22,8 +23,8 @@ export function FolderPicker({ playlist }: { playlist: Playlist }) {
       <input
         autoFocus
         className="text-input"
-        aria-label="New folder name"
-        placeholder="Folder name"
+        aria-label={tr("New folder name")}
+        placeholder={tr("Folder name")}
         maxLength={40}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -42,17 +43,17 @@ export function FolderPicker({ playlist }: { playlist: Playlist }) {
   return (
     <select
       className="text-input folder-picker"
-      aria-label="Folder"
+      aria-label={tr("Folder")}
       value={playlist.folder ?? ""}
       onChange={(e) => (e.target.value === NEW ? setNaming(true) : put(e.target.value))}
     >
-      <option value="">No folder</option>
+      <option value="">{tr("No folder")}</option>
       {folders.map((folder) => (
         <option key={folder} value={folder}>
           {folder}
         </option>
       ))}
-      <option value={NEW}>New folder...</option>
+      <option value={NEW}>{tr("New folder...")}</option>
     </select>
   );
 }

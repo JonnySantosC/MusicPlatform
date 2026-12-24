@@ -71,7 +71,7 @@ export interface RemotePlayer {
 }
 
 interface UiState {
-  /** Set only on a device using the computer's link; "player" is null while Aura is closed there. */
+  /** Set only on a device using the computer's link; "player" is null while Monkey Music is closed there. */
   remote: { player: RemotePlayer | null } | null;
   setRemote: (remote: UiState["remote"]) => void;
   remoteOpen: boolean;

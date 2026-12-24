@@ -8,6 +8,7 @@ import { artistName } from "../store/blocking";
 import { audioEngine } from "../audio/audioEngine";
 import { useSongSwipe } from "../useSwipe";
 import { useWakeLock } from "../useWakeLock";
+import { tr } from "../i18n";
 
 export function CarMode() {
   const open = useUiStore((s) => s.carOpen);
@@ -42,13 +43,13 @@ function Screen() {
 
   if (!track) {
     return (
-      <div className="car-mode" role="dialog" aria-modal="true" aria-label="Car mode">
+      <div className="car-mode" role="dialog" aria-modal="true" aria-label={tr("Car mode")}>
         <button className="btn-glass car-exit" onClick={close}>
-          <X size={26} /> Exit car mode
+          <X size={26} /> {tr("Exit car mode")}
         </button>
         <div className="car-words" style={{ margin: "auto", textAlign: "center" }}>
-          <h2>Nothing is playing</h2>
-          <p>Start a song and its controls appear here.</p>
+          <h2>{tr("Nothing is playing")}</h2>
+          <p>{tr("Start a song and its controls appear here.")}</p>
         </div>
       </div>
     );
@@ -56,9 +57,9 @@ function Screen() {
   const state = usePlayerStore.getState;
 
   return (
-    <div className="car-mode" role="dialog" aria-modal="true" aria-label="Car mode" {...swipe}>
+    <div className="car-mode" role="dialog" aria-modal="true" aria-label={tr("Car mode")} {...swipe}>
       <button className="btn-glass car-exit" onClick={close}>
-        <X size={26} /> Exit car mode
+        <X size={26} /> {tr("Exit car mode")}
       </button>
       <div className="car-song">
         <img src={track.coverUrl} alt="" className="car-cover" />
@@ -71,12 +72,12 @@ function Screen() {
         <div style={{ width: `${duration ? Math.min(100, (progress / duration) * 100) : 0}%` }} />
       </div>
       <div className="car-controls">
-        <button className="btn-glass car-button" aria-label="Previous song" onClick={() => state().prevTrack()}>
+        <button className="btn-glass car-button" aria-label={tr("Previous song")} onClick={() => state().prevTrack()}>
           <SkipBack size={44} fill="currentColor" />
         </button>
         <button
           className="car-button car-play"
-          aria-label={isPlaying ? "Pause" : "Play"}
+          aria-label={isPlaying ? tr("Pause") : tr("Play")}
           onClick={() => {
             void audioEngine.unlock();
             state().setIsPlaying(!isPlaying);
@@ -84,7 +85,7 @@ function Screen() {
         >
           {isPlaying ? <Pause size={56} fill="#0a0a0f" /> : <Play size={56} fill="#0a0a0f" />}
         </button>
-        <button className="btn-glass car-button" aria-label="Next song" onClick={() => state().nextTrack()}>
+        <button className="btn-glass car-button" aria-label={tr("Next song")} onClick={() => state().nextTrack()}>
           <SkipForward size={44} fill="currentColor" />
         </button>
       </div>
@@ -93,7 +94,7 @@ function Screen() {
         aria-pressed={liked}
         onClick={() => state().toggleFavorite(track)}
       >
-        <Heart size={30} fill={liked ? "currentColor" : "none"} /> {liked ? "Liked" : "Like"}
+        <Heart size={30} fill={liked ? "currentColor" : "none"} /> {liked ? tr("Liked") : tr("Like")}
       </button>
     </div>
   );

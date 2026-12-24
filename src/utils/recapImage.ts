@@ -1,5 +1,6 @@
 // Draws the recap as a picture to keep or share. Text only, so it always works.
 import { saveBlob } from "./save";
+import { tr, trn, locale } from "../i18n";
 export interface RecapPicture {
   period: string;
   minutes: number;
@@ -34,19 +35,19 @@ export function drawRecap(data: RecapPicture) {
     ctx.fillText(fit(ctx, text, 1080 - x - 80), x, y);
   };
 
-  write("Aura Recap", 80, 140, 84, 800);
+  write(tr("Monkey Recap"), 80, 140, 84, 800);
   write(data.period, 80, 200, 38, 600, 0.75);
-  write(data.minutes.toLocaleString(), 80, 350, 120, 800);
-  write(data.minutes === 1 ? "minute listened" : "minutes listened", 80, 405, 36, 600, 0.75);
-  write(`${data.plays.toLocaleString()} play${data.plays === 1 ? "" : "s"}`, 80, 460, 36, 600, 0.75);
+  write(data.minutes.toLocaleString(locale()), 80, 350, 120, 800);
+  write(data.minutes === 1 ? tr("minute listened") : tr("minutes listened"), 80, 405, 36, 600, 0.75);
+  write(trn(data.plays, "{n} play", "{n} plays"), 80, 460, 36, 600, 0.75);
 
-  write("Top songs", 80, 570, 44, 800);
+  write(tr("Top songs"), 80, 570, 44, 800);
   data.songs.slice(0, 5).forEach((song, i) => {
     write(`${i + 1}  ${song.title}`, 80, 640 + i * 78, 38);
     write(song.artist, 126, 672 + i * 78, 26, 500, 0.65);
   });
 
-  write("Top artists", 80, 1070, 44, 800);
+  write(tr("Top artists"), 80, 1070, 44, 800);
   data.artists.slice(0, 3).forEach((artist, i) => write(`${i + 1}  ${artist.name}`, 80, 1140 + i * 58, 38));
   return canvas;
 }

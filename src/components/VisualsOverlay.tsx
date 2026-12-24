@@ -9,6 +9,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { artistName } from "../store/blocking";
 import { COLOR_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 import { Choices } from "./Choices";
+import { tr } from "../i18n";
 
 const HIDE_AFTER = 4000;
 
@@ -63,12 +64,12 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
 
       <div className="visuals-controls" inert={!controls}>
         <div className="pill-row" style={{ justifyContent: "center" }}>
-          <button className="btn-glass visuals-round" aria-label="Previous track" onClick={prevTrack}>
+          <button className="btn-glass visuals-round" aria-label={tr("Previous track")} onClick={prevTrack}>
             <SkipBack size={16} />
           </button>
           <button
             className="btn-glass visuals-round"
-            aria-label={isPlaying ? "Pause" : "Play"}
+            aria-label={isPlaying ? tr("Pause") : tr("Play")}
             onClick={() => {
               void audioEngine.unlock();
               setIsPlaying(!isPlaying);
@@ -76,18 +77,18 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
           >
             {isPlaying ? <Pause size={16} /> : <Play size={16} />}
           </button>
-          <button className="btn-glass visuals-round" aria-label="Next track" onClick={nextTrack}>
+          <button className="btn-glass visuals-round" aria-label={tr("Next track")} onClick={nextTrack}>
             <SkipForward size={16} />
           </button>
           <button className={`btn-glass pill ${visualLyrics ? "btn-glass-active" : ""}`} aria-pressed={visualLyrics} onClick={() => setVisuals({ visualLyrics: !visualLyrics })}>
-            Lyrics
+            {tr("Lyrics")}
           </button>
           <button className="btn-glass pill" onClick={onExit}>
-            <X size={14} /> Show Player
+            <X size={14} /> {tr("Show Player")}
           </button>
         </div>
-        <Choices label="Style" options={SCENE_CHOICES} value={visualScene} onPick={(scene) => setVisuals({ visualScene: scene })} />
-        <Choices label="Colors" options={COLOR_CHOICES} value={visualColor} onPick={(color) => setVisuals({ visualColor: color })} />
+        <Choices label={tr("Style")} options={SCENE_CHOICES} value={visualScene} onPick={(scene) => setVisuals({ visualScene: scene })} />
+        <Choices label={tr("Colors")} options={COLOR_CHOICES} value={visualColor} onPick={(color) => setVisuals({ visualColor: color })} />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 // Listening milestones, counted from what this device has saved.
 import { artistKey } from "./store/blocking";
+import { tr } from "./i18n";
 
 export interface Milestone {
   id: "plays" | "artists" | "hours" | "streak";
@@ -44,7 +45,7 @@ export function milestones(
     hours: Math.floor(minutes / 60),
     streak: longestStreak(playTimes),
   };
-  const labels = { plays: "Songs played", artists: "Artists heard", hours: "Hours listened", streak: "Days in a row" };
+  const labels = { plays: tr("Songs played"), artists: tr("Artists heard"), hours: tr("Hours listened"), streak: tr("Days in a row") };
   return (Object.keys(STEPS) as Milestone["id"][]).map((id) => {
     const value = values[id];
     const passed = STEPS[id].filter((step) => value >= step);

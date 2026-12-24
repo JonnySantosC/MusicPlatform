@@ -2,6 +2,7 @@
 // the server asks MyMemory, which has a small free daily allowance.
 
 import { fetchWithin } from "./utils/apiFetch";
+import { tr } from "./i18n";
 
 interface TranslatorInstance {
   translate(text: string): Promise<string>;
@@ -112,7 +113,7 @@ export async function translateLyrics(
       body: JSON.stringify({ lines, from, to }),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok || !Array.isArray(data?.lines)) throw new Error(data?.error || "Translation is unavailable.");
+    if (!res.ok || !Array.isArray(data?.lines)) throw new Error(data?.error || tr("Translation is unavailable."));
     result = data.lines as string[];
   }
   cache.set(key, result);

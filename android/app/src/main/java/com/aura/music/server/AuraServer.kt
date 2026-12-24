@@ -9,9 +9,9 @@ import java.io.FileInputStream
 import java.io.InputStream
 
 /**
- * Aura's API and web app inside the phone, on 127.0.0.1 only. Other apps on
+ * Monkey Music's API and web app inside the phone, on 127.0.0.1 only. Other apps on
  * the phone can reach that address too, so the API also requires the secret
- * cookie that only Aura's own web view has.
+ * cookie that only Monkey Music's own web view has.
  */
 /** Search results come a page at a time, up to this many in all. */
 private const val SEARCH_PAGE = 20
@@ -20,7 +20,7 @@ private const val ARCHIVE_PAGES = 6
 /** The largest copy of the users that is accepted. */
 private const val DEVICE_COPY_MOST = 12 * 1024 * 1024
 
-/** What the web view may do with Aura's pages (the same as server/headers.mjs). */
+/** What the web view may do with Monkey Music's pages (the same as server/headers.mjs). */
 private val PAGE_HEADERS = mapOf(
     "Content-Security-Policy" to listOf(
         "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
@@ -84,7 +84,7 @@ class AuraServer(
         if (route == "health") {
             return json(JSONObject().put("ok", true).put("service", "aura-music-api").put("pid", 0).put("platform", "android"))
         }
-        if (token != null && session.cookies.read("aura") != token) throw ApiError(403, "Blocked: not from Aura Music.")
+        if (token != null && session.cookies.read("aura") != token) throw ApiError(403, "Blocked: not from Monkey Music.")
         fun query(name: String) = session.parameters[name]?.firstOrNull()?.trim().orEmpty()
         fun id(prefix: String): String {
             val id = route.removePrefix(prefix)
@@ -211,7 +211,7 @@ class AuraServer(
                 }
             }
             route == "local/scan" -> {
-                val songs = device?.scan() ?: throw ApiError(403, "Allow Aura to read your music, then scan again.")
+                val songs = device?.scan() ?: throw ApiError(403, "Allow Monkey Music to read your music, then scan again.")
                 val tracks = songs.map {
                     JSONObject().put("id", "local-${it.id}").put("title", it.title).put("artist", it.artist)
                         .put("duration", it.seconds).put("quality", it.quality ?: JSONObject.NULL)
@@ -225,7 +225,7 @@ class AuraServer(
                 val image = device?.cover(query("path")) ?: throw ApiError(404, "No cover")
                 bytes(image, "image/jpeg")
             }
-            route.startsWith("jam/") -> throw ApiError(409, "A Jam runs on the computer version of Aura.")
+            route.startsWith("jam/") -> throw ApiError(409, "A Jam runs on the computer version of Monkey Music.")
             else -> throw ApiError(404, "Not found")
         }
     }
@@ -303,7 +303,7 @@ class AuraServer(
         val range = session.headers["range"]?.let { mapOf("Range" to it) } ?: emptyMap()
         val upstream = streams.open(address, range)
         check(upstream.status < 400) { "stream ${upstream.status}" }
-        // Never let a stream be shown as a web page from Aura's own address.
+        // Never let a stream be shown as a web page from Monkey Music's own address.
         val type = upstream.headers["content-type"].orEmpty()
         val mime = if (Regex("^(audio|video|application/(ogg|octet-stream))", RegexOption.IGNORE_CASE).containsMatchIn(type)) type else "audio/mpeg"
         val status = if (upstream.status == 206) Response.Status.PARTIAL_CONTENT else Response.Status.OK

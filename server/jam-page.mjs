@@ -5,7 +5,7 @@ export const JAM_PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aura Jam</title>
+<title>Monkey Jam</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.4 system-ui, sans-serif; color: #fff; background: #12142a; }
@@ -26,17 +26,17 @@ export const JAM_PAGE = `<!doctype html>
 </head>
 <body>
 <main>
-  <h1>Aura Jam</h1>
-  <div class="sub">Now playing</div>
+  <h1>Monkey Jam</h1>
+  <div class="sub" data-t>Now playing</div>
   <div id="now">&hellip;</div>
-  <h2>Add a song</h2>
+  <h2 data-t>Add a song</h2>
   <input id="name" maxlength="30" placeholder="Your name" autocomplete="nickname">
   <form id="form">
     <input id="q" maxlength="100" placeholder="Search for a song or artist" enterkeyhint="search">
   </form>
   <div id="status" role="status"></div>
   <ul id="results"></ul>
-  <h2>Up next</h2>
+  <h2 data-t>Up next</h2>
   <ul id="queue"></ul>
 </main>
 <script>
@@ -49,6 +49,38 @@ export const JAM_PAGE = `<!doctype html>
     return node;
   };
   const say = (text) => { $("status").textContent = text; };
+  // Each guest reads it in the language of their own phone.
+  const spanish = /^es\\b/i.test(navigator.language || "");
+  const ES = {
+    "Now playing": "Sonando ahora",
+    "Add a song": "Agrega una canción",
+    "Up next": "A continuación",
+    "Your name": "Tu nombre",
+    "Search for a song or artist": "Busca una canción o un artista",
+    "Searching...": "Buscando...",
+    "Search failed.": "La búsqueda falló.",
+    "Search failed. Try again.": "La búsqueda falló. Inténtalo de nuevo.",
+    "Nothing found.": "No se encontró nada.",
+    "Add": "Agregar",
+    "Added": "Agregada",
+    "Could not add it.": "No se pudo agregar.",
+    "That song could not be added.": "No se pudo agregar esa canción.",
+    "The queue is full.": "La fila está llena.",
+    "That's a lot of songs. Wait a minute.": "Son muchas canciones. Espera un minuto.",
+    "A guest": "Un invitado",
+    "Unknown Artist": "Artista desconocido",
+    "Slow down a little and try again.": "Espera un momento e inténtalo de nuevo.",
+    "Too many requests at once. Try again in a moment.": "Demasiadas solicitudes a la vez. Inténtalo en un momento.",
+    "Type something to search for.": "Escribe algo para buscar.",
+    "Nothing yet. Add the first song!": "Todavía nada. ¡Agrega la primera canción!",
+    "The Jam has ended.": "El Jam terminó.",
+  };
+  const t = (english) => (spanish && ES[english]) || english;
+  if (spanish) {
+    document.documentElement.lang = "es";
+    for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.textContent);
+    for (const node of document.querySelectorAll("input")) node.placeholder = t(node.placeholder);
+  }
   try { $("name").value = localStorage.getItem("aura-jam-name") || ""; } catch {}
   $("name").addEventListener("change", () => {
     try { localStorage.setItem("aura-jam-name", $("name").value); } catch {}
@@ -63,7 +95,7 @@ export const JAM_PAGE = `<!doctype html>
       item.append(art);
     }
     const text = el("div", "text");
-    text.append(el("div", "", song.title), el("div", "sub", song.artist));
+    text.append(el("div", "", song.title), el("div", "sub", t(song.artist)));
     item.append(text);
     return item;
   }
@@ -72,16 +104,16 @@ export const JAM_PAGE = `<!doctype html>
     event.preventDefault();
     const q = $("q").value.trim();
     if (!q) return;
-    say("Searching...");
+    say(t("Searching..."));
     $("results").replaceChildren();
     try {
       const res = await fetch(base + "/search?q=" + encodeURIComponent(q));
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Search failed.");
-      say(data.results.length ? "" : "Nothing found.");
+      if (!res.ok) throw new Error(t(data.error || "Search failed."));
+      say(data.results.length ? "" : t("Nothing found."));
       for (const song of data.results) {
         const item = row(song, true);
-        const add = el("button", "", "Add");
+        const add = el("button", "", t("Add"));
         add.addEventListener("click", async () => {
           add.disabled = true;
           try {
@@ -91,9 +123,9 @@ export const JAM_PAGE = `<!doctype html>
               body: JSON.stringify({ ...song, name: $("name").value }),
             });
             const reply = await sent.json();
-            if (!sent.ok) throw new Error(reply.error || "Could not add it.");
-            add.textContent = "Added";
-            say('Added "' + song.title + '"');
+            if (!sent.ok) throw new Error(t(reply.error || "Could not add it."));
+            add.textContent = t("Added");
+            say(t("Added") + ' "' + song.title + '"');
           } catch (err) {
             add.disabled = false;
             say(err.message);
@@ -114,10 +146,10 @@ export const JAM_PAGE = `<!doctype html>
       const state = await res.json();
       $("now").textContent = state.nowPlaying
         ? state.nowPlaying.title + " - " + state.nowPlaying.artist
-        : "Nothing yet. Add the first song!";
+        : t("Nothing yet. Add the first song!");
       $("queue").replaceChildren(...state.queue.map((song) => row(song, false)));
     } catch {
-      $("now").textContent = "The Jam has ended.";
+      $("now").textContent = t("The Jam has ended.");
     }
   }
   refresh();

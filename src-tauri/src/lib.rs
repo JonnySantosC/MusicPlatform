@@ -96,16 +96,16 @@ pub fn run() {
                 Err(err) => app
                     .dialog()
                     .message(format!(
-                        "Aura Music could not start its music server.\n\n{err}\n\nA virus scanner may have blocked aura-server. Reinstalling usually fixes this."
+                        "Monkey Music could not start its music server.\n\n{err}\n\nA virus scanner may have blocked aura-server. Reinstalling usually fixes this."
                     ))
-                    .title("Aura Music")
+                    .title("Monkey Music")
                     .kind(MessageDialogKind::Error)
                     .show(|_| {}),
             }
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Aura Music")
+        .expect("error while building Monkey Music")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 let child = app.state::<Server>().0.lock().ok().and_then(|mut s| s.take());

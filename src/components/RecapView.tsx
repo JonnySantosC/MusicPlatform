@@ -9,10 +9,11 @@ import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
 import { ArtistLink } from "./SongActions";
+import { tr, trn, locale } from "../i18n";
 
 type Period = "month" | "year" | "all";
 
-const PARTS = { morning: "Mornings", afternoon: "Afternoons", evening: "Evenings", night: "Late nights" };
+const PARTS = { morning: tr("Mornings"), afternoon: tr("Afternoons"), evening: tr("Evenings"), night: tr("Late nights") };
 
 export function RecapView() {
   const library = usePlayerStore(
@@ -33,7 +34,7 @@ export function RecapView() {
   const year = new Date(now).getFullYear();
   const since =
     period === "month" ? now - 30 * 24 * 60 * 60 * 1000 : period === "year" ? new Date(year, 0, 1).getTime() : 0;
-  const label = period === "month" ? "Last 30 days" : period === "year" ? String(year) : "All time";
+  const label = period === "month" ? tr("Last 30 days") : period === "year" ? String(year) : tr("All time");
   const data = useMemo(() => recap(library, since), [library, since]);
   const top = data.songs.map((s) => s.track).filter((t): t is Track => Boolean(t));
 
@@ -43,8 +44,8 @@ export function RecapView() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <div className="pill-row" role="group" aria-label="Recap period">
-        {([["month", "Last 30 Days"], ["year", `${year}`], ["all", "All Time"]] as const).map(([id, text]) => (
+      <div className="pill-row" role="group" aria-label={tr("Recap period")}>
+        {([["month", tr("Last 30 Days")], ["year", `${year}`], ["all", tr("All Time")]] as const).map(([id, text]) => (
           <button
             key={id}
             className={`btn-glass pill ${period === id ? "btn-glass-active" : ""}`}
@@ -57,15 +58,15 @@ export function RecapView() {
       </div>
 
       {data.plays === 0 ? (
-        <div className="glass-panel notice">Nothing played in this period yet.</div>
+        <div className="glass-panel notice">{tr("Nothing played in this period yet.")}</div>
       ) : (
         <>
           <div className="stat-grid">
             {[
-              ["Minutes listened", data.minutes.toLocaleString()],
-              ["Plays", data.plays.toLocaleString()],
-              ["Songs", data.songCount.toLocaleString()],
-              ["Artists", data.artistCount.toLocaleString()],
+              [tr("Minutes listened"), data.minutes.toLocaleString(locale())],
+              [tr("Plays"), data.plays.toLocaleString(locale())],
+              [tr("Songs"), data.songCount.toLocaleString(locale())],
+              [tr("Artists"), data.artistCount.toLocaleString(locale())],
             ].map(([name, value]) => (
               <div key={name} className="glass-panel stat-tile">
                 <span className="eyebrow">{name}</span>
@@ -75,14 +76,16 @@ export function RecapView() {
           </div>
 
           <div className="glass-panel notice">
-            {data.favouritePart && <div>{PARTS[data.favouritePart]} are when you listen most.</div>}
+            {data.favouritePart && <div>{tr("{part} are when you listen most.", { part: PARTS[data.favouritePart] })}</div>}
             {data.busiest && (
               <div>
-                Your biggest day: {new Date(data.busiest.day).toLocaleDateString(undefined, { month: "long", day: "numeric" })}
-                {" "}with {data.busiest.plays} play{data.busiest.plays === 1 ? "" : "s"}.
+                {tr("Your biggest day: {day}, with {plays}.", {
+                  day: new Date(data.busiest.day).toLocaleDateString(locale(), { month: "long", day: "numeric" }),
+                  plays: trn(data.busiest.plays, "{n} play", "{n} plays"),
+                })}
               </div>
             )}
-            {trimmed && <div>Only your latest {MAX_HISTORY.toLocaleString()} plays are counted here.</div>}
+            {trimmed && <div>{tr("Only your latest {n} plays are counted here.", { n: MAX_HISTORY.toLocaleString(locale()) })}</div>}
           </div>
 
           <div className="pill-row">
@@ -94,32 +97,32 @@ export function RecapView() {
                 usePlayerStore.getState().replaceQueueAndPlay(top, 0);
               }}
             >
-              <Play size={15} fill="#0a0a0f" /> Play Top Songs
+              <Play size={15} fill="#0a0a0f" /> {tr("Play Top Songs")}
             </button>
             <button
               className="btn-glass pill"
               disabled={!top.length}
               onClick={() => {
-                usePlayerStore.getState().createPlaylistWithTracks(`Recap: ${label}`, top);
-                pushToast("Saved to your playlists", "success");
+                usePlayerStore.getState().createPlaylistWithTracks(tr("Recap: {label}", { label }), top);
+                pushToast(tr("Saved to your playlists"), "success");
               }}
             >
-              <Save size={15} /> Save as Playlist
+              <Save size={15} /> {tr("Save as Playlist")}
             </button>
             <button
               className="btn-glass pill"
               onClick={async () => {
                 const canvas = drawRecap({ ...data, period: label });
                 const ok = await saveCanvas(canvas, `aura-recap-${period}.png`);
-                pushToast(ok ? "Picture saved to your downloads" : "Could not make the picture.", ok ? "success" : "warn");
+                pushToast(ok ? tr("Picture saved to your downloads") : tr("Could not make the picture."), ok ? "success" : "warn");
               }}
             >
-              <ImageDown size={15} /> Save Picture
+              <ImageDown size={15} /> {tr("Save Picture")}
             </button>
           </div>
 
           <section>
-            <h2 className="section-title">Top songs</h2>
+            <h2 className="section-title">{tr("Top songs")}</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {data.songs.slice(0, 5).map((song, i) =>
                 song.track ? (
@@ -134,7 +137,7 @@ export function RecapView() {
                   />
                 ) : (
                   <div key={song.id} className="glass-panel song-row" style={{ cursor: "default" }}>
-                    {i + 1}. {song.title} · {song.plays} play{song.plays === 1 ? "" : "s"}
+                    {i + 1}. {song.title} · {trn(song.plays, "{n} play", "{n} plays")}
                   </div>
                 )
               )}
@@ -142,11 +145,11 @@ export function RecapView() {
           </section>
 
           <section>
-            <h2 className="section-title">Top artists</h2>
+            <h2 className="section-title">{tr("Top artists")}</h2>
             <ol className="glass-panel notice" style={{ listStylePosition: "inside" }}>
               {data.artists.map((artist) => (
                 <li key={artist.name}>
-                  <ArtistLink artist={artist.name} /> · {artist.plays} play{artist.plays === 1 ? "" : "s"}
+                  <ArtistLink artist={artist.name} /> · {trn(artist.plays, "{n} play", "{n} plays")}
                 </li>
               ))}
             </ol>

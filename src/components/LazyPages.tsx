@@ -2,6 +2,7 @@
 // Pages that are only loaded the first time they are opened, so the app starts
 // with less to read.
 import { Component, lazy, Suspense, useState, type ComponentType, type ReactNode } from "react";
+import { tr } from "../i18n";
 
 const loaders: (() => Promise<unknown>)[] = [];
 
@@ -43,9 +44,9 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert">
-        <p>This page could not be opened.</p>
+        <p>{tr("This page could not be opened.")}</p>
         <button className="btn-glass pill" onClick={() => window.location.reload()}>
-          Reload
+          {tr("Reload")}
         </button>
       </div>
     );
@@ -56,7 +57,7 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
 export function PageLoader({ children }: { children: ReactNode }) {
   return (
     <Guard>
-      <Suspense fallback={<p style={{ opacity: 0.7 }}>Loading...</p>}>{children}</Suspense>
+      <Suspense fallback={<p style={{ opacity: 0.7 }}>{tr("Loading...")}</p>}>{children}</Suspense>
     </Guard>
   );
 }

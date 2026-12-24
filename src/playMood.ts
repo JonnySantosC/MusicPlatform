@@ -5,6 +5,7 @@ import { singleSongs, type Mood } from "./moods";
 import { fetchWithin } from "./utils/apiFetch";
 import { shuffled } from "./utils/list";
 import { pushToast } from "./utils/toast";
+import { tr } from "./i18n";
 
 const MOST = 25;
 
@@ -14,13 +15,13 @@ export async function playMood(mood: Mood): Promise<boolean> {
   try {
     const res = await fetchWithin(60_000, `/api/search?q=${encodeURIComponent(mood.query)}&limit=60`);
     const data = await res.json().catch(() => null);
-    if (!res.ok || !Array.isArray(data?.results)) throw new Error("search failed");
+    if (!res.ok || !Array.isArray(data?.results)) throw new Error(tr("search failed"));
     const played = usePlayerStore.getState().playMix(shuffled(singleSongs(data.results)).slice(0, MOST));
     if (played) usePlayerStore.getState().rememberPlace({ type: "mood", id: mood.name, name: mood.name });
-    pushToast(played ? `${mood.name} mix started` : "Nothing found for that just now.", played ? "success" : "warn");
+    pushToast(played ? tr("{name} mix started", { name: mood.name }) : tr("Nothing found for that just now."), played ? "success" : "warn");
     return played;
   } catch {
-    pushToast("Could not start the mix. Try again.", "warn");
+    pushToast(tr("Could not start the mix. Try again."), "warn");
     return false;
   }
 }

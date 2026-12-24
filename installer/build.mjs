@@ -1,4 +1,4 @@
-// Builds release/AuraMusic-Setup.exe. Needs makensis (NSIS) on the PATH.
+// Builds release/MonkeyMusic-Setup.exe. Needs makensis (NSIS) on the PATH.
 //   npm run installer
 import { execFileSync, execSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -79,7 +79,7 @@ fs.writeFileSync(
 // Through a shell: Node refuses to start npm.cmd on Windows without one.
 execSync("npm install --omit=dev --no-audit --no-fund --ignore-scripts", { cwd: app, stdio: "inherit" });
 
-const output = path.join(root, "release", "AuraMusic-Setup.exe");
+const output = path.join(root, "release", "MonkeyMusic-Setup.exe");
 const option = process.platform === "win32" ? "/" : "-";
 run("makensis", [
   `${option}V2`,
@@ -87,6 +87,6 @@ run("makensis", [
   `${option}DSTAGE=${stage}`,
   `${option}DICON=${path.join(root, "src-tauri", "icons", "icon.ico")}`,
   `${option}DVERSION=${version}`,
-  path.join(root, "installer", "aura.nsi"),
+  path.join(root, "installer", "monkey.nsi"),
 ]);
 console.log(`\nDone: ${output} (${(fs.statSync(output).size / 1e6).toFixed(0)} MB)`);

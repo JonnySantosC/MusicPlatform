@@ -7,16 +7,17 @@ import { audioEngine } from "../audio/audioEngine";
 import { pushUndo } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
 import { TrackRow } from "./TrackRow";
+import { tr, locale } from "../i18n";
 
 const PAGE = 100;
 
 function dayLabel(at: number, now: number) {
   const day = new Date(at).toDateString();
-  if (day === new Date(now).toDateString()) return "Today";
+  if (day === new Date(now).toDateString()) return tr("Today");
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
-  if (day === yesterday.toDateString()) return "Yesterday";
-  return new Date(at).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  if (day === yesterday.toDateString()) return tr("Yesterday");
+  return new Date(at).toLocaleDateString(locale(), { weekday: "long", month: "short", day: "numeric" });
 }
 
 export function HistoryView() {
@@ -52,7 +53,7 @@ export function HistoryView() {
 
   function remove(entry: PlayHistoryEntry) {
     usePlayerStore.getState().removeHistoryEntry(entry);
-    pushUndo("Removed from history", () =>
+    pushUndo(tr("Removed from history"), () =>
       usePlayerStore.setState((s) => ({
         playHistory: [...s.playHistory, entry].sort((a, b) => b.at - a.at),
       }))
@@ -62,7 +63,7 @@ export function HistoryView() {
   function clearAll() {
     const { playHistory, recentlyPlayed } = usePlayerStore.getState();
     usePlayerStore.getState().clearHistory();
-    pushUndo("History cleared", () =>
+    pushUndo(tr("History cleared"), () =>
       // Whatever was played since clearing stays, on top.
       usePlayerStore.setState((s) => ({
         playHistory: [...s.playHistory, ...playHistory].sort((a, b) => b.at - a.at),
@@ -79,18 +80,18 @@ export function HistoryView() {
           aria-pressed={privateSession}
           onClick={() => usePlayerStore.getState().togglePrivateSession()}
         >
-          <EyeOff size={15} /> Private Session {privateSession ? "On" : "Off"}
+          <EyeOff size={15} /> {tr("Private Session")} {privateSession ? tr("On") : tr("Off")}
         </button>
         {library.playHistory.length > 0 && (
-          <ConfirmButton onConfirm={clearAll} confirmLabel="Clear all?" className="btn-glass pill">
-            <Trash2 size={15} /> Clear History
+          <ConfirmButton onConfirm={clearAll} confirmLabel={tr("Clear all?")} className="btn-glass pill">
+            <Trash2 size={15} /> {tr("Clear History")}
           </ConfirmButton>
         )}
-        <span style={{ fontSize: "0.78rem", opacity: 0.65 }}>Clearing keeps your play counts.</span>
+        <span style={{ fontSize: "0.78rem", opacity: 0.65 }}>{tr("Clearing keeps your play counts.")}</span>
       </div>
 
       {library.playHistory.length === 0 ? (
-        <div className="glass-panel notice">Songs you play show up here.</div>
+        <div className="glass-panel notice">{tr("Songs you play show up here.")}</div>
       ) : (
         days.map(({ label, entries }) => (
           <section key={label}>
@@ -98,12 +99,12 @@ export function HistoryView() {
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {entries.map((entry) => {
                 const track = known.get(entry.id);
-                const time = new Date(entry.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+                const time = new Date(entry.at).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
                 const removeButton = (
                   <button
                     className="btn-glass"
-                    aria-label={`Remove ${track?.title ?? "this play"} from history`}
-                    title="Remove from history"
+                    aria-label={tr("Remove {title} from history", { title: track?.title ?? tr("this play") })}
+                    title={tr("Remove from history")}
                     style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0 }}
                     onClick={() => remove(entry)}
                   >
@@ -117,7 +118,7 @@ export function HistoryView() {
                 ) : (
                   <div key={`${entry.id}-${entry.at}`} className="glass-panel song-row" style={{ cursor: "default" }}>
                     <div style={{ flex: 1, minWidth: 0, opacity: 0.7 }} className="ellipsis">
-                      {library.playCounts[entry.id]?.title ?? "A song that is no longer available"} · {time}
+                      {library.playCounts[entry.id]?.title ?? tr("A song that is no longer available")} · {time}
                     </div>
                     {removeButton}
                   </div>
@@ -130,7 +131,7 @@ export function HistoryView() {
 
       {library.playHistory.length > limit && (
         <button className="btn-glass pill" style={{ alignSelf: "center" }} onClick={() => setLimit(limit + PAGE)}>
-          Show more
+          {tr("Show more")}
         </button>
       )}
     </div>

@@ -6,6 +6,7 @@ import { shuffled } from "./utils/list";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
 import { fetchRadio } from "./radio";
+import { tr } from "./i18n";
 
 export async function playFlow() {
   void audioEngine.unlock(); // while the click still counts
@@ -34,6 +35,6 @@ export async function playFlow() {
   const mixes = await Promise.allSettled(seeds.map(fetchRadio));
   const fresh = shuffled(mixes.flatMap((m) => (m.status === "fulfilled" ? m.value : []))).filter((t) => !out.has(t.id));
 
-  if (usePlayerStore.getState().playMix(flowMix(tune, liked, played, fresh))) pushToast("Your Flow is playing", "success");
-  else pushToast("Could not build your Flow. Check your connection.", "warn");
+  if (usePlayerStore.getState().playMix(flowMix(tune, liked, played, fresh))) pushToast(tr("Your Flow is playing"), "success");
+  else pushToast(tr("Could not build your Flow. Check your connection."), "warn");
 }

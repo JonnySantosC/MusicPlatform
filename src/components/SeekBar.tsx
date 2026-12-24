@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { formatTime } from "../utils/time";
+import { tr } from "../i18n";
 
 /** The one in the bar at the bottom: seeks when you let go. */
 export function BarSeek({ track }: { track: Track | undefined }) {
@@ -20,7 +21,7 @@ export function BarSeek({ track }: { track: Track | undefined }) {
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%", fontSize: "0.72rem", opacity: 0.88 }}>
-      <span>{live ? <strong className="live">● LIVE</strong> : formatTime(shown)}</span>
+      <span>{live ? <strong className="live">{tr("● LIVE")}</strong> : formatTime(shown)}</span>
       <input
         type="range"
         min={0}
@@ -28,7 +29,7 @@ export function BarSeek({ track }: { track: Track | undefined }) {
         step={0.1}
         value={Math.min(shown, duration || 1)}
         disabled={!track || duration <= 0 || live}
-        aria-label="Seek"
+        aria-label={tr("Seek")}
         onPointerDown={() => setDragTime(progress)}
         onChange={(e) => setDragTime(Number(e.target.value))}
         onPointerCancel={() => setDragTime(null)}
@@ -59,7 +60,7 @@ export function FullSeek() {
         step={0.1}
         value={Math.min(progress || 0, duration || 0)}
         onChange={(e) => audioEngine.seek(Number(e.target.value))}
-        aria-label="Seek track"
+        aria-label={tr("Seek track")}
         style={{ width: "100%" }}
       />
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", opacity: 0.78 }}>

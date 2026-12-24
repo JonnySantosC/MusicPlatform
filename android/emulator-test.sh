@@ -11,7 +11,7 @@ adb install -r "$APK" || exit 1
 adb shell pm grant com.aura.music android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 : > logcat.txt
-command adb logcat -v time Aura:* chromium:* System.err:W AndroidRuntime:E ActivityManager:I DEBUG:F lowmemorykiller:I '*:S' >> logcat.txt 2>&1 &
+command adb logcat -v time Monkey:* chromium:* System.err:W AndroidRuntime:E ActivityManager:I DEBUG:F lowmemorykiller:I '*:S' >> logcat.txt 2>&1 &
 recorder=$!
 trap 'kill "$recorder" 2>/dev/null' EXIT
 selftest="${1:-true}"
@@ -28,7 +28,7 @@ wait_for() { # pattern, seconds
   return 1
 }
 
-show_log() { grep -E "Aura|AndroidRuntime|DEBUG|lowmemorykiller|com.aura" logcat.txt | tail -80; }
+show_log() { grep -E "Monkey|AndroidRuntime|DEBUG|lowmemorykiller|com.aura" logcat.txt | tail -80; }
 
 fail() {
   show_log
@@ -43,7 +43,7 @@ emulator_gone() {
   # Why did the emulator stop? The CI machine's own log tells.
   echo "::notice title=CI machine::emulator running: $(pgrep -c -f qemu-system); $(sudo dmesg 2>/dev/null | grep -iE "qemu|segfault|out of memory|killed process" | tail -3 | tr '\n' ' ')"
   grep -qE "FATAL EXCEPTION|Fatal signal.*com\.aura" logcat.txt && fail "the app crashed"
-  echo "::notice title=Android last lines::$(grep -E "Aura|chromium|System.err" logcat.txt | tail -6 | sed 's/^.\{19\}//' | cut -c1-160 | tr '\n' ' ')"
+  echo "::notice title=Android last lines::$(grep -E "Monkey|chromium|System.err" logcat.txt | tail -6 | sed 's/^.\{19\}//' | cut -c1-160 | tr '\n' ' ')"
   echo "::warning title=Android emulator::the emulator stopped responding after: $(last_note)"
   exit 0
 }
@@ -82,7 +82,7 @@ esac
 wait_for "SELFTEST (stream [0-9]|failed)" 240
 status=$?
 for line in "SELFTEST stream" "YTDLP_UPDATED" "SELFTEST search-after-update" "yt-dlp update failed"; do
-  found=$(grep -E "$line" logcat.txt | tail -1 | sed 's/.*Aura *([^)]*): //')
+  found=$(grep -E "$line" logcat.txt | tail -1 | sed 's/.*Monkey *([^)]*): //')
   [ -z "$found" ] || echo "::notice title=Android::$found"
 done
 reason=$(grep -A60 "aura: /api/stream" logcat.txt | grep "System.err" | sed 's/.*): //' | tr '\n' ' ')

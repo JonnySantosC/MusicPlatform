@@ -15,19 +15,20 @@ import { Books } from "./Books";
 import { NewEpisodes } from "./NewEpisodes";
 import { useReleases } from "../useReleases";
 import { artistKey } from "../store/blocking";
+import { tr, locale } from "../i18n";
 
 const TABS: [DiscoverTab, string][] = [
-  ["charts", "Charts"],
-  ["new", "New Releases"],
-  ["radio", "Radio"],
-  ["podcasts", "Podcasts"],
-  ["books", "Audiobooks"],
+  ["charts", tr("Charts")],
+  ["new", tr("New Releases")],
+  ["radio", tr("Radio")],
+  ["podcasts", tr("Podcasts")],
+  ["books", tr("Audiobooks")],
 ];
 
 const COUNTRIES: [string, string][] = [
-  ["us", "United States"], ["mx", "Mexico"], ["es", "Spain"], ["co", "Colombia"], ["ar", "Argentina"],
-  ["do", "Dominican Republic"], ["gb", "United Kingdom"], ["ca", "Canada"], ["br", "Brazil"], ["fr", "France"],
-  ["de", "Germany"], ["it", "Italy"], ["jp", "Japan"], ["kr", "South Korea"], ["in", "India"], ["ng", "Nigeria"],
+  ["us", tr("United States")], ["mx", tr("Mexico")], ["es", tr("Spain")], ["co", tr("Colombia")], ["ar", tr("Argentina")],
+  ["do", tr("Dominican Republic")], ["gb", tr("United Kingdom")], ["ca", tr("Canada")], ["br", tr("Brazil")], ["fr", tr("France")],
+  ["de", tr("Germany")], ["it", tr("Italy")], ["jp", tr("Japan")], ["kr", tr("South Korea")], ["in", tr("India")], ["ng", tr("Nigeria")],
 ];
 
 const myCountry = () => {
@@ -44,8 +45,8 @@ export function DiscoverView() {
   const tab = useUiStore((s) => s.discoverTab);
   return (
     <div style={{ maxWidth: "980px", display: "flex", flexDirection: "column", gap: "18px" }}>
-      <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)" }}>Discover</h1>
-      <div className="pill-row" role="tablist" aria-label="Discover">
+      <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)" }}>{tr("Discover")}</h1>
+      <div className="pill-row" role="tablist" aria-label={tr("Discover")}>
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -82,16 +83,16 @@ function Charts() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
       <div className="pill-row">
-        <select className="text-input" aria-label="Chart country" value={country} onChange={(e) => setCountry(e.target.value)}>
+        <select className="text-input" aria-label={tr("Chart country")} value={country} onChange={(e) => setCountry(e.target.value)}>
           {COUNTRIES.map(([code, name]) => (
             <option key={code} value={code}>{name}</option>
           ))}
         </select>
         <button className="pill pill-primary" disabled={!songs.length} onClick={() => void playSongs(songs)}>
-          <Play size={15} fill="#0a0a0f" /> Play the Chart
+          <Play size={15} fill="#0a0a0f" /> {tr("Play the Chart")}
         </button>
         <button className="btn-glass pill" disabled={!songs.length} onClick={() => void playSongs(shuffled(songs))}>
-          <Shuffle size={15} /> Shuffle
+          <Shuffle size={15} /> {tr("Shuffle")}
         </button>
       </div>
       <LoadState result={result} />
@@ -128,7 +129,7 @@ function NewReleases() {
   if (!artists.length && !followed.length) {
     return (
       <div className="glass-panel notice">
-        Follow an artist, or play and like a few songs, and their new releases show up here.
+        {tr("Follow an artist, or play and like a few songs, and their new releases show up here.")}
       </div>
     );
   }
@@ -137,23 +138,23 @@ function NewReleases() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       {followed.length > 0 && (
-        <section aria-label="From artists you follow">
-          <h2 className="section-title">From artists you follow</h2>
+        <section aria-label={tr("From artists you follow")}>
+          <h2 className="section-title">{tr("From artists you follow")}</h2>
           {followedList.albums === null ? (
-            <div className="glass-panel notice" role="status">Looking for new releases...</div>
+            <div className="glass-panel notice" role="status">{tr("Looking for new releases...")}</div>
           ) : followedList.albums.length ? (
             <AlbumGrid albums={followedList.albums} showArtist />
           ) : (
-            note(followedList.failed ? "Could not look them up just now." : "Nothing new from them right now.")
+            note(followedList.failed ? tr("Could not look them up just now.") : tr("Nothing new from them right now."))
           )}
         </section>
       )}
       {artists.length > 0 && (
-        <section aria-label="From artists you play">
-          <h2 className="section-title">From artists you play</h2>
+        <section aria-label={tr("From artists you play")}>
+          <h2 className="section-title">{tr("From artists you play")}</h2>
           <LoadState result={result} />
           {result.data &&
-            (result.data.albums.length ? <AlbumGrid albums={result.data.albums} showArtist /> : note("Nothing new from your artists right now."))}
+            (result.data.albums.length ? <AlbumGrid albums={result.data.albums} showArtist /> : note(tr("Nothing new from your artists right now.")))}
         </section>
       )}
     </div>
@@ -179,7 +180,7 @@ function SearchBox({ placeholder, onSearch }: { placeholder: string; onSearch: (
         aria-label={placeholder}
       />
       <button type="submit" className="btn-glass pill">
-        <Search size={14} /> Search
+        <Search size={14} /> {tr("Search")}
       </button>
     </form>
   );
@@ -195,7 +196,7 @@ function Stations() {
   const stations = result.data?.stations ?? [];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <SearchBox placeholder="Search radio stations" onSearch={(q) => setFilter({ q, tag: "" })} />
+      <SearchBox placeholder={tr("Search radio stations")} onSearch={(q) => setFilter({ q, tag: "" })} />
       <div className="pill-row">
         {GENRES.map((tag) => (
           <button
@@ -209,7 +210,7 @@ function Stations() {
         ))}
       </div>
       <LoadState result={result} />
-      {result.data && !stations.length && <div className="glass-panel notice">No stations found.</div>}
+      {result.data && !stations.length && <div className="glass-panel notice">{tr("No stations found.")}</div>}
       <ul className="song-list">
         {stations.map((station, i) => (
           <li key={station.id}>
@@ -247,7 +248,7 @@ function FollowButton({ show }: { show: Show }) {
       aria-pressed={followed}
       onClick={() => usePlayerStore.getState().toggleFollow(show)}
     >
-      {followed ? <Check size={14} /> : <Plus size={14} />} {followed ? "Following" : "Follow"}
+      {followed ? <Check size={14} /> : <Plus size={14} />} {followed ? tr("Following") : tr("Follow")}
     </button>
   );
 }
@@ -274,18 +275,18 @@ function Podcasts() {
   if (showId) return <Episodes key={showId} id={showId} />;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      <SearchBox placeholder="Search podcasts" onSearch={setQ} />
+      <SearchBox placeholder={tr("Search podcasts")} onSearch={setQ} />
       <LoadState result={result} />
       {result.data &&
-        (result.data.shows.length ? <ShowGrid shows={result.data.shows} /> : <div className="glass-panel notice">No podcasts found.</div>)}
+        (result.data.shows.length ? <ShowGrid shows={result.data.shows} /> : <div className="glass-panel notice">{tr("No podcasts found.")}</div>)}
       {followed.length > 0 && !q && <NewEpisodes shows={followed} />}
       {followed.length > 0 && (
         <section>
-          <h2 className="section-title">Following</h2>
+          <h2 className="section-title">{tr("Following")}</h2>
           <ShowGrid shows={followed} />
         </section>
       )}
-      {!q && !followed.length && <div className="glass-panel notice">Search for a podcast and follow the ones you like.</div>}
+      {!q && !followed.length && <div className="glass-panel notice">{tr("Search for a podcast and follow the ones you like.")}</div>}
     </div>
   );
 }
@@ -303,7 +304,7 @@ function Episodes({ id }: { id: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <button className="btn-glass pill" style={{ alignSelf: "flex-start" }} onClick={() => useUiStore.getState().openDiscover("podcasts")}>
-        <ChevronLeft size={14} /> All podcasts
+        <ChevronLeft size={14} /> {tr("All podcasts")}
       </button>
       <LoadState result={result} />
       {show && summary && (
@@ -313,7 +314,7 @@ function Episodes({ id }: { id: string }) {
               <img src={show.artwork} alt="" />
             </div>
             <div style={{ flex: 1, minWidth: "200px" }}>
-              <div className="eyebrow">Podcast</div>
+              <div className="eyebrow">{tr("Podcast")}</div>
               <h2 style={{ fontSize: "1.4rem" }}>{show.title}</h2>
               <div style={{ fontSize: "0.82rem", opacity: 0.75 }}>{show.author}</div>
               <p style={{ fontSize: "0.8rem", opacity: 0.65, marginTop: "6px" }}>{show.description.slice(0, 240)}</p>
@@ -325,7 +326,7 @@ function Episodes({ id }: { id: string }) {
               const track = episodeTrack(summary, episode);
               const at = progress[track.id] ?? 0;
               const minutes = Math.round(episode.duration / 60);
-              const state = at < 0 ? "Played" : at > 5 ? (episode.duration ? `${Math.max(1, Math.round((episode.duration - at) / 60))} min left` : "Started") : minutes ? `${minutes} min` : "";
+              const state = at < 0 ? tr("Played") : at > 5 ? (episode.duration ? tr("{n} min left", { n: Math.max(1, Math.round((episode.duration - at) / 60)) }) : tr("Started")) : minutes ? `${minutes} min` : "";
               return (
                 <li key={episode.guid}>
                   <button
@@ -336,7 +337,7 @@ function Episodes({ id }: { id: string }) {
                     <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                       <span className="ellipsis" style={{ display: "block", fontWeight: 700 }}>{episode.title}</span>
                       <span className="ellipsis" style={{ display: "block", fontSize: "0.76rem", opacity: 0.7 }}>
-                        {[episode.date ? new Date(episode.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "", state]
+                        {[episode.date ? new Date(episode.date).toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" }) : "", state]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
@@ -349,7 +350,7 @@ function Episodes({ id }: { id: string }) {
           </ul>
           {show.episodes.length > limit && (
             <button className="btn-glass pill" style={{ alignSelf: "center" }} onClick={() => setLimit(limit + 40)}>
-              Show more
+              {tr("Show more")}
             </button>
           )}
         </>

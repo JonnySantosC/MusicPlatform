@@ -1,10 +1,11 @@
-// A wake-up alarm: at the set time the music fades in. Aura must stay open.
+// A wake-up alarm: at the set time the music fades in. Monkey Music must stay open.
 import { usePlayerStore } from "./store/player";
 import { useUiStore } from "./store/ui";
 import { audioEngine } from "./audio/audioEngine";
 import { playFlow } from "./flow";
 import { pushToast } from "./utils/toast";
 import { nextAt } from "./picking";
+import { tr } from "./i18n";
 
 const KEY = "aura-alarm";
 let timer: number | null = null;
@@ -22,7 +23,7 @@ async function ring() {
   useUiStore.getState().setSamplesOpen(false);
   if (usePlayerStore.getState().tracks.length) usePlayerStore.getState().setIsPlaying(true);
   else await playFlow();
-  pushToast("Good morning! Your alarm is playing.", "success");
+  pushToast(tr("Good morning! Your alarm is playing."), "success");
 }
 
 /** A computer that slept through the time rings as soon as you are back. */
@@ -52,7 +53,7 @@ export function setAlarm(time: string) {
   try {
     window.localStorage.setItem(KEY, String(at));
   } catch {
-    pushToast("Storage is full: the alarm will be lost if you reload.", "warn");
+    pushToast(tr("Storage is full: the alarm will be lost if you reload."), "warn");
   }
   arm(at);
 }

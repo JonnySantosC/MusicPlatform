@@ -2,6 +2,7 @@
 // and the Downloaded page.
 import type { PlayHistoryEntry, Playlist, Track } from "./player";
 import { artistKey, artistName } from "./blocking";
+import { tr, locale } from "../i18n";
 
 export interface LibrarySource {
   tracks: Track[];
@@ -92,8 +93,8 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
   return [
     {
       id: "on-repeat",
-      name: "On Repeat",
-      description: "Played most in the last 30 days",
+      name: tr("On Repeat"),
+      description: tr("Played most in the last 30 days"),
       tracks: pick(
         [...recentCounts.entries()]
           .filter(([id, count]) => count > 1 && !out.has(id))
@@ -103,21 +104,21 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
     },
     {
       id: "rediscover",
-      name: "Rediscover",
-      description: "Liked songs you have not played for a month",
+      name: tr("Rediscover"),
+      description: tr("Liked songs you have not played for a month"),
       tracks: pick(lib.favorites.filter((id) => !playedRecently.has(id) && !out.has(id))),
     },
     {
       id: "recently-liked",
-      name: "Recently Liked",
-      description: "Your newest hearts",
+      name: tr("Recently Liked"),
+      description: tr("Your newest hearts"),
       // Likes are appended as you add them, so the newest are at the end.
       tracks: pick([...lib.favorites].reverse()),
     },
     {
       id: "never-played",
-      name: "Never Played",
-      description: "Saved in your library but not heard yet",
+      name: tr("Never Played"),
+      description: tr("Saved in your library but not heard yet"),
       tracks: pick([...known.keys()].filter((id) => !lib.playCounts[id])),
     },
   ];
@@ -132,7 +133,12 @@ export function dayPart(time: number): DayPart {
   return hour >= 17 && hour < 22 ? "evening" : "night";
 }
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** "Tuesday evening", as it is said. */
+export const dayName = (now: number, part: DayPart) => {
+  const day = new Date(now).toLocaleDateString(locale(), { weekday: "long" });
+  const names = { morning: tr("{day} morning", { day }), afternoon: tr("{day} afternoon", { day }), evening: tr("{day} evening", { day }), night: tr("{day} night", { day }) };
+  return names[part];
+};
 
 /** Spotify-style "daylist": what you usually play around this time of day. */
 export function daylist(all: LibrarySource, now: number) {
@@ -146,7 +152,7 @@ export function daylist(all: LibrarySource, now: number) {
   const usual = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
   const ids = [...new Set([...usual, ...[...lib.favorites].reverse()])];
   return {
-    name: `${WEEKDAYS[new Date(now).getDay()]} ${part}`,
+    name: dayName(now, part),
     part,
     tracks: ids.map((id) => known.get(id)).filter((t): t is Track => Boolean(t)).slice(0, 30),
   };
@@ -199,7 +205,7 @@ export function recap(all: LibrarySource, since: number) {
   const songs = [...songCounts.entries()].map(([id, count]) => {
     const info = lib.playCounts[id];
     const track = known.get(id) ?? null;
-    const title = track?.title ?? info?.title ?? "Unknown song";
+    const title = track?.title ?? info?.title ?? tr("Unknown song");
     const artist = track?.artist ?? info?.artist ?? "Unknown Artist";
     plays += count;
     seconds += count * (track?.duration || TYPICAL_SONG_SECONDS);

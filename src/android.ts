@@ -8,6 +8,7 @@ import { artistName } from "./store/blocking";
 import { audioEngine } from "./audio/audioEngine";
 import { videoLink } from "./links";
 import { pushToast } from "./utils/toast";
+import { tr } from "./i18n";
 
 export interface AndroidBridge {
   /** True on mobile data or a hotspot that counts it. */
@@ -16,6 +17,7 @@ export interface AndroidBridge {
   log(message: string): void;
   updateNowPlaying(json: string): void;
   speak(text: string): void;
+  setLanguage?(language: string): void;
   stopSpeaking(): void;
   requestMusicPermission(): void;
   saveFile(name: string, mime: string, base64: string): boolean;
@@ -78,15 +80,15 @@ export function goBack() {
 /** A song shared from another app, such as YouTube, or a Blend code. */
 export async function playShared(text: string) {
   // Only opens the window: nothing is blended until you press the button.
-  if (text.includes("AURA-BLEND:")) return useUiStore.getState().setBlend({ code: text });
+  if (/(MONKEY|AURA)-BLEND:/.test(text)) return useUiStore.getState().setBlend({ code: text });
   // A shared playlist waits in the import box until you press Import.
-  if (text.includes("AURA-LIST:")) {
+  if (/(MONKEY|AURA)-LIST:/.test(text)) {
     useUiStore.getState().setSharedList(text);
     useUiStore.getState().go("playlists");
-    return pushToast("Press Import to add the shared playlist.", "info");
+    return pushToast(tr("Press Import to add the shared playlist."), "info");
   }
   const link = videoLink(text);
-  if (!link) return pushToast("Aura can only open links to a YouTube song.", "warn");
+  if (!link) return pushToast(tr("Monkey Music can only open links to a YouTube song."), "warn");
   try {
     const res = await fetch(`/api/search?q=${encodeURIComponent(link)}`);
     const track = res.ok ? (await res.json()).results?.[0] : null;
@@ -94,7 +96,7 @@ export async function playShared(text: string) {
     void audioEngine.unlock();
     usePlayerStore.getState().playTrackNow(track);
   } catch {
-    pushToast("Could not open that link.", "warn");
+    pushToast(tr("Could not open that link."), "warn");
   }
 }
 

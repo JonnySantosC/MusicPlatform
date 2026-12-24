@@ -4,13 +4,14 @@ import { playBookmark } from "../bookmarks";
 import { usePlayerStore } from "../store/player";
 import { pushUndo } from "../utils/toast";
 import { formatTime } from "../utils/time";
+import { tr } from "../i18n";
 
 export function Bookmarks() {
   const bookmarks = usePlayerStore((s) => s.bookmarks);
   if (!bookmarks.length) return null;
   return (
-    <section className="glass-panel bookmarks" aria-label="Bookmarks">
-      <div style={{ fontWeight: 700 }}>Bookmarks</div>
+    <section className="glass-panel bookmarks" aria-label={tr("Bookmarks")}>
+      <div style={{ fontWeight: 700 }}>{tr("Bookmarks")}</div>
       <ul>
         {bookmarks.map((mark) => (
           <li key={mark.id}>
@@ -23,20 +24,20 @@ export function Bookmarks() {
             </div>
             <button
               className="btn-glass mark-button"
-              aria-label={`Play ${mark.track.title} from ${formatTime(mark.at)}`}
-              title="Play from here"
+              aria-label={tr("Play {title} from {value}", { title: mark.track.title, value: formatTime(mark.at) })}
+              title={tr("Play from here")}
               onClick={() => playBookmark(mark)}
             >
               <Play size={15} />
             </button>
             <button
               className="btn-glass mark-button"
-              aria-label={`Remove the bookmark at ${formatTime(mark.at)} of ${mark.track.title}`}
-              title="Remove"
+              aria-label={tr("Remove the bookmark at {value} of {title}", { value: formatTime(mark.at), title: mark.track.title })}
+              title={tr("Remove")}
               onClick={() => {
                 const before = usePlayerStore.getState().bookmarks;
                 usePlayerStore.getState().removeBookmark(mark.id);
-                pushUndo("Bookmark removed", () => {
+                pushUndo(tr("Bookmark removed"), () => {
                   const now = usePlayerStore.getState().bookmarks;
                   if (!now.some((b) => b.id === mark.id)) {
                     const next = [...now];

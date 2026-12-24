@@ -1,6 +1,6 @@
 {
-  "name": "Aura Music",
-  "short_name": "Aura",
+  "name": "Monkey Music",
+  "short_name": "Monkey Music",
   "description": "Private online/offline music player with 3D beat-reactive visuals",
   "id": "/",
   "start_url": "/",

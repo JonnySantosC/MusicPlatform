@@ -4,6 +4,7 @@ import type { Track } from "../store/player";
 import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { rowSwipe } from "../rowSwipe";
+import { tr } from "../i18n";
 
 /** One song in a list: artwork, title, artist, play button, menu and extra actions. */
 export function TrackRow({
@@ -46,8 +47,8 @@ export function TrackRow({
       <button
         onClick={onPlay}
         className="btn-glass"
-        aria-label={`Play ${track.title}`}
-        title="Play"
+        aria-label={tr("Play {title}", { title: track.title })}
+        title={tr("Play")}
         style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0 }}
       >
         <Play size={15} />

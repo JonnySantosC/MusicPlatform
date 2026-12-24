@@ -1,6 +1,6 @@
-// What the browser is told it may and may not do with Aura's pages. Only the
+// What the browser is told it may and may not do with Monkey Music's pages. Only the
 // app's own scripts may run, so text from a song title, a podcast or a lyric
-// can never turn into code, and other sites cannot put Aura in a frame.
+// can never turn into code, and other sites cannot put Monkey Music in a frame.
 
 export const CONTENT_POLICY = [
   "default-src 'self'",

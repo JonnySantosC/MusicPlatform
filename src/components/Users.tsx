@@ -10,6 +10,10 @@ import { isCopyKept } from "../deviceCopy";
 import { usePlayerStore } from "../store/player";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
+import { tr, said } from "../i18n";
+
+/** The name a user was given for them, in the listener's language. */
+const shown = (name: string) => (/^User( \d+)?$/.test(name) ? said(name) : name);
 
 const initial = (name: string) => [...name][0]?.toUpperCase() ?? "?";
 
@@ -40,10 +44,10 @@ function NewPin({ onSave, onCancel }: { onSave: (pin: string) => void; onCancel:
         if (isPin(pin)) onSave(pin);
       }}
     >
-      <PinInput label={`New ${PIN_LENGTH}-digit PIN`} value={pin} onChange={setValue} />
-      <button type="submit" className="pill pill-primary" disabled={!isPin(pin)}>Save PIN</button>
-      <button type="button" className="btn-glass pill" onClick={onCancel}>Cancel</button>
-      <small>Asked before anyone switches to you. It keeps taps out of your music; it is not real security.</small>
+      <PinInput label={tr("New {PIN_LENGTH}-digit PIN", { PIN_LENGTH })} value={pin} onChange={setValue} />
+      <button type="submit" className="pill pill-primary" disabled={!isPin(pin)}>{tr("Save PIN")}</button>
+      <button type="button" className="btn-glass pill" onClick={onCancel}>{tr("Cancel")}</button>
+      <small>{tr("Asked before anyone switches to you. It keeps taps out of your music; it is not real security.")}</small>
     </form>
   );
 }
@@ -71,10 +75,10 @@ function PinPrompt({ user, verb, onRight, onForgotten, onCancel }: PinPromptProp
           if (typed.trim() === user.name) onForgotten();
         }}
       >
-        <small>Type the name "{user.name}" to take their PIN off.</small>
-        <input className="text-input" aria-label="Their name" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
-        <button type="submit" className="pill pill-primary" disabled={typed.trim() !== user.name}>Remove their PIN</button>
-        <button type="button" className="btn-glass pill" onClick={onCancel}>Cancel</button>
+        <small>{tr('Type the name "{name}" to take their PIN off.', { name: user.name })}</small>
+        <input className="text-input" aria-label={tr("Their name")} value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+        <button type="submit" className="pill pill-primary" disabled={typed.trim() !== user.name}>{tr("Remove their PIN")}</button>
+        <button type="button" className="btn-glass pill" onClick={onCancel}>{tr("Cancel")}</button>
       </form>
     );
   }
@@ -90,7 +94,7 @@ function PinPrompt({ user, verb, onRight, onForgotten, onCancel }: PinPromptProp
       }}
     >
       <PinInput
-        label={`${user.name}'s PIN`}
+        label={tr("{name}'s PIN", { name: user.name })}
         value={pin}
         onChange={(value) => {
           setValue(value);
@@ -98,9 +102,9 @@ function PinPrompt({ user, verb, onRight, onForgotten, onCancel }: PinPromptProp
         }}
       />
       <button type="submit" className="pill pill-primary" disabled={!isPin(pin)}>{verb}</button>
-      <button type="button" className="btn-glass pill" onClick={onCancel}>Cancel</button>
-      <button type="button" className="btn-glass pill" onClick={() => setForgot(true)}>Forgot PIN?</button>
-      {wrong && <small role="alert">That is not the PIN.</small>}
+      <button type="button" className="btn-glass pill" onClick={onCancel}>{tr("Cancel")}</button>
+      <button type="button" className="btn-glass pill" onClick={() => setForgot(true)}>{tr("Forgot PIN?")}</button>
+      {wrong && <small role="alert">{tr("That is not the PIN.")}</small>}
     </form>
   );
 }
@@ -147,7 +151,7 @@ export function Users() {
       if (added) switchProfile(added.id);
     } catch {
       setBusy(false);
-      pushToast("Storage is full, so that could not be saved.", "warn");
+      pushToast(tr("Storage is full, so that could not be saved."), "warn");
     }
   }
 
@@ -164,19 +168,18 @@ export function Users() {
     }
     removeProfile(id);
     setRegistry(readRegistry());
-    pushToast(`Removed ${who}`, "info");
+    pushToast(tr("Removed {who}", { who }), "info");
     await Promise.allSettled(files.map((song) => fetch(`/api/offline/delete/${encodeURIComponent(song)}`)));
   }
 
   return (
-    <section className="glass-panel users" aria-label="Users on this device">
+    <section className="glass-panel users" aria-label={tr("Users on this device")}>
       <div className="users-title">
-        <UsersIcon size={18} /> Who is listening
+        <UsersIcon size={18} /> {tr("Who is listening")}
       </div>
       <p>
-        Each user has their own music, playlists, likes, downloads and settings. This {deviceName(navigator.userAgent)}{" "}
-        stays signed in until you switch.
-        {isCopyKept() && " Aura also keeps a second copy of every user on it, so clearing the browser does not lose them."}
+        {tr("Each user has their own music, playlists, likes, downloads and settings. This {device} stays signed in until you switch.", { device: said(deviceName(navigator.userAgent)) })}
+        {isCopyKept() && tr(" Monkey Music also keeps a second copy of every user on it, so clearing the browser does not lose them.")}
       </p>
 
       <div className="user-tiles">
@@ -186,21 +189,21 @@ export function Users() {
             className="user-tile"
             aria-pressed={p.id === profileId}
             aria-label={
-              p.id === profileId ? `${p.name}, signed in` : `Switch to ${p.name}${p.lock ? ", locked" : ""}`
+              p.id === profileId ? tr("{name}, signed in", { name: shown(p.name) }) : p.lock ? tr("Switch to {name}, locked", { name: shown(p.name) }) : tr("Switch to {name}", { name: shown(p.name) })
             }
             onClick={() => (p.lock && p.id !== profileId ? ask(p, "switch") : switchProfile(p.id))}
           >
             <span className="user-avatar" style={{ background: p.color }}>{initial(p.name)}</span>
-            <span className="ellipsis">{p.name}</span>
+            <span className="ellipsis">{shown(p.name)}</span>
             <small>
-              {p.lock && <Lock size={10} aria-hidden="true" />} {p.id === profileId ? "Signed in" : "Switch"}
+              {p.lock && <Lock size={10} aria-hidden="true" />} {p.id === profileId ? tr("Signed in") : tr("Switch")}
             </small>
           </button>
         ))}
         {registry.list.length < MAX_PROFILES && (
-          <button className="user-tile" aria-label="Add user" onClick={() => show("add")}>
+          <button className="user-tile" aria-label={tr("Add user")} onClick={() => show("add")}>
             <span className="user-avatar user-avatar-add"><Plus size={22} /></span>
-            <span>Add user</span>
+            <span>{tr("Add user")}</span>
           </button>
         )}
       </div>
@@ -209,7 +212,7 @@ export function Users() {
         <PinPrompt
           key={`${asking.user.id}:${asking.then}`}
           user={asking.user}
-          verb={asking.then === "switch" ? "Switch" : `Remove ${asking.user.name} and their music`}
+          verb={asking.then === "switch" ? tr("Switch") : tr("Remove {name} and their music", { name: asking.user.name })}
           onRight={() => {
             setAsking(null);
             if (asking.then === "switch") switchProfile(asking.user.id);
@@ -219,7 +222,7 @@ export function Users() {
             setPin(asking.user.id, null);
             setRegistry(readRegistry());
             setAsking(null);
-            pushToast(`${asking.user.name} has no PIN now`, "info");
+            pushToast(tr("{name} has no PIN now", { name: asking.user.name }), "info");
           }}
           onCancel={closeForms}
         />
@@ -231,7 +234,7 @@ export function Users() {
             setPin(me.id, pin);
             setRegistry(readRegistry());
             setSettingPin(false);
-            pushToast(`PIN set for ${me.name}`, "success");
+            pushToast(tr("PIN set for {name}", { name: shown(me.name) }), "success");
           }}
           onCancel={closeForms}
         />
@@ -243,20 +246,20 @@ export function Users() {
             className="text-input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            aria-label={form === "add" ? "New user's name" : "Your name"}
-            placeholder={form === "add" ? "New user's name" : "Your name"}
+            aria-label={form === "add" ? tr("New user's name") : tr("Your name")}
+            placeholder={form === "add" ? tr("New user's name") : tr("Your name")}
             maxLength={MAX_PROFILE_NAME}
             autoFocus
           />
           <button type="submit" className="pill pill-primary" disabled={!name.trim() || busy}>
-            {form === "add" ? "Create and switch" : "Save name"}
+            {form === "add" ? tr("Create and switch") : tr("Save name")}
           </button>
-          <button type="button" className="btn-glass pill" onClick={() => setForm(null)}>Cancel</button>
+          <button type="button" className="btn-glass pill" onClick={() => setForm(null)}>{tr("Cancel")}</button>
         </form>
       )}
 
       <div className="users-row">
-        <button className="btn-glass pill" onClick={() => show("rename")}>Rename {me.name}</button>
+        <button className="btn-glass pill" onClick={() => show("rename")}>{tr("Rename {name}", { name: shown(me.name) })}</button>
         {/* A lock is of use once there is someone to keep out. */}
         {(registry.list.length > 1 || me.lock) && (
           <button
@@ -266,7 +269,7 @@ export function Users() {
               setSettingPin(true);
             }}
           >
-            <Lock size={13} /> {me.lock ? "Change PIN" : `Lock ${me.name} with a PIN`}
+            <Lock size={13} /> {me.lock ? tr("Change PIN") : tr("Lock {name} with a PIN", { name: shown(me.name) })}
           </button>
         )}
         {me.lock && (
@@ -276,26 +279,26 @@ export function Users() {
               closeForms();
               setPin(me.id, null);
               setRegistry(readRegistry());
-              pushToast("PIN removed", "info");
+              pushToast(tr("PIN removed"), "info");
             }}
           >
-            Remove PIN
+            {tr("Remove PIN")}
           </button>
         )}
         {others.map((p) =>
           p.lock ? (
             <button key={p.id} className="btn-glass pill" onClick={() => ask(p, "remove")}>
-              Remove {p.name}
+              {tr("Remove {name}", { name: shown(p.name) })}
             </button>
           ) : (
             <ConfirmButton
               key={p.id}
               className="btn-glass pill"
-              confirmLabel={`Delete all of ${p.name}'s music?`}
-              aria-label={`Remove ${p.name}`}
+              confirmLabel={tr("Delete all of {name}'s music?", { name: shown(p.name) })}
+              aria-label={tr("Remove {name}", { name: shown(p.name) })}
               onConfirm={() => void remove(p.id, p.name)}
             >
-              Remove {p.name}
+              {tr("Remove {name}", { name: shown(p.name) })}
             </ConfirmButton>
           )
         )}

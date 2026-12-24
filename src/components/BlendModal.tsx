@@ -12,6 +12,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { Modal } from "./Modal";
 import { scoped } from "../profiles";
+import { tr, said } from "../i18n";
 
 const NAME_KEY = scoped("aura-blend-name");
 const ID_KEY = scoped("aura-blend-id");
@@ -72,33 +73,34 @@ function Sheet({ initial }: { initial: string }) {
   async function give() {
     const taste = myTaste(usePlayerStore.getState(), name);
     if (!taste.songs.length && !taste.artists.length) {
-      setStatus("Play or like a few songs first, so there is a taste to share.");
+      setStatus(tr("Play or like a few songs first, so there is a taste to share."));
       return;
     }
     const code = tasteCode({ ...taste, id: myId() });
     setMine(code);
-    const message = `Blend your music with mine in Aura:\n${code}`;
+    const message = tr("Blend your music with mine in Monkey Music:") + `
+${code}`;
     if (phoneShare) {
       window.AuraAndroid!.shareText!(message);
       return;
     }
     try {
       await navigator.clipboard.writeText(message);
-      setStatus("Copied. Send it in a message.");
+      setStatus(tr("Copied. Send it in a message."));
     } catch {
-      setStatus("Copy the code below and send it in a message.");
+      setStatus(tr("Copy the code below and send it in a message."));
     }
   }
 
   async function make() {
     const other = readTasteCode(theirs);
     if (!other) {
-      setStatus("That is not a whole Blend code. Copy the full message and paste it again.");
+      setStatus(tr("That is not a whole Blend code. Copy the full message and paste it again."));
       return;
     }
     void audioEngine.unlock(); // while the click still counts
     setBusy(true);
-    setStatus("Blending...");
+    setStatus(tr("Blending..."));
     const state = usePlayerStore.getState();
     const own = myTaste(state, name);
     const shared = sharedArtists(own, other);
@@ -117,7 +119,7 @@ function Sheet({ initial }: { initial: string }) {
     const tracks = blendMix(own, other, fresh).filter((t) => !isBlocked(t, state));
     setBusy(false);
     if (!tracks.length) {
-      setStatus("Nothing could be blended. Check your connection and try again.");
+      setStatus(tr("Nothing could be blended. Check your connection and try again."));
       return;
     }
     const store = usePlayerStore.getState();
@@ -137,14 +139,13 @@ function Sheet({ initial }: { initial: string }) {
     store.playMix(tracks);
     setStatus("");
     setResult({ id, count: tracks.length, match: tasteMatch(own, other), shared });
-    pushToast(`${title} is playing`, "success");
+    pushToast(tr("{title} is playing", { title }), "success");
   }
 
   return (
-    <Modal title="Blend with someone" icon={<Blend size={20} />} onClose={close}>
+    <Modal title={tr("Blend with someone")} icon={<Blend size={20} />} onClose={close}>
       <p className="sheet-note">
-        Swap codes with another person who has Aura and get one mix made from both of you. The code holds only the
-        names of your favourite songs and artists.
+        {tr("Swap codes with another person who has Monkey Music and get one mix made from both of you. The code holds only the names of your favourite songs and artists.")}
       </p>
       <input
         value={name}
@@ -154,18 +155,18 @@ function Sheet({ initial }: { initial: string }) {
             window.localStorage.setItem(NAME_KEY, e.target.value);
           } catch {}
         }}
-        aria-label="Your name"
-        placeholder="Your name (they will see it)"
+        aria-label={tr("Your name")}
+        placeholder={tr("Your name (they will see it)")}
         maxLength={30}
         className="text-input"
       />
       <button className="btn-glass pill" style={{ alignSelf: "flex-start" }} onClick={() => void give()}>
-        {phoneShare ? <Share2 size={15} /> : <Copy size={15} />} {phoneShare ? "Send my code" : "Copy my code"}
+        {phoneShare ? <Share2 size={15} /> : <Copy size={15} />} {phoneShare ? tr("Send my code") : tr("Copy my code")}
       </button>
       {mine && (
         <textarea
           className="text-input code-box"
-          aria-label="Your code"
+          aria-label={tr("Your code")}
           readOnly
           value={mine}
           rows={2}
@@ -175,8 +176,8 @@ function Sheet({ initial }: { initial: string }) {
 
       <textarea
         className="text-input code-box"
-        aria-label="Their code"
-        placeholder="Paste their code here"
+        aria-label={tr("Their code")}
+        placeholder={tr("Paste their code here")}
         value={theirs}
         maxLength={MAX_CODE}
         rows={3}
@@ -187,14 +188,14 @@ function Sheet({ initial }: { initial: string }) {
         }}
       />
       <button className="pill pill-primary" style={{ alignSelf: "flex-start" }} disabled={busy || !theirs.trim()} onClick={() => void make()}>
-        {busy ? <Loader2 size={15} className="spin" /> : <Blend size={15} />} Make our blend
+        {busy ? <Loader2 size={15} className="spin" /> : <Blend size={15} />} {tr("Make our blend")}
       </button>
-      {status && <div role="status" className="sheet-status">{status}</div>}
+      {status && <div role="status" className="sheet-status">{said(status)}</div>}
       {result && (
         <div role="status" className="blend-result">
-          <strong>{result.match}% taste match</strong>
+          <strong>{tr("{match}% taste match", { match: result.match })}</strong>
           <span>
-            {result.shared.length ? `You both play ${result.shared.slice(0, 4).join(", ")}.` : "No artists in common yet."}
+            {result.shared.length ? tr("You both play {artists}.", { artists: result.shared.slice(0, 4).join(", ") }) : tr("No artists in common yet.")}
           </span>
           <button
             className="btn-glass pill"
@@ -203,7 +204,7 @@ function Sheet({ initial }: { initial: string }) {
               useUiStore.getState().openPlaylist(result.id);
             }}
           >
-            <ListMusic size={15} /> Open the playlist ({result.count} songs)
+            <ListMusic size={15} /> {tr("Open the playlist ({n} songs)", { n: result.count })}
           </button>
         </div>
       )}

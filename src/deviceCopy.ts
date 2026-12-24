@@ -1,5 +1,5 @@
-// A second copy of the users and their libraries, kept on this device by Aura's
-// own program. If the browser's data is cleared, or Aura is opened in another
+// A second copy of the users and their libraries, kept on this device by Monkey Music's
+// own program. If the browser's data is cleared, or Monkey Music is opened in another
 // browser on the same computer, they come back from it.
 //
 // This runs before the app is loaded, so it must not import anything that reads
@@ -8,7 +8,7 @@
 const ADDRESS = "/api/device/save";
 const EVERY = 20_000;
 
-/** What belongs in the copy: everything of Aura's except keys and damaged saves. */
+/** What belongs in the copy: everything of Monkey Music's except keys and damaged saves. */
 export const inCopy = (key: string) =>
   key.startsWith("aura-") && !key.startsWith("aura-music-keys") && !key.includes("unreadable");
 
@@ -16,7 +16,7 @@ export const inCopy = (key: string) =>
 const hasUsers = (keys: string[]) => keys.some((k) => k === "aura-profiles" || k.startsWith("aura-music-store"));
 
 let kept = false;
-/** Whether this device holds a second copy (not when visiting another computer's Aura). */
+/** Whether this device holds a second copy (not when visiting another computer's Monkey Music). */
 export const isCopyKept = () => kept;
 
 /** Everything to copy, or null while there is nothing worth keeping. */
@@ -55,7 +55,7 @@ async function send() {
       kept = true;
     }
   } catch {
-    // Aura's program is not running: try again later
+    // Monkey Music's program is not running: try again later
   }
 }
 
@@ -66,7 +66,7 @@ function keepCopy() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") void send();
   });
-  // Ask the browser not to clear Aura's data when space runs low. Firefox would
+  // Ask the browser not to clear Monkey Music's data when space runs low. Firefox would
   // stop to ask about it, so it is left alone there.
   if (!navigator.userAgent.includes("Firefox")) void navigator.storage?.persist?.().catch(() => {});
 }
@@ -74,7 +74,7 @@ function keepCopy() {
 async function join(fresh: boolean) {
   try {
     const res = await fetch(ADDRESS, { signal: AbortSignal.timeout(4000), cache: "no-store" });
-    // Refused: this is someone visiting another computer's Aura. Keep no copy.
+    // Refused: this is someone visiting another computer's Monkey Music. Keep no copy.
     if (!res.ok) return;
     if (fresh) restore(window.localStorage, await res.json());
     else void res.body?.cancel();

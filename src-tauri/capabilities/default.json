@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for Aura Music",
+  "description": "Default capability for Monkey Music",
   "windows": ["main"],
   "permissions": [
     "core:default"

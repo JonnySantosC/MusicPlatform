@@ -1,4 +1,4 @@
-// Starts the installed Aura Music: runs the server if needed and opens it in
+// Starts the installed Monkey Music: runs the server if needed and opens it in
 // an app window. Program files stay read-only; your data lives in
 // %LOCALAPPDATA%\AuraMusic and survives updates and reinstalls.
 import { spawn, spawnSync } from "node:child_process";
@@ -52,16 +52,24 @@ const portBusy = () =>
     socket.once("error", () => done(false));
   });
 
+const spanish = /^es\b/i.test(Intl.DateTimeFormat().resolvedOptions().locale);
+const say = (english, espanol) => (spanish ? espanol : english);
+
 /** Shows a problem in a window, since there is no console to print to. */
 function explain(message) {
   const page = path.join(data, "problem.html");
-  fs.writeFileSync(page, `<meta charset="utf-8"><title>Aura Music</title><body style="font:18px system-ui;padding:40px">${message}</body>`);
+  fs.writeFileSync(page, `<meta charset="utf-8"><title>Monkey Music</title><body style="font:18px system-ui;padding:40px">${message}</body>`);
   spawn("cmd", ["/c", "start", "", page], { detached: true, stdio: "ignore", windowsHide: true }).unref();
 }
 
 async function startServer() {
   if (await portBusy()) {
-    explain(`Another program is using port ${PORT}, so Aura Music cannot start. Restart the computer and try again.`);
+    explain(
+      say(
+        `Another program is using port ${PORT}, so Monkey Music cannot start. Restart the computer and try again.`,
+        `Otro programa está usando el puerto ${PORT}, así que Monkey Music no puede iniciar. Reinicia la computadora e inténtalo de nuevo.`
+      )
+    );
     process.exit(1);
   }
   const log = fs.openSync(path.join(data, "server.log"), "w");
@@ -88,7 +96,8 @@ async function startServer() {
     if (await health()) return;
     await sleep(250);
   }
-  explain("Aura Music did not start. Details are in " + path.join(data, "server.log"));
+  const log_ = path.join(data, "server.log");
+  explain(say(`Monkey Music did not start. Details are in ${log_}`, `Monkey Music no inició. Los detalles están en ${log_}`));
   process.exit(1);
 }
 

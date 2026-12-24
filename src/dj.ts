@@ -6,7 +6,8 @@ import { djLine } from "./ai/djLine";
 import { audioEngine } from "./audio/audioEngine";
 import { playFlow } from "./flow";
 import { pushToast } from "./utils/toast";
-import "./android"; // declares window.AuraAndroid
+import "./android";
+import { tr, locale } from "./i18n"; // declares window.AuraAndroid
 
 export const djSupported = () =>
   typeof window.speechSynthesis !== "undefined" || Boolean(window.AuraAndroid);
@@ -22,7 +23,7 @@ function say(text: string) {
   }
   window.speechSynthesis.cancel();
   const words = new SpeechSynthesisUtterance(text);
-  words.lang = "en-US";
+  words.lang = locale();
   words.onstart = () => audioEngine.duck(true);
   words.onend = words.onerror = () => audioEngine.duck(false);
   window.speechSynthesis.speak(words);
@@ -41,7 +42,7 @@ export function stopDj() {
 
 export async function startDj() {
   if (!djSupported()) {
-    pushToast("This browser has no voice for the DJ.", "warn");
+    pushToast(tr("This browser has no voice for the DJ."), "warn");
     return;
   }
   stopDj();

@@ -51,9 +51,9 @@ class PlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         audio = getSystemService(AUDIO_SERVICE) as AudioManager
-        val channel = NotificationChannel(CHANNEL, getString(R.string.channel_playback), NotificationManager.IMPORTANCE_LOW)
+        val channel = NotificationChannel(CHANNEL, Words.of(this).getString(R.string.channel_playback), NotificationManager.IMPORTANCE_LOW)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
-        session = MediaSession(this, "Aura").apply {
+        session = MediaSession(this, "Monkey").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = command("play")
                 override fun onPause() = command("pause")
@@ -106,11 +106,13 @@ class PlaybackService : Service() {
                 if (state.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                 (state.position * 1000).toLong(), 1f,
             )
+        // In the language the app is showing.
+        val words = Words.of(this)
         // Android 13 and later draws its buttons from these.
         if (state.spoken) {
             playback
-                .addCustomAction(PlaybackState.CustomAction.Builder(BACK, "Back 15 seconds", android.R.drawable.ic_media_rew).build())
-                .addCustomAction(PlaybackState.CustomAction.Builder(FORWARD, "Forward 30 seconds", android.R.drawable.ic_media_ff).build())
+                .addCustomAction(PlaybackState.CustomAction.Builder(BACK, words.getString(R.string.back_15), android.R.drawable.ic_media_rew).build())
+                .addCustomAction(PlaybackState.CustomAction.Builder(FORWARD, words.getString(R.string.forward_30), android.R.drawable.ic_media_ff).build())
         }
         session.setPlaybackState(playback.build())
 
@@ -118,16 +120,16 @@ class PlaybackService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val toggle =
-            if (state.playing) action(android.R.drawable.ic_media_pause, "Pause", "pause", 2)
-            else action(android.R.drawable.ic_media_play, "Play", "play", 3)
+            if (state.playing) action(android.R.drawable.ic_media_pause, words.getString(R.string.pause), "pause", 2)
+            else action(android.R.drawable.ic_media_play, words.getString(R.string.play), "play", 3)
         val buttons = mutableListOf(
-            action(android.R.drawable.ic_media_previous, "Previous", "prev", 1),
+            action(android.R.drawable.ic_media_previous, words.getString(R.string.previous), "prev", 1),
             toggle,
-            action(android.R.drawable.ic_media_next, "Next", "next", 4),
+            action(android.R.drawable.ic_media_next, words.getString(R.string.next), "next", 4),
         )
         if (state.spoken) {
-            buttons.add(1, action(android.R.drawable.ic_media_rew, "Back 15 seconds", BACK, 5))
-            buttons.add(3, action(android.R.drawable.ic_media_ff, "Forward 30 seconds", FORWARD, 6))
+            buttons.add(1, action(android.R.drawable.ic_media_rew, words.getString(R.string.back_15), BACK, 5))
+            buttons.add(3, action(android.R.drawable.ic_media_ff, words.getString(R.string.forward_30), FORWARD, 6))
         }
         // The small view has room for three: for spoken words, the seconds.
         val small = if (state.spoken) intArrayOf(1, 2, 3) else intArrayOf(0, 1, 2)
@@ -207,7 +209,7 @@ class PlaybackService : Service() {
     }
 
     class NowPlaying(
-        val title: String = "Aura Music",
+        val title: String = "Monkey Music",
         val artist: String = "",
         val cover: String = "",
         val playing: Boolean = false,

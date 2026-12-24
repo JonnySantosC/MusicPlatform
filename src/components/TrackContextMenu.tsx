@@ -20,15 +20,16 @@ import { bookmarkNow } from "../bookmarks";
 import { playThere, queueThere } from "../connect";
 import { findAlbum } from "../discover";
 import { songName } from "../picking";
+import { tr } from "../i18n";
 
 async function goToAlbum(track: Track) {
   const { title, artist } = songName(track);
   try {
     const id = await findAlbum(title, artist);
     if (id) useUiStore.getState().openAlbum(id);
-    else pushToast("No album found for this song", "info");
+    else pushToast(tr("No album found for this song"), "info");
   } catch {
-    pushToast("Could not look up the album. Check your connection.", "warn");
+    pushToast(tr("Could not look up the album. Check your connection."), "warn");
   }
 }
 
@@ -90,13 +91,13 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   async function toggleOffline() {
     if (isDownloaded) {
       const ok = await removeOffline(track.id);
-      pushToast(ok ? "Removed from offline" : "Could not remove it.", ok ? "info" : "warn");
+      pushToast(ok ? tr("Removed from offline") : tr("Could not remove it."), ok ? "info" : "warn");
       return;
     }
-    pushToast("Downloading...", "info");
+    pushToast(tr("Downloading..."), "info");
     const ok = await downloadOffline(track);
     pushToast(
-      ok ? `Downloaded "${track.title}" offline` : "Download failed. Try again.",
+      ok ? tr("Downloaded \"{title}\" offline", { title: track.title }) : tr("Download failed. Try again."),
       ok ? "success" : "warn"
     );
   }
@@ -104,21 +105,21 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   function block(days?: number) {
     player.blockSong(track, days);
     pushUndo(
-      days ? `Snoozed "${track.title}" for ${days} days` : `"${track.title}" will not be played`,
+      days ? tr("Snoozed \"{title}\" for {days} days", { title: track.title, days }) : tr("\"{title}\" will not be played", { title: track.title }),
       () => usePlayerStore.getState().unblockSong(track.id)
     );
   }
 
   function removeFromQueue(index: number) {
     player.removeFromQueue(index);
-    pushUndo("Removed from the queue", () => usePlayerStore.getState().insertInQueue(track, index));
+    pushUndo(tr("Removed from the queue"), () => usePlayerStore.getState().insertInQueue(track, index));
   }
 
   function removeFromPlaylist(id: string) {
     const before = player.playlists.find((p) => p.id === id)?.tracks;
     if (!before) return;
     player.removeTrackFromPlaylist(id, track.id);
-    pushUndo("Removed from the playlist", () => {
+    pushUndo(tr("Removed from the playlist"), () => {
       const now = usePlayerStore.getState().playlists.find((p) => p.id === id)?.tracks;
       if (now) usePlayerStore.getState().setPlaylistTracks(id, putBack(now, before));
     });
@@ -143,7 +144,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
     <motion.div
       ref={panel}
       role="menu"
-      aria-label={`Options for ${track.title}`}
+      aria-label={tr("Options for {title}", { title: track.title })}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.12 }}
@@ -154,61 +155,61 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
     >
       <div className="track-menu-title">{track.title}</div>
 
-      {entry(<Play size={14} />, "Play Now", () => {
+      {entry(<Play size={14} />, tr("Play Now"), () => {
         void audioEngine.unlock();
         player.playTrackNow(track);
       })}
-      {computer && entry(<Monitor size={14} />, "Play on Computer", () => void playThere(track))}
-      {computer && entry(<MonitorUp size={14} />, "Queue on Computer", () => void queueThere(track))}
-      {entry(<ListEnd size={14} />, "Play Next", () => {
+      {computer && entry(<Monitor size={14} />, tr("Play on Computer"), () => void playThere(track))}
+      {computer && entry(<MonitorUp size={14} />, tr("Queue on Computer"), () => void queueThere(track))}
+      {entry(<ListEnd size={14} />, tr("Play Next"), () => {
         player.playNext(track);
-        pushToast("Will play next", "info");
+        pushToast(tr("Will play next"), "info");
       })}
-      {entry(<ListPlus size={14} />, "Add to Queue", () => {
+      {entry(<ListPlus size={14} />, tr("Add to Queue"), () => {
         player.addToQueue(track);
-        pushToast("Added to queue", "success");
+        pushToast(tr("Added to queue"), "success");
       })}
       {!spoken &&
-        entry(<Radio size={14} />, "Start Radio from Track", () => {
+        entry(<Radio size={14} />, tr("Start Radio from Track"), () => {
           void startRadio(`${track.title} ${track.artist}`, `"${track.title}"`);
         })}
-      {entry(<Plus size={14} />, "Add to Playlist...", () => useUiStore.getState().pickPlaylist(track))}
+      {entry(<Plus size={14} />, tr("Add to Playlist..."), () => useUiStore.getState().pickPlaylist(track))}
       {entry(
         <Heart size={14} fill={isFav ? "#ff4d8d" : "none"} />,
-        isFav ? "Remove Favorite" : "Favorite",
+        isFav ? tr("Remove Favorite") : tr("Favorite"),
         () => player.toggleFavorite(track),
         isFav ? "#ff4d8d" : undefined
       )}
       {hasArtist &&
-        entry(<User size={14} />, "Go to Artist", () => useUiStore.getState().openArtist(track.artist))}
+        entry(<User size={14} />, tr("Go to Artist"), () => useUiStore.getState().openArtist(track.artist))}
       {hasArtist && navigator.onLine && !player.offlineOnly &&
-        entry(<Disc3 size={14} />, "Go to Album", () => void goToAlbum(track))}
-      {!spoken && entry(<Info size={14} />, "Song Info", () => useUiStore.getState().showInfo(track))}
-      {entry(<Share2 size={14} />, "Share Song", () => void shareSong(track))}
+        entry(<Disc3 size={14} />, tr("Go to Album"), () => void goToAlbum(track))}
+      {!spoken && entry(<Info size={14} />, tr("Song Info"), () => useUiStore.getState().showInfo(track))}
+      {entry(<Share2 size={14} />, tr("Share Song"), () => void shareSong(track))}
       {player.tracks[player.currentIndex]?.id === track.id &&
         track.source !== "radio" &&
-        entry(<Bookmark size={14} />, "Bookmark This Moment", bookmarkNow)}
+        entry(<Bookmark size={14} />, tr("Bookmark This Moment"), bookmarkNow)}
       {track.source === "youtube" &&
         entry(
           <Download size={14} />,
-          isDownloaded ? "Remove Offline" : "Download Offline",
+          isDownloaded ? tr("Remove Offline") : tr("Download Offline"),
           () => void toggleOffline()
         )}
 
       <hr />
       {blocked ? (
-        entry(<Ban size={14} />, "Allow This Again", () => {
+        entry(<Ban size={14} />, tr("Allow This Again"), () => {
           player.unblockSong(track.id);
           player.unblockArtist(track.artist);
         })
       ) : (
         <>
-          {entry(<AlarmClockOff size={14} />, "Snooze for 30 Days", () => block(30))}
-          {entry(<Ban size={14} />, "Don't Play This Song", () => block())}
+          {entry(<AlarmClockOff size={14} />, tr("Snooze for 30 Days"), () => block(30))}
+          {entry(<Ban size={14} />, tr("Don't Play This Song"), () => block())}
           {hasArtist &&
-            entry(<UserX size={14} />, "Don't Play This Artist", () => {
+            entry(<UserX size={14} />, tr("Don't Play This Artist"), () => {
               player.blockArtist(track.artist);
-              pushUndo(`${artist} will not be played`, () =>
+              pushUndo(tr("{artist} will not be played", { artist }), () =>
                 usePlayerStore.getState().unblockArtist(artist)
               );
             })}
@@ -216,20 +217,20 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       )}
 
       {!spoken &&
-        entry(<EyeOff size={14} />, leftOutOfMixes ? "Use in Recommendations" : "Leave Out of Recommendations", () => {
+        entry(<EyeOff size={14} />, leftOutOfMixes ? tr("Use in Recommendations") : tr("Leave Out of Recommendations"), () => {
           player.toggleTasteSkip(track.id);
-          pushToast(leftOutOfMixes ? "It shapes your mixes again" : "Your mixes will ignore this song", "info");
+          pushToast(leftOutOfMixes ? tr("It shapes your mixes again") : tr("Your mixes will ignore this song"), "info");
         })}
 
       {queueIndex !== undefined &&
-        entry(<Trash2 size={14} />, "Remove from Queue", () => {
+        entry(<Trash2 size={14} />, tr("Remove from Queue"), () => {
           // Guests' songs may have moved it since the menu opened.
           const now = usePlayerStore.getState().tracks;
           const at = now[queueIndex]?.id === track.id ? queueIndex : now.findIndex((t) => t.id === track.id);
           if (at >= 0) removeFromQueue(at);
         }, "#ff6b81")}
       {playlistId !== undefined &&
-        entry(<ListMinus size={14} />, "Remove from Playlist", () => removeFromPlaylist(playlistId), "#ff6b81")}
+        entry(<ListMinus size={14} />, tr("Remove from Playlist"), () => removeFromPlaylist(playlistId), "#ff6b81")}
     </motion.div>
   );
 }

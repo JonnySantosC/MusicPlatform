@@ -36,6 +36,6 @@ export function drawLyricCard(lyrics: string[], title: string, artist: string) {
   ctx.fillText(wrap(ctx, title, 920)[0] ?? "", 80, 950);
   ctx.fillStyle = "rgba(255,255,255,0.7)";
   ctx.font = font(30, 500);
-  ctx.fillText(`${artist} · Aura Music`, 80, 1000);
+  ctx.fillText(`${artist} · Monkey Music`, 80, 1000);
   return canvas;
 }

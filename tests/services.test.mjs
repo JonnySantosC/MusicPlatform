@@ -62,7 +62,7 @@ describe("song credits", () => {
     expect(await credits("Band", "Other")).toBeNull();
     expect(decodeURIComponent(calls[0].url)).toContain('recording:"Song" AND artist:"Ba nd"');
     expect(calls[1].at - calls[0].at).toBeGreaterThanOrEqual(35);
-    expect(calls[0].agent).toMatch(/AuraMusic/);
+    expect(calls[0].agent).toMatch(/MonkeyMusic/);
   });
 });
 

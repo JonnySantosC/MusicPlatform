@@ -1,15 +1,18 @@
-// "npm run app:lan" lets phones on the Wi-Fi use Aura. Without this, anyone else
+// "npm run app:lan" lets phones on the Wi-Fi use Monkey Music. Without this, anyone else
 // on that Wi-Fi could use it too. Other devices need the secret link shown on
 // the computer; the computer itself needs nothing.
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 
 /** Letters and numbers that are easy to tell apart when typed on a phone. */
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const LENGTH = 10;
 const TRIES_PER_MINUTE = 20;
 /** Needed to add the page to a phone's home screen; they hold no data. */
-const OPEN = new Set(["/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"]);
+/** The same page about the app, in each language. */
+const MANIFESTS = new Set(["/manifest.json", "/manifest.es.json"]);
+const OPEN = new Set([...MANIFESTS, "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"]);
 
 export function loadKey(file) {
   try {
@@ -27,7 +30,7 @@ export const isLoopbackAddress = (address) => ["127.0.0.1", "::1", "::ffff:127.0
 
 /**
  * Returns a check that answers the request itself when it is not allowed in.
- * With `manifestFile`, a phone that adds Aura to its Home Screen keeps the key.
+ * With `manifestFile`, a phone that adds Monkey Music to its Home Screen keeps the key.
  */
 export function createLanGate(key, { manifestFile } = {}) {
   const wrong = new Map();
@@ -54,9 +57,9 @@ export function createLanGate(key, { manifestFile } = {}) {
     const cookie = /(?:^|;\s*)aura_key=([a-z0-9]+)/.exec(req.headers.cookie || "")?.[1];
     // An iPhone's Home Screen app has its own cookies, apart from Safari's, so
     // it is opened with the key. Only asked for by a phone already let in.
-    if (manifestFile && url.pathname === "/manifest.json" && matches(cookie)) {
+    if (manifestFile && MANIFESTS.has(url.pathname) && matches(cookie)) {
       try {
-        const manifest = { ...JSON.parse(fs.readFileSync(manifestFile, "utf8")), start_url: `/?key=${key}` };
+        const manifest = { ...JSON.parse(fs.readFileSync(path.join(path.dirname(manifestFile), url.pathname.slice(1)), "utf8")), start_url: `/?key=${key}` };
         res.statusCode = 200;
         res.setHeader("Content-Type", "application/manifest+json");
         res.setHeader("Cache-Control", "no-store");
@@ -85,6 +88,6 @@ export function createLanGate(key, { manifestFile } = {}) {
       wrong.set(from, recent);
       if (wrong.size > 500) wrong.clear();
     }
-    return refuse(res, 403, "This Aura Music is locked. Open the full link shown on the computer, under Library.");
+    return refuse(res, 403, "This Monkey Music is locked. Open the full link shown on the computer, under Library.");
   };
 }

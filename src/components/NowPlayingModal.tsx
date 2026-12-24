@@ -41,6 +41,7 @@ import { useOnline } from "../useOnline";
 import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { SpectrumVisualizer } from "./SpectrumVisualizer";
+import { tr } from "../i18n";
 
 interface NowPlayingModalProps {
   onClose: () => void;
@@ -152,7 +153,7 @@ export function NowPlayingModal({
         >
           <button
             onClick={onClose}
-            aria-label="Collapse Player"
+            aria-label={tr("Collapse Player")}
             className="btn-glass"
             style={{
               display: "inline-flex",
@@ -164,7 +165,7 @@ export function NowPlayingModal({
               fontWeight: 600,
             }}
           >
-            <ChevronDown size={15} /> <span className="now-playing-collapse-text">Collapse Player</span>
+            <ChevronDown size={15} /> <span className="now-playing-collapse-text">{tr("Collapse Player")}</span>
           </button>
 
           <div
@@ -194,7 +195,7 @@ export function NowPlayingModal({
             >
               ◉
             </span>
-            NOW PLAYING
+            {tr("NOW PLAYING")}
           </div>
 
           <div
@@ -210,27 +211,27 @@ export function NowPlayingModal({
               <button
                 onClick={() => crossfade(() => setVisualsOnly(true))}
                 className="btn-glass fs-pill"
-                title="Show only the animation"
+                title={tr("Show only the animation")}
               >
-                <Sparkles size={14} /> <span>Visuals<span className="fs-long"> Only</span></span>
+                <Sparkles size={14} /> <span>{tr("Visuals")}<span className="fs-long"> {tr("Only")}</span></span>
               </button>
             )}
 
             <button
               onClick={() => useUiStore.getState().setCarOpen(true)}
               className="btn-glass fs-pill"
-              title="Big buttons for driving"
+              title={tr("Big buttons for driving")}
             >
-              <Car size={14} /> Car mode
+              <Car size={14} /> {tr("Car mode")}
             </button>
 
             {/* Phones have the queue button under the song instead. */}
             <button onClick={() => onToggleDrawer("queue")} className="btn-glass fs-pill fs-top-queue">
-              <ListMusic size={14} /> Queue
+              <ListMusic size={14} /> {tr("Queue")}
             </button>
 
             <button onClick={() => onToggleDrawer("fx")} className="btn-glass fs-pill">
-              <Sliders size={14} /> FX / EQ
+              <Sliders size={14} /> {tr("FX / EQ")}
             </button>
 
             <label
@@ -244,7 +245,7 @@ export function NowPlayingModal({
                 padding: "0 4px",
               }}
             >
-              Fluid
+              {tr("Fluid")}
               <input
                 type="range"
                 min={0.4}
@@ -429,7 +430,7 @@ export function NowPlayingModal({
                   marginBottom: "6px",
                 }}
               >
-                {currentTrack?.title || "Nothing Playing"}
+                {currentTrack?.title || tr("Nothing Playing")}
               </h1>
               <div
                 style={{
@@ -437,11 +438,11 @@ export function NowPlayingModal({
                   opacity: 0.8,
                 }}
               >
-                {currentTrack ? <ArtistLink artist={currentTrack.artist} /> : "Aura Music"}{" "}
+                {currentTrack ? <ArtistLink artist={currentTrack.artist} /> : "Monkey Music"}{" "}
                 <Quality value={currentTrack?.quality} />
                 {!online && (
-                  <span className="fs-offline" role="img" aria-label="Offline" title="No connection: downloads still play">
-                    <WifiOff size={13} /> Offline
+                  <span className="fs-offline" role="img" aria-label={tr("Offline")} title={tr("No connection: downloads still play")}>
+                    <WifiOff size={13} /> {tr("Offline")}
                   </span>
                 )}
               </div>
@@ -460,16 +461,16 @@ export function NowPlayingModal({
                   <button
                     onClick={() => currentTrack && toggleFavorite(currentTrack)}
                     className={`btn-glass ${isLiked ? "btn-glass-active" : ""}`}
-                    aria-label="Toggle favorite"
-                    title="Like"
+                    aria-label={tr("Toggle favorite")}
+                    title={tr("Like")}
                   >
                     <Heart size={16} fill={isLiked ? "#ff4d8d" : "none"} />
                   </button>
                   <button
                     onClick={() => currentTrack && setPickerTrack(currentTrack)}
                     className="btn-glass"
-                    aria-label="Add to playlist"
-                    title="Add to playlist"
+                    aria-label={tr("Add to playlist")}
+                    title={tr("Add to playlist")}
                   >
                     <Plus size={16} />
                   </button>
@@ -479,8 +480,8 @@ export function NowPlayingModal({
                   <button
                     onClick={toggleShuffle}
                     className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
-                    aria-label="Toggle shuffle"
-                    title="Shuffle"
+                    aria-label={tr("Toggle shuffle")}
+                    title={tr("Shuffle")}
                   >
                     <Shuffle size={16} />
                   </button>
@@ -488,7 +489,7 @@ export function NowPlayingModal({
                 </div>
 
                 <div className="fs-transport">
-                  <button onClick={prevTrack} className="btn-glass fs-skip" aria-label="Previous track" title="Previous">
+                  <button onClick={prevTrack} className="btn-glass fs-skip" aria-label={tr("Previous track")} title={tr("Previous")}>
                     <SkipBack size={20} />
                   </button>
                   <button
@@ -497,11 +498,11 @@ export function NowPlayingModal({
                       setIsPlaying(!isPlaying);
                     }}
                     className="fs-play"
-                    aria-label={isPlaying ? "Pause" : "Play"}
+                    aria-label={isPlaying ? tr("Pause") : tr("Play")}
                   >
                     {isPlaying ? <Pause size={24} fill="#0a0a0f" /> : <Play size={24} fill="#0a0a0f" />}
                   </button>
-                  <button onClick={nextTrack} className="btn-glass fs-skip" aria-label="Next track" title="Next">
+                  <button onClick={nextTrack} className="btn-glass fs-skip" aria-label={tr("Next track")} title={tr("Next")}>
                     <SkipForward size={20} />
                   </button>
                 </div>
@@ -513,8 +514,8 @@ export function NowPlayingModal({
                   <button
                     onClick={cycleRepeat}
                     className={`btn-glass ${repeat !== "off" ? "btn-glass-active" : ""}`}
-                    aria-label="Cycle repeat mode"
-                    title={`Repeat: ${repeat}`}
+                    aria-label={tr("Cycle repeat mode")}
+                    title={tr("Repeat: {repeat}", { repeat })}
                   >
                     {repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
                   </button>
@@ -522,20 +523,20 @@ export function NowPlayingModal({
                   <button
                     onClick={() => onToggleDrawer("queue")}
                     className="btn-glass"
-                    aria-label="Open queue"
-                    title="Queue"
+                    aria-label={tr("Open queue")}
+                    title={tr("Queue")}
                   >
                     <ListMusic size={16} />
                   </button>
                   <button
                     onClick={() => {
                       usePlayerStore.getState().toggleSingMode();
-                      if (!singMode) pushToast("Sing mode: voice turned down (works on stereo songs)", "info");
+                      if (!singMode) pushToast(tr("Sing mode: voice turned down (works on stereo songs)"), "info");
                     }}
                     className={`btn-glass ${singMode ? "btn-glass-active" : ""}`}
-                    aria-label="Sing mode"
+                    aria-label={tr("Sing mode")}
                     aria-pressed={singMode}
-                    title="Sing mode: turn the lead voice down"
+                    title={tr("Sing mode: turn the lead voice down")}
                   >
                     <Mic2 size={16} />
                   </button>
@@ -566,7 +567,7 @@ export function NowPlayingModal({
                 step={0.02}
                 value={volume ?? 0.8}
                 onChange={(e) => setVolume(Number(e.target.value))}
-                aria-label="Volume"
+                aria-label={tr("Volume")}
                 style={{ width: "150px" }}
               />
               <span
@@ -599,8 +600,8 @@ export function NowPlayingModal({
                   className={`btn-glass ${
                     playbackRate === rate ? "btn-glass-active" : ""
                   }`}
-                  aria-label={`Playback speed ${rate}x`}
-                  title={currentTrack?.source === "podcast" ? "Speed, remembered for this show or book" : "Playback speed"}
+                  aria-label={tr("Playback speed {rate}x", { rate })}
+                  title={currentTrack?.source === "podcast" ? tr("Speed, remembered for this show or book") : tr("Playback speed")}
                   style={{
                     padding: "4px 10px",
                     borderRadius: "999px",
@@ -617,10 +618,10 @@ export function NowPlayingModal({
                 <button
                   onClick={bookmarkNow}
                   className="btn-glass"
-                  title="Save this moment (B). You will find it in Library."
+                  title={tr("Save this moment (B). You will find it in Library.")}
                   style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "0.7rem", fontWeight: 700 }}
                 >
-                  Bookmark
+                  {tr("Bookmark")}
                 </button>
               )}
             </div>

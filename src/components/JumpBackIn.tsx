@@ -6,6 +6,7 @@ import { useUiStore } from "../store/ui";
 import { GENRES, MOODS } from "../moods";
 import type { Place } from "../places";
 import { playMood } from "../playMood";
+import { tr } from "../i18n";
 
 const moodNamed = (name: string) => [...MOODS, ...GENRES].find((m) => m.name === name);
 
@@ -37,8 +38,8 @@ export function JumpBackIn() {
   const icon = { playlist: ListMusic, album: Disc3, artist: User, liked: Heart, mood: Music };
 
   return (
-    <section aria-label="Jump back in">
-      <div className="eyebrow" style={{ marginBottom: "8px" }}>Jump back in</div>
+    <section aria-label={tr("Jump back in")}>
+      <div className="eyebrow" style={{ marginBottom: "8px" }}>{tr("Jump back in")}</div>
       <div className="jump-grid">
         {tiles.map(({ place, name, cover }) => {
           const Icon = icon[place.type];

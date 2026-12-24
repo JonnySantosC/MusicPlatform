@@ -61,7 +61,7 @@ describe("translation and DJ helpers", () => {
     const track = { id: "a", title: "Song (Official Video)", artist: "Band - Topic", coverUrl: "", audioUrl: "" };
     const now = new Date(2026, 0, 6, 20).getTime();
     expect(djLine(track, { plays: 0, liked: false, first: true, now })).toBe(
-      "Hey, it's your Tuesday evening. I'm your Aura DJ. Starting with Song by Band."
+      "Hey, it's your Tuesday evening. I'm your Monkey DJ. Starting with Song by Band."
     );
     expect(djLine(track, { plays: 6, liked: true, first: false, now })).toContain("keep coming back");
   });

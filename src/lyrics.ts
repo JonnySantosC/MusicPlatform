@@ -1,6 +1,7 @@
 // Loading lyrics and working out which line is being sung.
 import { useEffect, useMemo, useState } from "react";
 import { usePlayerStore, type Track } from "./store/player";
+import { tr } from "./i18n";
 
 export interface LyricLine {
   time: number | null;
@@ -142,7 +143,7 @@ export function useLyrics(track: Track | null): Lyrics {
       // Spoken words and live radio have no song lyrics to look for.
       if (source === "podcast" || source === "radio") return show([]);
       if (typeof inline === "string" && inline.trim()) {
-        return show([{ id: "file", label: "From the file", exact: true, syncedLyrics: inline, plainLyrics: null }]);
+        return show([{ id: "file", label: tr("From the file"), exact: true, syncedLyrics: inline, plainLyrics: null }]);
       }
       const query = new URLSearchParams({ title, artist, duration: String(duration) });
       const data = await get(`/api/lyrics?${query}`).catch(() => null);
@@ -153,7 +154,7 @@ export function useLyrics(track: Track | null): Lyrics {
       const captions = await get(`/api/lyrics/captions?id=${encodeURIComponent(id)}`).catch(() => null);
       if (captions?.syncedLyrics) {
         show([
-          { id: "captions", label: "Captions from this video", exact: true, syncedLyrics: captions.syncedLyrics, plainLyrics: null },
+          { id: "captions", label: tr("Captions from this video"), exact: true, syncedLyrics: captions.syncedLyrics, plainLyrics: null },
           ...versions,
         ]);
       }

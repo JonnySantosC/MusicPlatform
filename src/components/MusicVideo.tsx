@@ -8,6 +8,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { pushToast } from "../utils/toast";
+import { tr } from "../i18n";
 
 export function MusicVideo({ id, title }: { id: string; title: string }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -55,7 +56,7 @@ export function MusicVideo({ id, title }: { id: string; title: string }) {
       <video
         ref={video}
         src={`/api/video/${id}`}
-        aria-label={`Video for ${title}`}
+        aria-label={tr("Video for {title}", { title })}
         muted
         playsInline
         disablePictureInPicture
@@ -63,12 +64,12 @@ export function MusicVideo({ id, title }: { id: string; title: string }) {
         onLoadedData={() => setReady(true)}
         onError={() => {
           useUiStore.getState().setVideoOn(false);
-          pushToast("There is no video for this song right now.", "warn");
+          pushToast(tr("There is no video for this song right now."), "warn");
         }}
       />
       {!ready && (
         <div className="music-video-wait" role="status">
-          <Loader2 size={22} className="spin" /> Getting the video...
+          <Loader2 size={22} className="spin" /> {tr("Getting the video...")}
         </div>
       )}
     </div>
@@ -80,7 +81,7 @@ export function SongOrVideo() {
   const videoOn = useUiStore((s) => s.videoOn);
   const set = useUiStore((s) => s.setVideoOn);
   return (
-    <div className="song-or-video" role="group" aria-label="Show">
+    <div className="song-or-video" role="group" aria-label={tr("Show")}>
       {([false, true] as const).map((video) => (
         <button
           key={String(video)}
@@ -88,7 +89,7 @@ export function SongOrVideo() {
           aria-pressed={videoOn === video}
           onClick={() => set(video)}
         >
-          {video ? "Video" : "Song"}
+          {video ? tr("Video") : tr("Song")}
         </button>
       ))}
     </div>

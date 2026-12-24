@@ -2,6 +2,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLostEscape } from "../useLostEscape";
 import { X } from "lucide-react";
+import { tr } from "../i18n";
 
 export function Modal({
   title,
@@ -42,7 +43,7 @@ export function Modal({
         <header>
           {icon}
           <h2>{title}</h2>
-          <button className="btn-glass sheet-close" aria-label="Close" onClick={onClose}>
+          <button className="btn-glass sheet-close" aria-label={tr("Close")} onClick={onClose}>
             <X size={15} />
           </button>
         </header>

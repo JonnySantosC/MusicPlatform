@@ -7,6 +7,7 @@ import { isCover } from "../cover";
 // damaged or hand-edited value can never reach the player or the audio graph.
 import { artistKey, type BlockedSong } from "./blocking";
 import type { Bookmark, EQPreset, FollowedShow, Pin, PlayHistoryEntry, Playlist, Track } from "./player";
+import { tr } from "../i18n";
 
 export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
 export const MAX_HISTORY = 3000;
@@ -103,7 +104,7 @@ function toPlaylists(v: unknown): Playlist[] {
   return uniqueById(
     v.filter(isObj).map((p) => ({
       id: str(p.id) || makePlaylistId(),
-      name: name(p.name, "Playlist"),
+      name: name(p.name, tr("Playlist")),
       tracks: toTracks(p.tracks),
       ...(str(p.folder)?.trim() ? { folder: str(p.folder)!.trim().slice(0, 40) } : {}),
       ...(isCover(p.cover) ? { cover: p.cover } : {}),

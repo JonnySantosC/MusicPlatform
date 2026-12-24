@@ -16,7 +16,7 @@ function run(cmd) {
   } catch {}
 }
 
-// 1. Fast kill of lingering Aura processes (ignore if not running)
+// 1. Fast kill of lingering Monkey Music processes (ignore if not running)
 run('taskkill /F /IM "aura-music.exe" /T');
 run('taskkill /F /IM "aura-server-x86_64-pc-windows-msvc.exe" /T');
 

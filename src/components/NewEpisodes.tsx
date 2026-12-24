@@ -6,6 +6,7 @@ import { fetchFeeds, type Feed } from "../dailyDrive";
 import { newest, SHOWS_ASKED } from "../newEpisodes";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
+import { tr, locale } from "../i18n";
 
 export function NewEpisodes({ shows }: { shows: Show[] }) {
   const asked = shows.slice(-SHOWS_ASKED);
@@ -33,10 +34,10 @@ export function NewEpisodes({ shows }: { shows: Show[] }) {
   };
 
   return (
-    <section aria-label="New episodes">
-      <h2 className="section-title">New Episodes</h2>
+    <section aria-label={tr("New episodes")}>
+      <h2 className="section-title">{tr("New Episodes")}</h2>
       {!list ? (
-        <p role="status" style={{ fontSize: "0.82rem", opacity: 0.7 }}>Looking for new episodes...</p>
+        <p role="status" style={{ fontSize: "0.82rem", opacity: 0.7 }}>{tr("Looking for new episodes...")}</p>
       ) : (
         <ul className="song-list">
           {list.map(({ track, date, at }) => (
@@ -46,7 +47,7 @@ export function NewEpisodes({ shows }: { shows: Show[] }) {
                 <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                   <span className="ellipsis" style={{ display: "block", fontWeight: 700 }}>{track.title}</span>
                   <span className="ellipsis" style={{ display: "block", fontSize: "0.76rem", opacity: 0.7 }}>
-                    {[track.artist, new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric" }), at > 5 ? "Started" : ""]
+                    {[track.artist, new Date(date).toLocaleDateString(locale(), { month: "short", day: "numeric" }), at > 5 ? tr("Started") : ""]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

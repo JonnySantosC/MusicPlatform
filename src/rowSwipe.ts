@@ -2,6 +2,7 @@
 // likes it (or takes the like back).
 import { usePlayerStore, type Track } from "./store/player";
 import { pushToast, pushUndo } from "./utils/toast";
+import { tr } from "./i18n";
 
 /** How far the finger must travel before letting go does anything. */
 const FAR = 72;
@@ -21,16 +22,16 @@ let swipedAt = 0;
 
 export function queueBySwipe(track: Track) {
   const store = usePlayerStore.getState();
-  if (store.tracks.some((t) => t.id === track.id)) return pushToast("Already in the queue", "info");
+  if (store.tracks.some((t) => t.id === track.id)) return pushToast(tr("Already in the queue"), "info");
   store.addToQueue(track);
-  pushToast("Added to queue", "success");
+  pushToast(tr("Added to queue"), "success");
 }
 
 export function likeBySwipe(track: Track) {
   const liked = () => usePlayerStore.getState().favorites.includes(track.id);
   const was = liked();
   usePlayerStore.getState().toggleFavorite(track);
-  pushUndo(was ? `Removed "${track.title}" from liked` : `Liked "${track.title}"`, () => {
+  pushUndo(was ? tr("Removed \"{title}\" from liked", { title: track.title }) : tr("Liked \"{title}\"", { title: track.title }), () => {
     if (liked() !== was) usePlayerStore.getState().toggleFavorite(track);
   });
 }

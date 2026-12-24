@@ -3,8 +3,9 @@
 import type { Track } from "./store/player";
 import { youtubeTrack } from "./store/library";
 import { artistName } from "./store/blocking";
+import { tr } from "./i18n";
 
-export const LIST_PREFIX = "AURA-LIST:";
+export const LIST_PREFIX = "MONKEY-LIST:";
 export const MAX_SHARED = 300;
 /** Longer than any real code: stops a huge paste from being worked through. */
 const MAX_CODE = 200_000;
@@ -28,7 +29,8 @@ export function listMessage(name: string, tracks: Track[]): { message: string; c
   const code = LIST_PREFIX + base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   // The code goes last: a one-line box joins the lines of a pasted message.
   return {
-    message: `My playlist "${data.n}" (${sent.length} songs). In Aura, paste this under Playlists:\n${code}`,
+    message: tr('My playlist "{name}" ({n} songs). In Monkey Music, paste this under Playlists:', { name: data.n, n: sent.length }) + `
+${code}`,
     count: sent.length,
     left: tracks.length - sent.length,
   };
@@ -36,7 +38,7 @@ export function listMessage(name: string, tracks: Track[]): { message: string; c
 
 /** Reads a playlist out of a message. It comes from outside, so every part is checked. */
 export function readList(message: string): { name: string; tracks: Track[] } | null {
-  const found = /AURA-LIST:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
+  const found = /(?:MONKEY|AURA)-LIST:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
   if (!found) return null;
   try {
     const raw = atob(found[1].replace(/-/g, "+").replace(/_/g, "/"));
@@ -49,7 +51,7 @@ export function readList(message: string): { name: string; tracks: Track[] } | n
       const duration = Number(s[3]);
       return [duration > 0 && duration < 86_400 ? { ...track, duration } : track];
     });
-    return tracks.length ? { name: text(data.n, 80) || "Shared playlist", tracks } : null;
+    return tracks.length ? { name: text(data.n, 80) || tr("Shared playlist"), tracks } : null;
   } catch {
     return null;
   }

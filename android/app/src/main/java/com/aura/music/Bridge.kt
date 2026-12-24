@@ -15,15 +15,14 @@ import android.webkit.JavascriptInterface
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
-import java.util.Locale
 
-/** What the web app can ask Android to do. Only Aura's own page is ever loaded. */
+/** What the web app can ask Android to do. Only Monkey Music's own page is ever loaded. */
 class Bridge(private val activity: MainActivity) {
     private var voice: TextToSpeech? = null
 
     @JavascriptInterface
     fun log(message: String) {
-        Log.i("Aura", message.take(500))
+        Log.i("Monkey", message.take(500))
     }
 
     @JavascriptInterface
@@ -59,17 +58,25 @@ class Bridge(private val activity: MainActivity) {
         }
     }
 
+    /** The app tells Android which language it is showing. */
+    @JavascriptInterface
+    fun setLanguage(language: String) {
+        Words.choose(activity.applicationContext, language)
+        activity.runOnUiThread { NowWidget.refresh(activity.applicationContext, null) }
+    }
+
     @JavascriptInterface
     fun speak(text: String) {
         activity.runOnUiThread {
             val engine = voice
             if (engine != null) {
+                engine.language = Words.voice(activity)
                 engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
                 return@runOnUiThread
             }
             voice = TextToSpeech(activity.applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    voice?.language = Locale.US
+                    voice?.language = Words.voice(activity)
                     voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
                 }
             }
@@ -124,7 +131,9 @@ class Bridge(private val activity: MainActivity) {
             }
         }.isSuccess
         activity.runOnUiThread {
-            Toast.makeText(activity, if (saved) "Saved to Downloads: $safe" else "Could not save the file", Toast.LENGTH_LONG).show()
+            val words = Words.of(activity)
+            val message = if (saved) words.getString(R.string.saved_to_downloads, safe) else words.getString(R.string.could_not_save)
+            Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
         }
         return saved
     }

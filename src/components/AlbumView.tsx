@@ -9,6 +9,7 @@ import { pushToast } from "../utils/toast";
 import type { Album } from "../discover";
 import { LoadState } from "./LoadState";
 import { ArtistLink } from "./SongActions";
+import { tr, trn } from "../i18n";
 
 type Details = Album & { tracks: { title: string; artist: string; duration: number }[] };
 
@@ -32,9 +33,9 @@ export function AlbumView() {
     setSaving(0);
     const tracks = await matchSongs(songs, setSaving);
     setSaving(null);
-    if (!tracks.length) return pushToast("Could not find those songs.", "warn");
+    if (!tracks.length) return pushToast(tr("Could not find those songs."), "warn");
     usePlayerStore.getState().createPlaylistWithTracks(`${album!.title} · ${album!.artist}`, tracks);
-    pushToast(`Saved ${tracks.length} songs to your playlists`, "success");
+    pushToast(tr("Saved {n} songs to your playlists", { n: tracks.length }), "success");
   }
 
   return (
@@ -44,34 +45,34 @@ export function AlbumView() {
           <img src={album.artwork} alt="" />
         </div>
         <div style={{ flex: 1, minWidth: "200px" }}>
-          <div className="eyebrow">Album</div>
+          <div className="eyebrow">{tr("Album")}</div>
           <h1 style={{ fontSize: "clamp(1.4rem, 2vw, 2.1rem)" }}>{album.title}</h1>
           <div style={{ fontSize: "0.85rem", opacity: 0.8 }}>
             <ArtistLink artist={album.artist} />
-            {album.year ? ` · ${album.year}` : ""} · {album.tracks.length} songs
+            {album.year ? ` · ${album.year}` : ""} · {trn(album.tracks.length, "{n} song", "{n} songs")}
             {totalTime(album.tracks) ? ` · ${totalTime(album.tracks)}` : ""}
           </div>
         </div>
         <div className="pill-row">
           <button className="pill pill-primary" onClick={() => start(songs)}>
-            <Play size={15} fill="#0a0a0f" /> Play
+            <Play size={15} fill="#0a0a0f" /> {tr("Play")}
           </button>
           <button className="btn-glass pill" onClick={() => start(shuffled(songs))}>
-            <Shuffle size={15} /> Shuffle
+            <Shuffle size={15} /> {tr("Shuffle")}
           </button>
           <button
             className={`btn-glass pill ${inLibrary ? "btn-glass-active" : ""}`}
             aria-pressed={inLibrary}
             onClick={() => {
               usePlayerStore.getState().toggleSavedAlbum({ ...album, songs: album.tracks.length });
-              pushToast(inLibrary ? "Removed from your albums" : "Added to your albums", "success");
+              pushToast(inLibrary ? tr("Removed from your albums") : tr("Added to your albums"), "success");
             }}
           >
-            {inLibrary ? <Check size={15} /> : <Plus size={15} />} {inLibrary ? "In Library" : "Add to Library"}
+            {inLibrary ? <Check size={15} /> : <Plus size={15} />} {inLibrary ? tr("In Library") : tr("Add to Library")}
           </button>
           <button className="btn-glass pill" disabled={saving !== null} onClick={() => void save()}>
             {saving !== null ? <Loader2 size={15} className="spin" /> : <Save size={15} />}
-            {saving !== null ? `Saving ${saving}/${songs.length}` : "Save as Playlist"}
+            {saving !== null ? tr("Saving {saving}/{n}", { saving, n: songs.length }) : tr("Save as Playlist")}
           </button>
         </div>
       </header>

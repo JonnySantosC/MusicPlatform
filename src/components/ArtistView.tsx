@@ -14,6 +14,7 @@ import { Concerts } from "./Concerts";
 import { AlbumGrid } from "./AlbumGrid";
 import { useLoad } from "../useLoad";
 import type { Album } from "../discover";
+import { tr, trn, said } from "../i18n";
 
 type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
 
@@ -54,7 +55,7 @@ export function ArtistView() {
     fetch(`/api/search?q=${encodeURIComponent(name)}`, { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || "Search failed.");
+        if (!res.ok) throw new Error(data?.error || tr("Search failed."));
         const all: Track[] = data?.results ?? [];
         const own = all.filter((t) => {
           const other = artistKey(t.artist);
@@ -64,7 +65,7 @@ export function ArtistView() {
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        const error = err instanceof Error ? err.message : "Search failed.";
+        const error = err instanceof Error ? err.message : tr("Search failed.");
         setFound({ key, tracks: [], matched: false, error });
       });
     return () => controller.abort();
@@ -89,11 +90,11 @@ export function ArtistView() {
     const store = usePlayerStore.getState();
     if (blocked) {
       store.unblockArtist(name);
-      pushToast(`${name} can be played again`, "success");
+      pushToast(tr("{name} can be played again", { name }), "success");
       return;
     }
     store.blockArtist(name);
-    pushUndo(`${name} will not be played`, () => usePlayerStore.getState().unblockArtist(name));
+    pushUndo(tr("{name} will not be played", { name }), () => usePlayerStore.getState().unblockArtist(name));
   }
 
   const list = (tracks: Track[]) => (
@@ -115,53 +116,53 @@ export function ArtistView() {
           {everything[0]?.coverUrl ? <img src={everything[0].coverUrl} alt="" /> : <User size={40} />}
         </div>
         <div style={{ flex: 1, minWidth: "200px" }}>
-          <div className="eyebrow">Artist</div>
+          <div className="eyebrow">{tr("Artist")}</div>
           <h1 style={{ fontSize: "clamp(1.5rem, 2.2vw, 2.3rem)" }}>{name}</h1>
           <div style={{ fontSize: "0.85rem", opacity: 0.76 }}>
-            {yours.length} in your library · {plays} play{plays === 1 ? "" : "s"}
+            {tr("{n} in your library", { n: yours.length })} · {trn(plays, "{n} play", "{n} plays")}
           </div>
         </div>
         <div className="pill-row">
           <button className="pill pill-primary" onClick={() => play(everything)} disabled={blocked || !everything.length}>
-            <Play size={15} fill="#0a0a0f" /> Play
+            <Play size={15} fill="#0a0a0f" /> {tr("Play")}
           </button>
           <button className="btn-glass pill" onClick={() => play(shuffleForPlay(everything))} disabled={blocked || !everything.length}>
-            <Shuffle size={15} /> Shuffle
+            <Shuffle size={15} /> {tr("Shuffle")}
           </button>
           <button className="btn-glass pill" onClick={() => void startRadio(`${name} mix`, name)} disabled={blocked}>
-            <Radio size={15} /> Radio
+            <Radio size={15} /> {tr("Radio")}
           </button>
           <button
             className={`btn-glass pill ${following ? "btn-glass-active" : ""}`}
             aria-pressed={following}
-            title="Their new releases show up on Home"
+            title={tr("Their new releases show up on Home")}
             onClick={() => usePlayerStore.getState().toggleFollowArtist(name)}
           >
-            {following ? <Check size={15} /> : <Plus size={15} />} {following ? "Following" : "Follow"}
+            {following ? <Check size={15} /> : <Plus size={15} />} {following ? tr("Following") : tr("Follow")}
           </button>
           <PinButton pin={{ type: "artist", id: name }} />
           <button className={`btn-glass pill ${blocked ? "btn-glass-active" : ""}`} onClick={toggleBlock}>
-            <Ban size={15} /> {blocked ? "Allow Again" : "Don't Play This Artist"}
+            <Ban size={15} /> {blocked ? tr("Allow Again") : tr("Don't Play This Artist")}
           </button>
         </div>
       </header>
 
       {blocked && (
         <div className="glass-panel notice">
-          You asked not to hear {name}. Shuffle, mixes and autoplay leave them out.
+          {tr("You asked not to hear {name}. Shuffle, mixes and autoplay leave them out.", { name })}
         </div>
       )}
 
       {yours.length > 0 && (
         <section>
-          <h2 className="section-title">In your library</h2>
+          <h2 className="section-title">{tr("In your library")}</h2>
           {list(yours)}
         </section>
       )}
 
       {albums.length > 0 && (
         <section>
-          <h2 className="section-title">Albums and singles</h2>
+          <h2 className="section-title">{tr("Albums and singles")}</h2>
           <AlbumGrid albums={albums.slice(0, 18)} />
         </section>
       )}
@@ -170,15 +171,15 @@ export function ArtistView() {
 
       <section>
         <h2 className="section-title">
-          {current && !current.matched ? "Related results" : "More from this artist"}
+          {current && !current.matched ? tr("Related results") : tr("More from this artist")}
         </h2>
         {!current ? (
           <div className="glass-panel notice" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            <Loader2 size={16} className="spin" /> Looking up songs...
+            <Loader2 size={16} className="spin" /> {tr("Looking up songs...")}
           </div>
         ) : current.error ? (
           <div className="glass-panel notice">
-            {current.error}{" "}
+            {said(current.error)}{" "}
             <button
               className="btn-glass pill"
               onClick={() => {
@@ -186,13 +187,13 @@ export function ArtistView() {
                 setAttempt((n) => n + 1);
               }}
             >
-              Try again
+              {tr("Try again")}
             </button>
           </div>
         ) : more.length ? (
           list(more)
         ) : (
-          <div className="glass-panel notice">Nothing new to show.</div>
+          <div className="glass-panel notice">{tr("Nothing new to show.")}</div>
         )}
       </section>
     </div>

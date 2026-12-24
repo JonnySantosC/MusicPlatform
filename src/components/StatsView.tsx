@@ -27,6 +27,7 @@ function hourLabel(h: number) {
 }
 import { milestones } from "../milestones";
 import { Milestones } from "./Milestones";
+import { tr, trn, locale } from "../i18n";
 
 function localDayKey(at: number) {
   const d = new Date(at);
@@ -164,10 +165,10 @@ export function StatsView() {
     try {
       void audioEngine.unlock();
       const results = await fetchRadio(artist);
-      if (!usePlayerStore.getState().playMix(results)) throw new Error("nothing left");
-      pushToast(`${artist} radio mix loaded`, "success");
+      if (!usePlayerStore.getState().playMix(results)) throw new Error(tr("nothing left"));
+      pushToast(tr("{artist} radio mix loaded", { artist }), "success");
     } catch {
-      pushToast(`Could not start a ${artist} mix. Try again.`, "warn");
+      pushToast(tr("Could not start a {artist} mix. Try again.", { artist }), "warn");
     } finally {
       setRadioArtist(null);
     }
@@ -192,12 +193,10 @@ export function StatsView() {
       >
         <header>
           <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.6rem)", marginBottom: "6px" }}>
-            Your Sound
+            {tr("Your Sound")}
           </h1>
           <p style={{ opacity: 0.8, fontSize: "0.94rem" }}>
-            Your listening story — top tracks, top artists, listening hours and
-            streaks. Everything is computed on your device from your own play
-            history.
+            {tr("Your listening story — top tracks, top artists, listening hours and streaks. Everything is computed on your device from your own play history.")}
           </p>
         </header>
         <div
@@ -210,11 +209,10 @@ export function StatsView() {
         >
           <Sparkles size={30} style={{ opacity: 0.85, marginBottom: "10px" }} />
           <h2 style={{ fontSize: "1.15rem", marginBottom: "6px" }}>
-            No listening data yet
+            {tr("No listening data yet")}
           </h2>
           <p style={{ opacity: 0.78, fontSize: "0.9rem" }}>
-            Play a few tracks and come back — your top songs, favorite artists,
-            peak listening hours and day streak will appear here automatically.
+            {tr("Play a few tracks and come back — your top songs, favorite artists, peak listening hours and day streak will appear here automatically.")}
           </p>
         </div>
       </section>
@@ -239,11 +237,10 @@ export function StatsView() {
             marginBottom: "6px",
           }}
         >
-          Your Sound
+          {tr("Your Sound")}
         </h1>
         <p style={{ opacity: 0.8, fontSize: "0.94rem" }}>
-          Your listening story — all computed locally from your own history.
-          Nothing leaves this device.
+          {tr("Your listening story — all computed locally from your own history. Nothing leaves this device.")}
         </p>
       </header>
 
@@ -258,35 +255,35 @@ export function StatsView() {
         {[
           {
             icon: Headphones,
-            label: "Total Plays",
+            label: tr("Total Plays"),
             value: String(stats.totalPlays),
-            sub: `${stats.thisWeek} this week`,
+            sub: tr("{thisWeek} this week", { thisWeek: stats.thisWeek }),
           },
           {
             icon: Music2,
-            label: "Unique Tracks",
+            label: tr("Unique Tracks"),
             value: String(stats.uniqueTracks),
-            sub: `${favorites.length} liked`,
+            sub: tr("{n} liked", { n: favorites.length }),
           },
           {
             icon: Mic2,
-            label: "Top Artist",
+            label: tr("Top Artist"),
             value: stats.topArtists[0]?.name ?? "—",
             sub: stats.topArtists[0]
-              ? `${stats.topArtists[0].plays} plays`
-              : "No data",
+              ? tr("{plays} plays", { plays: stats.topArtists[0].plays })
+              : tr("No data"),
           },
           {
             icon: Clock,
-            label: "Time Listened",
-            value: stats.minutes < 60 ? `${stats.minutes} min` : `${Math.round(stats.minutes / 60)} hr`,
-            sub: stats.since ? `about, since ${new Date(stats.since).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "about, all time",
+            label: tr("Time Listened"),
+            value: stats.minutes < 60 ? tr("{n} min", { n: stats.minutes }) : tr("{n} hr", { n: Math.round(stats.minutes / 60) }),
+            sub: stats.since ? tr("about, since {date}", { date: new Date(stats.since).toLocaleDateString(locale(), { month: "short", day: "numeric" }) }) : tr("about, all time"),
           },
           {
             icon: Flame,
-            label: "Day Streak",
+            label: tr("Day Streak"),
             value: stats.streak > 0 ? `${stats.streak}d` : "—",
-            sub: stats.streak > 0 ? "Keep it going" : "Play today to start one",
+            sub: stats.streak > 0 ? tr("Keep it going") : tr("Play today to start one"),
           },
         ].map((card) => (
           <div
@@ -357,12 +354,12 @@ export function StatsView() {
           <span style={{ fontWeight: 800, fontSize: "1rem" }}>
             {trendPct !== null
               ? `${trendPct >= 0 ? "+" : ""}${trendPct}%`
-              : "New"}
+              : tr("New")}
           </span>
         </div>
         <div style={{ fontSize: "0.88rem", opacity: 0.85 }}>
-          {stats.thisWeek} plays this week vs {stats.lastWeek} last week —{" "}
-          {trendUp ? "you are on a roll" : "spin something and turn it around"}
+          {tr("{now} plays this week vs {before} last week —", { now: stats.thisWeek, before: stats.lastWeek })}{" "}
+          {trendUp ? tr("you are on a roll") : tr("spin something and turn it around")}
         </div>
       </div>
 
@@ -388,7 +385,7 @@ export function StatsView() {
               fontWeight: 700,
             }}
           >
-            <Clock size={16} /> When You Listen
+            <Clock size={16} /> {tr("When You Listen")}
           </div>
           {stats.peakHour >= 0 && (
             <div
@@ -401,7 +398,7 @@ export function StatsView() {
                 fontWeight: 700,
               }}
             >
-              Peak hour: {hourLabel(stats.peakHour)}
+              {tr("Peak hour:")} {hourLabel(stats.peakHour)}
             </div>
           )}
         </div>
@@ -419,7 +416,7 @@ export function StatsView() {
             return (
               <div
                 key={h}
-                title={`${hourLabel(h)} — ${count} plays`}
+                title={tr("{value} — {count} plays", { value: hourLabel(h), count })}
                 style={{
                   flex: 1,
                   height: `${Math.max(4, pct)}%`,
@@ -441,11 +438,11 @@ export function StatsView() {
             opacity: 0.6,
           }}
         >
-          <span>12 AM</span>
-          <span>6 AM</span>
-          <span>12 PM</span>
-          <span>6 PM</span>
-          <span>11 PM</span>
+          <span>{tr("12 AM")}</span>
+          <span>{tr("6 AM")}</span>
+          <span>{tr("12 PM")}</span>
+          <span>{tr("6 PM")}</span>
+          <span>{tr("11 PM")}</span>
         </div>
       </div>
 
@@ -477,7 +474,7 @@ export function StatsView() {
               fontWeight: 700,
             }}
           >
-            <Trophy size={16} /> Top Tracks
+            <Trophy size={16} /> {tr("Top Tracks")}
           </div>
           {stats.topTracks.map((t, i) => (
             <div
@@ -577,8 +574,8 @@ export function StatsView() {
                     playTrackNow(t.track as Track);
                   }}
                   className="btn-glass"
-                  aria-label={`Play ${t.title}`}
-                  title="Play"
+                  aria-label={tr("Play {title}", { title: t.title })}
+                  title={tr("Play")}
                   style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0 }}
                 >
                   <Play size={13} />
@@ -607,7 +604,7 @@ export function StatsView() {
               fontWeight: 700,
             }}
           >
-            <Mic2 size={16} /> Top Artists
+            <Mic2 size={16} /> {tr("Top Artists")}
           </div>
           {stats.topArtists.map((a, i) => (
             <div
@@ -650,15 +647,15 @@ export function StatsView() {
                   <ArtistLink artist={a.name} />
                 </div>
                 <div style={{ fontSize: "0.74rem", opacity: 0.7 }}>
-                  {a.plays} plays · {a.tracks} track{a.tracks === 1 ? "" : "s"}
+                  {trn(a.plays, "{n} play", "{n} plays")} · {trn(a.tracks, "{n} song", "{n} songs")}
                 </div>
               </div>
               <button
                 onClick={() => void playArtistRadio(a.name)}
                 disabled={radioArtist !== null}
                 className="btn-glass"
-                aria-label={`Play ${a.name} radio mix`}
-                title="Start artist radio mix"
+                aria-label={tr("Play {name} radio mix", { name: a.name })}
+                title={tr("Start artist radio mix")}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -675,7 +672,7 @@ export function StatsView() {
                 ) : (
                   <Radio size={13} />
                 )}
-                Radio
+                {tr("Radio")}
               </button>
             </div>
           ))}

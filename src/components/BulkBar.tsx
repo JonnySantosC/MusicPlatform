@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ListEnd, ListPlus, Trash2 } from "lucide-react";
 import { usePlayerStore, type Track } from "../store/player";
 import { pushToast } from "../utils/toast";
+import { tr, trn, type Key } from "../i18n";
 
 interface Props {
   /** The ticked songs, in list order. */
@@ -19,16 +20,14 @@ export function BulkBar({ chosen, total, onAll, onRemove, withQueue }: Props) {
   const [target, setTarget] = useState("");
   const none = !chosen.length;
   /** Says how many really changed, and says so when none did. */
-  const said = (count: number, what: string, otherwise: string) =>
-    count
-      ? pushToast(`${count} song${count === 1 ? "" : "s"} ${what}`, "success")
-      : pushToast(otherwise, "info");
+  const report = (count: number, one: Key, many: Key, otherwise: string) =>
+    count ? pushToast(trn(count, one, many), "success") : pushToast(otherwise, "info");
 
   return (
-    <div className="bulk-bar" role="toolbar" aria-label="Selected songs">
+    <div className="bulk-bar" role="toolbar" aria-label={tr("Selected songs")}>
       <label className="bulk-all">
         <input type="checkbox" checked={total > 0 && chosen.length === total} onChange={(e) => onAll(e.target.checked)} />
-        {chosen.length} selected
+        {trn(chosen.length, "{n} selected", "{n} selected|many")}
       </label>
       <button
         className="btn-glass pill"
@@ -37,10 +36,10 @@ export function BulkBar({ chosen, total, onAll, onRemove, withQueue }: Props) {
           const player = usePlayerStore.getState();
           const playing = player.tracks[player.currentIndex]?.id;
           player.playNextMany(chosen);
-          said(chosen.filter((t) => t.id !== playing).length, "will play next", "That song is already playing");
+          report(chosen.filter((t) => t.id !== playing).length, "{n} song will play next", "{n} songs will play next", tr("That song is already playing"));
         }}
       >
-        <ListEnd size={13} /> Play next
+        <ListEnd size={13} /> {tr("Play next")}
       </button>
       {withQueue && (
         <button
@@ -49,39 +48,43 @@ export function BulkBar({ chosen, total, onAll, onRemove, withQueue }: Props) {
           onClick={() => {
             const player = usePlayerStore.getState();
             chosen.forEach((t) => player.addToQueue(t));
-            said(usePlayerStore.getState().tracks.length - player.tracks.length, "added to the queue", "Already in the queue");
+            report(usePlayerStore.getState().tracks.length - player.tracks.length, "{n} song added to the queue", "{n} songs added to the queue", tr("Already in the queue"));
           }}
         >
-          <ListPlus size={13} /> Add to queue
+          <ListPlus size={13} /> {tr("Add to queue")}
         </button>
       )}
       <select
         className="text-input"
-        aria-label="Add the selected songs to a playlist"
+        aria-label={tr("Add the selected songs to a playlist")}
         value={target}
         disabled={none}
         onChange={(e) => {
           const player = usePlayerStore.getState();
-          const id = e.target.value === "new" ? player.createPlaylist(`Playlist ${playlists.length + 1}`) : e.target.value;
+          const id = e.target.value === "new" ? player.createPlaylist(tr("Playlist {n}", { n: playlists.length + 1 })) : e.target.value;
           if (!id) return;
           const size = () => usePlayerStore.getState().playlists.find((p) => p.id === id)?.tracks.length ?? 0;
           const before = size();
           player.addTracksToPlaylist(id, chosen);
-          const name = usePlayerStore.getState().playlists.find((p) => p.id === id)?.name ?? "the playlist";
-          said(size() - before, `added to ${name}`, `Already in ${name}`);
+          const name = usePlayerStore.getState().playlists.find((p) => p.id === id)?.name ?? tr("the playlist");
+          const added = size() - before;
+          pushToast(
+            added ? trn(added, "{n} song added to {name}", "{n} songs added to {name}", { name }) : tr("Already in {name}", { name }),
+            added ? "success" : "info"
+          );
           setTarget("");
         }}
       >
-        <option value="">Add to playlist...</option>
+        <option value="">{tr("Add to playlist...")}</option>
         {playlists.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
           </option>
         ))}
-        <option value="new">New playlist</option>
+        <option value="new">{tr("New playlist")}</option>
       </select>
       <button className="btn-glass pill" disabled={none} onClick={onRemove}>
-        <Trash2 size={13} /> Remove
+        <Trash2 size={13} /> {tr("Remove")}
       </button>
     </div>
   );

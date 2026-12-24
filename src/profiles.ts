@@ -16,7 +16,7 @@ const KEYS_KEY = "aura-music-keys";
 const PERSONAL = [
   LIBRARY_KEY, "aura-music-store", `${LIBRARY_KEY}-unreadable-backup`, "aura-music-resume",
   "aura-podcast-progress", "aura-discover-weekly", "aura-folders-shut", "aura-blend-name",
-  "aura-blend-id", "aura-blend-lists", "aura-quiz-best", "aura-books", "aura-books-kept",
+  "aura-blend-id", "aura-blend-lists", "aura-quiz-best", "aura-books", "aura-books-kept", "aura-language",
 ];
 
 export interface Profile {
@@ -165,7 +165,7 @@ export function switchProfile(id: string) {
   // The phone's notification must not go on naming the last person's song.
   window.AuraAndroid?.stopSpeaking?.();
   window.AuraAndroid?.updateNowPlaying(
-    JSON.stringify({ title: "Aura Music", artist: "", cover: "", playing: false, position: 0, duration: 0 })
+    JSON.stringify({ title: "Monkey Music", artist: "", cover: "", playing: false, position: 0, duration: 0 })
   );
   window.location.reload();
 }

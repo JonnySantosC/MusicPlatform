@@ -2,6 +2,7 @@
 // library so they never end up in a backup file.
 import { pushToast } from "./utils/toast";
 import { MAIN, profileId, scoped } from "./profiles";
+import { tr } from "./i18n";
 
 const KEY = "aura-music-keys";
 
@@ -38,6 +39,6 @@ export function saveKey(name: keyof Keys, value: string) {
   try {
     window.localStorage.setItem(where, JSON.stringify(keys));
   } catch {
-    pushToast("Storage is full, so the key could not be saved.", "warn");
+    pushToast(tr("Storage is full, so the key could not be saved."), "warn");
   }
 }

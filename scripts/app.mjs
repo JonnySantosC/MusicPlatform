@@ -74,7 +74,7 @@ async function stopServer() {
   if (!running) return false;
   if (!running.pid) {
     fail(
-      `An older Aura server is still running on port ${PORT}.\n` +
+      `An older Monkey Music server is still running on port ${PORT}.\n` +
         `Close the terminal window that runs "npm run dev" (or restart the PC), then try again.`
     );
   }
@@ -172,7 +172,7 @@ if (args.has("--stop")) {
   await stopServer();
   if (needsBuild) publish();
   await startServer();
-  console.log(`\n[aura] Aura Music is running at ${APP_URL}`);
+  console.log(`\n[aura] Monkey Music is running at ${APP_URL}`);
   console.log("[aura] The browser and the installed app now show the same version.");
   console.log('[aura] You can close this window. Stop it any time with "npm run app:stop".');
   if (args.has("--lan")) console.log("[aura] Phone address: see Library > Phone on same Wi-Fi.");

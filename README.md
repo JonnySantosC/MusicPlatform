@@ -1,4 +1,4 @@
-# Aura Music
+# Monkey Music
 
 A personal music player that streams and downloads from YouTube Music, plays your
 local files and the Internet Archive, with lyrics, EQ, effects, smart playlists,
@@ -26,19 +26,19 @@ own computer.
 
 ## iPhone and iPad
 
-There is no App Store version: Aura runs in Safari from your computer, and
+There is no App Store version: Monkey Music runs in Safari from your computer, and
 becomes a full-screen app when you add it to the Home Screen.
 
 1. Start it on the computer with `npm run app:lan` (and Tailscale, above, to use
    it away from home).
 2. Open the link from Library in **Safari** on the iPhone or iPad.
-3. Tap **Share**, then **Add to Home Screen**, and use Aura from that icon from
+3. Tap **Share**, then **Add to Home Screen**, and use Monkey Music from that icon from
    then on. It keeps its own library, apart from Safari's.
 
 Songs are sent as AAC so they keep playing with the screen locked. The equalizer,
 effects and crossfade are off there, because iOS stops that kind of sound when
 the screen locks; Settings > iPhone and iPad turns them on if you would rather
-have them. The full screen animation still follows the beat: Aura reads a second
+have them. The full screen animation still follows the beat: Monkey Music reads a second
 copy of the song to measure it (not with Data Saver set to Always, or for radio
 and recordings over 15 minutes). Volume follows the side buttons.
 
@@ -46,7 +46,7 @@ and recordings over 15 minutes). Volume follows the side buttons.
 
 - **Users:** several people can share one device, each with their own music,
   playlists, likes, downloads and settings (Settings > Who is listening). The
-  device stays signed in until someone switches. The program running Aura also
+  device stays signed in until someone switches. The program running Monkey Music also
   keeps a second copy of the users on that device, so they come back if the
   browser's data is cleared (API keys are not in it). Private Session is the one
   setting that ends when the app restarts. A user can set a 4-digit PIN, asked
@@ -54,7 +54,7 @@ and recordings over 15 minutes). Volume follows the side buttons.
   security.
 - **On the go:** a data saver (Settings > On the go) streams a smaller version
   on mobile data, Smart Downloads keeps your 25 most played songs saved (on
-  Wi-Fi only), and with no signal Aura moves on to your downloads by itself.
+  Wi-Fi only), and with no signal Monkey Music moves on to your downloads by itself.
 - **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Your
   own songs appear as you type in Search. Artist and album pages (**Go to
   Album** in a song's menu), search history, Internet Archive. Scroll down for more
@@ -114,16 +114,16 @@ and recordings over 15 minutes). Volume follows the side buttons.
   press and hold the app's icon for Search, Liked Music, Playlists and
   Discover.
 - **Quick ways in:** paste a YouTube link into search to play it; on Android,
-  Share from YouTube to Aura; right-click the installed app's icon for Search,
+  Share from YouTube to Monkey Music; right-click the installed app's icon for Search,
   Liked Music, Library and Discover.
-- **Aura Connect:** open the computer's phone link (`npm run app:lan`) and the
+- **Monkey Connect:** open the computer's phone link (`npm run app:lan`) and the
   phone becomes a remote for it: see what plays, pause, skip, seek, set the
   volume, follow the lyrics, pick from the queue, send or queue a song there
-  from its menu, or move the music to the phone and back. Keep Aura open on the computer and click it once after opening, or the
+  from its menu, or move the music to the phone and back. Keep Monkey Music open on the computer and click it once after opening, or the
   browser will not let the phone start sound. Works from a browser or Home Screen
   app, not the Android app, which plays on its own.
 - **Together:** Jam lets people on your Wi-Fi add songs from their phones.
-  **Blend** swaps a short code with someone else who has Aura (by message, or
+  **Blend** swaps a short code with someone else who has Monkey Music (by message, or
   Share to the Android app) and makes one mix from both tastes, with a taste
   match score. Nothing is uploaded.
   **Share** on a playlist makes a message holding its songs; the other person
@@ -172,9 +172,9 @@ Press `?` in the app for keyboard shortcuts.
 npm run installer
 ```
 
-This makes `release/AuraMusic-Setup.exe` (needs [NSIS](https://nsis.sourceforge.io)
+This makes `release/MonkeyMusic-Setup.exe` (needs [NSIS](https://nsis.sourceforge.io)
 on the machine building it; GitHub Actions also builds it, under Actions > Apps >
-AuraMusic-Windows). Copy it to the other PC and run it. It brings its own Node and
+MonkeyMusic-Windows). Copy it to the other PC and run it. It brings its own Node and
 yt-dlp, so nothing else is needed. The file is not signed, so Windows SmartScreen
 asks first: **More info > Run anyway**. Each PC keeps its own library.
 
@@ -294,10 +294,10 @@ that same browser (for example both Edge, or both Chrome).
 - **Phones on the Wi-Fi** (`npm run app:lan`) need the secret link shown under
   Library. Anyone else on that Wi-Fi is turned away. The connection is plain
   HTTP, so use it at home and not on public Wi-Fi. A phone with the link can also
-  control what the computer plays (Aura Connect), and only with songs from Aura's
+  control what the computer plays (Monkey Connect), and only with songs from Monkey Music's
   own sources.
 - **Jam** opens a second door that only knows the guest page, behind its own
-  secret link. It closes when you end it, or 15 minutes after Aura is closed.
+  secret link. It closes when you end it, or 15 minutes after Monkey Music is closed.
 - **No scripts from outside.** The app only runs its own code, and a podcast or
   radio address can never point back into your home network.
 - **Downloads are checked.** The installer's Node.js and yt-dlp are verified

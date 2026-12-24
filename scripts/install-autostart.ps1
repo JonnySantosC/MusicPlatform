@@ -1,14 +1,18 @@
-# Starts the Aura Music server (hidden) every time you sign in to Windows, so the
+# Starts the Monkey Music server (hidden) every time you sign in to Windows, so the
 # desktop icon always works. Run with -Remove to undo.
 param([switch]$Remove, [switch]$Lan)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$link = Join-Path ([Environment]::GetFolderPath("Startup")) "Aura Music Server.lnk"
+$startup = [Environment]::GetFolderPath("Startup")
+$link = Join-Path $startup "Monkey Music Server.lnk"
+# The shortcut from when the app was called Aura Music.
+$old = Join-Path $startup "Aura Music Server.lnk"
+if (Test-Path $old) { Remove-Item $old }
 
 if ($Remove) {
     if (Test-Path $link) { Remove-Item $link }
-    Write-Host "Aura Music will no longer start with Windows."
+    Write-Host "Monkey Music will no longer start with Windows."
     return
 }
 
@@ -21,9 +25,9 @@ $shortcut.TargetPath = "$env:SystemRoot\System32\conhost.exe"
 $phones = if ($Lan) { " --lan" } else { "" }
 $shortcut.Arguments = "--headless `"$node`" `"$root\scripts\app.mjs`" --no-build --no-open$phones"
 $shortcut.WorkingDirectory = $root
-$shortcut.Description = "Aura Music local server"
+$shortcut.Description = "Monkey Music local server"
 $shortcut.Save()
 
-Write-Host "Done. Aura Music now starts with Windows."
+Write-Host "Done. Monkey Music now starts with Windows."
 if ($Lan) { Write-Host "Phones can use it too, with the link shown under Library." }
 Write-Host "Shortcut: $link"

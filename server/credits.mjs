@@ -3,7 +3,7 @@
 import { BusyError } from "./limit.mjs";
 
 const API = "https://musicbrainz.org/ws/2";
-const HEADERS = { "User-Agent": "AuraMusic/1.0 (personal music player)", Accept: "application/json" };
+const HEADERS = { "User-Agent": "MonkeyMusic/1.0 (personal music player)", Accept: "application/json" };
 
 const quote = (value) => `"${value.replace(/["\\]/g, " ").trim()}"`;
 

@@ -6,6 +6,7 @@ import { useUiStore } from "../store/ui";
 import { artistKey } from "../store/blocking";
 import { knownTracks } from "../store/library";
 import { AlbumGrid } from "./AlbumGrid";
+import { tr } from "../i18n";
 
 export function Collection() {
   const albums = usePlayerStore((s) => s.savedAlbums);
@@ -28,15 +29,15 @@ export function Collection() {
   return (
     <>
       {albums.length > 0 && (
-        <section aria-label="Your albums">
-          <h2 className="section-title">Albums</h2>
+        <section aria-label={tr("Your albums")}>
+          <h2 className="section-title">{tr("Albums")}</h2>
           {/* Saved last, shown first. */}
           <AlbumGrid albums={[...albums].reverse()} showArtist />
         </section>
       )}
       {artists.length > 0 && (
-        <section aria-label="Artists you follow">
-          <h2 className="section-title">Artists you follow</h2>
+        <section aria-label={tr("Artists you follow")}>
+          <h2 className="section-title">{tr("Artists you follow")}</h2>
           <div className="pin-row">
             {[...artists].reverse().map((name) => {
               const cover = known.find((t) => artistKey(t.artist) === artistKey(name))?.coverUrl;

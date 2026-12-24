@@ -8,6 +8,7 @@ import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { rowSwipe } from "../rowSwipe";
 import { pushUndo } from "../utils/toast";
+import { tr, trn } from "../i18n";
 
 export function LikedView() {
   const {
@@ -39,7 +40,7 @@ export function LikedView() {
   function playLiked(from: number) {
     void audioEngine.unlock();
     replaceQueueAndPlay(likedTracks, from);
-    usePlayerStore.getState().rememberPlace({ type: "liked", id: "liked", name: "Liked Music" });
+    usePlayerStore.getState().rememberPlace({ type: "liked", id: "liked", name: tr("Liked Music") });
   }
 
   return (
@@ -62,18 +63,17 @@ export function LikedView() {
           }}
         >
           <Heart size={28} fill="#ff4d8d" color="#ff4d8d" />
-          Liked Music
+          {tr("Liked Music")}
         </h1>
         <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-          {allLiked.length} favorited track
-          {allLiked.length === 1 ? "" : "s"}.
+          {trn(allLiked.length, "{n} favorited song.", "{n} favorited songs.")}
         </p>
       </div>
 
       {allLiked.length > 0 && (
         <div className="pill-row">
           <button className="pill pill-primary" onClick={() => playLiked(0)} disabled={!likedTracks.length}>
-            <Play size={15} fill="#0a0a0f" /> Play All
+            <Play size={15} fill="#0a0a0f" /> {tr("Play All")}
           </button>
           <button
             className="btn-glass pill"
@@ -83,15 +83,15 @@ export function LikedView() {
               replaceQueueAndPlay(shuffleForPlay(likedTracks), 0);
             }}
           >
-            <Shuffle size={15} /> Shuffle
+            <Shuffle size={15} /> {tr("Shuffle")}
           </button>
           <button
             className={`btn-glass pill ${keep ? "btn-glass-active" : ""}`}
             aria-pressed={keep}
-            title="Saves every liked song for offline, including ones you like later"
+            title={tr("Saves every liked song for offline, including ones you like later")}
             onClick={() => usePlayerStore.getState().toggleAutoOfflineLikes()}
           >
-            <HardDriveDownload size={15} /> Keep Downloaded
+            <HardDriveDownload size={15} /> {tr("Keep Downloaded")}
           </button>
         </div>
       )}
@@ -101,21 +101,21 @@ export function LikedView() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Find in Liked Music"
-            placeholder="Find in Liked Music..."
+            aria-label={tr("Find in Liked Music")}
+            placeholder={tr("Find in Liked Music...")}
             className="text-input"
             style={{ flex: 1, minWidth: "180px" }}
           />
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as SongSort)}
-            aria-label="Sort Liked Music"
+            aria-label={tr("Sort Liked Music")}
             className="text-input"
           >
-            <option value="custom">Date liked</option>
-            <option value="title">Title</option>
-            <option value="artist">Artist</option>
-            <option value="duration">Length</option>
+            <option value="custom">{tr("Date liked")}</option>
+            <option value="title">{tr("Title")}</option>
+            <option value="artist">{tr("Artist")}</option>
+            <option value="duration">{tr("Length")}</option>
           </select>
         </div>
       )}
@@ -125,12 +125,11 @@ export function LikedView() {
           className="glass-panel"
           style={{ padding: "28px", borderRadius: "18px", opacity: 0.75 }}
         >
-          Click the ❤ icon on any track or in the player bar to save your liked
-          music here.
+          {tr("Click the ❤ icon on any track or in the player bar to save your liked music here.")}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          {!likedTracks.length && <div className="glass-panel notice">No liked songs match "{query}".</div>}
+          {!likedTracks.length && <div className="glass-panel notice">{tr('No liked songs match "{query}".', { query })}</div>}
           {likedTracks.map((track, idx) => (
             <div
               key={track.id}
@@ -191,30 +190,30 @@ export function LikedView() {
                   playTrackNow(track);
                 }}
                 style={iconBtn}
-                aria-label="Play now"
-                title="Play now"
+                aria-label={tr("Play now")}
+                title={tr("Play now")}
               >
                 <Play size={15} />
               </button>
               <button
                 onClick={() => addToQueue(track)}
                 style={iconBtn}
-                aria-label="Add to queue"
-                title="Add to queue"
+                aria-label={tr("Add to queue")}
+                title={tr("Add to queue")}
               >
                 <ListPlus size={15} />
               </button>
               <button
                 onClick={() => {
                   toggleFavorite(track);
-                  pushUndo(`Removed "${track.title}" from liked`, () => {
+                  pushUndo(tr("Removed \"{title}\" from liked", { title: track.title }), () => {
                     const store = usePlayerStore.getState();
                     if (!store.favorites.includes(track.id)) store.toggleFavorite(track);
                   });
                 }}
                 style={iconBtn}
-                aria-label="Remove from liked"
-                title="Remove from liked"
+                aria-label={tr("Remove from liked")}
+                title={tr("Remove from liked")}
               >
                 <Trash2 size={15} />
               </button>

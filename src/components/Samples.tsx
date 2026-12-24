@@ -13,6 +13,7 @@ import { useQuietPlayer } from "../useQuietPlayer";
 import { shuffled } from "../utils/list";
 import { pushToast, pushUndo } from "../utils/toast";
 import { audioEngine } from "../audio/audioEngine";
+import { tr } from "../i18n";
 
 export function Samples() {
   const open = useUiStore((s) => s.samplesOpen);
@@ -20,7 +21,7 @@ export function Samples() {
   // Samples are new songs, so there are none to show without fetching.
   useEffect(() => {
     if (!open || !offlineOnly) return;
-    pushToast("Samples use data. Turn off Offline Only to see them.", "warn");
+    pushToast(tr("Samples use data. Turn off Offline Only to see them."), "warn");
     useUiStore.getState().setSamplesOpen(false);
   }, [open, offlineOnly]);
   return open && !offlineOnly ? <Feed /> : null;
@@ -190,16 +191,16 @@ function Feed() {
 
   function notForMe(track: Track) {
     usePlayerStore.getState().blockSong(track, 30);
-    pushUndo(`Snoozed "${track.title}" for 30 days`, () => usePlayerStore.getState().unblockSong(track.id));
+    pushUndo(tr("Snoozed \"{title}\" for 30 days", { title: track.title }), () => usePlayerStore.getState().unblockSong(track.id));
     go(1);
   }
 
   return (
-    <div className="samples" role="dialog" aria-modal="true" aria-label="Samples">
+    <div className="samples" role="dialog" aria-modal="true" aria-label={tr("Samples")}>
       <header>
-        <h2>Samples</h2>
-        <span>New songs, {SAMPLE_SECONDS} seconds each</span>
-        <button className="btn-glass sheet-close" aria-label="Close Samples" onClick={close}>
+        <h2>{tr("Samples")}</h2>
+        <span>{tr("New songs, {n} seconds each", { n: SAMPLE_SECONDS })}</span>
+        <button className="btn-glass sheet-close" aria-label={tr("Close Samples")} onClick={close}>
           <X size={16} />
         </button>
       </header>
@@ -211,7 +212,7 @@ function Feed() {
           return (
             <section key={track.id} className="sample" data-index={index} aria-label={track.title} inert={!here}>
               <img className="sample-back" src={track.coverUrl} alt="" loading="lazy" />
-              <button className="sample-art" onClick={toggle} aria-label={clip === "playing" ? "Pause the clip" : "Play the clip"}>
+              <button className="sample-art" onClick={toggle} aria-label={clip === "playing" ? tr("Pause the clip") : tr("Play the clip")}>
                 <img src={track.coverUrl} alt="" loading="lazy" />
                 {here && clip !== "playing" && (
                   <span>
@@ -224,19 +225,19 @@ function Feed() {
               <div className="sample-progress" aria-hidden="true">
                 <span ref={here ? bar : undefined} />
               </div>
-              {here && clip === "failed" && <p role="status">That one would not load. Swipe on.</p>}
+              {here && clip === "failed" && <p role="status">{tr("That one would not load. Swipe on.")}</p>}
               <div className="sample-actions">
                 <button className={`btn-glass pill ${liked ? "btn-glass-active" : ""}`} aria-pressed={liked} onClick={() => usePlayerStore.getState().toggleFavorite(track)}>
-                  <Heart size={15} fill={liked ? "#ff4d8d" : "none"} /> Like
+                  <Heart size={15} fill={liked ? "#ff4d8d" : "none"} /> {tr("Like")}
                 </button>
                 <button className="btn-glass pill" onClick={() => useUiStore.getState().pickPlaylist(track)}>
-                  <ListPlus size={15} /> Add
+                  <ListPlus size={15} /> {tr("Add")}
                 </button>
                 <button className="pill pill-primary" onClick={() => playWhole(track)}>
-                  <Play size={15} fill="#0a0a0f" /> Play song
+                  <Play size={15} fill="#0a0a0f" /> {tr("Play song")}
                 </button>
                 <button className="btn-glass pill" onClick={() => notForMe(track)}>
-                  <ThumbsDown size={15} /> Not for me
+                  <ThumbsDown size={15} /> {tr("Not for me")}
                 </button>
               </div>
             </section>
@@ -246,13 +247,13 @@ function Feed() {
           <div className="sample sample-empty" role="status">
             {asking ? (
               <>
-                <Loader2 size={30} className="spin" /> Finding songs for you...
+                <Loader2 size={30} className="spin" /> {tr("Finding songs for you...")}
               </>
             ) : (
               <>
-                Nothing came back. Check your connection.
+                {tr("Nothing came back. Check your connection.")}
                 <button className="btn-glass pill" onClick={() => void load([])}>
-                  Try again
+                  {tr("Try again")}
                 </button>
               </>
             )}
@@ -261,10 +262,10 @@ function Feed() {
       </div>
       {songs.length > 0 && (
         <div className="samples-arrows">
-          <button className="btn-glass" aria-label="Previous sample" disabled={active === 0} onClick={() => go(-1)}>
+          <button className="btn-glass" aria-label={tr("Previous sample")} disabled={active === 0} onClick={() => go(-1)}>
             <ChevronUp size={18} />
           </button>
-          <button className="btn-glass" aria-label="Next sample" disabled={active >= songs.length - 1} onClick={() => go(1)}>
+          <button className="btn-glass" aria-label={tr("Next sample")} disabled={active >= songs.length - 1} onClick={() => go(1)}>
             <ChevronDown size={18} />
           </button>
         </div>

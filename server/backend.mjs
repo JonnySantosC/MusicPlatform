@@ -136,7 +136,7 @@ function killTree(pid) {
 }
 
 // Newer yt-dlp needs a JavaScript engine to read YouTube and only looks for
-// Deno by itself. Point it at the Node.js that is already running Aura.
+// Deno by itself. Point it at the Node.js that is already running Monkey Music.
 let runtimeArgs = [];
 let runtimeChecked = null;
 function checkJsRuntime() {
@@ -736,7 +736,7 @@ function cleanTrackTitle(raw) {
 }
 
 async function fetchLyrics(song, duration) {
-  const headers = { "User-Agent": "AuraMusic/1.0 (private-use)" };
+  const headers = { "User-Agent": "MonkeyMusic/1.0 (private-use)" };
   const getJson = async (url) => {
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
     if (res.status === 404) return null;
@@ -811,7 +811,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         return;
       }
       if (!isAllowedRequest(req)) {
-        sendError(res, 403, "Blocked: this request did not come from Aura Music.");
+        sendError(res, 403, "Blocked: this request did not come from Monkey Music.");
         return;
       }
       await rootsReady;
@@ -847,7 +847,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         return;
       }
 
-      // Aura Connect. Windows on this computer report and take orders; other
+      // Monkey Connect. Windows on this computer report and take orders; other
       // devices that hold the key look and press the buttons.
       if (url.pathname.startsWith("/api/connect/")) {
         const action = url.pathname.slice("/api/connect/".length);
@@ -872,7 +872,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
         }
         if (action === "order" && !here) {
           if (connect.order(body)) sendJson(res, 200, { ok: true });
-          else sendError(res, 409, "Aura is not open on the computer.");
+          else sendError(res, 409, "Monkey Music is not open on the computer.");
           return;
         }
         sendError(res, 404, "Not found");
@@ -881,7 +881,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
 
       // Running a Jam is for this computer only; guests use the Jam's own port.
       if (url.pathname.startsWith("/api/jam/")) {
-        if (!isLoopback(req)) { sendError(res, 403, "Start the Jam on the computer that runs Aura."); return; }
+        if (!isLoopback(req)) { sendError(res, 403, "Start the Jam on the computer that runs Monkey Music."); return; }
         const action = url.pathname.slice("/api/jam/".length);
         if (action === "status") { sendJson(res, 200, jam.status()); return; }
         if (req.method !== "POST") { sendError(res, 405, "Use POST."); return; }

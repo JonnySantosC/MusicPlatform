@@ -28,8 +28,8 @@ jobs:
       - run: npm run installer
       - uses: actions/upload-artifact@v4
         with:
-          name: AuraMusic-Windows
-          path: release/AuraMusic-Setup.exe
+          name: MonkeyMusic-Windows
+          path: release/MonkeyMusic-Setup.exe
           if-no-files-found: error
 
   # Installs, runs and removes it on real Windows.
@@ -39,26 +39,26 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: AuraMusic-Windows
+          name: MonkeyMusic-Windows
       - name: Install silently
         shell: pwsh
         run: |
-          Start-Process .\AuraMusic-Setup.exe -ArgumentList '/S' -Wait
-          $dir = "$env:LOCALAPPDATA\Programs\AuraMusic"
+          Start-Process .\MonkeyMusic-Setup.exe -ArgumentList '/S' -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\MonkeyMusic"
           foreach ($file in "runtime\node.exe", "bin\yt-dlp.exe", "app\start.mjs", "app\dist\index.html", "Uninstall.exe") {
             if (-not (Test-Path "$dir\$file")) { throw "missing $file" }
           }
-          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Aura Music.lnk")) { throw "no desktop shortcut" }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Monkey Music.lnk")) { throw "no desktop shortcut" }
       - name: Start it and check it answers
         shell: pwsh
         run: |
-          $dir = "$env:LOCALAPPDATA\Programs\AuraMusic"
+          $dir = "$env:LOCALAPPDATA\Programs\MonkeyMusic"
           & "$dir\runtime\node.exe" "$dir\app\start.mjs" --no-open --no-update
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:LOCALAPPDATA\AuraMusic\server.log"; throw "launcher failed" }
           $health = Invoke-RestMethod http://127.0.0.1:5173/api/health
           if ($health.service -ne "aura-music-api") { throw "wrong service" }
           $page = Invoke-WebRequest http://127.0.0.1:5173/ -UseBasicParsing
-          if ($page.Content -notmatch "Aura Music") { throw "app page missing" }
+          if ($page.Content -notmatch "Monkey Music") { throw "app page missing" }
           $version = & "$dir\bin\yt-dlp.exe" --version
           Write-Output "::notice title=Windows::installed and running, yt-dlp $version"
           # YouTube often refuses cloud machines, so this only reports.
@@ -71,7 +71,7 @@ jobs:
       - name: Stop and uninstall
         shell: pwsh
         run: |
-          $dir = "$env:LOCALAPPDATA\Programs\AuraMusic"
+          $dir = "$env:LOCALAPPDATA\Programs\MonkeyMusic"
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait
           Start-Sleep -Seconds 2
           if (Test-Path "$dir\app") { throw "program files left behind" }
@@ -110,7 +110,7 @@ jobs:
       - run: gradle -p android :app:testReleaseUnitTest :app:assembleRelease :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.AURA_KEYSTORE_BASE64 != '' && 'AuraMusic-Android' || 'AuraMusic-Android-test-build' }}
+          name: ${{ env.AURA_KEYSTORE_BASE64 != '' && 'MonkeyMusic-Android' || 'MonkeyMusic-Android-test-build' }}
           path: android/app/build/outputs/apk/release/*arm64*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4

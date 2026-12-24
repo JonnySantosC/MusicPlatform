@@ -22,6 +22,7 @@ import { Bookmarks } from "./Bookmarks";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { Collection } from "./Collection";
 import { useUiStore } from "../store/ui";
+import { tr, trn, said, locale } from "../i18n";
 
 export function LibraryView() {
   const {
@@ -87,15 +88,15 @@ export function LibraryView() {
         };
         window.AuraAndroid!.requestMusicPermission();
       }
-      if (!res.ok) throw new Error(data.error || "Scan failed");
+      if (!res.ok) throw new Error(data.error || tr("Scan failed"));
       const found: Track[] = data.tracks || [];
       addLocalTracks(found);
       setScanMessage(
-        `Added ${found.length} local tracks.` +
-          (data.truncated ? " The folder has more; scan a sub-folder to add the rest." : "")
+        trn(found.length, "Added {n} local track.", "Added {n} local tracks.") +
+          (data.truncated ? " " + tr("The folder has more; scan a sub-folder to add the rest.") : "")
       );
     } catch (err) {
-      setScanMessage(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      setScanMessage(tr("Error: {message}", { message: said(err instanceof Error ? err.message : String(err)) }));
     } finally {
       setScanLoading(false);
     }
@@ -104,7 +105,7 @@ export function LibraryView() {
   async function handleExportBackup() {
     const blob = new Blob([exportData()], { type: "application/json" });
     const ok = await saveBlob(`aura-music-backup-${new Date().toISOString().slice(0, 10)}.json`, blob);
-    setBackupMsg(ok ? "Backup exported." : "Could not save the backup.");
+    setBackupMsg(ok ? tr("Backup exported.") : tr("Could not save the backup."));
   }
 
   function handleImportBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -113,7 +114,7 @@ export function LibraryView() {
     const reader = new FileReader();
     reader.onload = () => {
       const ok = importData(String(reader.result || ""));
-      setBackupMsg(ok ? "Backup restored: your library is now what the file holds." : "Invalid backup JSON.");
+      setBackupMsg(ok ? tr("Backup restored: your library is now what the file holds.") : tr("Invalid backup JSON."));
     };
     reader.readAsText(file);
     e.target.value = "";
@@ -137,16 +138,16 @@ export function LibraryView() {
 
       const res = await fetch(`/api/radio?seed=${encodeURIComponent(seed)}`);
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.results?.length) throw new Error("mix failed");
+      if (!res.ok || !data?.results?.length) throw new Error(tr("mix failed"));
 
-      const name = `My Mix — ${new Date().toLocaleDateString(undefined, {
+      const name = tr("My Mix — {date}", { date: new Date().toLocaleDateString(locale(), {
         month: "short",
         day: "numeric",
-      })}`;
+      }) });
       createPlaylistWithTracks(name, data.results as Track[]);
-      pushToast(`"${name}" saved to your playlists`, "success");
+      pushToast(tr("\"{name}\" saved to your playlists", { name }), "success");
     } catch {
-      pushToast("Could not build your mix. Try again.", "warn");
+      pushToast(tr("Could not build your mix. Try again."), "warn");
     } finally {
       setMixLoading(false);
     }
@@ -158,10 +159,10 @@ export function LibraryView() {
     <div style={{ maxWidth: "1000px", display: "flex", flexDirection: "column", gap: "24px" }}>
       <div>
         <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)", marginBottom: "6px" }}>
-          Your Library
+          {tr("Your Library")}
         </h1>
         <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-          Import playlists, add music files and back up your data. Liked Music, Playlists and Downloads have their own pages.
+          {tr("Import playlists, add music files and back up your data. Liked Music, Playlists and Downloads have their own pages.")}
         </p>
       </div>
 
@@ -174,14 +175,14 @@ export function LibraryView() {
       {/* A playlist made from what you play most */}
       <section className="glass-panel library-mix">
         <div>
-          <div style={{ fontWeight: 700 }}>My Mix</div>
-          <p style={{ opacity: 0.72, fontSize: "0.84rem" }}>A new playlist built around the artists you play most.</p>
+          <div style={{ fontWeight: 700 }}>{tr("My Mix")}</div>
+          <p style={{ opacity: 0.72, fontSize: "0.84rem" }}>{tr("A new playlist built around the artists you play most.")}</p>
         </div>
         <button className="btn-glass pill" onClick={() => void handleGenerateMyMix()} disabled={mixLoading}>
-          {mixLoading ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} Generate My Mix
+          {mixLoading ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} {tr("Generate My Mix")}
         </button>
         <button className="btn-glass pill" onClick={() => useUiStore.getState().openSound("overview")}>
-          <TrendingUp size={14} /> See your stats in Your Sound
+          <TrendingUp size={14} /> {tr("See your stats in Your Sound")}
         </button>
       </section>
 
@@ -198,16 +199,16 @@ export function LibraryView() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
           <Download size={18} />
-          {isAndroidApp() ? "Backup" : "Backup & phone access"}
+          {isAndroidApp() ? tr("Backup") : tr("Backup & phone access")}
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "center" }}>
           <button onClick={handleExportBackup} style={pillBtn}>
-            <Download size={14} /> Export Backup
+            <Download size={14} /> {tr("Export Backup")}
           </button>
 
           <label style={{ ...pillBtn, position: "relative", overflow: "hidden" }}>
-            <Upload size={14} /> Import Backup
+            <Upload size={14} /> {tr("Import Backup")}
             <input
               type="file"
               accept="application/json"
@@ -238,9 +239,9 @@ export function LibraryView() {
           }}
         >
           <Smartphone size={15} />
-          {lanUrl ? "Phone on same Wi-Fi: open " : "To use your phone on the same Wi-Fi, start with "}
+          {lanUrl ? tr("Phone on same Wi-Fi: open ") : tr("To use your phone on the same Wi-Fi, start with ")}
           <code style={{ background: "rgba(0,0,0,0.45)", padding: "2px 8px", borderRadius: "6px" }}>
-            {lanUrl ?? "npm run app:lan"}
+            {lanUrl ?? tr("npm run app:lan")}
           </code>
         </div>
         )}
@@ -249,11 +250,11 @@ export function LibraryView() {
             <Globe size={15} />
             {awayUrl ? (
               <>
-                Away from home, with Tailscale on: open{" "}
+                {tr("Away from home, with Tailscale on: open")}{" "}
                 <code style={{ background: "rgba(0,0,0,0.45)", padding: "2px 8px", borderRadius: "6px" }}>{awayUrl}</code>
               </>
             ) : (
-              "To reach this computer away from home, add the free Tailscale app here and on your phone, then reload."
+              tr("To reach this computer away from home, add the free Tailscale app here and on your phone, then reload.")
             )}
           </div>
         )}
@@ -263,14 +264,14 @@ export function LibraryView() {
       <section className="glass-panel" style={{ padding: "18px", borderRadius: "18px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px", fontWeight: 700 }}>
           <FolderOpen size={18} />
-          {isAndroidApp() ? "Music on this phone" : "Local Music Folder (MP3 / FLAC / M4A / WAV)"}
+          {isAndroidApp() ? tr("Music on this phone") : tr("Local Music Folder (MP3 / FLAC / M4A / WAV)")}
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {!isAndroidApp() && (
           <input
             value={localFolder}
             onChange={(e) => setLocalFolder(e.target.value)}
-            placeholder="e.g. C:\Users\crypt\Music"
+            placeholder={tr("e.g. C:\\Users\\crypt\\Music")}
             style={{
               flex: 1,
               minWidth: "220px",
@@ -300,7 +301,7 @@ export function LibraryView() {
             }}
           >
             {scanLoading ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
-            {isAndroidApp() ? "Find Music" : "Scan Folder"}
+            {isAndroidApp() ? tr("Find Music") : tr("Scan Folder")}
           </button>
         </div>
         {scanMessage && (
@@ -311,7 +312,7 @@ export function LibraryView() {
         {localTracks.length > 0 && (
           <div style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "6px" }}>
             <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
-              Indexed local tracks: {localTracks.length}
+              {tr("Indexed local tracks: {n}", { n: localTracks.length })}
             </div>
             {localTracks.slice(0, 8).map((t) => (
               <div

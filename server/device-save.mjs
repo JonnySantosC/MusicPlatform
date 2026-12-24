@@ -1,5 +1,5 @@
 // The second copy of this device's users and libraries (see src/deviceCopy.ts).
-// Only the computer Aura runs on may read or write it.
+// Only the computer Monkey Music runs on may read or write it.
 import fsp from "node:fs/promises";
 import path from "node:path";
 

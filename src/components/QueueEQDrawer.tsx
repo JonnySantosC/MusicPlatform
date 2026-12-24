@@ -26,6 +26,7 @@ import { songMenu } from "../songMenu";
 import { useSelection } from "../useSelection";
 import { inOrderOf } from "../utils/list";
 import { BulkBar } from "./BulkBar";
+import { tr, locale, said } from "../i18n";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
 
@@ -121,7 +122,7 @@ export function QueueEQDrawer({
       pushToast(problem, "warn");
       return;
     }
-    pushToast(`Saved "${presetName.trim()}"`, "success");
+    pushToast(tr("Saved \"{value}\"", { value: presetName.trim() }), "success");
     setPresetName("");
   }
 
@@ -139,7 +140,7 @@ export function QueueEQDrawer({
     <aside
       role="dialog"
       aria-modal="false"
-      aria-label="Queue, Equalizer and Effects"
+      aria-label={tr("Queue, Equalizer and Effects")}
       className={iosLiquidGlass ? "liquid-glass-ios" : "glass-panel"}
       style={{
         width: "min(360px, 92vw)",
@@ -157,7 +158,7 @@ export function QueueEQDrawer({
           className={`btn-glass ${tab === "queue" ? "btn-glass-active" : ""}`}
           style={tabBtn}
         >
-          <ListMusic size={14} /> Queue
+          <ListMusic size={14} /> {tr("Queue")}
         </button>
         <button
           onClick={() => onTabChange("eq")}
@@ -177,8 +178,8 @@ export function QueueEQDrawer({
           onClick={onClose}
           className="btn-glass"
           style={closeBtn}
-          aria-label="Close drawer"
-          title="Close"
+          aria-label={tr("Close drawer")}
+          title={tr("Close")}
         >
           <X size={15} />
         </button>
@@ -186,8 +187,7 @@ export function QueueEQDrawer({
 
       {audioEngine.direct && tab !== "queue" && (
         <p role="note" style={{ fontSize: "0.76rem", opacity: 0.8, margin: 0 }}>
-          Off on this device so music keeps playing with the screen locked. To use these, turn on "Equalizer and beat
-          visuals" in Settings.
+          {tr("Off on this device so music keeps playing with the screen locked. To use these, turn on \"Equalizer\" under iPhone and iPad in Settings.")}
         </p>
       )}
 
@@ -216,7 +216,7 @@ export function QueueEQDrawer({
                 gap: "6px",
               }}
             >
-              <Radio size={13} /> Autoplay: {autoplayRadio ? "ON" : "OFF"}
+              <Radio size={13} /> {autoplayRadio ? tr("Autoplay: ON") : tr("Autoplay: OFF")}
             </button>
 
             <button
@@ -229,24 +229,24 @@ export function QueueEQDrawer({
                 gap: "6px",
               }}
             >
-              <Shuffle size={13} /> Shuffle: {shuffle ? "ON" : "OFF"}
+              <Shuffle size={13} /> {shuffle ? tr("Shuffle: ON") : tr("Shuffle: OFF")}
             </button>
 
             {tracks.length - currentIndex > 2 && (
               <button
                 className="btn-glass"
                 style={{ ...miniPillBtn, display: "flex", alignItems: "center", gap: "6px" }}
-                title="Shuffle the songs still to come again"
+                title={tr("Shuffle the songs still to come again")}
                 onClick={() => {
                   const before = tracks;
                   usePlayerStore.getState().reshuffleUpNext();
-                  pushUndo("Reshuffled what is next", () => {
+                  pushUndo(tr("Reshuffled what is next"), () => {
                     const player = usePlayerStore.getState();
                     player.setQueueOrder(inOrderOf(player.tracks, before));
                   });
                 }}
               >
-                <RefreshCw size={13} /> Reshuffle
+                <RefreshCw size={13} /> {tr("Reshuffle")}
               </button>
             )}
 
@@ -257,7 +257,7 @@ export function QueueEQDrawer({
                 style={{ ...miniPillBtn, display: "flex", alignItems: "center", gap: "6px" }}
                 onClick={pick.selecting ? pick.stop : pick.start}
               >
-                <CheckSquare size={13} /> {pick.selecting ? "Done" : "Select"}
+                <CheckSquare size={13} /> {pick.selecting ? tr("Done") : tr("Select")}
               </button>
             )}
 
@@ -268,9 +268,9 @@ export function QueueEQDrawer({
                   clearQueue();
                   pick.stop();
                   const after = usePlayerStore.getState();
-                  pushUndo("Queue cleared", () => usePlayerStore.getState().undoQueueRemoval(before, after));
+                  pushUndo(tr("Queue cleared"), () => usePlayerStore.getState().undoQueueRemoval(before, after));
                 }}
-                confirmLabel="Clear all?"
+                confirmLabel={tr("Clear all?")}
                 className="btn-glass"
                 style={{
                   ...miniPillBtn,
@@ -279,7 +279,7 @@ export function QueueEQDrawer({
                   color: "#ff9aab",
                 }}
               >
-                Clear
+                {tr("Clear")}
               </ConfirmButton>
             )}
           </div>
@@ -298,11 +298,11 @@ export function QueueEQDrawer({
                 textAlign: "left",
                 width: "100%",
               }}
-              title="When shuffle is on, Smart Shuffle favors your liked and most-played tracks"
+              title={tr("When shuffle is on, Smart Shuffle favors your liked and most-played tracks")}
             >
               <Sparkles size={14} />
               <span style={{ flex: 1, minWidth: 0 }}>
-                Smart Shuffle: {smartShuffle ? "ON" : "OFF"}
+                {smartShuffle ? tr("Smart Shuffle: ON") : tr("Smart Shuffle: OFF")}
                 <span
                   style={{
                     display: "block",
@@ -312,8 +312,8 @@ export function QueueEQDrawer({
                   }}
                 >
                   {smartShuffle
-                    ? "Favors your liked + most-played tracks"
-                    : "Pure random shuffle"}
+                    ? tr("Favors your liked + most-played tracks")
+                    : tr("Pure random shuffle")}
                 </span>
               </span>
               <span
@@ -329,7 +329,7 @@ export function QueueEQDrawer({
                   flexShrink: 0,
                 }}
               >
-                {smartShuffle ? "ON" : "OFF"}
+                {smartShuffle ? tr("ON") : tr("OFF")}
               </span>
             </button>
           )}
@@ -351,9 +351,9 @@ export function QueueEQDrawer({
                 marginBottom: "8px",
               }}
             >
-              <Moon size={14} /> Sleep Timer{" "}
-              {remainingMinutes !== null ? `(${remainingMinutes}m left)` : ""}
-              {sleepAtTrackEnd ? "(end of song)" : ""}
+              <Moon size={14} /> {tr("Sleep Timer")}{" "}
+              {remainingMinutes !== null ? tr("({remainingMinutes}m left)", { remainingMinutes }) : ""}
+              {sleepAtTrackEnd ? tr("(end of song)") : ""}
             </div>
             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
               {[15, 30, 60].map((m) => (
@@ -361,7 +361,7 @@ export function QueueEQDrawer({
                   key={m}
                   onClick={() => {
                     startSleepTimer(m);
-                    pushToast(`Sleep timer set for ${m}m`, "info");
+                    pushToast(tr("Sleep timer set for {m}m", { m }), "info");
                   }}
                   className="btn-glass"
                   style={miniPillBtn}
@@ -372,12 +372,12 @@ export function QueueEQDrawer({
               <button
                 onClick={() => {
                   sleepAfterTrack();
-                  pushToast("Pausing when this song ends", "info");
+                  pushToast(tr("Pausing when this song ends"), "info");
                 }}
                 className={`btn-glass ${sleepAtTrackEnd ? "btn-glass-active" : ""}`}
                 style={miniPillBtn}
               >
-                End of song
+                {tr("End of song")}
               </button>
               {(sleepEndsAt || sleepAtTrackEnd) && (
                 <button
@@ -390,29 +390,29 @@ export function QueueEQDrawer({
                     background: "rgba(255, 80, 100, 0.26)",
                   }}
                 >
-                  Off
+                  {tr("Off")}
                 </button>
               )}
             </div>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "0.76rem" }}>
-              <span style={{ opacity: 0.85 }}>Wake-up alarm</span>
+              <span style={{ opacity: 0.85 }}>{tr("Wake-up alarm")}</span>
               <input
                 type="time"
                 className="text-input"
                 style={{ padding: "3px 8px", fontSize: "0.76rem" }}
-                aria-label="Alarm time"
+                aria-label={tr("Alarm time")}
                 value={alarmTime}
                 onChange={(e) => setAlarmTime(e.target.value)}
               />
               {alarmAt ? (
                 <button className="btn-glass btn-glass-active" style={miniPillBtn} onClick={cancelAlarm}>
-                  Set for {new Date(alarmAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}: cancel
+                  {tr("Set for {time}: cancel", { time: new Date(alarmAt).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) })}
                 </button>
               ) : (
                 <button className="btn-glass" style={miniPillBtn} onClick={() => setAlarm(alarmTime)}>
-                  Set
+                  {tr("Set")}
                 </button>
               )}
             </div>
@@ -424,8 +424,8 @@ export function QueueEQDrawer({
               paddingLeft: "4px",
             }}
           >
-            Drag ⋮⋮ to reorder ({shuffle ? "Shuffle ON" : "In Order"} · Repeat:{" "}
-            {repeat})
+            {tr("Drag ⋮⋮ to reorder")} ({shuffle ? tr("Shuffle ON") : tr("In Order")} ·{" "}
+            {repeat === "off" ? tr("Repeat: OFF") : repeat === "all" ? tr("Repeat: ALL") : tr("Repeat: ONE")})
           </div>
 
           <div
@@ -444,7 +444,7 @@ export function QueueEQDrawer({
                   const before = { tracks, currentIndex };
                   usePlayerStore.getState().removeFromQueueMany(new Set(tracks.filter((t) => pick.has(t.id)).map((t) => t.id)));
                   const after = usePlayerStore.getState();
-                  pushUndo("Removed from the queue", () => usePlayerStore.getState().undoQueueRemoval(before, after));
+                  pushUndo(tr("Removed from the queue"), () => usePlayerStore.getState().undoQueueRemoval(before, after));
                   pick.stop();
                 }}
               />
@@ -457,7 +457,7 @@ export function QueueEQDrawer({
                   padding: "8px 4px",
                 }}
               >
-                Queue is empty.
+                {tr("Queue is empty.")}
               </div>
             ) : pick.selecting ? (
               <ul className="queue-pick">
@@ -563,14 +563,14 @@ export function QueueEQDrawer({
                       <button
                         onClick={() => {
                           removeFromQueue(index);
-                          pushUndo("Removed from the queue", () =>
+                          pushUndo(tr("Removed from the queue"), () =>
                             usePlayerStore.getState().insertInQueue(track, index)
                           );
                         }}
                         className="btn-glass"
                         style={tinyIconBtn}
-                        aria-label="Remove from queue"
-                        title="Remove"
+                        aria-label={tr("Remove from queue")}
+                        title={tr("Remove")}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -602,7 +602,7 @@ export function QueueEQDrawer({
                 }`}
                 style={miniPillBtn}
               >
-                {name}
+                {said(name)}
               </button>
             ))}
             {customEqPresets.map(({ name }) => (
@@ -612,14 +612,14 @@ export function QueueEQDrawer({
                   className={`btn-glass ${eqPreset === name ? "btn-glass-active" : ""}`}
                   style={miniPillBtn}
                 >
-                  {name}
+                  {said(name)}
                 </button>
                 <ConfirmButton
                   onConfirm={() => deleteEQPreset(name)}
-                  confirmLabel="Delete?"
+                  confirmLabel={tr("Delete?")}
                   className="btn-glass"
-                  aria-label={`Delete preset ${name}`}
-                  title={`Delete preset ${name}`}
+                  aria-label={tr("Delete preset {name}", { name: said(name) })}
+                  title={tr("Delete preset {name}", { name: said(name) })}
                   style={tinyIconBtn}
                 >
                   <X size={12} />
@@ -633,8 +633,8 @@ export function QueueEQDrawer({
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
               maxLength={30}
-              aria-label="Name for this sound"
-              placeholder="Name this sound..."
+              aria-label={tr("Name for this sound")}
+              placeholder={tr("Name this sound...")}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -647,7 +647,7 @@ export function QueueEQDrawer({
               }}
             />
             <button type="submit" className="btn-glass" style={miniPillBtn} disabled={!presetName.trim()}>
-              Save
+              {tr("Save")}
             </button>
           </form>
 
@@ -684,7 +684,7 @@ export function QueueEQDrawer({
                   max={12}
                   step={0.5}
                   value={eqBands[i]}
-                  aria-label={`EQ ${label} Hz`}
+                  aria-label={tr("EQ {label} Hz", { label })}
                   onChange={(e) => setEQBand(i, Number(e.target.value))}
                   style={{
                     writingMode: "vertical-lr",
@@ -706,7 +706,7 @@ export function QueueEQDrawer({
               textAlign: "center",
             }}
           >
-            Active: {eqPreset} (Web Audio 10-band BiquadFilter)
+            {tr("Active: {preset} (10-band equalizer)", { preset: said(eqPreset) })}
           </div>
         </div>
       ) : (
@@ -737,7 +737,7 @@ export function QueueEQDrawer({
                 fontWeight: 700,
               }}
             >
-              <span>Concert Hall Reverb (3D Space)</span>
+              <span>{tr("Concert Hall Reverb (3D Space)")}</span>
               <span>{Math.round(reverbMix * 100)}%</span>
             </div>
             <input
@@ -746,12 +746,12 @@ export function QueueEQDrawer({
               max={0.8}
               step={0.02}
               value={reverbMix}
-              aria-label="Reverb mix"
+              aria-label={tr("Reverb mix")}
               onChange={(e) => setReverbMix(Number(e.target.value))}
               style={{ width: "100%" }}
             />
             <div style={{ fontSize: "0.74rem", opacity: 0.68 }}>
-              Adds a realistic stereo impulse response hall around the track.
+              {tr("Adds a realistic stereo impulse response hall around the track.")}
             </div>
           </div>
 
@@ -774,10 +774,10 @@ export function QueueEQDrawer({
                 fontWeight: 700,
               }}
             >
-              <span>Stereo Pan / Balance</span>
+              <span>{tr("Stereo Pan / Balance")}</span>
               <span>
                 {stereoPan === 0
-                  ? "Center"
+                  ? tr("Center")
                   : stereoPan < 0
                   ? `L ${Math.round(Math.abs(stereoPan) * 100)}%`
                   : `R ${Math.round(stereoPan * 100)}%`}
@@ -789,7 +789,7 @@ export function QueueEQDrawer({
               max={1}
               step={0.05}
               value={stereoPan}
-              aria-label="Stereo pan"
+              aria-label={tr("Stereo pan")}
               onChange={(e) => setStereoPan(Number(e.target.value))}
               style={{ width: "100%" }}
             />
@@ -797,12 +797,12 @@ export function QueueEQDrawer({
               onClick={() => {
                 setReverbMix(0.14);
                 setStereoPan(0);
-                pushToast("Spatial FX reset to studio default", "info");
+                pushToast(tr("Spatial FX reset to studio default"), "info");
               }}
               className="btn-glass"
               style={{ ...miniPillBtn, width: "100%" }}
             >
-              Reset Studio Default
+              {tr("Reset Studio Default")}
             </button>
           </div>
         </div>

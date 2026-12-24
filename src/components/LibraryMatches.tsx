@@ -8,6 +8,7 @@ import { knownTracks } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { libraryMatches } from "../libraryMatches";
 import { TrackRow } from "./TrackRow";
+import { tr } from "../i18n";
 
 export function LibraryMatches({ query }: { query: string }) {
   const library = usePlayerStore(
@@ -27,8 +28,8 @@ export function LibraryMatches({ query }: { query: string }) {
   if (!found) return null;
 
   return (
-    <section aria-label="In your library" style={{ marginBottom: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-      <div className="eyebrow">In your library</div>
+    <section aria-label={tr("In your library")} style={{ marginBottom: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
+      <div className="eyebrow">{tr("In your library")}</div>
       {(found.artists.length > 0 || found.playlists.length > 0) && (
         <div className="pill-row">
           {found.artists.map((name) => (

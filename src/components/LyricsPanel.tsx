@@ -10,6 +10,7 @@ import { saveCanvas } from "../utils/recapImage";
 import { artistName } from "../store/blocking";
 import { pushToast } from "../utils/toast";
 import { formatTime } from "../utils/time";
+import { tr } from "../i18n";
 
 export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics }) {
   const { lines, timed, trusted, offset, versionId } = lyrics;
@@ -53,13 +54,13 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     if (translated) return setTranslation(null);
     setTranslating(true);
     try {
-      const sent = () => pushToast("This device cannot translate, so MyMemory (a free online service) is doing it.", "info");
+      const sent = () => pushToast(tr("This device cannot translate, so MyMemory (a free online service) is doing it."), "info");
       // Breaks have nothing to translate; each answer goes back to its own line.
       const answers = await translateLyrics(lines.flatMap((l) => (l.text ? [l.text] : [])), sent);
       let next = 0;
       setTranslation({ of: lines, lines: lines.map((l) => (l.text ? (answers[next++] ?? "") : "")) });
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Translation failed.", "warn");
+      pushToast(err instanceof Error ? err.message : tr("Translation failed."), "warn");
     } finally {
       setTranslating(false);
     }
@@ -69,15 +70,15 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     const words = lines.slice(Math.max(0, active)).filter((l) => l.text).slice(0, 3);
     const card = drawLyricCard(words.map((l) => l.text), track.title, artistName(track.artist));
     const ok = await saveCanvas(card, "aura-lyrics.png");
-    pushToast(ok ? "Lyric card saved to your downloads" : "Could not make the picture.", ok ? "success" : "warn");
+    pushToast(ok ? tr("Lyric card saved to your downloads") : tr("Could not make the picture."), ok ? "success" : "warn");
   };
 
   const note = !timed
-    ? "These words have no timing, so no line is highlighted."
+    ? tr("These words have no timing, so no line is highlighted.")
     : syncing
-      ? "Tap the line you are hearing."
+      ? tr("Tap the line you are hearing.")
       : !trusted
-        ? "This timing is for another edit of the song. Tap the line you hear to sync it."
+        ? tr("This timing is for another edit of the song. Tap the line you hear to sync it.")
         : "";
 
   // Dragging on the words reads them; it does not close the player.
@@ -92,7 +93,7 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
             key={`${line.text}-${i}`}
             className={`lyric-line ${i === active ? "active" : ""} ${line.time !== null ? "seekable" : ""} ${trusted ? "" : "untimed"}`}
             onClick={() => tap(line)}
-            title={line.time === null ? undefined : tapToSync ? "I am hearing this line" : `Jump to ${formatTime(line.time)}`}
+            title={line.time === null ? undefined : tapToSync ? tr("I am hearing this line") : tr("Jump to {value}", { value: formatTime(line.time) })}
           >
             {line.text}
             {translated?.[i] && translated[i] !== line.text && <div className="lyric-translation">{translated[i]}</div>}
@@ -106,49 +107,49 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
           {note}
         </p>
       )}
-      <div className="lyrics-timing" role="group" aria-label="Lyrics timing">
+      <div className="lyrics-timing" role="group" aria-label={tr("Lyrics timing")}>
         {trusted && (
           <>
-            <button className="btn-glass" onClick={() => setOffset(track.id, offset - 0.5, versionId)} title="Lyrics are running early: show them later">
-              Later
+            <button className="btn-glass" onClick={() => setOffset(track.id, offset - 0.5, versionId)} title={tr("Lyrics are running early: show them later")}>
+              {tr("Later")}
             </button>
             <span aria-live="polite">
-              {offset === 0 ? "Lyrics timing" : `${Math.round(Math.abs(offset) * 10) / 10} s ${offset > 0 ? "sooner" : "later"}`}
+              {offset === 0 ? tr("Lyrics timing") : `${Math.round(Math.abs(offset) * 10) / 10} s ${offset > 0 ? "sooner" : "later"}`}
             </span>
-            <button className="btn-glass" onClick={() => setOffset(track.id, offset + 0.5, versionId)} title="Lyrics are running late: show them sooner">
-              Sooner
+            <button className="btn-glass" onClick={() => setOffset(track.id, offset + 0.5, versionId)} title={tr("Lyrics are running late: show them sooner")}>
+              {tr("Sooner")}
             </button>
             <button
               className={`btn-glass ${syncing ? "btn-glass-active" : ""}`}
               aria-pressed={syncing}
               onClick={() => setSyncing(!syncing)}
-              title="Line the words up by tapping the line you hear"
+              title={tr("Line the words up by tapping the line you hear")}
             >
-              Sync
+              {tr("Sync")}
             </button>
           </>
         )}
         {offset !== 0 && (
           <button className="btn-glass" onClick={() => setOffset(track.id, 0)}>
-            Reset
+            {tr("Reset")}
           </button>
         )}
         {lyrics.versions > 1 && (
-          <button className="btn-glass" onClick={lyrics.nextVersion} title={`Showing: ${lyrics.label}. Wrong words? Try the next one.`}>
-            Version {lyrics.version + 1}/{lyrics.versions}
+          <button className="btn-glass" onClick={lyrics.nextVersion} title={tr("Showing: {label}. Wrong words? Try the next one.", { label: lyrics.label })}>
+            {tr("Version")} {lyrics.version + 1}/{lyrics.versions}
           </button>
         )}
         <button
           className={`btn-glass ${translated ? "btn-glass-active" : ""}`}
           aria-pressed={Boolean(translated)}
           disabled={translating}
-          title="Show an English or Spanish translation under each line. If this device cannot translate, the words are sent to MyMemory, a free online service."
+          title={tr("Show an English or Spanish translation under each line. If this device cannot translate, the words are sent to MyMemory, a free online service.")}
           onClick={() => void translate()}
         >
-          {translating ? "Translating..." : "Translate"}
+          {translating ? tr("Translating...") : tr("Translate")}
         </button>
-        <button className="btn-glass" title="Save these lines as a picture" onClick={() => void share()}>
-          Share
+        <button className="btn-glass" title={tr("Save these lines as a picture")} onClick={() => void share()}>
+          {tr("Share")}
         </button>
       </div>
     </div>
@@ -163,7 +164,7 @@ function Break({ line, until, active, offset }: { line: LyricLine; until: number
     return Math.max(1, Math.min(3, Math.floor(through * 3) + 1));
   });
   return (
-    <div className={`lyric-line lyric-break ${active ? "active" : ""}`} role="img" aria-label="Instrumental break">
+    <div className={`lyric-line lyric-break ${active ? "active" : ""}`} role="img" aria-label={tr("Instrumental break")}>
       {[1, 2, 3].map((dot) => (
         <span key={dot} className={dot <= lit ? "lit" : ""} />
       ))}
