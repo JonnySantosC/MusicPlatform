@@ -50,7 +50,6 @@ export function LikedView() {
   return (
     <div
       style={{
-        maxWidth: "960px",
         display: "flex",
         flexDirection: "column",
         gap: "20px",

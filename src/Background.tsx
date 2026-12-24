@@ -29,6 +29,14 @@ export function Background({
 }: BackgroundProps) {
   const { colors, swatches } = usePalette(coverUrl);
   const tones = useMemo(() => visualizerColors(swatches), [swatches]);
+  // "Cover Colors" goes by what the picture has most of, however few colours.
+  const tint = useMemo(
+    () =>
+      swatches?.length
+        ? [...swatches].sort((a, b) => b.population - a.population).map((w) => `rgb(${w.rgb.map(Math.round).join(", ")})`)
+        : colors,
+    [swatches, colors]
+  );
   // A device without WebGL gets the classic background.
   const [unavailable, setUnavailable] = useState(false);
   const spiral = style === "spiral" && !unavailable;
@@ -60,11 +68,13 @@ export function Background({
       }}
     >
       {style === "off" ? (
-        // Nothing moves: easiest on the battery and on slow computers.
-        <div
-          className="still-background"
-          style={{ position: "absolute", inset: 0, background: `radial-gradient(ellipse at 30% 20%, ${colors[0]} 0%, transparent 60%), radial-gradient(ellipse at 75% 85%, ${colors[1]} 0%, transparent 60%)`, opacity: 0.28 }}
-        />
+        // Nothing moves, the cover's colours alone: easiest on the battery and
+        // on slow computers. Each part fades to the next song's colour.
+        <div className={`still-background${full ? " still-full" : ""}`}>
+          <div style={{ backgroundColor: tint[0] }} />
+          <div style={{ backgroundColor: tint[1] ?? tint[0] }} />
+          <div style={{ backgroundColor: tint[2] ?? tint[0] }} />
+        </div>
       ) : spiral ? (
         <Visualizer
           colors={tones}

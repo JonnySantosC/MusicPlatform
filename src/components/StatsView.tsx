@@ -173,7 +173,6 @@ export function StatsView() {
     return (
       <section
         style={{
-          maxWidth: "720px",
           display: "flex",
           flexDirection: "column",
           gap: "14px",
@@ -212,7 +211,6 @@ export function StatsView() {
   return (
     <section
       style={{
-        maxWidth: "980px",
         display: "flex",
         flexDirection: "column",
         gap: "clamp(16px, 2vh, 26px)",

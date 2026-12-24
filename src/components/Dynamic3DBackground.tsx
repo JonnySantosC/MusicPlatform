@@ -108,6 +108,8 @@ export function Dynamic3DBackground({
     let smoothLevel = 0;
     let lastTime = performance.now();
 
+    // One point, filled in again for each use: hundreds are needed a frame.
+    const point = { px: 0, py: 0, scale: 0 };
     const project = (
       x: number,
       y: number,
@@ -116,12 +118,10 @@ export function Dynamic3DBackground({
       cx: number,
       cy: number
     ) => {
-      const scale = fov / Math.max(60, z);
-      return {
-        px: cx + x * scale,
-        py: cy + y * scale,
-        scale,
-      };
+      point.scale = fov / Math.max(60, z);
+      point.px = cx + x * point.scale;
+      point.py = cy + y * point.scale;
+      return point;
     };
 
     // Says the levels are wanted, so they are worked out.

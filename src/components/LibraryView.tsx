@@ -149,7 +149,7 @@ export function LibraryView() {
   }
 
   return (
-    <div style={{ maxWidth: "1000px", display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       <div>
         <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)", marginBottom: "6px" }}>
           {tr("Your Library")}

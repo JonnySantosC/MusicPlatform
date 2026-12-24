@@ -1,7 +1,7 @@
 import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
 import { rateOf } from "../speed";
+import { fetchSongRadio } from "../station";
 import { isBlocked } from "../store/blocking";
-import { fetchWithin } from "../utils/apiFetch";
 import { audioWanted, onAudioWanted, publishAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 import { measure, Pulse, shapeAt, type Shape } from "./pulse";
 import { LONGEST_SECONDS, readShape } from "./songShape";
@@ -363,7 +363,6 @@ class AudioEngine {
           state.tracks[state.currentIndex]?.source !== "podcast"
         ) {
           const lastTrack = state.tracks[state.currentIndex];
-          const seed = lastTrack ? `${lastTrack.title} ${lastTrack.artist}` : "chill music mix";
           // Finding a station takes a while: anything chosen meanwhile wins.
           const untouched = () => {
             const now = usePlayerStore.getState();
@@ -384,15 +383,14 @@ class AudioEngine {
               now.tracks[now.currentIndex]?.id === lastTrack?.id;
             if (ours) now.setBuffering(false, "");
           };
-          fetchWithin(45_000, `/api/radio?seed=${encodeURIComponent(seed)}`)
-            .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
-            .then((data) => {
+          fetchSongRadio(lastTrack, state.tracks)
+            .then((found) => {
               settle();
               if (!untouched()) return;
               const now = usePlayerStore.getState();
               // Songs were queued while waiting: play those instead.
               if (pickNextIndex(now) !== null) now.nextTrack();
-              else if (!now.playMix(data.results ?? [])) now.setIsPlaying(false);
+              else if (!now.playMix(found)) now.setIsPlaying(false);
             })
             .catch(() => {
               settle();

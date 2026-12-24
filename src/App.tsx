@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useLayoutEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
 import { Background } from "./Background";
 import { PlayerBar } from "./components/PlayerBar";
@@ -34,7 +34,7 @@ import { startAndroidBridge } from "./android";
 import { startSongAudio } from "./songAudio";
 import { SongInfo } from "./components/SongInfo";
 import { resumeJam } from "./jam";
-import { QueueEQDrawer } from "./components/QueueEQDrawer";
+import { DrawerHost } from "./components/DrawerHost";
 import { PlaylistPickerModal } from "./components/PlaylistPickerModal";
 import { useUiStore } from "./store/ui";
 import { artistName } from "./store/blocking";
@@ -73,8 +73,7 @@ export default function App() {
   const expanded = useUiStore((s) => s.nowPlayingOpen);
   const pickerTrack = useUiStore((s) => s.pickerTrack);
   const { setNowPlayingOpen: setExpanded, pickPlaylist } = useUiStore.getState();
-  const drawerTab = useUiStore((s) => s.drawerTab);
-  const { setDrawer: setDrawerTab, toggleDrawer } = useUiStore.getState();
+  const { toggleDrawer } = useUiStore.getState();
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? window.innerWidth < 900 : false
   );
@@ -107,7 +106,8 @@ export default function App() {
   // In full screen the app steps aside so the animation is clear behind the player.
   const hasTrack = Boolean(currentTrack);
   useLayoutEffect(() => {
-    document.body.classList.toggle("immersive", expanded && hasTrack && !miniPlayerMode && backgroundStyle === "spiral");
+    // The visualizer and the cover colours fill the screen by themselves.
+    document.body.classList.toggle("immersive", expanded && hasTrack && !miniPlayerMode && backgroundStyle !== "classic");
   }, [expanded, hasTrack, miniPlayerMode, backgroundStyle]);
 
   // The installed app's right-click shortcuts open a page directly.
@@ -214,26 +214,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {drawerTab && (
-          <motion.div
-            className="drawer-overlay"
-            initial={{ x: 34 }}
-            animate={{ x: 0 }}
-            exit={{ x: 34 }}
-            transition={{ type: "spring", stiffness: 300, damping: 28 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setDrawerTab(null);
-            }}
-          >
-            <QueueEQDrawer
-              tab={drawerTab}
-              onTabChange={(t) => setDrawerTab(t)}
-              onClose={() => setDrawerTab(null)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <DrawerHost />
 
       {pickerTrack && (
         <PlaylistPickerModal

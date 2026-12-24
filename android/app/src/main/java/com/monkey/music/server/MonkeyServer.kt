@@ -112,7 +112,7 @@ class MonkeyServer(
             }
             route == "radio" -> {
                 val seed = query("seed").ifEmpty { "chill electronic music" }
-                json(JSONObject().put("results", youtube.tracks(youtube.search("${seed.replace(Regex("(\\s+(mix|radio))+$", RegexOption.IGNORE_CASE), "")} mix radio"), "Radio")))
+                json(JSONObject().put("results", youtube.tracks(youtube.search("${seed.replace(Regex("(\\s+(mix|radio))+$", RegexOption.IGNORE_CASE), "")} mix radio", 25), "Radio")))
             }
             route == "import/playlist" -> {
                 val list = playlistId(query("url"))

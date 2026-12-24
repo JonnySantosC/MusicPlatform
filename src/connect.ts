@@ -174,6 +174,8 @@ function hostOneWindow(): () => void {
     let end = () => {};
     navigator.locks
       .request("monkey-connect", line ? { signal: line.signal } : { steal: true }, () => {
+        // Taken away, or no longer wanted, before it could even begin.
+        if (stopped || mine.signal.aborted) return;
         if (waiting === line) waiting = null;
         current = mine;
         end = host(mine.signal);

@@ -252,7 +252,7 @@ export function SearchView() {
   }));
 
   return (
-    <div style={{ maxWidth: "980px" }}>
+    <div>
       <div
         style={{
           display: "flex",

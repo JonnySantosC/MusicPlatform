@@ -157,7 +157,7 @@ export function DownloadedView() {
   const totalBytes = rows.reduce((acc, r) => acc + r.file.size, 0);
 
   return (
-    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "20px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <div
         style={{
           display: "flex",

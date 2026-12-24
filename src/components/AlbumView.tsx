@@ -41,7 +41,7 @@ export function AlbumView() {
   }
 
   return (
-    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <header {...tint}>
         <div className="cover-collage">
           <img src={album.artwork} alt="" />

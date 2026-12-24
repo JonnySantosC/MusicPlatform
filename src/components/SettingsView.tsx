@@ -135,7 +135,6 @@ export function SettingsView() {
     <div
       className="settings-view"
       style={{
-        maxWidth: "920px",
         display: "flex",
         flexDirection: "column",
         gap: "22px",
@@ -461,7 +460,7 @@ export function SettingsView() {
         >
           <Choices
             label={tr("Background animation")}
-            options={[["spiral", tr("Music Visualizer")], ["classic", tr("Classic")], ["off", tr("Off")]]}
+            options={[["spiral", tr("Music Visualizer")], ["classic", tr("Classic")], ["off", tr("Cover Colors")]]}
             value={backgroundStyle}
             onPick={setBackgroundStyle}
           />

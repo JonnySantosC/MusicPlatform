@@ -44,7 +44,7 @@ function play(list: Track[], start = 0) {
 export function DiscoverView() {
   const tab = useUiStore((s) => s.discoverTab);
   return (
-    <div style={{ maxWidth: "980px", display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)" }}>{tr("Discover")}</h1>
       <div className="pill-row" role="tablist" aria-label={tr("Discover")}>
         {TABS.map(([id, label]) => (

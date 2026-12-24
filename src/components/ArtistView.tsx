@@ -112,7 +112,7 @@ export function ArtistView() {
   );
 
   return (
-    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "20px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <header className="glass-panel view-header">
         <div className="artist-avatar">
           {everything[0]?.coverUrl ? <img src={everything[0].coverUrl} alt="" /> : <User size={40} />}

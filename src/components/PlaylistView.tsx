@@ -17,6 +17,7 @@ import { pushToast, pushUndo } from "../utils/toast";
 import { cancelDownloadMany, downloadMany } from "../offline";
 import { onMobileData } from "../dataSaver";
 import { fetchRadio } from "../radio";
+import { uniqueSongs } from "../sameSong";
 import { ConfirmButton } from "./ConfirmButton";
 import { toCsv } from "../songList";
 import { listMessage } from "../shareList";
@@ -135,10 +136,8 @@ function Contents({ playlist }: { playlist: Playlist }) {
       const incoming = await fetchRadio(seed);
       const state = usePlayerStore.getState();
       const now = state.playlists.find((p) => p.id === playlist.id)?.tracks ?? [];
-      const key = (t: Track) => `${t.title}|${t.artist}`.toLowerCase();
-      const have = new Set([...now.map((t) => t.id), ...now.map(key)]);
-      const additions = incoming
-        .filter((t) => !have.has(t.id) && !have.has(key(t)) && !isBlocked(t, state))
+      const additions = uniqueSongs(incoming, now)
+        .filter((t) => !isBlocked(t, state))
         .slice(0, 6);
       if (!additions.length) {
         pushToast(tr("No fresh recommendations found. Add a few more songs first."), "warn");
@@ -172,7 +171,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
   );
 
   return (
-    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <header {...tint}>
         <div className="cover-slot">
           <div className={`cover-collage ${!playlist.cover && covers.length === 4 ? "cover-collage-4" : ""}`}>

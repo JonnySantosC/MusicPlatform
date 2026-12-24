@@ -25,7 +25,6 @@ type Command =
   | { type: "pause"; paused: boolean }
   | ({ type: "audio" } & AudioEnvelope)
   | { type: "coverImage"; imageData: ImageBitmap }
-  | { type: "snapshot" | "watchFrame"; id: number }
   | { type: "clearCover" }
   | { type: "dispose" };
 
@@ -155,7 +154,6 @@ let origin = target.slice();
 const colors = target.slice();
 let transition = 1;
 let signature = "";
-let watches: number[] = [];
 
 const parse = (input: string[]): Color[] => {
   const canvas = new OffscreenCanvas(1, 1);
@@ -261,12 +259,10 @@ const render = (now: number) => {
   }
   if (fade >= 1 && coverage === Number(covered)) artwork?.trim();
   dirty = false;
-  for (const id of watches) scope.postMessage({ type: "frame", id });
-  watches = [];
 };
 
 const frames = new Frames(scope,
-  () => !!gl && ((!paused && (playing || transition < 1 || fade < 1 || coverage !== Number(covered) || dirty)) || watches.length > 0),
+  () => !!gl && !paused && (playing || transition < 1 || fade < 1 || coverage !== Number(covered) || dirty),
   (now) => {
     if (!budget?.begin(now)) return;
     if (scale !== budget.scale) resize(width, height);
@@ -278,19 +274,6 @@ const frames = new Frames(scope,
 const wake = () => {
   if (!frames.pending) last = performance.now();
   frames.wake();
-};
-
-const snapshot = async (id: number) => {
-  if (!gl) return scope.postMessage({ type: "snapshot", id, bitmap: null });
-  try {
-    render(performance.now());
-    // Let the browser copy the canvas; avoid two full-size CPU pixel buffers.
-    const bitmap = await createImageBitmap(gl.canvas);
-    scope.postMessage({ type: "snapshot", id, bitmap }, [bitmap]);
-  } catch (error) {
-    console.warn("Background snapshot failed", error);
-    scope.postMessage({ type: "snapshot", id, bitmap: null });
-  }
 };
 
 scope.onmessage = ({ data }) => {
@@ -380,8 +363,6 @@ scope.onmessage = ({ data }) => {
     }
     return;
   }
-  if (data.type === "snapshot") return snapshot(data.id);
-  if (data.type === "watchFrame") { watches.push(data.id); wake(); return; }
   if (data.type === "colors") {
     const key = data.colors.join("|");
     if (key !== signature) {

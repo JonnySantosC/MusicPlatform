@@ -14,7 +14,7 @@ const TABS: [SoundTab, string][] = [
 export function SoundView() {
   const tab = useUiStore((s) => s.soundTab);
   return (
-    <div style={{ maxWidth: "980px", display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <div className="pill-row" role="tablist" aria-label={tr("Your Sound")}>
         {TABS.map(([id, label]) => (
           <button

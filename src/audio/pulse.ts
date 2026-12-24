@@ -78,8 +78,10 @@ export interface Shape {
   onset: Float32Array;
 }
 
-/** The same readings, taken along a decoded song. */
-export function shapeOf(channels: Float32Array[], rate: number): Shape {
+/** Half a minute of a song, a few thousandths of a second to work through. */
+const STRETCH = 30 * SHAPE_FPS;
+
+function* shaping(channels: Float32Array[], rate: number): Generator<undefined, Shape> {
   const first = channels[0];
   const second = channels[1] ?? first;
   const size = Math.max(1, Math.round(rate / SHAPE_FPS));
@@ -94,8 +96,32 @@ export function shapeOf(channels: Float32Array[], rate: number): Shape {
     shape.level[f] = hit.level;
     shape.bass[f] = hit.bass;
     shape.onset[f] = hit.onset;
+    if (f % STRETCH === STRETCH - 1) yield;
   }
   return shape;
+}
+
+/** The same readings, taken along a decoded song. */
+export function shapeOf(channels: Float32Array[], rate: number): Shape {
+  const work = shaping(channels, rate);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+/**
+ * The same, letting the screen and taps have their turn now and then, so that a
+ * long song does not freeze them while it is measured.
+ */
+export async function shapeGently(channels: Float32Array[], rate: number, signal?: AbortSignal): Promise<Shape | null> {
+  const work = shaping(channels, rate);
+  let step = work.next();
+  while (!step.done) {
+    await new Promise((done) => setTimeout(done));
+    if (signal?.aborted) return null;
+    step = work.next();
+  }
+  return step.value;
 }
 
 export function shapeAt(shape: Shape, seconds: number): Hit {

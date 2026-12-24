@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { measure, Pulse, SHAPE_FPS, shapeAt, shapeOf } from "./pulse";
+import { measure, Pulse, SHAPE_FPS, shapeAt, shapeGently, shapeOf } from "./pulse";
 
 const RATE = 8000;
 
@@ -61,5 +61,15 @@ describe("what the background moves to", () => {
     const low = Float32Array.from({ length: 2048 }, (_, i) => Math.sin((2 * Math.PI * 50 * i) / RATE));
     expect(measure(high, RATE)[1]).toBeLessThan(0.1);
     expect(measure(low, RATE)[1]).toBeGreaterThan(0.5);
+  });
+});
+
+describe("measuring a long song", () => {
+  it("comes to the same answer a piece at a time, and can be given up", async () => {
+    const song = new Float32Array(8000 * 100).map((_, i) => Math.sin(i / 9) * (i % 4000 < 800 ? 0.8 : 0.1));
+    expect(await shapeGently([song], 8000)).toEqual(shapeOf([song], 8000));
+    const gone = new AbortController();
+    gone.abort();
+    expect(await shapeGently([song], 8000, gone.signal)).toBeNull();
   });
 });

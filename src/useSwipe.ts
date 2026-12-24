@@ -1,5 +1,5 @@
 // Swipe sideways on touch screens: left for the next song, right to go back.
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import { usePlayerStore } from "./store/player";
 
 export function useSongSwipe() {
@@ -39,7 +39,23 @@ function atRest(target: Element, inside: Element): boolean {
  */
 export function useSwipeDown(onDown: () => void) {
   const start = useRef<{ x: number; y: number } | null>(null);
+  // The drag that will close the screen must not also pull it along: an iPhone
+  // bounces the screen and snaps it back before it can fade. Only a listener
+  // that is allowed to cancel the touch can stop that.
+  const ref = useCallback((el: HTMLElement | null) => {
+    el?.addEventListener(
+      "touchmove",
+      (e) => {
+        const from = start.current;
+        if (!from || e.touches.length !== 1 || !e.cancelable) return;
+        const dy = e.touches[0].clientY - from.y;
+        if (dy >= 0 && dy >= Math.abs(e.touches[0].clientX - from.x)) e.preventDefault();
+      },
+      { passive: false }
+    );
+  }, []);
   return {
+    ref,
     onTouchStart: (e: React.TouchEvent) => {
       const touch = e.touches[0];
       start.current =

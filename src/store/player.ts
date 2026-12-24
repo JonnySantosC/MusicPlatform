@@ -24,6 +24,7 @@ import { loadResume } from "../resume";
 import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options";
 import { lighter, type DataSaver } from "../dataSaver";
 import { appleAddress, IOS } from "../platform";
+import { uniqueSongs } from "../sameSong";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 import { tr } from "../i18n";
 
@@ -1039,7 +1040,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     })),
 
   playMix: (list) => {
-    const allowed = list.filter((t) => !isBlocked(t, get()));
+    const allowed = uniqueSongs(list.filter((t) => !isBlocked(t, get())));
     if (!allowed.length) return false;
     get().replaceQueueAndPlay(allowed, 0);
     return true;

@@ -7,6 +7,10 @@ export const SCENES = [
   ["aurora", tr("Aurora")],
   ["rings", tr("Pulse Rings")],
   ["stars", tr("Starlight")],
+  ["bloom", tr("Neon Bloom")],
+  ["orb", tr("Sound Orb")],
+  ["ripples", tr("Ripple Tunnel")],
+  ["dots", tr("Light Dots")],
 ] as const;
 
 export const SCENE_CHOICES = [...SCENES, ["auto", tr("Auto")]] as const;

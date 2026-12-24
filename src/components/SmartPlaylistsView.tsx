@@ -40,7 +40,7 @@ export function SmartPlaylistsView() {
   };
 
   return (
-    <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <header>
         <h1
           style={{

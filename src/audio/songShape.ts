@@ -1,7 +1,7 @@
 // On iPhone and iPad a song plays straight from the player, so that it goes on
 // with the screen locked, and nothing can listen to it there. A copy is read
 // and measured instead, and the background follows that along with the song.
-import { shapeOf, type Shape } from "./pulse";
+import { shapeGently, type Shape } from "./pulse";
 
 /** Longer files (long mixes, podcasts) would take too much memory to read. */
 export const LONGEST_SECONDS = 15 * 60;
@@ -27,7 +27,7 @@ async function read(url: string, signal: AbortSignal): Promise<Shape | null> {
   if (bytes.byteLength > MOST_BYTES) return null;
   const audio = await decode(bytes);
   const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
-  return shapeOf(channels, audio.sampleRate);
+  return shapeGently(channels, audio.sampleRate, signal);
 }
 
 /** Null when the song cannot be read; the player is left alone either way. */

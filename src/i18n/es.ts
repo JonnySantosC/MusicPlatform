@@ -1324,4 +1324,9 @@ export const es = {
   "Fans also like": "A sus fans también les gusta",
   "Repeat Rewind": "Vuelve a escuchar",
   "Once on repeat, not heard this month": "Las repetías y este mes no las has escuchado",
+  "Neon Bloom": "Flor de neón",
+  "Sound Orb": "Esfera sonora",
+  "Ripple Tunnel": "Túnel de ondas",
+  "Light Dots": "Luces flotantes",
+  "Cover Colors": "Colores de portada",
 } as const;

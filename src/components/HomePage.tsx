@@ -73,7 +73,9 @@ export function HomePage({ isMobile }: { isMobile: boolean }) {
       radioSeed.trim() ||
       (currentTrack ? `${currentTrack.title} ${currentTrack.artist}` : "chill synthwave electronic");
     useUiStore.getState().setHomeSeedBusy(true);
-    await playRadio(seed, `"${customSeed?.trim() || radioSeed.trim() || currentTrack?.title || tr("your mix")}"`);
+    const typed = customSeed?.trim() || radioSeed.trim();
+    // With nothing typed, the station is about the song that is on.
+    await playRadio(seed, `"${typed || currentTrack?.title || tr("your mix")}"`, typed ? undefined : (currentTrack ?? undefined));
     useUiStore.getState().setHomeSeedBusy(false);
   }
 

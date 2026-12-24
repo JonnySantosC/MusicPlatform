@@ -1,4 +1,5 @@
 // Small decisions with no side effects, kept apart so they can be tested.
+import { uniqueSongs } from "./sameSong";
 import type { Track } from "./store/player";
 import { artistKey } from "./store/blocking";
 import { uniqueById } from "./store/sanitize";
@@ -77,7 +78,7 @@ export function freshPicks(lists: Track[][], heard: Set<string>, size = 30) {
       }
     }
   }
-  return uniqueById(mixed).slice(0, size);
+  return uniqueSongs(mixed).slice(0, size);
 }
 
 /** The next time the clock shows HH:MM. */

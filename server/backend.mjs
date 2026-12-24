@@ -982,7 +982,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         const seed = url.searchParams.get("seed")?.trim() || "chill electronic music";
         try {
           // "Some artist mix" must not become "mix mix radio".
-          const entries = await ytDlpSearch(`${seed.replace(/(\s+(mix|radio))+$/i, "")} mix radio`, 12);
+          const entries = await ytDlpSearch(`${seed.replace(/(\s+(mix|radio))+$/i, "")} mix radio`, 25);
           const results = await toTracks(entries, "Radio");
           sendJson(res, 200, { results });
         } catch (err) {

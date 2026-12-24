@@ -197,7 +197,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       })}
       {!spoken &&
         entry(<Radio size={14} />, tr("Start Radio from Track"), () => {
-          void startRadio(`${track.title} ${track.artist}`, `"${track.title}"`);
+          void startRadio(`${track.title} ${track.artist}`, `"${track.title}"`, track);
         })}
       {entry(<Plus size={14} />, tr("Add to Playlist..."), () => useUiStore.getState().pickPlaylist(track))}
       {entry(

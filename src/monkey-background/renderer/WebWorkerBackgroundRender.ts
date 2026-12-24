@@ -11,17 +11,11 @@ type WorkerCommand =
   | { type: "beat"; enabled: boolean }
   | ({ type: "audio" } & AudioEnvelope)
   | { type: "pause"; paused: boolean }
-  | { type: "snapshot"; id: number }
-  | { type: "watchFrame"; id: number }
   | { type: "coverImage"; imageData: ImageBitmap }
   | { type: "clearCover" }
   | { type: "dispose" };
 
-type WorkerEvent =
-  | { type: "snapshot"; id: number; bitmap?: ImageBitmap | null }
-  | { type: "frame"; id: number }
-  | { type: "disposed" }
-  | { type: "failed" };
+type WorkerEvent = { type: "disposed" } | { type: "failed" };
 
 let webGl2: boolean | undefined;
 
@@ -37,13 +31,11 @@ function hasWebGl2() {
 export class WebWorkerBackgroundRender extends BaseBackgroundRender {
   private canvas: HTMLCanvasElement;
   private worker: Worker | null = null;
-  private id = 0;
   private request = 0;
   private controller: AbortController | null = null;
   private unlisten: (() => void) | null = null;
   private beat = false;
   private playing = false;
-  private readonly pending = new Map<number, (event: WorkerEvent | null) => void>();
 
   /** Called once if the worker cannot draw, so something else can. */
   private readonly onFailure: () => void;
@@ -68,16 +60,7 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
       const worker = new Worker(backgroundWorkerUrl, { type: "module" });
       this.worker = worker;
       worker.addEventListener("message", (event: MessageEvent<WorkerEvent>) => {
-        const data = event.data;
-        if (data.type === "disposed") return;
-        if (data.type === "failed") {
-          if (this.worker === worker) this.fail();
-          return;
-        }
-        const finish = this.worker === worker ? this.pending.get(data.id) : undefined;
-        if (finish) finish(data);
-        // A timed-out or stopped request still owns its late bitmap reply.
-        else if (data.type === "snapshot") data.bitmap?.close();
+        if (event.data.type === "failed" && this.worker === worker) this.fail();
       });
       // Any error inside the worker, at start or later.
       worker.addEventListener("error", () => {
@@ -111,7 +94,6 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
     this.controller = null;
     this.unlisten?.();
     this.unlisten = null;
-    for (const finish of this.pending.values()) finish(null);
     if (!worker) return;
 
     this.worker = null;
@@ -131,37 +113,6 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
       console.warn("Failed to release worker renderer cleanly", error);
       finish();
     }
-  }
-
-  async snapshot(timeout: number = 250) {
-    const data = await this.watch("snapshot", timeout);
-    return data?.type === "snapshot" ? data.bitmap ?? null : null;
-  }
-
-  async waitFrame(timeout: number = 1000) {
-    const data = await this.watch("watchFrame", timeout);
-    return data?.type === "frame";
-  }
-
-  private watch(type: "snapshot" | "watchFrame", timeout: number) {
-    const worker = this.worker;
-    if (!worker) return Promise.resolve<WorkerEvent | null>(null);
-    const id = ++this.id;
-    return new Promise<WorkerEvent | null>((resolve) => {
-      const finish = (data: WorkerEvent | null) => {
-        window.clearTimeout(timer);
-        this.pending.delete(id);
-        resolve(data);
-      };
-      const timer = window.setTimeout(() => finish(null), timeout);
-      this.pending.set(id, finish);
-      try {
-        worker.postMessage({ type, id } satisfies WorkerCommand);
-      } catch (error) {
-        console.warn("Failed to request background frame", error);
-        finish(null);
-      }
-    });
   }
 
   resize(width: number, height: number) {
@@ -244,22 +195,6 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
       if (this.worker === worker && this.request === request) {
         worker.postMessage({ type: "clearCover" });
       }
-    }
-  }
-
-  /**
-   * Send a pre-created ImageBitmap directly (avoids double-fetch if caller already has it).
-   */
-  setCoverBitmap(bitmap: ImageBitmap) {
-    this.request++;
-    this.controller?.abort();
-    if (!this.worker) { bitmap.close(); return; }
-    const command: WorkerCommand = { type: "coverImage", imageData: bitmap };
-    try {
-      this.worker.postMessage(command, [bitmap]);
-    } catch (error) {
-      bitmap.close();
-      console.warn("Failed to transfer cover bitmap", error);
     }
   }
 

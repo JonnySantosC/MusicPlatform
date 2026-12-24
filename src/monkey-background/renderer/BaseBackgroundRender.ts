@@ -1,17 +1,10 @@
 export abstract class BaseBackgroundRender {
-  protected targetFps: number;
   private frameInterval: number;
   protected lastRenderTime = 0;
   protected isPaused = false;
 
   constructor(targetFps: number = 60) {
-    this.targetFps = targetFps;
     this.frameInterval = 1000 / targetFps;
-  }
-
-  setTargetFps(fps: number) {
-    this.targetFps = fps;
-    this.frameInterval = 1000 / fps;
   }
 
   setPaused(paused: boolean) {

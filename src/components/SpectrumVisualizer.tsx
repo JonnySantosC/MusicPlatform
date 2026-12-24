@@ -18,14 +18,23 @@ export function SpectrumVisualizer({
     // Says the levels are wanted, so they are worked out.
     const unlisten = subscribeAudioLevel(() => {});
     let raf = 0;
-    const update = () => {
+    let drawn = 0;
+    const written: number[] = [];
+    // About thirty times a second is smooth for bars, however fast the screen
+    // is, and a bar that has not moved is left as it is. A hidden window gets
+    // no frames at all.
+    const update = (now: number) => {
       raf = requestAnimationFrame(update);
+      if (now - drawn < 30) return;
+      drawn = now;
       const spec = getAudioLevel().spectrum ?? [];
       for (let i = 0; i < 16; i++) {
         const el = barsRef.current[i];
         if (!el) continue;
         const val = spec[i] ?? 0;
-        const pct = Math.max(8, Math.min(100, Math.pow(val, 0.85) * 100));
+        const pct = Math.round(Math.max(8, Math.min(100, Math.pow(val, 0.85) * 100)));
+        if (written[i] === pct) continue;
+        written[i] = pct;
         el.style.height = `${pct}%`;
         el.style.opacity = val > 0.03 ? "1" : "0.45";
       }

@@ -40,7 +40,7 @@ export function PlaylistsView() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "14px", maxWidth: "760px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <h1 style={{ fontSize: "clamp(1.6rem, 2.2vw, 2.4rem)" }}>{tr("Playlists")}</h1>
 
       <form onSubmit={create} style={{ display: "flex", gap: "8px" }}>

@@ -26,10 +26,12 @@ export async function downloadOffline(track: Track): Promise<boolean> {
           `/api/offline/download/${track.id}${songAudioOf(track) ? `?audio=${songAudioOf(track)}` : ""}`
     );
     if (!res.ok) return false;
+    // The book's picture is kept with each chapter. Should keeping it have
+    // failed, the address it had is better than one with no picture behind it.
+    const picture = chapter && (await fetch(`/api/cover/${track.id}`).then((r) => r.ok, () => false));
     usePlayerStore.getState().markDownloaded({
       ...track,
-      // The book's picture is kept with each chapter.
-      ...(chapter && { coverUrl: `/api/cover/${track.id}` }),
+      ...(picture && { coverUrl: `/api/cover/${track.id}` }),
       cached: true,
     });
     if (!chapter) words = words.then(() => keepLyrics(track));

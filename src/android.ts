@@ -216,11 +216,14 @@ export function startAndroidBridge() {
 
   let last = "";
   let reportedAt = 0;
+  let seen = 0;
   const unsubscribe = usePlayerStore.subscribe((state) => {
     const track = state.tracks[state.currentIndex];
     const key = `${track?.id}|${state.isPlaying}|${state.duration > 0}`;
-    // Also refresh the position now and then, and after a jump.
-    if (key !== last || Math.abs(state.progress - reportedAt) > 5) {
+    // Also refresh the position now and then, and at once after a jump either way.
+    const jumped = state.progress < seen - 0.5 || state.progress > seen + 2;
+    seen = state.progress;
+    if (key !== last || jumped || Math.abs(state.progress - reportedAt) > 5) {
       last = key;
       reportedAt = state.progress;
       report();
