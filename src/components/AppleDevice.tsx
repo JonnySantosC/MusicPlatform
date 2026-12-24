@@ -58,12 +58,12 @@ export function AppleSettings() {
           window.setTimeout(() => window.location.reload(), 200);
         }}
       >
-        Equalizer and beat visuals: {iosEffects ? "On" : "Off"}
+        Equalizer: {iosEffects ? "On" : "Off"}
       </button>
       <p style={{ fontSize: "0.76rem", opacity: 0.75, margin: 0 }}>
         Off keeps music playing with the screen locked or while you use other apps. On adds the equalizer,
-        effects, crossfade and visuals that follow the beat, but iOS then stops the sound when the screen
-        locks. Volume follows the buttons on the side of your device.
+        effects and crossfade, but iOS then stops the sound when the screen locks. The full screen
+        animation follows the beat either way. Volume follows the buttons on the side of your device.
       </p>
     </section>
   );

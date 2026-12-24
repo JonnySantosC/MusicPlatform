@@ -6,6 +6,8 @@ export const songMenu = (
   track: Track,
   where: Pick<TrackMenu, "queueIndex" | "playlistId"> = {}
 ) => ({
+  // Marks what a long press opens a menu on (see longPress).
+  "data-song-menu": true,
   onContextMenu: (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();

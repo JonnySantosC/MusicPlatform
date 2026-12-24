@@ -39,7 +39,7 @@ float noise(vec2 p) {
 
 // Brightness, soft clipping and darker corners, shared by the scenes.
 vec4 finish(vec3 light, float r) {
-  float exposure = mix(0.62, 0.95, uFull) * (1.0 + 0.35 * uLevel + 0.5 * uBeat);
+  float exposure = mix(0.62, 0.95, uFull) * (1.0 - 0.3 * uFull + (0.35 + 0.35 * uFull) * uLevel + (0.5 + 0.3 * uFull) * uBeat);
   vec3 mapped = 1.0 - exp(-light * exposure * 1.25);
   float vignette = 1.0 - 0.45 * smoothstep(0.55, 1.35, r);
   return vec4(mapped * vignette + uColorA * 0.012, 1.0);
@@ -52,6 +52,7 @@ const SPIRAL = `
 void main() {
   float unit = min(uResolution.x, uResolution.y);
   vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
+  p /= 1.0 + uFull * (0.075 * uBeat + 0.045 * uBass);
   float r = length(p) + 1e-4;
   float a = atan(p.y, p.x);
 
@@ -137,7 +138,7 @@ void main() {
   float spark = exp(-pow((travel - 0.5) * 38.0, 2.0)) * exp(-pow(across / (pixel * 1.3 + r * 0.0018), 2.0));
   spark *= step(0.62 - 0.2 * uFull, seed) * smoothstep(0.08, 0.4, r);
 
-  float exposure = mix(0.62, 0.95, uFull) * (1.0 + 0.35 * uLevel + 0.55 * uBeat);
+  float exposure = mix(0.62, 0.95, uFull) * (1.0 - 0.3 * uFull + (0.35 + 0.35 * uFull) * uLevel + (0.55 + 0.3 * uFull) * uBeat);
   vec3 lit = color * exposure;
   // The brightest points burn towards white.
   lit += vec3(1.0, 0.96, 0.86) * smoothstep(1.1, 3.2, light * exposure) * 0.45;
@@ -157,6 +158,7 @@ const AURORA = `
 void main() {
   float unit = min(uResolution.x, uResolution.y);
   vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
+  p /= 1.0 + uFull * (0.075 * uBeat + 0.045 * uBass);
 
   vec3 light = vec3(0.0);
   for (int i = 0; i < 4; i++) {
@@ -189,6 +191,7 @@ const RINGS = `
 void main() {
   float unit = min(uResolution.x, uResolution.y);
   vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
+  p /= 1.0 + uFull * (0.075 * uBeat + 0.045 * uBass);
   float r = length(p) + 1e-4;
   float a = atan(p.y, p.x);
   float pixel = 1.0 / unit;
@@ -227,6 +230,7 @@ const STARS = `
 void main() {
   float unit = min(uResolution.x, uResolution.y);
   vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / unit - uCenter;
+  p /= 1.0 + uFull * (0.075 * uBeat + 0.045 * uBass);
   float r = length(p) + 1e-4;
   vec2 dir = p / r;
   float pixel = 1.0 / unit;

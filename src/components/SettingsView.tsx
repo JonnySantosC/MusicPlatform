@@ -126,6 +126,7 @@ export function SettingsView() {
 
   return (
     <div
+      className="settings-view"
       style={{
         maxWidth: "920px",
         display: "flex",
@@ -263,7 +264,7 @@ export function SettingsView() {
           </div>
         </div>
 
-        <div
+        <div className="setting-grid"
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
@@ -280,7 +281,7 @@ export function SettingsView() {
           <SettingToggle
             icon={<LayoutGrid size={16} />}
             label="Compact Mode"
-            sub="Home's boxes become small squares, with tighter spacing"
+            sub="Small Home boxes, and tighter lists and settings everywhere"
             active={compactMode}
             onClick={toggleCompactMode}
           />
@@ -337,7 +338,7 @@ export function SettingsView() {
           Visuals & Fullscreen Layout
         </div>
 
-        <div
+        <div className="setting-grid"
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
@@ -383,7 +384,7 @@ export function SettingsView() {
           Fluid Reactivity, Sleep Fade & Audio Engine
         </div>
 
-        <div
+        <div className="setting-grid"
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
@@ -671,7 +672,8 @@ function SettingToggle({
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={active ? "btn-glass btn-glass-active" : "btn-glass"}
+      className={`btn-glass setting-toggle ${active ? "btn-glass-active" : ""}`}
+      title={sub}
       style={{
         display: "flex",
         alignItems: "center",
@@ -694,7 +696,7 @@ function SettingToggle({
         <div style={{ opacity: 0.88, flexShrink: 0 }}>{icon}</div>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: "0.88rem", fontWeight: 700 }}>{label}</div>
-          <div style={{ fontSize: "0.72rem", opacity: 0.72, marginTop: "2px" }}>
+          <div className="setting-sub" style={{ fontSize: "0.72rem", opacity: 0.72, marginTop: "2px" }}>
             {sub}
           </div>
         </div>

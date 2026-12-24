@@ -33,6 +33,9 @@ export const publishAudioLevel = (
 
 export const getAudioLevel = () => current;
 
+/** Is anything on screen drawing to the music? */
+export const audioWanted = () => listeners.size > 0;
+
 export const subscribeAudioLevel = (fn: Listener) => {
   listeners.add(fn);
   fn(current);

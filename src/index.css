@@ -1995,6 +1995,15 @@ footer {
     -webkit-touch-callout: none;
   }
 }
+/* Holding a song opens its menu, not the system's text or picture tools. */
+body.ios [data-song-menu] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+body.ios [data-song-menu] img {
+  -webkit-touch-callout: none;
+}
 /* Below 16px an iPhone zooms the whole page in when a box is tapped. */
 body.ios input:not([type="range"]):not([type="checkbox"]),
 body.ios select,
@@ -2636,6 +2645,103 @@ body.compact-mode.has-bottom-nav .mix-card h2 {
 }
 body.compact-mode.has-bottom-nav .mix-card > button ~ button {
   display: none;
+}
+
+/* ---------- Compact Mode elsewhere: the same things, closer together ---------- */
+body.compact-mode main h1 {
+  font-size: 1.35rem !important;
+  margin-bottom: 2px !important;
+}
+body.compact-mode .section-title {
+  font-size: 0.95rem;
+  margin-bottom: 6px;
+}
+/* Settings: switches in small rows, their explanations on hover. */
+body.compact-mode .settings-view {
+  gap: 10px !important;
+}
+body.compact-mode .settings-view > section,
+body.compact-mode .settings-view > .users {
+  padding: 10px 12px !important;
+  gap: 8px !important;
+}
+body.compact-mode .setting-grid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important;
+  gap: 6px !important;
+}
+body.compact-mode .setting-toggle {
+  padding: 6px 10px !important;
+  min-height: 0;
+}
+body.compact-mode .setting-sub {
+  display: none;
+}
+body.compact-mode .settings-view h2,
+body.compact-mode .settings-view h3 {
+  font-size: 0.9rem !important;
+}
+/* Lists of songs. */
+body.compact-mode .track-row,
+body.compact-mode .search-row,
+body.compact-mode .song-row {
+  padding: 5px 10px !important;
+  gap: 9px !important;
+  border-radius: 11px !important;
+}
+body.compact-mode .track-row > img,
+body.compact-mode .search-row img,
+body.compact-mode .song-row img {
+  width: 34px !important;
+  height: 34px !important;
+}
+body.compact-mode .track-row {
+  contain-intrinsic-size: auto 46px;
+}
+/* Cards and headers. */
+body.compact-mode .view-header {
+  padding: 12px !important;
+  gap: 12px !important;
+}
+body.compact-mode .artist-avatar,
+body.compact-mode .cover-collage {
+  width: 84px !important;
+  height: 84px !important;
+}
+body.compact-mode .album-grid {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+body.compact-mode .pin-card,
+body.compact-mode .jump-tile,
+body.compact-mode .stat-tile,
+body.compact-mode .playlist-row {
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+/* ---------- Adding songs inside a playlist ---------- */
+.add-songs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+}
+.add-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+}
+.add-row {
+  cursor: default;
+}
+.add-button {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
 }
 
 /* ---------- Settings: who is listening ---------- */

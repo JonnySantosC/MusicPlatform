@@ -56,6 +56,7 @@ import { restoreAlarm } from "./alarm";
 import { bookmarkNow } from "./bookmarks";
 import { startConnect } from "./connect";
 import { useScrollMemory } from "./useScrollMemory";
+import { startLongPress } from "./longPress";
 import { greeting } from "./homeCards";
 import { profileId, readRegistry } from "./profiles";
 import { RemoteCard, RemotePanel } from "./components/RemotePanel";
@@ -224,6 +225,8 @@ export default function App() {
       String(fluidSensitivity ?? 1)
     );
   }, [glassClarity, iosLiquidGlass, compactMode, fluidSensitivity]);
+
+  useEffect(() => (IOS ? startLongPress() : undefined), []);
 
   // In full screen the app steps aside so the animation is clear behind the player.
   const hasTrack = Boolean(currentTrack);
@@ -977,11 +980,7 @@ export default function App() {
               flex: 1,
               overflowY: "auto",
               overflowX: "hidden",
-              padding: isMobile
-                ? "18px 16px"
-                : compactMode
-                ? "clamp(12px, 1.3vw, 24px) clamp(14px, 1.6vw, 32px)"
-                : "clamp(18px, 2vw, 38px) clamp(20px, 2.4vw, 52px)",
+              padding: isMobile ? "18px 16px" : "clamp(18px, 2vw, 38px) clamp(20px, 2.4vw, 52px)",
               width: "100%",
               maxWidth: "100%",
             }}

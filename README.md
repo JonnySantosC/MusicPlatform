@@ -36,9 +36,11 @@ becomes a full-screen app when you add it to the Home Screen.
    then on. It keeps its own library, apart from Safari's.
 
 Songs are sent as AAC so they keep playing with the screen locked. The equalizer,
-effects, crossfade and beat-following visuals are off there, because iOS stops
-that kind of sound when the screen locks; Settings > iPhone and iPad turns them
-on if you would rather have them. Volume follows the side buttons.
+effects and crossfade are off there, because iOS stops that kind of sound when
+the screen locks; Settings > iPhone and iPad turns them on if you would rather
+have them. The full screen animation still follows the beat: Aura reads a second
+copy of the song to measure it (not with Data Saver set to Always, or for radio
+and recordings over 15 minutes). Volume follows the side buttons.
 
 ## Features
 
@@ -78,7 +80,7 @@ on if you would rather have them. Volume follows the side buttons.
   towards discovery), Discover Weekly, a time-of-day mix,
   daily mixes, smart playlists, radio from any song, a spoken DJ, playlists from
   a written description.
-- **Your library:** playlists with drag reorder, find, sort, download all,
+- **Your library:** **Add Songs** inside a playlist; playlists with drag reorder, find, sort, download all,
   folders (pick one under a playlist's name), your own picture and description;
   find,
   sort, shuffle and Keep Downloaded in Liked Music; find in Downloads; pick several songs at once to play next, move to a
@@ -104,6 +106,8 @@ on if you would rather have them. Volume follows the side buttons.
 - **Shuffle** gives every song a turn before any comes back.
 - **A song that is gone:** if YouTube withdraws an upload, another copy of the
   same song is found and put in its place.
+- **iPhone and iPad:** press and hold a song for its menu.
+- **Compact Mode:** smaller Home boxes, and tighter lists and settings.
 - **Phones:** tabs along the bottom (with Playlists), tap anywhere on the
   playing bar for full screen (swipe down to leave it). Swipe a song right to
   queue it or left to like it; double-tap the big cover to like. On Android,

@@ -1,7 +1,11 @@
 import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
 import { rateOf } from "../speed";
 import { isBlocked } from "../store/blocking";
-import { publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { audioWanted, publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { measure, Pulse, shapeAt, type Shape } from "./pulse";
+import { LONGEST_SECONDS, readShape } from "./songShape";
+import { onMobileData } from "../dataSaver";
+import { useUiStore } from "../store/ui";
 import { loudness, watchEnding } from "./silence";
 import { pushToast } from "../utils/toast";
 import { loadResume, saveResume } from "../resume";
@@ -40,9 +44,13 @@ class AudioEngine {
   private eqBandsState: number[] = new Array(10).fill(0);
   private freqData: Uint8Array<ArrayBuffer> | null = null;
   private timeData: Uint8Array<ArrayBuffer> | null = null;
+  private samples = new Float32Array(0);
+  private pulse = new Pulse();
+  /** The measured copy of the song that is playing (iPhone and iPad). */
+  private shape: { url: string; shape: Shape } | null = null;
+  private shapeUrl = "";
+  private shapeReading: AbortController | null = null;
   private rafId: number | null = null;
-  private baseline = 0.08;
-  private cooldown = 0;
   private lastTime = 0;
   private currentLoadedUrl = "";
   /** Set while the song has to be fetched again: the place to carry on from. */
@@ -823,23 +831,49 @@ class AudioEngine {
     if (this.ctx?.state === "suspended") await this.ctx.resume();
   }
 
-  /** Without the mixer there is nothing to listen to: the visuals get a soft beat. */
+  /**
+   * With the song going straight to the speaker there is nothing to listen to,
+   * so the background follows a measured copy of it (see songShape).
+   */
   private startPulse() {
     if (this.rafId !== null) return;
-    let beats = -1;
     const tick = (now: number) => {
       this.rafId = requestAnimationFrame(tick);
-      if (!usePlayerStore.getState().isPlaying || this.activeDeck.paused) {
+      const state = usePlayerStore.getState();
+      const deck = this.activeDeck;
+      if (!state.isPlaying || deck.paused) {
         publishAudioLevel(0, 0, 0);
         return;
       }
-      const at = (now / 1000) * 1.6;
-      const beat = Math.exp(-(at % 1) * 5);
-      const onset = Math.floor(at) !== beats ? 0.3 : 0;
-      beats = Math.floor(at);
-      publishAudioLevel(0.3 + 0.1 * Math.sin(now / 1100), 0.18 + 0.4 * beat, onset);
+      this.readSong(deck, state);
+      if (this.shape && this.shape.url === deck.currentSrc) {
+        const heard = shapeAt(this.shape.shape, deck.currentTime);
+        const sens = Math.min(1.35, state.fluidSensitivity ?? 1);
+        publishAudioLevel(heard.level * sens, heard.bass * sens, heard.onset * sens);
+        return;
+      }
+      // Until the song has been read, or when it cannot be: a slow breathing
+      // that does not pretend to have heard a beat.
+      publishAudioLevel(0.22 + 0.08 * Math.sin(now / 1100), 0.12 + 0.08 * Math.sin(now / 700), 0);
     };
     this.rafId = requestAnimationFrame(tick);
+  }
+
+  private readSong(deck: HTMLAudioElement, state: ReturnType<typeof usePlayerStore.getState>) {
+    const url = deck.currentSrc;
+    // Only for the full screen view, while it can be seen: it costs a second read.
+    if (!url || url === this.shapeUrl || !useUiStore.getState().nowPlayingOpen || document.hidden || !audioWanted()) return;
+    if (Number.isNaN(deck.duration)) return;
+    this.shapeUrl = url;
+    this.shapeReading?.abort();
+    this.shape = null;
+    const saving = state.dataSaver === "always" || (state.dataSaver === "mobile" && onMobileData());
+    if (saving || state.tracks[state.currentIndex]?.source === "radio" || !(deck.duration <= LONGEST_SECONDS)) return;
+    const reading = new AbortController();
+    this.shapeReading = reading;
+    void readShape(url, reading.signal).then((shape) => {
+      if (shape && !reading.signal.aborted) this.shape = { url, shape };
+    });
   }
 
   private ensureGraph() {
@@ -951,35 +985,10 @@ class AudioEngine {
       const sampleRate = this.ctx?.sampleRate ?? 44100;
       const binHz = sampleRate / this.analyser.fftSize;
 
-      const startBin = Math.max(1, Math.floor(25 / binHz));
-      const endBin = Math.min(this.freqData.length - 1, Math.ceil(180 / binHz));
-
-      let bassSum = 0;
-      for (let i = startBin; i <= endBin; i++) bassSum += this.freqData[i];
-      const instantBass = Math.min(1, bassSum / Math.max(1, endBin - startBin + 1) / 255);
-
-      let sumSq = 0;
-      for (let i = 0; i < this.timeData.length; i++) {
-        const v = (this.timeData[i] - 128) / 128;
-        sumSq += v * v;
-      }
-      const rms = Math.sqrt(sumSq / this.timeData.length);
-      const shapedLevel = Math.min(1, Math.pow(Math.min(1, rms * 3.1), 1.3));
-      const shapedBass = Math.min(1, Math.pow(Math.min(1, instantBass * 1.45), 1.15));
-
-      const novelty = (instantBass - this.baseline) / Math.max(0.045, this.baseline);
-      this.cooldown = Math.max(0, this.cooldown - dt);
-      let onset = 0;
-      if (this.cooldown === 0 && instantBass > 0.16 && novelty > 0.22) {
-        onset = Math.min(1, novelty * 0.9);
-        this.cooldown = 0.11;
-      }
-
-      const alpha =
-        instantBass > this.baseline
-          ? 1 - Math.exp(-dt / 0.09)
-          : 1 - Math.exp(-dt / 0.32);
-      this.baseline += (instantBass - this.baseline) * alpha;
+      if (this.samples.length !== this.timeData.length) this.samples = new Float32Array(this.timeData.length);
+      for (let i = 0; i < this.timeData.length; i++) this.samples[i] = (this.timeData[i] - 128) / 128;
+      const [rms, bassRms] = measure(this.samples, sampleRate);
+      const heard = this.pulse.next(rms, bassRms, dt);
 
       const isPhone = typeof window !== "undefined" && window.innerWidth < 900;
       const shouldComputeSpectrum = state.showSpectrum && !isPhone;
@@ -1009,9 +1018,9 @@ class AudioEngine {
 
       const sens = state.fluidSensitivity ?? 1;
       publishAudioLevel(
-        Math.min(1, shapedLevel * Math.min(1.35, sens)),
-        Math.min(1, shapedBass * Math.min(1.35, sens)),
-        Math.min(1, onset * sens),
+        heard.level * Math.min(1.35, sens),
+        heard.bass * Math.min(1.35, sens),
+        heard.onset * sens,
         this.spectrumSmooth // the bridge takes its own copy
       );
     };

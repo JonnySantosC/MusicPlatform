@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
-  Download, EyeOff, FileDown, GripVertical, HardDriveDownload, ListMusic, ListPlus, Loader2, Pencil, Play,
+  Plus, Download, EyeOff, FileDown, GripVertical, HardDriveDownload, ListMusic, ListPlus, Loader2, Pencil, Play,
   Share2, Shuffle, Sparkles, Trash2, X, CheckSquare,
 } from "lucide-react";
 import { shuffleForPlay, usePlayerStore, type Playlist, type Track } from "../store/player";
@@ -22,6 +22,7 @@ import { toCsv } from "../songList";
 import { listMessage } from "../shareList";
 import { saveBlob } from "../utils/save";
 import { PinButton } from "./PinButton";
+import { AddSongs } from "./AddSongs";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { rowSwipe } from "../rowSwipe";
@@ -66,6 +67,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const job = useUiStore((s) => (s.downloadJob?.key === playlist.id ? s.downloadJob : null));
   const offlineTracks = usePlayerStore((s) => s.offlineTracks);
   const pick = useSelection();
+  const [adding, setAdding] = useState(false);
 
   const tracks = playlist.tracks;
   const view = arrange(tracks, query, sort);
@@ -231,6 +233,13 @@ function Contents({ playlist }: { playlist: Playlist }) {
             <Shuffle size={15} /> Shuffle
           </button>
           <button
+            className={`btn-glass pill ${adding ? "btn-glass-active" : ""}`}
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
+          >
+            <Plus size={15} /> Add Songs
+          </button>
+          <button
             className={`btn-glass pill ${pick.selecting ? "btn-glass-active" : ""}`}
             aria-pressed={pick.selecting}
             onClick={pick.selecting ? pick.stop : pick.start}
@@ -378,9 +387,11 @@ function Contents({ playlist }: { playlist: Playlist }) {
         />
       )}
 
+      {adding && <AddSongs playlist={playlist} />}
+
       {tracks.length === 0 ? (
         <div className="glass-panel notice">
-          This playlist is empty. Search, or open any song's menu and choose <b>Add to Playlist</b>.
+          This playlist is empty. Tap <b>Add Songs</b>, or open any song's menu and choose <b>Add to Playlist</b>.
         </div>
       ) : view.length === 0 ? (
         <div className="glass-panel notice">No songs match "{query}".</div>
