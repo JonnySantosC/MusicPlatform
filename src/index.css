@@ -1538,7 +1538,7 @@ a.pill {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: calc(14px + env(safe-area-inset-top)) 18px 10px;
+  padding: calc(14px + var(--safe-top)) 18px 10px;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
 .samples header h2 {
@@ -1948,7 +1948,7 @@ a.pill {
 }
 .toasts-up {
   /* Over the cover art: below the top row, well above the controls. */
-  top: calc(env(safe-area-inset-top, 0px) + 112px);
+  top: calc(var(--safe-top) + 112px);
   bottom: auto !important;
   left: 16px;
   right: 16px !important;
@@ -2070,21 +2070,28 @@ body.ios .app-layout > aside {
 body.ios:not(.has-bottom-nav) .app-layout main {
   padding-top: max(18px, var(--safe-top)) !important;
 }
-body.ios:not(.has-bottom-nav) footer {
+body:is(.ios, .android-edge):not(.has-bottom-nav) footer {
   bottom: max(10px, var(--safe-bottom)) !important;
 }
-body.ios .now-playing-shell {
+body:is(.ios, .android-edge) .now-playing-shell {
   padding-top: max(14px, var(--safe-top)) !important;
   padding-bottom: max(14px, var(--safe-bottom)) !important;
   padding-left: max(14px, var(--safe-left)) !important;
   padding-right: max(14px, var(--safe-right)) !important;
 }
-body.ios .palette-backdrop {
+body:is(.ios, .android-edge) .palette-backdrop {
   padding-top: max(8vh, calc(var(--safe-top) + 12px));
 }
-body.ios .drawer-overlay {
+body:is(.ios, .android-edge) .drawer-overlay {
   padding-top: max(14px, var(--safe-top));
   padding-bottom: max(14px, var(--safe-bottom));
+}
+/* The Android app: a tablet's side and the clips stay clear of the navigation bar. */
+body.android-edge:not(.has-bottom-nav) .app-layout {
+  padding-bottom: var(--safe-bottom);
+}
+body.android-edge .samples {
+  padding-bottom: var(--safe-bottom);
 }
 .ios-hint {
   position: fixed;
@@ -2441,7 +2448,7 @@ body.immersive .now-playing-shell.visuals-only {
   align-items: center;
   justify-content: space-between;
   gap: 2vh;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  padding: max(16px, var(--safe-top)) 16px max(20px, var(--safe-bottom));
   background: #07070b;
   overflow: hidden;
   touch-action: pan-y;
@@ -3167,4 +3174,81 @@ body.compact-mode .quick-pick img {
   cursor: pointer;
   /* A taller target that leaves the row the height it was. */
   margin: -4px 0;
+}
+
+/* ---------- Storage and reset ---------- */
+.storage-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px;
+  border-radius: 18px;
+}
+.storage-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.storage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.86rem;
+}
+.storage-row > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.storage-row p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  opacity: 0.72;
+}
+.storage-settings .storage-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.storage-settings .storage-danger {
+  border-color: rgba(255, 120, 140, 0.7);
+  color: #ffc2cc;
+}
+.storage-settings .storage-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- Voice search ---------- */
+.voice-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.voice-button-on {
+  background: rgba(255, 80, 110, 0.55);
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+@keyframes voice-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(255, 80, 110, 0.18);
+  }
 }

@@ -26,6 +26,14 @@ class Bridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
+    fun bottomInset(): Int = activity.bottomInset
+
+    @JavascriptInterface
+    fun voiceSearch(language: String) {
+        activity.runOnUiThread { activity.listen(language.take(20)) }
+    }
+
+    @JavascriptInterface
     fun isMetered(): Boolean =
         activity.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == true
 

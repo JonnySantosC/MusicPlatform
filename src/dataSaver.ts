@@ -15,5 +15,6 @@ export function onMobileData(): boolean {
 /** A song's address, asking for the small version when data is to be saved. */
 export function lighter(url: string, setting: DataSaver, mobile: boolean = onMobileData()): string {
   const save = setting === "always" || (setting === "mobile" && mobile);
-  return save && /^\/api\/stream\/[^?]+$/.test(url) ? `${url}?quality=low` : url;
+  // "?as=" marks a song's own audio playing for its video.
+  return save && /^\/api\/stream\/[^?]+(\?as=[\w-]+)?$/.test(url) ? `${url}${url.includes("?") ? "&" : "?"}quality=low` : url;
 }

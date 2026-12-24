@@ -16,6 +16,7 @@ import { IOS } from "../platform";
 import { onLyricLine, shownAs } from "../nowShowing";
 import { noteBook } from "../books";
 import { jumpFrom, loadSegments, segmentsOf } from "../segments";
+import { songAudioOf } from "../songAudio";
 import { tr } from "../i18n";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -1202,7 +1203,8 @@ class AudioEngine {
   private skipTalking(el: HTMLAudioElement, position: number, duration: number) {
     const state = usePlayerStore.getState();
     const track = state.tracks[state.currentIndex];
-    if (!state.skipTalking || !track || (track.source && track.source !== "youtube")) return;
+    // The song's own audio has no talking, and the video's marks do not fit it.
+    if (!state.skipTalking || !track || (track.source && track.source !== "youtube") || songAudioOf(track)) return;
     loadSegments(track.id);
     if (!state.isPlaying || el.paused || this.isSeeking || this.pendingSeek !== null || this.crossfadeActive) return;
     // Not yet the song on screen: its parts would be someone else's.

@@ -57,7 +57,8 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
     if (!el) return;
     setPosition({
       left: Math.max(8, Math.min(menu.x, window.innerWidth - el.offsetWidth - 8)),
-      top: Math.max(8, Math.min(menu.y, window.innerHeight - el.offsetHeight - 8)),
+      // Above the navigation bar, where the page runs under it.
+      top: Math.max(8, Math.min(menu.y, window.innerHeight - el.offsetHeight - 8 - (parseInt(document.documentElement.style.getPropertyValue("--safe-bottom")) || 0))),
     });
     el.querySelector("button")?.focus({ preventScroll: true });
   }, [menu.x, menu.y]);

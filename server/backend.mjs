@@ -242,6 +242,15 @@ async function cleanupPartialFiles(dir, id) {
   } catch {}
 }
 
+/** The room a file, or a folder and all in it, takes. */
+async function sizeOf(file) {
+  const stat = await fsp.lstat(file).catch(() => null);
+  if (!stat) return 0;
+  if (!stat.isDirectory()) return stat.size;
+  const inside = await fsp.readdir(file).catch(() => []);
+  return (await Promise.all(inside.map((name) => sizeOf(path.join(file, name))))).reduce((a, b) => a + b, 0);
+}
+
 async function pruneStreamCache(dir = STREAM_DIR, maxFiles = 40, maxBytes = 600 * 1024 * 1024) {
   try {
     const entries = await fsp.readdir(dir, { withFileTypes: true });
@@ -1023,15 +1032,20 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
       if (url.pathname === "/api/stream/cleanup") {
         if (!isLoopback(req)) { sendError(res, 403, "Only this computer can clear the cache."); return; }
         await ensureDir(STREAM_DIR);
+        let bytes = 0;
         try {
           const files = await fsp.readdir(STREAM_DIR);
           await Promise.all(
             files
               .filter((f) => !f.startsWith("."))
-              .map((f) => fsp.rm(path.join(STREAM_DIR, f), { recursive: true, force: true }).catch(() => {}))
+              .map(async (f) => {
+                const full = path.join(STREAM_DIR, f);
+                const size = await sizeOf(full);
+                await fsp.rm(full, { recursive: true, force: true }).then(() => (bytes += size), () => {});
+              })
           );
         } catch {}
-        sendJson(res, 200, { ok: true });
+        sendJson(res, 200, { ok: true, bytes });
         return;
       }
 
@@ -1047,7 +1061,11 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           // A kept copy an iPhone cannot play does not count.
           const usable = (file) => (file && (!apple || APPLE_PLAYS.has(path.extname(file).toLowerCase())) ? file : null);
           const cacheDir = apple ? APPLE_DIR : STREAM_DIR;
-          let filePath = saved ? usable(await findInDirAsync(OFFLINE_DIR, id)) : null;
+          // A song's own audio played for its video: what was downloaded under
+          // the video's name is that audio, and works with no signal.
+          const as = url.searchParams.get("as") || "";
+          let filePath = saved && SAFE_ID_RE.test(as) ? usable(await findInDirAsync(OFFLINE_DIR, as)) : null;
+          if (!filePath && saved) filePath = usable(await findInDirAsync(OFFLINE_DIR, id));
           if (!filePath && saved) {
             filePath = usable(await findInDirAsync(cacheDir, id));
             // Marked as just used, so songs played often stay in the cache.
@@ -1137,11 +1155,18 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
             sendError(res, 507, "This computer is low on space.");
             return;
           }
-          const tempFile = await findInDirAsync(STREAM_DIR, id);
+          // "audio": the song's own upload, saved under the video's name.
+          const audio = url.searchParams.get("audio") || "";
+          const from = SAFE_ID_RE.test(audio) ? audio : id;
+          let tempFile = await findInDirAsync(STREAM_DIR, from);
+          if (!tempFile && from !== id) tempFile = await downloadToDir(from, STREAM_DIR, 120000);
           let dest;
           if (tempFile) {
             await ensureDir(OFFLINE_DIR);
-            dest = path.join(OFFLINE_DIR, path.basename(tempFile));
+            // A copy of the video saved before is replaced.
+            const before = await findInDirAsync(OFFLINE_DIR, id);
+            if (before && from !== id) await fsp.unlink(before).catch(() => {});
+            dest = path.join(OFFLINE_DIR, id + path.extname(tempFile));
             await fsp.copyFile(tempFile, dest);
           } else {
             dest = await downloadToDir(id, OFFLINE_DIR, 120000);

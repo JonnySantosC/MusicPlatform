@@ -5,9 +5,11 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +25,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /** One screen: the web app, served by the server inside this app. */
 class MainActivity : Activity() {
@@ -127,13 +130,25 @@ class MainActivity : Activity() {
 
         val frame = FrameLayout(this)
         frame.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        // Keep the app clear of the status bar, navigation bar and keyboard.
+        // The page reaches the bottom edge of the screen, so its bottom bar has no
+        // strip of Android's under it; the page is told how much room the
+        // navigation bar takes. The status bar, notch sides and keyboard are kept clear here.
+        frame.setBackgroundColor(getColor(R.color.monkey_background))
         if (Build.VERSION.SDK_INT >= 30) {
+            @Suppress("DEPRECATION")
+            window.run {
+                setDecorFitsSystemWindows(false)
+                statusBarColor = Color.TRANSPARENT
+                navigationBarColor = Color.TRANSPARENT
+                // No grey veil behind three-button navigation.
+                isNavigationBarContrastEnforced = false
+            }
             frame.setOnApplyWindowInsetsListener { v, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                Log.i("Monkey", "INSETS top=${bars.top} bottom=${bars.bottom} density=${resources.displayMetrics.density}")
-                insets
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+                v.setPadding(bars.left, bars.top, bars.right, keyboard)
+                setBottomInset(if (keyboard > 0) 0 else (bars.bottom / resources.displayMetrics.density).roundToInt())
+                WindowInsets.CONSUMED
             }
         }
         setContentView(frame)
@@ -147,6 +162,16 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), ASK_NOTIFICATIONS)
         }
+    }
+
+    /** Room the navigation bar takes at the bottom, in the page's pixels. */
+    @Volatile
+    var bottomInset = 0
+        private set
+
+    private fun setBottomInset(px: Int) {
+        bottomInset = px
+        web?.evaluateJavascript("window.monkeyInsets && window.monkeyInsets($px)", null)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -195,6 +220,23 @@ class MainActivity : Activity() {
         runOnUiThread { web?.evaluateJavascript("window.monkeyMedia && window.monkeyMedia(${JSONObject.quote(command)})", null) }
     }
 
+    /** The phone's own voice box: it asks for the microphone itself. */
+    fun listen(language: String) {
+        val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+        try {
+            startActivityForResult(ask, LISTEN)
+        } catch (_: ActivityNotFoundException) {
+            heard(null)
+        }
+    }
+
+    private fun heard(text: String?) {
+        val value = if (text == null) "null" else JSONObject.quote(text.take(200))
+        web?.evaluateJavascript("window.monkeyHeard && window.monkeyHeard($value)", null)
+    }
+
     fun askForMusic() {
         requestPermissions(arrayOf((application as MonkeyApp).device.permission), ASK_MUSIC)
     }
@@ -207,6 +249,9 @@ class MainActivity : Activity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == LISTEN) {
+            heard(data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: "")
+        }
         if (requestCode == PICK_FILE) {
             picking?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             picking = null
@@ -244,6 +289,7 @@ class MainActivity : Activity() {
         private const val PICK_FILE = 1
         private const val ASK_NOTIFICATIONS = 2
         private const val ASK_MUSIC = 3
+        private const val LISTEN = 4
         private val SHORTCUT_PAGES = setOf("search", "liked", "playlists", "discover")
 
         var current: MainActivity? = null

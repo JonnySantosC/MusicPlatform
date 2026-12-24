@@ -64,6 +64,7 @@ import { greeting } from "./homeCards";
 import { profileId, readRegistry } from "./profiles";
 import { RemoteCard, RemotePanel } from "./components/RemotePanel";
 import { isAndroidApp, startAndroidBridge } from "./android";
+import { startSongAudio } from "./songAudio";
 import { SongInfo } from "./components/SongInfo";
 import { resumeJam } from "./jam";
 import { QueueEQDrawer } from "./components/QueueEQDrawer";
@@ -259,6 +260,7 @@ export default function App() {
   useEffect(() => startAutoOffline(), []);
   useEffect(() => void resumeJam(), []);
   useEffect(() => startAndroidBridge(), []);
+  useEffect(() => startSongAudio(), []);
   useEffect(() => startScrobbling(), []);
   useEffect(() => startConnect(), []);
   useEffect(() => restoreAlarm(), []);

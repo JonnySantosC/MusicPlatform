@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePlayerStore, type Track } from "./store/player";
 import { tr } from "./i18n";
+import { songAudioOf, useSongAudio } from "./songAudio";
 
 export interface LyricLine {
   time: number | null;
@@ -125,6 +126,13 @@ export function useLyrics(track: Track | null): Lyrics {
   // Some files only say how long they are once they play.
   const playing = usePlayerStore((s) => (s.tracks[s.currentIndex]?.id === id ? Math.round(s.duration || 0) : 0));
   const duration = known || playing;
+  // A video known to be longer than its song, still playing as the video: the
+  // song's timing would run ahead of the singer.
+  const swapped = Boolean(track && songAudioOf(track));
+  const runsAhead = useSongAudio((s) => {
+    const found = s.known[id];
+    return Boolean(found) && !swapped;
+  });
   const chosen = usePlayerStore((s) => s.lyricVersions[id]);
   const stored = usePlayerStore((s) => s.lyricOffsets[id]);
   const [loaded, setLoaded] = useState<{ id: string; versions: Version[] }>({ id: "", versions: [] });
@@ -147,10 +155,11 @@ export function useLyrics(track: Track | null): Lyrics {
       }
       const query = new URLSearchParams({ title, artist, duration: String(duration) });
       const data = await get(`/api/lyrics?${query}`).catch(() => null);
-      const versions: Version[] = data?.versions ?? [];
+      let versions: Version[] = data?.versions ?? [];
+      if (runsAhead) versions = versions.map((v) => ({ ...v, exact: false }));
       show(versions);
       // No fitting timing: captions written for this very video are timed to it.
-      if (source !== "youtube" || data?.exact) return;
+      if (source !== "youtube" || swapped || (data?.exact && !runsAhead)) return;
       const captions = await get(`/api/lyrics/captions?id=${encodeURIComponent(id)}`).catch(() => null);
       if (captions?.syncedLyrics) {
         show([
@@ -163,7 +172,7 @@ export function useLyrics(track: Track | null): Lyrics {
     return () => {
       cancelled = true;
     };
-  }, [id, title, artist, source, inline, duration]);
+  }, [id, title, artist, source, inline, duration, swapped, runsAhead]);
 
   const versions = loaded.id === id ? loaded.versions : [];
   const index = Math.max(0, versions.findIndex((v) => v.id === chosen));

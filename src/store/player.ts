@@ -330,7 +330,7 @@ export interface PlayerState {
   toggleSkipSilence: () => void;
 }
 
-const emptyLibrary = (): Partial<PlayerState> => ({
+export const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
   recentlyPlayed: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
   followedShows: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],

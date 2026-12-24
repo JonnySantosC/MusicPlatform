@@ -8,6 +8,7 @@ import { onMobileData } from "./dataSaver";
 import { mostPlayed } from "./smartDownloads";
 import { isBlocked } from "./store/blocking";
 import { keepLyrics } from "./lyrics";
+import { songAudioOf } from "./songAudio";
 import { tr, trn } from "./i18n";
 
 export const isChapter = (track: { id: string }) => track.id.startsWith("book-");
@@ -19,7 +20,10 @@ export async function downloadOffline(track: Track): Promise<boolean> {
   try {
     const chapter = isChapter(track);
     const res = await fetch(
-      chapter ? track.audioUrl.replace("/book/play?", "/book/save?") : `/api/offline/download/${track.id}`
+      chapter
+        ? track.audioUrl.replace("/book/play?", "/book/save?")
+        : // Playing the song in place of its video, that is what is saved.
+          `/api/offline/download/${track.id}${songAudioOf(track) ? `?audio=${songAudioOf(track)}` : ""}`
     );
     if (!res.ok) return false;
     usePlayerStore.getState().markDownloaded({

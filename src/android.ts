@@ -18,6 +18,10 @@ export interface AndroidBridge {
   updateNowPlaying(json: string): void;
   speak(text: string): void;
   setLanguage?(language: string): void;
+  /** Room the navigation bar takes under the page, in pixels. */
+  bottomInset?(): number;
+  /** Opens the phone's voice box; the words come back to monkeyHeard. */
+  voiceSearch?(language: string): void;
   stopSpeaking(): void;
   requestMusicPermission(): void;
   saveFile(name: string, mime: string, base64: string): boolean;
@@ -36,6 +40,10 @@ declare global {
     monkeyBack?: () => boolean;
     monkeyMusicPermission?: (granted: boolean) => void;
     monkeySelfTest?: () => Promise<void>;
+    /** The app says the navigation bar's height has changed. */
+    monkeyInsets?: (bottom: number) => void;
+    /** Set while the app is waiting for what was said. */
+    monkeyHeard?: (text: string | null) => void;
   }
 }
 
@@ -75,6 +83,23 @@ export function goBack() {
   else if (ui.view !== "home") ui.go("home");
   else return false;
   return true;
+}
+
+/**
+ * In the Android app the page runs to the bottom edge of the screen, under the
+ * navigation bar. The app keeps the other edges clear itself.
+ */
+export function applyInsets(bottom: number) {
+  const root = document.documentElement.style;
+  root.setProperty("--safe-bottom", `${Math.max(0, bottom) || 0}px`);
+  for (const edge of ["top", "left", "right"]) root.setProperty(`--safe-${edge}`, "0px");
+  document.body.classList.add("android-edge");
+}
+
+// Before anything is drawn.
+if (typeof window !== "undefined" && window.MonkeyAndroid?.bottomInset) {
+  window.monkeyInsets = applyInsets;
+  applyInsets(window.MonkeyAndroid.bottomInset());
 }
 
 /** A song shared from another app, such as YouTube, or a Blend code. */
@@ -129,7 +154,8 @@ function layout() {
   const { paddingTop, paddingBottom } = getComputedStyle(probe);
   probe.remove();
   const tab = document.querySelector(".bottom-nav button");
-  return `layout height=${window.innerHeight} screen=${window.screen.height} env=${paddingTop}/${paddingBottom} nav=${box(".bottom-nav")} tab=${tab ? Math.round(tab.getBoundingClientRect().bottom) : "none"} player=${box("footer")}`;
+  const safe = document.documentElement.style.getPropertyValue("--safe-bottom") || "none";
+  return `layout height=${window.innerHeight} screen=${window.screen.height} env=${paddingTop}/${paddingBottom} safe=${safe} nav=${box(".bottom-nav")} tab=${tab ? Math.round(tab.getBoundingClientRect().bottom) : "none"} player=${box("footer")}`;
 }
 
 /** A quick check, run by the automated tests on an emulator. */

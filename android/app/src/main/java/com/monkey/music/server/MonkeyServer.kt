@@ -120,14 +120,20 @@ class MonkeyServer(
                 json(JSONObject().put("name", name).put("tracks", youtube.tracks(songs, "Unknown Artist")).put("more", more))
             }
             route.startsWith("stream/cleanup") -> {
-                youtube.streamDir.listFiles()?.forEach { it.deleteRecursively() }
-                json(JSONObject().put("ok", true))
+                var bytes = 0L
+                youtube.streamDir.listFiles()?.forEach { file ->
+                    val size = file.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+                    if (file.deleteRecursively()) bytes += size
+                }
+                json(JSONObject().put("ok", true).put("bytes", bytes))
             }
             route.startsWith("stream/") -> {
                 val song = id("stream/")
                 // Data saver: a copy already on the phone costs nothing, so it
                 // is used; otherwise the small version is fetched.
-                val file = youtube.find(youtube.offlineDir, song)
+                // As server/backend.mjs: "as" is the video a song's own audio plays for.
+                val kept = query("as").takeIf { SAFE_ID.matches(it) }?.let { youtube.find(youtube.offlineDir, it) }
+                val file = kept ?: youtube.find(youtube.offlineDir, song)
                     ?: if (query("quality") == "low") youtube.find(youtube.streamDir, song) ?: youtube.fetch(song, youtube.lightDir, LIGHT)
                     else youtube.fetch(song, youtube.streamDir)
                 serveFile(session, fileSource(file))
@@ -155,7 +161,14 @@ class MonkeyServer(
             }
             route.startsWith("offline/download/") -> {
                 val song = id("offline/download/")
-                val saved = youtube.find(youtube.offlineDir, song) ?: youtube.find(youtube.streamDir, song)?.let {
+                // "audio": the song's own upload, saved under the video's name.
+                val audio = query("audio").takeIf { SAFE_ID.matches(it) && it != song }
+                val saved = if (audio != null) {
+                    val source = youtube.find(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
+                    youtube.offlineDir.mkdirs()
+                    CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
+                    source.copyTo(File(youtube.offlineDir, "$song.${source.extension}"), overwrite = true)
+                } else youtube.find(youtube.offlineDir, song) ?: youtube.find(youtube.streamDir, song)?.let {
                     youtube.offlineDir.mkdirs()
                     it.copyTo(File(youtube.offlineDir, it.name), overwrite = true)
                 } ?: youtube.fetch(song, youtube.offlineDir)

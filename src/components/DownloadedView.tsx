@@ -19,6 +19,8 @@ import { readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
 import { TrackRow } from "./TrackRow";
+import { formatSize } from "../utils/size";
+import { deleteAllAndSay } from "../storageActions";
 import { tr, trn } from "../i18n";
 
 interface CachedFile {
@@ -28,10 +30,6 @@ interface CachedFile {
   modified: number;
 }
 
-function formatMB(bytes: number) {
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export function DownloadedView() {
   const offlineOnly = usePlayerStore((s) => s.offlineOnly);
@@ -107,6 +105,14 @@ export function DownloadedView() {
     }
   }
 
+  const [deleting, setDeleting] = useState(false);
+  async function handleDeleteAll() {
+    setDeleting(true);
+    await deleteAllAndSay();
+    await loadList();
+    setDeleting(false);
+  }
+
   // What is on screen is also what plays.
   const shown = query.trim() ? rows.filter((r) => arrange([r.track], query, "custom").length) : rows;
   const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
@@ -158,7 +164,7 @@ export function DownloadedView() {
           <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
             {tr("{what} ({size}) ready to play without internet.", {
               what: [trn(songCount, "{n} song", "{n} songs"), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : ""].filter(Boolean).join(tr(" and ")),
-              size: formatMB(totalBytes),
+              size: formatSize(totalBytes),
             })}
           </p>
         </div>
@@ -235,6 +241,15 @@ export function DownloadedView() {
             <button disabled={!shown.length} onClick={() => playAll(true)} className="btn-glass" style={pill}>
               <Shuffle size={14} /> {tr("Shuffle")}
             </button>
+            <ConfirmButton
+              onConfirm={() => void handleDeleteAll()}
+              confirmLabel={trn(rows.length, "Delete {n} download?", "Delete all {n} downloads?")}
+              className="btn-glass"
+              style={{ ...pill, marginLeft: "auto" }}
+              disabled={deleting}
+            >
+              {deleting ? <Loader2 size={14} className="spin" /> : <Trash2 size={14} />} {tr("Delete all")}
+            </ConfirmButton>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {!shown.length && <div className="glass-panel notice">{tr('No downloads match "{query}".', { query })}</div>}
@@ -242,7 +257,7 @@ export function DownloadedView() {
               <TrackRow
                 key={file.fileName}
                 track={track}
-                detail={formatMB(file.size)}
+                detail={formatSize(file.size)}
                 onPlay={() => playRow(track)}
               >
                 <ConfirmButton

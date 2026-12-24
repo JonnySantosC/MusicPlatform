@@ -1,4 +1,5 @@
 import { LanguagePicker } from "./LanguagePicker";
+import { StorageSettings } from "./StorageSettings";
 import {
   Sliders,
   Sparkles,
@@ -305,7 +306,7 @@ export function SettingsView() {
           <SettingToggle
             icon={<MicOff size={16} />}
             label={tr("Skip Talking Parts")}
-            sub={tr("Jumps over spoken intros and outros in music videos (SponsorBlock data)")}
+            sub={tr("A music video with talking plays the song's own audio instead, so lyrics fit; other spoken parts are skipped (SponsorBlock data)")}
             active={skipTalking}
             onClick={toggleSkipTalking}
           />
@@ -564,6 +565,8 @@ export function SettingsView() {
           </label>
         </div>
       </section>
+
+      <StorageSettings />
 
       <ServiceKeys />
 

@@ -59,6 +59,9 @@ async function send() {
   }
 }
 
+/** Copies now, before the page goes away. */
+export const saveCopyNow = () => (kept ? send() : Promise.resolve());
+
 function keepCopy() {
   window.setTimeout(() => void send(), 3000);
   window.setInterval(() => void send(), EVERY);

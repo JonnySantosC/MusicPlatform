@@ -1,3 +1,4 @@
+import { listen, voiceSupported } from "../voice";
 import { useEffect, useRef, useState } from "react";
 import {
   Search,
@@ -11,7 +12,7 @@ import {
   Trash2,
   ListMusic,
   Globe,
-  Plus,
+  Plus, Mic,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
@@ -186,6 +187,23 @@ export function SearchView() {
     void runSearch(query);
   }
 
+  const [hearing, setHearing] = useState(false);
+  function speak() {
+    setHearing(true);
+    listen(
+      (text) => {
+        setHearing(false);
+        setQuery(text);
+        void runSearch(text);
+      },
+      (why) => {
+        setHearing(false);
+        if (why === "blocked") pushToast(tr("Allow the microphone to search by voice."), "warn");
+        else if (why === "unavailable") pushToast(tr("Voice search is not available on this device."), "warn");
+      }
+    );
+  }
+
   async function handleDownload(track: Track) {
     setDownloadingId(track.id);
     if (await downloadOffline(track)) {
@@ -314,6 +332,18 @@ export function SearchView() {
               fontSize: "0.95rem",
             }}
           />
+          {voiceSupported() && (
+            <button
+              type="button"
+              className={`voice-button ${hearing ? "voice-button-on" : ""}`}
+              aria-label={tr("Search by voice")}
+              title={tr("Search by voice")}
+              aria-pressed={hearing}
+              onClick={speak}
+            >
+              <Mic size={18} />
+            </button>
+          )}
         </div>
         <button
           type="submit"

@@ -12,7 +12,7 @@ import {
   Sparkles,
   Shuffle,
   CheckSquare,
-  RefreshCw,
+  RefreshCw, ListPlus,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { EQ_PRESETS, usePlayerStore } from "../store/player";
@@ -258,6 +258,22 @@ export function QueueEQDrawer({
                 onClick={pick.selecting ? pick.stop : pick.start}
               >
                 <CheckSquare size={13} /> {pick.selecting ? tr("Done") : tr("Select")}
+              </button>
+            )}
+
+            {tracks.length > 1 && (
+              <button
+                className="btn-glass"
+                style={{ ...miniPillBtn, display: "flex", alignItems: "center", gap: "6px" }}
+                title={tr("Keep everything in the queue as a playlist")}
+                onClick={() => {
+                  const songs = [...new Map(tracks.filter((t) => t.source !== "radio").map((t) => [t.id, t])).values()];
+                  const name = tr("Queue of {date}", { date: new Date().toLocaleDateString(locale(), { month: "short", day: "numeric" }) });
+                  usePlayerStore.getState().createPlaylistWithTracks(name, songs);
+                  pushToast(tr("Saved \"{name}\" to your playlists", { name }), "success");
+                }}
+              >
+                <ListPlus size={13} /> {tr("Save queue")}
               </button>
             )}
 
