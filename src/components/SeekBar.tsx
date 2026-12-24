@@ -67,6 +67,7 @@ export function BarSeek({ track }: { track: Track | undefined }) {
 export function FullSeek() {
   const progress = usePlayerStore((s) => s.progress);
   const duration = usePlayerStore((s) => s.duration);
+  const live = usePlayerStore((s) => s.tracks[s.currentIndex]?.source === "radio");
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
       <input
@@ -75,13 +76,15 @@ export function FullSeek() {
         max={Math.max(1, duration || 1)}
         step={0.1}
         value={Math.min(progress || 0, duration || 0)}
+        // Live radio has no length, and no other moment to go to.
+        disabled={live || !(duration > 0)}
         onChange={(e) => audioEngine.seek(Number(e.target.value))}
         aria-label={tr("Seek track")}
         style={{ width: "100%" }}
       />
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", opacity: 0.78 }}>
-        <span>{formatTime(progress || 0)}</span>
-        <EndTime at={progress || 0} duration={duration || 0} />
+        <span>{live ? <strong className="live">{tr("● LIVE")}</strong> : formatTime(progress || 0)}</span>
+        {!live && <EndTime at={progress || 0} duration={duration || 0} />}
       </div>
     </div>
   );

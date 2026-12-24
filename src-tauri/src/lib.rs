@@ -41,10 +41,17 @@ fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Er
         .filter(|dir| std::fs::create_dir_all(dir).is_ok())
         .map(|dir| dir.join("yt-dlp-updated"));
 
+    // An installed app has yt-dlp and ffmpeg beside the program; the server
+    // would otherwise only look in a "bin" folder, as development has.
+    let tools = exe_dir.join("yt-dlp.exe").is_file().then(|| exe_dir.clone());
+
     let mut command = app
         .shell()
         .sidecar("monkey-server")?
         .current_dir(exe_dir);
+    if let Some(tools) = tools {
+        command = command.env("MONKEY_BIN_DIR", tools);
+    }
     if let Some(stamp) = stamp {
         command = command.env("MONKEY_UPDATE_STAMP", stamp);
     }

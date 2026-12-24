@@ -63,6 +63,12 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
   const colorsRef = useRef<string[] | undefined>(colors);
   const coverUrlRef = useRef<string | undefined>(coverUrl);
   const [canvasInstanceKey, setCanvasInstanceKey] = useState(0);
+  const [workerSupported] = useState(
+    () => typeof document !== "undefined" && WebWorkerBackgroundRender.isSupported(document.createElement("canvas")),
+  );
+  // The worker draws any layout. Only the plain fallback is built per layout, so
+  // that resizing across the two does not tear the worker down.
+  const drawnLayout = workerSupported && !workerFailed ? false : isMobileLayout;
   const active = usePageActive();
   const activeRef = useRef(active);
 
@@ -256,13 +262,13 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
       };
     }
 
-    const renderCallback = isMobileLayout
+    const renderCallback = drawnLayout
       ? renderMobileFrame
       : renderGradientFrame;
     const uiRenderer = new UIBackgroundRender(canvas, renderCallback);
     uiRenderer.resize(window.innerWidth, window.innerHeight);
     // The desktop gradient never moves: it is drawn once per change.
-    uiRenderer.setPaused(!isMobileLayout || !activeRef.current || !isPlayingRef.current);
+    uiRenderer.setPaused(!drawnLayout || !activeRef.current || !isPlayingRef.current);
     uiRenderer.start();
     rendererRef.current = uiRenderer;
 
@@ -271,7 +277,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
       rendererRef.current = null;
     };
   }, [
-    isMobileLayout,
+    drawnLayout,
     renderGradientFrame,
     renderMobileFrame,
     canvasInstanceKey,
@@ -306,7 +312,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
     renderer.setCoverImage(coverUrl ?? "");
   }, [coverUrl]);
 
-  const canvasKey = `${isMobileLayout ? "mobile" : "desktop"}-${canvasInstanceKey}`;
+  const canvasKey = `${drawnLayout ? "mobile" : "desktop"}-${canvasInstanceKey}`;
 
   return (
     <>

@@ -85,8 +85,11 @@ export function LibraryView() {
         window.monkeyMusicPermission = (granted) => {
           delete window.monkeyMusicPermission;
           if (granted) void handleScanFolder();
+          else setScanMessage(tr("Error: {message}", { message: said(String(data.error || tr("Scan failed"))) }));
         };
         window.MonkeyAndroid!.requestMusicPermission();
+        // Nothing has gone wrong while the question is still on screen.
+        return;
       }
       if (!res.ok) throw new Error(data.error || tr("Scan failed"));
       const found: Track[] = data.tracks || [];

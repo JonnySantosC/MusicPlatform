@@ -1236,6 +1236,8 @@ class AudioEngine {
   public seek(seconds: number) {
     if (!Number.isFinite(seconds) || seconds < 0) return;
     const state = usePlayerStore.getState();
+    // Keys, gestures and the lock screen ask too: a live station stays live.
+    if (state.tracks[state.currentIndex]?.source === "radio" && seconds > 0) return;
     const max = state.duration > 0 ? state.duration : seconds;
     const clamped = Math.max(0, Math.min(max, seconds));
     state.setProgress(clamped);

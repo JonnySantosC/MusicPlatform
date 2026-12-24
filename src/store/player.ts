@@ -770,7 +770,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const copy = [...tracks];
     if (idx >= 0) {
       const [moved] = copy.splice(idx, 1);
-      copy.splice(Math.min(copy.length, currentIndex + 1), 0, moved);
+      // Taking it from before (or at) the playing song moves that one down.
+      const at = idx <= currentIndex ? currentIndex : currentIndex + 1;
+      copy.splice(Math.min(copy.length, at), 0, moved);
       const curId = tracks[currentIndex]?.id;
       const newIdx = copy.findIndex((t) => t.id === curId);
       set({ tracks: copy, currentIndex: newIdx >= 0 ? newIdx : 0 });

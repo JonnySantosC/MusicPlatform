@@ -104,6 +104,9 @@ class MainActivity : Activity() {
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 web = null
+                // onDestroy no longer sees it: its memory is given back here.
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
                 recreate()
                 return true
             }

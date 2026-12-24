@@ -165,7 +165,14 @@ export function updateYtDlp(run = execFile) {
   updating = (async () => {
     while (activeChildren.size) await new Promise((r) => setTimeout(r, 500));
     return new Promise((done) =>
-      run(resolveYtDlp(), ["--ignore-config", "-U"], { windowsHide: true, timeout: 120_000 }, (err) => done(!err))
+      run(resolveYtDlp(), ["--ignore-config", "-U"], { windowsHide: true, timeout: 120_000 }, (err) => {
+        // The new one may understand, or need, what the old one did not.
+        if (!err) {
+          runtimeChecked = null;
+          runtimeArgs = [];
+        }
+        done(!err);
+      })
     );
   })();
   return updating;
@@ -236,7 +243,8 @@ async function cleanupPartialFiles(dir, id) {
     const entries = await fsp.readdir(dir);
     await Promise.all(
       entries
-        .filter((f) => f.startsWith(id) && (f.endsWith(".part") || f.endsWith(".ytdl")))
+        // The dot: a short or made-up id must not match another song's download.
+        .filter((f) => f.startsWith(`${id}.`) && (f.endsWith(".part") || f.endsWith(".ytdl")))
         .map((f) => fsp.unlink(path.join(dir, f)).catch(() => {}))
     );
   } catch {}

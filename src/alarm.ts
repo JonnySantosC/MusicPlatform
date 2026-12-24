@@ -15,7 +15,8 @@ async function ring() {
   useUiStore.getState().setAlarm(null);
   // A muted alarm would not wake anyone.
   if (!usePlayerStore.getState().volume) usePlayerStore.getState().setVolume(0.8);
-  await audioEngine.unlock();
+  // After a reload a browser may hold sound until a tap: that must not hold up the alarm.
+  await Promise.race([audioEngine.unlock().catch(() => {}), new Promise((done) => window.setTimeout(done, 1000))]);
   // Rise gently over half a minute.
   audioEngine.fadeIn(30);
   // The quiz and Samples keep the player quiet: an alarm must not be kept quiet.
@@ -26,10 +27,14 @@ async function ring() {
   pushToast(tr("Good morning! Your alarm is playing."), "success");
 }
 
+/** How late a missed alarm still rings. */
+const LATE = 60 * 60 * 1000;
+const justMissed = (at: number) => Date.now() >= at && Date.now() - at < LATE;
+
 /** A computer that slept through the time rings as soon as you are back. */
 function catchUp() {
   const at = Number(window.localStorage.getItem(KEY));
-  if (timer !== null && at && Date.now() >= at && Date.now() - at < 60 * 60 * 1000) {
+  if (timer !== null && at && justMissed(at)) {
     window.clearTimeout(timer);
     timer = null;
     void ring();
@@ -69,5 +74,7 @@ export function cancelAlarm() {
 export function restoreAlarm() {
   const at = Number(window.localStorage.getItem(KEY));
   if (at > Date.now()) arm(at);
+  // Missed while the page was reloading: ring now, as after a sleep.
+  else if (at && justMissed(at)) void ring();
   else window.localStorage.removeItem(KEY);
 }

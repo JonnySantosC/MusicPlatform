@@ -235,7 +235,8 @@ export function topArtists(all: LibrarySource, limit: number): string[] {
     plays.set(key, entry);
   };
   for (const info of Object.values(lib.playCounts)) add(info.artist, info.count);
-  for (const track of [...lib.favoriteTracks].reverse()) add(track.artist, 1);
+  // Already newest first, and ties keep the order they were added in.
+  for (const track of lib.favoriteTracks) add(track.artist, 1);
   return [...plays.values()]
     .sort((a, b) => b.count - a.count)
     .slice(0, limit)
