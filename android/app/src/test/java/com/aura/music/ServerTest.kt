@@ -7,6 +7,7 @@ import com.aura.music.server.isGone
 import com.aura.music.server.SafeStreams
 import com.aura.music.server.Streams
 import com.aura.music.server.Upstream
+import com.aura.music.server.albumOfSong
 import com.aura.music.server.isPublic
 import com.aura.music.server.parseFeed
 import com.aura.music.server.HttpReply
@@ -105,6 +106,23 @@ class ServerTest {
         val status = connection.responseCode
         val stream = if (status < 400) connection.inputStream else connection.errorStream
         return Got(status, stream?.readBytes() ?: ByteArray(0), connection.getHeaderField("Content-Range"))
+    }
+
+    @Test
+    fun findsTheAlbumASongIsOn() {
+        fun hit(id: Long, track: String, artist: String, album: String, by: String = "") = JSONObject()
+            .put("kind", "song").put("collectionId", id).put("trackName", track).put("artistName", artist)
+            .put("collectionName", album).put("collectionArtistName", by)
+        val results = listOf(
+            hit(1, "Halo", "Beyonc\u00e9", "Now Hits", "Various Artists"),
+            hit(2, "Halo", "Beyonc\u00e9", "Halo - Single"),
+            hit(3, "Halo (Remastered)", "Beyonc\u00e9", "I Am... [Deluxe]"),
+            hit(4, "Halo", "Somebody Else", "Covers"),
+        )
+        assertEquals("3", albumOfSong(results, "halo", "Beyonce"))
+        assertEquals("", albumOfSong(results, "Halo", "Abba"))
+        assertEquals("", albumOfSong(results, "Hal", "Beyonce"))
+        assertEquals("", albumOfSong(results, "Halo", ""))
     }
 
     @Test

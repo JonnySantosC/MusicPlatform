@@ -29,6 +29,8 @@ declare global {
     AuraAndroid?: AndroidBridge;
     auraMedia?: (command: string) => void;
     auraShare?: (text: string) => void;
+    /** A shortcut from the app's icon. */
+    auraGo?: (page: string) => void;
     auraBack?: () => boolean;
     auraMusicPermission?: (granted: boolean) => void;
     auraSelfTest?: () => Promise<void>;
@@ -147,6 +149,11 @@ export function startAndroidBridge() {
   window.auraMedia = handleMedia;
   window.auraBack = goBack;
   window.auraShare = (text) => void playShared(text);
+  window.auraGo = (page) => {
+    if (page !== "search" && page !== "liked" && page !== "discover" && page !== "playlists") return;
+    useUiStore.getState().setNowPlayingOpen(false);
+    useUiStore.getState().go(page);
+  };
   window.auraSelfTest = selfTest;
   window.AuraAndroid!.log("APP_READY");
 
@@ -169,6 +176,7 @@ export function startAndroidBridge() {
     delete window.auraMedia;
     delete window.auraBack;
     delete window.auraShare;
+    delete window.auraGo;
     delete window.auraSelfTest;
   };
 }

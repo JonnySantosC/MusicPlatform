@@ -4,10 +4,12 @@ import { motion } from "framer-motion";
 import {
   Play, ListEnd, ListPlus, Plus, Heart, Download, Trash2, Radio, User,
   Ban, AlarmClockOff, UserX, ListMinus, Info, EyeOff, Share2, Bookmark, Monitor, MonitorUp,
+  Disc3,
 } from "lucide-react";
 import { putBack } from "../utils/list";
 import { usePlayerStore } from "../store/player";
 import { useUiStore, type TrackMenu } from "../store/ui";
+import type { Track } from "../store/player";
 import { artistName, isBlocked } from "../store/blocking";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast, pushUndo } from "../utils/toast";
@@ -16,6 +18,19 @@ import { startRadio } from "../radio";
 import { shareSong } from "../shareSong";
 import { bookmarkNow } from "../bookmarks";
 import { playThere, queueThere } from "../connect";
+import { findAlbum } from "../discover";
+import { songName } from "../picking";
+
+async function goToAlbum(track: Track) {
+  const { title, artist } = songName(track);
+  try {
+    const id = await findAlbum(title, artist);
+    if (id) useUiStore.getState().openAlbum(id);
+    else pushToast("No album found for this song", "info");
+  } catch {
+    pushToast("Could not look up the album. Check your connection.", "warn");
+  }
+}
 
 export function TrackContextMenu() {
   const menu = useUiStore((s) => s.menu);
@@ -166,6 +181,8 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       )}
       {hasArtist &&
         entry(<User size={14} />, "Go to Artist", () => useUiStore.getState().openArtist(track.artist))}
+      {hasArtist && navigator.onLine && !player.offlineOnly &&
+        entry(<Disc3 size={14} />, "Go to Album", () => void goToAlbum(track))}
       {!spoken && entry(<Info size={14} />, "Song Info", () => useUiStore.getState().showInfo(track))}
       {entry(<Share2 size={14} />, "Share Song", () => void shareSong(track))}
       {player.tracks[player.currentIndex]?.id === track.id &&

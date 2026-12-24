@@ -1259,6 +1259,11 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
             const artist = param("artist");
             if (!artist) { sendError(res, 400, "Missing artist"); return; }
             sendJson(res, 200, { albums: await discover.albums(artist) });
+          } else if (what === "song-album") {
+            const title = param("title");
+            const artist = param("artist");
+            if (!title || !artist) { sendError(res, 400, "Missing song"); return; }
+            sendJson(res, 200, { id: await discover.songAlbum(title, artist) });
           } else if (what === "album" && validId) {
             sendJson(res, 200, await discover.album(id));
           } else if (what === "new") {

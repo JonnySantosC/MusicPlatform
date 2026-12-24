@@ -53,8 +53,9 @@ on if you would rather have them. Volume follows the side buttons.
 - **On the go:** a data saver (Settings > On the go) streams a smaller version
   on mobile data, Smart Downloads keeps your 25 most played songs saved (on
   Wi-Fi only), and with no signal Aura moves on to your downloads by itself.
-- **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Artist
-  and album pages, search history, Internet Archive. Scroll down for more
+- **Find:** Ctrl/Cmd+K searches songs, artists, playlists and actions. Your
+  own songs appear as you type in Search. Artist and album pages (**Go to
+  Album** in a song's menu), search history, Internet Archive. Scroll down for more
   results, up to 100 a search.
 - **Moods and genres:** tiles on the Search page (Chill, Workout, Reggaeton,
   Bachata, Jazz and more) start a mix of single songs, without the hour-long
@@ -62,6 +63,8 @@ on if you would rather have them. Volume follows the side buttons.
 - **Follow artists:** their new albums and singles show on Home and in
   Discover.
 - **Albums:** add one to your library; they are listed with your playlists.
+- **Daily Drive:** the latest episodes of your podcasts with your songs in
+  between (on Home, once you follow a show).
 - **Jump back in:** Home keeps the playlists, albums, artists and moods you
   played last.
 - **Your Home:** **Customize** picks which boxes show and their size. **Compact
@@ -78,7 +81,7 @@ on if you would rather have them. Volume follows the side buttons.
 - **Your library:** playlists with drag reorder, find, sort, download all,
   folders (pick one under a playlist's name), your own picture and description;
   find,
-  sort, shuffle and Keep Downloaded in Liked Music; pick several songs at once to play next, move to a
+  sort, shuffle and Keep Downloaded in Liked Music; find in Downloads; pick several songs at once to play next, move to a
   playlist or remove; reshuffle what is up next; import from YouTube Music,
   Spotify CSV, M3U or a text list, export to CSV; pins; undo for removals.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
@@ -102,7 +105,10 @@ on if you would rather have them. Volume follows the side buttons.
 - **A song that is gone:** if YouTube withdraws an upload, another copy of the
   same song is found and put in its place.
 - **Phones:** tabs along the bottom (with Playlists), tap anywhere on the
-  playing bar for full screen (swipe down to leave it).
+  playing bar for full screen (swipe down to leave it). Swipe a song right to
+  queue it or left to like it; double-tap the big cover to like. On Android,
+  press and hold the app's icon for Search, Liked Music, Playlists and
+  Discover.
 - **Quick ways in:** paste a YouTube link into search to play it; on Android,
   Share from YouTube to Aura; right-click the installed app's icon for Search,
   Liked Music, Library and Discover.

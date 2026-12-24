@@ -1,6 +1,6 @@
 import http from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { albumsFrom, chartFrom, createDiscover, parseFeed, seconds } from "../server/discover.mjs";
+import { albumOfSong, albumsFrom, chartFrom, createDiscover, parseFeed, seconds } from "../server/discover.mjs";
 import { isPublicAddress, readText, safeFetch } from "../server/safe-fetch.mjs";
 
 describe("the outside-address guard", () => {
@@ -142,5 +142,27 @@ describe("episodes without a date", () => {
       `<item><title>${title}</title>${date ? `<pubDate>${date}</pubDate>` : ""}<enclosure url="https://cdn.example/${title}.mp3"/></item>`;
     const show = parseFeed(`<rss><channel><title>S</title>${item("none")}${item("new", "Tue, 02 Jan 2024 00:00:00 GMT")}${item("old", "Mon, 01 Jan 2024 00:00:00 GMT")}</channel></rss>`);
     expect(show.episodes.map((e) => e.title)).toEqual(["new", "old", "none"]);
+  });
+});
+
+describe("finding a song's album", () => {
+  const hit = (collectionId, trackName, artistName, collectionName, extra = {}) => ({ kind: "song", collectionId, trackName, artistName, collectionName, ...extra });
+  const results = [
+    hit(1, "Halo", "Beyoncé", "Now That's Hits", { collectionArtistName: "Various Artists" }),
+    hit(2, "Halo", "Beyoncé", "Halo - Single"),
+    hit(3, "Halo (Remastered)", "Beyoncé", "I Am... Sasha Fierce"),
+    hit(4, "Halo", "Somebody Else", "Covers"),
+    hit(5, "Halos", "Beyoncé", "Another"),
+  ];
+
+  it("prefers the artist's album over a single or a collection, ignoring accents and brackets", () => {
+    expect(albumOfSong(results, "halo", "Beyonce")).toBe("3");
+  });
+
+  it("says nothing rather than guess", () => {
+    expect(albumOfSong(results, "Halo", "Abba")).toBeNull();
+    expect(albumOfSong(results, "Hal", "Beyonce")).toBeNull();
+    expect(albumOfSong(results, "Halo", "")).toBeNull();
+    expect(albumOfSong([hit(6, "Halo", "", "x")], "Halo", "Beyonce")).toBeNull();
   });
 });

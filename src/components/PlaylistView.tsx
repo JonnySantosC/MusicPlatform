@@ -24,6 +24,7 @@ import { saveBlob } from "../utils/save";
 import { PinButton } from "./PinButton";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
+import { rowSwipe } from "../rowSwipe";
 
 /** By message on the phone; copied, or saved as a file, elsewhere. */
 async function sendPlaylist(name: string, tracks: Track[]) {
@@ -424,6 +425,7 @@ function Row({
       style={{ opacity: blocked ? 0.45 : 1 }}
       onClick={onPlay}
       {...songMenu(track, { playlistId })}
+      {...rowSwipe(track, ticked !== undefined)}
     >
       {ticked !== undefined ? (
         <input

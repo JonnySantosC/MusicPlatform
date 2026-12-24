@@ -12,6 +12,14 @@ export interface Album {
   releaseDate?: string;
 }
 
+/** The album a song is on, or null when none is known. */
+export async function findAlbum(title: string, artist: string): Promise<string | null> {
+  const res = await fetch(`/api/discover/song-album?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`);
+  if (!res.ok) throw new Error("lookup failed");
+  const data = await res.json();
+  return typeof data.id === "string" ? data.id : null;
+}
+
 export interface Station {
   id: string;
   name: string;

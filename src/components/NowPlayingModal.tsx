@@ -34,6 +34,7 @@ import { FullSeek } from "./SeekBar";
 import { VisualsOverlay } from "./VisualsOverlay";
 import { useVisualsOnly } from "../useVisualsOnly";
 import { useSongSwipe, useSwipeDown } from "../useSwipe";
+import { useDoubleTapLike } from "../useDoubleTapLike";
 import { useWakeLock } from "../useWakeLock";
 import { useUiStore } from "../store/ui";
 import { useOnline } from "../useOnline";
@@ -111,6 +112,7 @@ export function NowPlayingModal({
   const hasVideo = usePlayerStore((s) => !s.offlineOnly) && Boolean(currentTrack && (!currentTrack.source || currentTrack.source === "youtube"));
   const showVideo = useUiStore((s) => s.videoOn) && hasVideo;
   const swipe = useSongSwipe();
+  const { pop, onTap: likeOnDoubleTap } = useDoubleTapLike(currentTrack);
   const swipeClose = useSwipeDown(onClose);
   const singMode = usePlayerStore((s) => s.singMode);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
@@ -295,6 +297,7 @@ export function NowPlayingModal({
             <div
               className="now-playing-disc-stage"
               {...swipe}
+              onClick={likeOnDoubleTap}
               style={{
                 ...swipe.style,
                 position: "relative",
@@ -306,6 +309,7 @@ export function NowPlayingModal({
                 placeItems: "center",
               }}
             >
+              {pop > 0 && <Heart key={pop} className="like-pop" aria-hidden="true" />}
               <div
                 className={`vinyl-disc ${isPlaying ? "playing" : ""}`}
                 aria-hidden="true"

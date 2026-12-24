@@ -1913,6 +1913,54 @@ body .toasts-up .toast-item {
   transform: none;
 }
 
+/* ---------- Swiping a song, double-tapping a cover ---------- */
+[data-swipe] {
+  touch-action: pan-y;
+}
+.swipe-badge {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: white;
+  pointer-events: none;
+  transition: scale 0.12s ease;
+}
+.swipe-queue {
+  background: rgba(16, 185, 129, 0.85);
+}
+.swipe-like {
+  background: rgba(236, 72, 153, 0.85);
+}
+.swipe-ready {
+  scale: 1.18;
+}
+.like-pop {
+  position: absolute;
+  z-index: 5;
+  width: 38%;
+  height: 38%;
+  color: #ff4d8d;
+  fill: #ff4d8d;
+  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+  animation: like-pop 0.9s ease forwards;
+}
+@keyframes like-pop {
+  0% { opacity: 0; scale: 0.3; }
+  25% { opacity: 1; scale: 1.15; }
+  45% { scale: 0.95; }
+  75% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: 1.1; }
+}
+
 /* ---------- iPhone and iPad ---------- */
 /* Dropdowns look like the rest of Aura, not like a white system box. */
 select {

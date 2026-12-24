@@ -6,6 +6,7 @@ import { shuffleForPlay, usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
+import { rowSwipe } from "../rowSwipe";
 import { pushUndo } from "../utils/toast";
 
 export function LikedView() {
@@ -135,6 +136,7 @@ export function LikedView() {
               key={track.id}
               className="glass-panel track-row"
               {...songMenu(track)}
+              {...rowSwipe(track)}
               style={{
                 display: "flex",
                 alignItems: "center",

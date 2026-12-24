@@ -14,6 +14,7 @@ import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { knownTracks, youtubeTrack } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { isChapter, removeOffline } from "../offline";
+import { arrange } from "../utils/list";
 import { readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
@@ -48,6 +49,7 @@ export function DownloadedView() {
       playHistory: s.playHistory,
     }))
   );
+  const [query, setQuery] = useState("");
   const [files, setFiles] = useState<CachedFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -104,8 +106,11 @@ export function DownloadedView() {
     }
   }
 
-  const songs = rows.map((r) => r.track).filter((t) => !isChapter(t));
-  const chapters = rows.length - songs.length;
+  // What is on screen is also what plays.
+  const shown = query.trim() ? rows.filter((r) => arrange([r.track], query, "custom").length) : rows;
+  const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
+  const chapters = rows.filter((r) => isChapter(r.track)).length;
+  const songCount = rows.length - chapters;
   const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
   /** A chapter plays on through its book; songs play among songs. */
@@ -118,7 +123,7 @@ export function DownloadedView() {
   }
 
   function playAll(shuffle: boolean) {
-    const all = songs.length ? songs : rows.map((r) => r.track);
+    const all = songs.length ? songs : shown.map((r) => r.track);
     const list = shuffle && songs.length ? shuffleForPlay(all) : all;
     void audioEngine.unlock();
     usePlayerStore.getState().replaceQueueAndPlay(list, 0);
@@ -151,7 +156,7 @@ export function DownloadedView() {
             Downloaded Offline
           </h1>
           <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
-            {[counted(songs.length, "song"), chapters ? counted(chapters, "chapter") : ""].filter(Boolean).join(" and ")} (
+            {[counted(songCount, "song"), chapters ? counted(chapters, "chapter") : ""].filter(Boolean).join(" and ")} (
             {formatMB(totalBytes)}) ready to play without internet.
           </p>
         </div>
@@ -209,19 +214,30 @@ export function DownloadedView() {
         )
       ) : (
         <>
+          {rows.length > 1 && (
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Find in Downloads"
+              placeholder="Find in Downloads..."
+              className="text-input"
+            />
+          )}
           <div style={{ display: "flex", gap: "8px" }}>
             <button
+              disabled={!shown.length}
               onClick={() => playAll(false)}
               style={{ ...pill, border: "none", background: "#fff", color: "#0a0a0f", fontWeight: 700 }}
             >
               <Play size={14} fill="#0a0a0f" /> Play All
             </button>
-            <button onClick={() => playAll(true)} className="btn-glass" style={pill}>
+            <button disabled={!shown.length} onClick={() => playAll(true)} className="btn-glass" style={pill}>
               <Shuffle size={14} /> Shuffle
             </button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {rows.map(({ file, track }) => (
+            {!shown.length && <div className="glass-panel notice">No downloads match "{query}".</div>}
+            {shown.map(({ file, track }) => (
               <TrackRow
                 key={file.fileName}
                 track={track}

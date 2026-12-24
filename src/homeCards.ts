@@ -9,6 +9,7 @@ export const HOME_CARDS = [
   ["samples", "Samples"],
   ["game", "Guess the Song"],
   ["daylist", "Time of day mix"],
+  ["drive", "Daily Drive"],
 ] as const;
 
 export type HomeCard = (typeof HOME_CARDS)[number][0];

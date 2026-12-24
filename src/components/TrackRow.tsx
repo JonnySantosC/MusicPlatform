@@ -3,6 +3,7 @@ import { Play } from "lucide-react";
 import type { Track } from "../store/player";
 import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
+import { rowSwipe } from "../rowSwipe";
 
 /** One song in a list: artwork, title, artist, play button, menu and extra actions. */
 export function TrackRow({
@@ -20,6 +21,7 @@ export function TrackRow({
     <div
       className="glass-panel track-row"
       {...songMenu(track)}
+      {...rowSwipe(track)}
       style={{
         display: "flex",
         alignItems: "center",

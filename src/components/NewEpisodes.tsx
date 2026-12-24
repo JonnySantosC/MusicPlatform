@@ -1,16 +1,11 @@
 // "New episodes" above the podcasts you follow.
 import { useEffect, useState } from "react";
 import { Play } from "lucide-react";
-import { loadProgress, type Episode, type Show } from "../discover";
+import { loadProgress, type Show } from "../discover";
+import { fetchFeeds, type Feed } from "../dailyDrive";
 import { newest, SHOWS_ASKED } from "../newEpisodes";
 import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
-import { fetchWithin } from "../utils/apiFetch";
-
-interface Feed {
-  show: Show;
-  episodes: Episode[];
-}
 
 export function NewEpisodes({ shows }: { shows: Show[] }) {
   const asked = shows.slice(-SHOWS_ASKED);
@@ -23,18 +18,8 @@ export function NewEpisodes({ shows }: { shows: Show[] }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.all(
-      ids.split(",").map(async (id) => {
-        try {
-          const res = await fetchWithin(30_000, `/api/discover/podcast?id=${encodeURIComponent(id)}`, { signal: controller.signal });
-          const data: (Show & { episodes: Episode[] }) | null = res.ok ? await res.json() : null;
-          return data && { show: { id: data.id, title: data.title, author: data.author, artwork: data.artwork }, episodes: data.episodes };
-        } catch {
-          return null; // one show that cannot be reached does not hide the rest
-        }
-      })
-    ).then((all) => {
-      if (!controller.signal.aborted) setFeeds({ ids, feeds: all.filter((f): f is Feed => f !== null) });
+    void fetchFeeds(ids.split(","), controller.signal).then((all) => {
+      if (!controller.signal.aborted) setFeeds({ ids, feeds: all });
     });
     return () => controller.abort();
   }, [ids]);

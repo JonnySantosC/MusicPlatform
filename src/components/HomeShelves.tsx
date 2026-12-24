@@ -1,6 +1,6 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
 import { useMemo, useState } from "react";
-import { Blend, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, SlidersHorizontal, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
+import { Blend, Car, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, SlidersHorizontal, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -17,6 +17,7 @@ import { FLOW_TUNES } from "../picking";
 import { Choices } from "./Choices";
 import { JumpBackIn } from "./JumpBackIn";
 import { Releases } from "./Releases";
+import { buildDrive } from "../dailyDrive";
 import { HOME_CARDS, type HomeCard } from "../homeCards";
 
 const SIZES = [["large", "Large"], ["compact", "Compact"]] as const;
@@ -72,6 +73,22 @@ export function HomeShelves() {
       open: () => useUiStore.getState().openArtist(pin.id) }];
   });
 
+  const followsShows = usePlayerStore((s) => s.followedShows.length > 0);
+  const offlineOnly = usePlayerStore((s) => s.offlineOnly);
+  const [driveBusy, setDriveBusy] = useState(false);
+  async function playDrive() {
+    setDriveBusy(true);
+    void audioEngine.unlock(); // while the click still counts
+    try {
+      const tracks = await buildDrive();
+      if (!tracks) pushToast("Nothing new from your shows, or no connection.", "warn");
+      else {
+        usePlayerStore.getState().replaceQueueAndPlay(tracks, 0);
+      }
+    } finally {
+      setDriveBusy(false);
+    }
+  }
   const hidden = usePlayerStore((s) => s.hiddenCards);
   const compact = usePlayerStore((s) => s.compactMode);
   const [editing, setEditing] = useState(false);
@@ -85,6 +102,7 @@ export function HomeShelves() {
     samples: true,
     game: quizzable,
     daylist: day.tracks.length >= 3,
+    drive: followsShows && !offlineOnly && known.length >= 3,
   };
   const shows = (id: HomeCard) => available[id] && !hidden.includes(id);
 
@@ -257,6 +275,19 @@ export function HomeShelves() {
             </div>
             <button className="pill pill-primary" onClick={() => useUiStore.getState().setGameOpen(true)}>
               <Play size={15} fill="#0a0a0f" /> Play
+            </button>
+          </section>
+        )}
+
+        {shows("drive") && (
+          <section className="glass-panel mix-card mix-card-afternoon" aria-label="Daily Drive">
+            <Car size={26} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2>Daily Drive</h2>
+              <p>News from your shows, with your songs in between.</p>
+            </div>
+            <button className="pill pill-primary" disabled={driveBusy} onClick={() => void playDrive()}>
+              {driveBusy ? <Loader2 size={15} className="spin" /> : <Play size={15} fill="#0a0a0f" />} Play
             </button>
           </section>
         )}

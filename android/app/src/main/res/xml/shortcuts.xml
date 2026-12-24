@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aura.music"
+            android:targetClass="com.aura.music.ShortcutActivity"
+            android:data="aura://go/search" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="liked"
+        android:icon="@drawable/ic_shortcut_liked"
+        android:shortcutShortLabel="@string/shortcut_liked">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aura.music"
+            android:targetClass="com.aura.music.ShortcutActivity"
+            android:data="aura://go/liked" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="playlists"
+        android:icon="@drawable/ic_shortcut_playlists"
+        android:shortcutShortLabel="@string/shortcut_playlists">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aura.music"
+            android:targetClass="com.aura.music.ShortcutActivity"
+            android:data="aura://go/playlists" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="discover"
+        android:icon="@drawable/ic_shortcut_discover"
+        android:shortcutShortLabel="@string/shortcut_discover">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aura.music"
+            android:targetClass="com.aura.music.ShortcutActivity"
+            android:data="aura://go/discover" />
+    </shortcut>
+</shortcuts>

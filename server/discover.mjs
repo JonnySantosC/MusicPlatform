@@ -15,6 +15,31 @@ const DAY = 24 * 60 * 60 * 1000;
 const artwork = (url) => String(url || "").replace(/\/\d+x\d+bb/, "/600x600bb");
 const year = (date) => (date ? String(date).slice(0, 4) : null);
 
+/** A name as two places would both write it: no accents, brackets or marks. */
+const sameName = (text) =>
+  String(text ?? "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** The album a song is on, preferring the artist's own over singles and collections. */
+export function albumOfSong(results, title, artist) {
+  const wanted = sameName(title);
+  const by = sameName(artist);
+  if (!wanted || !by) return null;
+  const whole = (all, part) => Boolean(part) && ` ${all} `.includes(` ${part} `);
+  const rank = (r) =>
+    (r.collectionArtistName === "Various Artists" ? 2 : 0) + (/ - (single|ep)$/i.test(r.collectionName ?? "") ? 1 : 0);
+  const found = results
+    .filter((r) => r.kind === "song" && r.collectionId && sameName(r.trackName) === wanted)
+    .filter((r) => whole(sameName(r.artistName), by) || whole(by, sameName(r.artistName)))
+    .sort((a, b) => rank(a) - rank(b));
+  return found.length ? String(found[0].collectionId) : null;
+}
+
 export function albumsFrom(results, artist) {
   const seen = new Set();
   return results
@@ -158,6 +183,12 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
       cache(`charts:${country}`, async () => chartFrom(await json(`${ITUNES}/${country}/rss/topsongs/limit=50/json`))),
 
     albums,
+
+    songAlbum: (title, artist) =>
+      cache(`song-album:${artist.toLowerCase()}|${title.toLowerCase()}`, async () => {
+        const data = await json(`${ITUNES}/search?term=${encodeURIComponent(`${artist} ${title}`)}&entity=song&limit=25`);
+        return albumOfSong(data.results ?? [], title, artist);
+      }),
 
     album: (id) =>
       cache(`album:${id}`, async () => {

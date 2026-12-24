@@ -266,6 +266,12 @@ class AuraServer(
                 val artist = param("artist").ifEmpty { throw ApiError(400, "Missing artist") }
                 json(JSONObject().put("albums", discover.albums(artist)))
             }
+            what == "song-album" -> {
+                val title = param("title")
+                val artist = param("artist")
+                if (title.isEmpty() || artist.isEmpty()) throw ApiError(400, "Missing song")
+                json(JSONObject().put("id", discover.songAlbum(title, artist).ifEmpty { JSONObject.NULL }))
+            }
             what == "album" && validId -> json(discover.albumDetail(id))
             what == "new" -> {
                 val artists = session.parameters["artist"].orEmpty().map { it.trim().take(100) }.filter { it.isNotEmpty() }

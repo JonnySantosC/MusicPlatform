@@ -23,11 +23,13 @@ import { downloadOffline, removeOffline } from "../offline";
 import { ConfirmButton } from "./ConfirmButton";
 import { ArtistLink, MoreButton, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
+import { rowSwipe } from "../rowSwipe";
 import { videoLink } from "../links";
 import { fetchWithin } from "../utils/apiFetch";
 import { followingPage } from "../searchPages";
 import { readRegistry } from "../profiles";
 import { MoodTiles } from "./MoodTiles";
+import { LibraryMatches } from "./LibraryMatches";
 
 type DurationFilter =
   | "all"
@@ -47,7 +49,7 @@ const offlineFlags = (list: Track[]) =>
 const newestSearch: { id: number; abort?: AbortController; loadingMore?: boolean } = { id: 0 };
 
 export function SearchView() {
-  const { query, source: sourceMode, results, lossless = false, next, more = "idle" } = useUiStore((s) => s.search);
+  const { query, source: sourceMode, results, lossless = false, asked = "", next, more = "idle" } = useUiStore((s) => s.search);
   const end = useRef<HTMLDivElement | null>(null);
   const searchRequest = useUiStore((s) => s.searchRequest);
   const setSearch = useUiStore((s) => s.setSearch);
@@ -91,7 +93,7 @@ export function SearchView() {
     const abort = new AbortController();
     newestSearch.abort = abort;
     newestSearch.loadingMore = false;
-    setSearch({ next: undefined, more: undefined });
+    setSearch({ next: undefined, more: undefined, asked: q });
     const { source, lossless } = useUiStore.getState().search;
     setLoading(true);
     setError(null);
@@ -332,6 +334,8 @@ export function SearchView() {
         </button>
       </form>
 
+      {!loading && query.trim() !== asked && <LibraryMatches query={query} />}
+
       {!results.length && !loading && recentSearches.length > 0 && (
         <section style={{ marginBottom: "16px" }} aria-label="Recent searches">
           <div className="eyebrow" style={{ marginBottom: "8px" }}>Recent searches</div>
@@ -428,6 +432,7 @@ export function SearchView() {
               key={track.id}
               className="glass-panel search-row"
               {...songMenu(track)}
+              {...rowSwipe(track)}
               style={{
                 display: "flex",
                 alignItems: "center",

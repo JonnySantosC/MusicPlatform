@@ -11,6 +11,7 @@ import java.io.InputStream
 import java.net.InetAddress
 import java.net.Proxy
 import java.net.URL
+import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -130,6 +131,29 @@ private fun Element.child(name: String): Element? {
     return null
 }
 
+/** A name as two places would both write it: no accents, brackets or marks. */
+private fun sameName(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKD)
+    .replace(Regex("\\p{M}+"), "")
+    .lowercase()
+    .replace(Regex("\\([^)]*\\)|\\[[^\\]]*\\]"), " ")
+    .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+    .trim()
+
+/** The album a song is on, preferring the artist's own over singles and collections. Empty when none. */
+fun albumOfSong(results: List<JSONObject>, title: String, artist: String): String {
+    val wanted = sameName(title)
+    val by = sameName(artist)
+    if (wanted.isEmpty() || by.isEmpty()) return ""
+    fun whole(all: String, part: String) = part.isNotEmpty() && " $all ".contains(" $part ")
+    fun rank(r: JSONObject) = (if (r.optString("collectionArtistName") == "Various Artists") 2 else 0) +
+        (if (Regex(" - (single|ep)$", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("collectionName"))) 1 else 0)
+    return results
+        .filter { it.optString("kind") == "song" && it.optLong("collectionId") > 0 && sameName(it.optString("trackName")) == wanted }
+        .filter { whole(sameName(it.optString("artistName")), by) || whole(by, sameName(it.optString("artistName"))) }
+        .sortedBy(::rank)
+        .firstOrNull()?.optLong("collectionId")?.toString() ?: ""
+}
+
 fun parseFeed(data: ByteArray): Feed {
     val factory = DocumentBuilderFactory.newInstance()
     // A feed must not be able to read files on the phone.
@@ -216,6 +240,12 @@ class Discover(private val web: Web) {
     }
 
     fun albums(artist: String) = JSONArray(albumList(artist))
+
+    /** The album a song is on; an empty string when none is found. */
+    fun songAlbum(title: String, artist: String): String = cached("song-album:${artist.lowercase()}|${title.lowercase()}") {
+        val data = JSONObject(text("$itunes/search?term=${encode("$artist $title")}&entity=song&limit=25"))
+        albumOfSong(data.optJSONArray("results").objects(), title, artist)
+    }
 
     fun albumDetail(id: String): JSONObject = cached("album:$id") {
         val results = JSONObject(text("$itunes/lookup?id=${encode(id)}&entity=song&limit=200")).optJSONArray("results").objects()

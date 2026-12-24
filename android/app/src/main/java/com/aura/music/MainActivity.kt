@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var bridge: Bridge
     private var picking: ValueCallback<Array<Uri>>? = null
     private var shared: String? = null
+    private var page: String? = null
     private var loaded = false
     var serviceStarted = false
 
@@ -50,7 +51,10 @@ class MainActivity : Activity() {
         }
 
         // Only a fresh start: a restored screen has already played what was shared.
-        if (savedInstanceState == null) takeShared(intent)
+        if (savedInstanceState == null) {
+            takeShared(intent)
+            takeShortcut(intent)
+        }
 
         bridge = Bridge(this)
         val view = WebView(this)
@@ -86,6 +90,7 @@ class MainActivity : Activity() {
                 Log.i("Aura", "PAGE_LOADED")
                 loaded = true
                 deliverShared()
+                deliverShortcut()
                 if (BuildConfig.DEBUG && intent.getBooleanExtra("selftest", false)) {
                     // The page's code can still be starting: wait until the test is there.
                     view.evaluateJavascript(
@@ -146,7 +151,26 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeShared(intent)
-        if (loaded) deliverShared()
+        takeShortcut(intent)
+        if (loaded) {
+            deliverShared()
+            deliverShortcut()
+        }
+    }
+
+    private fun takeShortcut(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "aura" || data.host != "go") return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        page = data.lastPathSegment?.takeIf { it in SHORTCUT_PAGES }
+    }
+
+    private fun deliverShortcut() {
+        val to = page ?: return
+        page = null
+        web?.evaluateJavascript(
+            "(function wait(p) { window.auraGo ? window.auraGo(p) : setTimeout(function () { wait(p) }, 500) })(${JSONObject.quote(to)})", null,
+        )
     }
 
     private fun takeShared(intent: Intent?) {
@@ -219,6 +243,7 @@ class MainActivity : Activity() {
         private const val PICK_FILE = 1
         private const val ASK_NOTIFICATIONS = 2
         private const val ASK_MUSIC = 3
+        private val SHORTCUT_PAGES = setOf("search", "liked", "playlists", "discover")
 
         var current: MainActivity? = null
             private set

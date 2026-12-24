@@ -27,6 +27,8 @@ export interface SearchState {
   query: string;
   source: "youtube" | "archive";
   results: Track[];
+  /** What the results answer, to tell when the box has moved on. */
+  asked?: string;
   /** Internet Archive: only offer FLAC files. */
   lossless?: boolean;
   /** How fetching the next results is going. Kept here so leaving the page does not lose it. */
