@@ -94,7 +94,7 @@ export function HomeShelves() {
   // Chosen when Home opens, so the boxes do not shuffle about under your finger.
   const picks = useMemo(() => {
     const allowed = (t: Track) => !isBlocked(t, { blockedSongs, blockedArtists }) && (!offlineOnly || t.id in library.offlineTracks);
-    return quickPicks(library, now, 36).filter(allowed).slice(0, 12);
+    return quickPicks(library, now, Infinity).filter(allowed).slice(0, 12);
   }, [library, now, offlineOnly, blockedSongs, blockedArtists]);
   const hidden = usePlayerStore((s) => s.hiddenCards);
   const compact = usePlayerStore((s) => s.compactMode);

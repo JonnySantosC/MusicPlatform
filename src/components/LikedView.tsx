@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { arrange, type SongSort } from "../utils/list";
 import { Heart, Play, Shuffle, HardDriveDownload, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -30,12 +30,16 @@ export function LikedView() {
   );
 
   // Keep list in sync if an old ID-only favorite exists without a Track object
-  const allLiked = favoriteTracks.filter((t) => favorites.includes(t.id));
+  const allLiked = useMemo(() => {
+    const ids = new Set(favorites);
+    return favoriteTracks.filter((t) => ids.has(t.id));
+  }, [favoriteTracks, favorites]);
   const keep = usePlayerStore((s) => s.autoOfflineLikes);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SongSort>("custom");
   // What is on screen is also what plays.
-  const likedTracks = arrange(allLiked, query, sort);
+  const typed = useDeferredValue(query);
+  const likedTracks = useMemo(() => arrange(allLiked, typed, sort), [allLiked, typed, sort]);
 
   function playLiked(from: number) {
     void audioEngine.unlock();

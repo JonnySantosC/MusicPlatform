@@ -8,16 +8,19 @@ import net from "node:net";
 import { Readable } from "node:stream";
 import zlib from "node:zlib";
 
+// Home networks, this machine, and the ranges set aside for examples and tests.
 const BLOCKED_V4 = [
-  [0, 8], [10, 8], [100 * 256 + 64, 10], [127, 8], [169 * 256 + 254, 16],
-  [172 * 256 + 16, 12], [192 * 256 + 168, 16], [224, 3],
-];
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
+  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16],
+  ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3],
+].map(([first, bits]) => [first.split(".").reduce((all, part) => all * 256 + Number(part), 0), bits]);
 
-function isPublicV4(a, b) {
-  const value = a * 256 + b;
-  return !BLOCKED_V4.some(([prefix, bits]) => {
-    if (bits === 8 || bits === 3) return bits === 3 ? a >= prefix : a === prefix;
-    return value >> (16 - bits) === prefix >> (16 - bits);
+function isPublicV4(a, b, c) {
+  const value = a * 2 ** 16 + b * 2 ** 8 + c;
+  // Compared on the first three numbers: no range here is smaller than that.
+  return !BLOCKED_V4.some(([first, bits]) => {
+    const size = 2 ** (24 - bits);
+    return Math.floor(value / size) === Math.floor(first / 256 / size);
   });
 }
 
@@ -39,20 +42,20 @@ function groups(address) {
 export function isPublicAddress(address) {
   const version = net.isIP(address);
   if (version === 4) {
-    const [a, b] = address.split(".").map(Number);
-    return isPublicV4(a, b);
+    const [a, b, c] = address.split(".").map(Number);
+    return isPublicV4(a, b, c);
   }
   if (version !== 6) return false;
   const g = groups(address);
-  const carried = (high) => isPublicV4(high >> 8, high & 255);
+  const carried = (high, low) => isPublicV4(high >> 8, high & 255, low >> 8);
   const zero = (from, to) => g.slice(from, to).every((v) => v === 0);
   // An IPv4 address written as IPv6 (::ffff:x) or reached through NAT64.
-  if (zero(0, 5) && g[5] === 0xffff) return carried(g[6]);
-  if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return carried(g[6]);
+  if (zero(0, 5) && g[5] === 0xffff) return carried(g[6], g[7]);
+  if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return carried(g[6], g[7]);
   // Otherwise only ordinary internet addresses (2000::/3)...
   if ((g[0] & 0xe000) !== 0x2000) return false;
   // ...less the ones that tunnel to IPv4 or are only for examples.
-  if (g[0] === 0x2002) return carried(g[1]);
+  if (g[0] === 0x2002) return carried(g[1], g[2]);
   return !(g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8));
 }
 

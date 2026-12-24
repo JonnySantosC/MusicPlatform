@@ -56,7 +56,7 @@ class PhoneMusic(private val context: Context) : DeviceMusic {
         return runCatching {
             val resolver = context.contentResolver
             val length = resolver.openAssetFileDescriptor(source, "r")!!.use { it.length }
-            MediaFile(length, resolver.getType(source) ?: "audio/mpeg") { resolver.openInputStream(source)!! }
+            MediaFile(length, resolver.getType(source) ?: "audio/mpeg", null) { resolver.openInputStream(source)!! }
         }.getOrNull()
     }
 

@@ -1,5 +1,5 @@
 // What you already have that matches, as you type and before you search.
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import { ListMusic, User } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
@@ -18,13 +18,16 @@ export function LibraryMatches({ query }: { query: string }) {
       favoriteTracks: s.favoriteTracks,
       playlists: s.playlists,
       recentlyPlayed: s.recentlyPlayed,
+      localTracks: s.localTracks,
       offlineTracks: s.offlineTracks,
       playCounts: s.playCounts,
       playHistory: s.playHistory,
     }))
   );
   const known = useMemo(() => [...knownTracks(library).values()], [library]);
-  const found = useMemo(() => libraryMatches(known, library.playlists, query), [known, library.playlists, query]);
+  // Typing stays quick: the library is searched when the screen has caught up.
+  const typed = useDeferredValue(query);
+  const found = useMemo(() => libraryMatches(known, library.playlists, typed), [known, library.playlists, typed]);
   if (!found) return null;
 
   return (

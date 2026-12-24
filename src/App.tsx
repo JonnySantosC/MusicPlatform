@@ -39,7 +39,8 @@ import { artistName } from "./store/blocking";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
-import { startAutoOffline, downloadOffline, removeOffline } from "./offline";
+import { startAutoOffline, adoptDownloads, downloadOffline, removeOffline } from "./offline";
+import { readRegistry } from "./profiles";
 import { usePlayerStore } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 
@@ -120,6 +121,10 @@ export default function App() {
   }, []);
 
   useEffect(() => startAutoOffline(), []);
+  // With one user, every file saved on this computer is in their downloads.
+  useEffect(() => {
+    if (readRegistry().list.length <= 1) void adoptDownloads();
+  }, []);
   useEffect(() => void resumeJam(), []);
   useEffect(() => startAndroidBridge(), []);
   useEffect(() => startSongAudio({ save: downloadOffline, remove: removeOffline }), []);

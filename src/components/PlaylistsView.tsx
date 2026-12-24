@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Download, Heart, ListMusic, Plus } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
+import { isChapter } from "../offline";
 import { PlaylistFolders } from "./PlaylistFolders";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { Collection } from "./Collection";
@@ -12,8 +13,12 @@ const songs = (count: number) => trn(count, "{n} song", "{n} songs");
 
 export function PlaylistsView() {
   const playlists = usePlayerStore((s) => s.playlists);
-  const liked = usePlayerStore((s) => s.favorites.length);
-  const downloaded = usePlayerStore((s) => Object.keys(s.offlineTracks).length);
+  const liked = usePlayerStore((s) => {
+    const ids = new Set(s.favorites);
+    return s.favoriteTracks.filter((t) => ids.has(t.id)).length;
+  });
+  const downloaded = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => !isChapter({ id })).length);
+  const chapters = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => isChapter({ id })).length);
   const [name, setName] = useState("");
 
   function create(e: React.SyntheticEvent) {
@@ -55,7 +60,7 @@ export function PlaylistsView() {
 
       <div className="playlist-rows">
         {row("liked", tr("Liked Music"), songs(liked), <Heart size={18} />, () => useUiStore.getState().go("liked"))}
-        {row("downloaded", tr("Downloaded"), songs(downloaded), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
+        {row("downloaded", tr("Downloaded"), [songs(downloaded), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : ""].filter(Boolean).join(tr(" and ")), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
         <PlaylistFolders
           playlists={playlists}
           item={(p) => {

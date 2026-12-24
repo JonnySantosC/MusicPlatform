@@ -37,16 +37,19 @@ fun isPublic(address: InetAddress): Boolean {
         address.isSiteLocalAddress || address.isMulticastAddress
     ) return false
     val b = address.address.map { it.toInt() and 0xff }
-    fun v4(first: Int, second: Int) = !(
+    // Home networks, this phone, and the ranges set aside for examples and tests.
+    fun v4(first: Int, second: Int, third: Int) = !(
         first == 0 || first == 10 || first == 127 || first >= 224 || (first == 100 && second in 64..127) ||
-            (first == 169 && second == 254) || (first == 172 && second in 16..31) || (first == 192 && second == 168)
+            (first == 169 && second == 254) || (first == 172 && second in 16..31) || (first == 192 && second == 168) ||
+            (first == 192 && second == 0 && (third == 0 || third == 2)) || (first == 198 && second in 18..19) ||
+            (first == 198 && second == 51 && third == 100) || (first == 203 && second == 0 && third == 113)
         )
-    if (b.size == 4) return v4(b[0], b[1])
+    if (b.size == 4) return v4(b[0], b[1], b[2])
     // IPv4 reached through NAT64 (64:ff9b::/96).
-    if (b[0] == 0 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && (4..11).all { b[it] == 0 }) return v4(b[12], b[13])
+    if (b[0] == 0 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && (4..11).all { b[it] == 0 }) return v4(b[12], b[13], b[14])
     // Otherwise only ordinary internet addresses, less tunnels and examples.
     if (b[0] and 0xe0 != 0x20) return false
-    if (b[0] == 0x20 && b[1] == 0x02) return v4(b[2], b[3])
+    if (b[0] == 0x20 && b[1] == 0x02) return v4(b[2], b[3], b[4])
     return !(b[0] == 0x20 && b[1] == 0x01 && ((b[2] == 0 && b[3] == 0) || (b[2] == 0x0d && b[3] == 0xb8)))
 }
 

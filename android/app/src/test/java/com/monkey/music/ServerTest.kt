@@ -109,6 +109,38 @@ class ServerTest {
     }
 
     @Test
+    fun closesTheFileWhenThePlayerWalksAway() {
+        val kept = java.io.File(folder.root, "offline").apply { mkdirs() }
+        val song = java.io.File(kept, "vidLEAKLEAK.m4a").apply { writeBytes(ByteArray(4_000_000)) }
+        repeat(12) {
+            java.net.Socket("127.0.0.1", server.listeningPort).use { socket ->
+                socket.getOutputStream().write(
+                    "GET /api/stream/vidLEAKLEAK HTTP/1.1\r\nHost: 127.0.0.1:${server.listeningPort}\r\nCookie: monkey=secret\r\n\r\n".toByteArray()
+                )
+                val first = ByteArray(64)
+                assertTrue(socket.getInputStream().read(first) > 0)
+                assertTrue(String(first).startsWith("HTTP/1.1 200"))
+            }
+        }
+        fun held() = java.io.File("/proc/self/fd").listFiles().orEmpty().count {
+            runCatching { java.nio.file.Files.readSymbolicLink(it.toPath()).toString() == song.canonicalPath }.getOrDefault(false)
+        }
+        var waited = 0
+        while (held() > 0 && waited < 50) {
+            Thread.sleep(100)
+            waited++
+        }
+        assertEquals(0, held())
+    }
+
+    @Test
+    fun keepsOutTheRangesSetAsideForExamples() {
+        fun open(ip: String) = isPublic(java.net.InetAddress.getByName(ip))
+        listOf("192.0.2.1", "198.51.100.7", "203.0.113.9", "198.19.0.1", "192.0.0.8").forEach { assertTrue(it, !open(it)) }
+        listOf("192.0.3.1", "198.51.101.7", "203.0.114.9", "198.20.0.1", "93.184.216.34").forEach { assertTrue(it, open(it)) }
+    }
+
+    @Test
     fun findsTheAlbumASongIsOn() {
         fun hit(id: Long, track: String, artist: String, album: String, by: String = "") = JSONObject()
             .put("kind", "song").put("collectionId", id).put("trackName", track).put("artistName", artist)

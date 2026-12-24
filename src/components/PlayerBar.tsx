@@ -28,6 +28,7 @@ import { BarSeek } from "./SeekBar";
 import { useSongSwipe, useSwipeUp } from "../useSwipe";
 import { ArtistLink, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
+import { MoreButton } from "./SongActions";
 import { tr } from "../i18n";
 
 interface PlayerBarProps {
@@ -190,6 +191,7 @@ export function PlayerBar({
                   onClick={() => toggleFavorite(track)}
                   className={`btn-glass player-bar-extra ${isFav ? "btn-glass-active" : ""}`}
                   aria-label={tr("Favorite")}
+                  aria-pressed={isFav}
                   style={{
                     ...iconBtnStyle,
                     color: isFav ? "#ff6b9d" : "#ffffff",
@@ -205,6 +207,10 @@ export function PlayerBar({
                 >
                   <Plus size={16} />
                 </button>
+                {/* Right-clicking the title does this too; a keyboard needs a button. */}
+                <span className="player-bar-extra bar-more">
+                  <MoreButton track={track} size={32} />
+                </span>
               </>
             ) : (
               <div style={{ fontSize: "0.84rem", opacity: 0.75 }}>
@@ -240,6 +246,7 @@ export function PlayerBar({
                 className={`btn-glass ${shuffle ? "btn-glass-active" : ""}`}
                 style={iconBtnStyle}
                 aria-label={tr("Toggle shuffle")}
+                aria-pressed={shuffle}
                 title={shuffle ? tr("Shuffle: ON") : tr("Shuffle: OFF")}
               >
                 <Shuffle size={15} />
@@ -302,6 +309,7 @@ export function PlayerBar({
                 }`}
                 style={iconBtnStyle}
                 aria-label={tr("Cycle repeat mode")}
+                aria-pressed={repeat !== "off"}
                 title={repeat === "off" ? tr("Repeat: OFF") : repeat === "all" ? tr("Repeat: ALL") : tr("Repeat: ONE")}
               >
                 {repeat === "one" ? <Repeat1 size={15} /> : <Repeat size={15} />}

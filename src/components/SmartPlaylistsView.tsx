@@ -3,6 +3,7 @@ import { Play, Shuffle, Save, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { smartPlaylists } from "../store/library";
+import { isBlocked } from "../store/blocking";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
@@ -16,6 +17,7 @@ export function SmartPlaylistsView() {
       favoriteTracks: s.favoriteTracks,
       playlists: s.playlists,
       recentlyPlayed: s.recentlyPlayed,
+      localTracks: s.localTracks,
       offlineTracks: s.offlineTracks,
       playCounts: s.playCounts,
       playHistory: s.playHistory,
@@ -24,7 +26,12 @@ export function SmartPlaylistsView() {
   const [openId, setOpenId] = useState("on-repeat");
   const [now] = useState(() => Date.now());
 
-  const lists = useMemo(() => smartPlaylists(library, now), [library, now]);
+  const blockedSongs = usePlayerStore((s) => s.blockedSongs);
+  const blockedArtists = usePlayerStore((s) => s.blockedArtists);
+  const lists = useMemo(
+    () => smartPlaylists(library, now, (t) => !isBlocked(t, { blockedSongs, blockedArtists })),
+    [library, now, blockedSongs, blockedArtists]
+  );
   const active = lists.find((l) => l.id === openId) ?? lists[0];
 
   const play = (list: Track[], start = 0) => {

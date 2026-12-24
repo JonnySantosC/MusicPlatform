@@ -515,27 +515,30 @@ export function SettingsView() {
             />
           </label>
 
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "0.84rem",
-            }}
-          >
-            <Moon size={15} />
-            <span>{tr("Sleep Fade-Out ({n}s)", { n: sleepFadeSeconds })}</span>
-            <input
-              type="range"
-              min={0}
-              max={15}
-              step={1}
-              value={sleepFadeSeconds}
-              aria-label={tr("Sleep fade-out seconds")}
-              onChange={(e) => setSleepFadeSeconds(Number(e.target.value))}
-              style={{ width: "100px" }}
-            />
-          </label>
+          {/* An iPhone without the mixer cannot fade: its volume is its own. */}
+          {!audioEngine.direct && (
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                fontSize: "0.84rem",
+              }}
+            >
+              <Moon size={15} />
+              <span>{tr("Sleep Fade-Out ({n}s)", { n: sleepFadeSeconds })}</span>
+              <input
+                type="range"
+                min={0}
+                max={15}
+                step={1}
+                value={sleepFadeSeconds}
+                aria-label={tr("Sleep fade-out seconds")}
+                onChange={(e) => setSleepFadeSeconds(Number(e.target.value))}
+                style={{ width: "100px" }}
+              />
+            </label>
+          )}
 
           <label
             style={{

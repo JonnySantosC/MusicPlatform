@@ -18,6 +18,7 @@ export function Collection() {
       favoriteTracks: s.favoriteTracks,
       playlists: s.playlists,
       recentlyPlayed: s.recentlyPlayed,
+      localTracks: s.localTracks,
       offlineTracks: s.offlineTracks,
       playCounts: s.playCounts,
       playHistory: s.playHistory,

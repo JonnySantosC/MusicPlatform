@@ -11,11 +11,16 @@ export function FloatingPlayer() {
   return win ? createPortal(<Controls />, win.document.body) : null;
 }
 
+/** The one part that moves with the song. */
+function Progress() {
+  const share = usePlayerStore((s) => (s.duration > 0 ? Math.min(1, s.progress / s.duration) : 0));
+  return <div className="pip-progress" style={{ width: `${share * 100}%` }} />;
+}
+
 function Controls() {
   const track = usePlayerStore((s) => s.tracks[s.currentIndex]);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const liked = usePlayerStore((s) => (track ? s.favorites.includes(track.id) : false));
-  const share = usePlayerStore((s) => (s.duration > 0 ? Math.min(1, s.progress / s.duration) : 0));
   const player = () => usePlayerStore.getState();
 
   if (!track) return <div className="pip">{tr("Pick a song in Monkey Music.")}</div>;
@@ -53,7 +58,7 @@ function Controls() {
           </button>
         </div>
       </div>
-      <div className="pip-progress" style={{ width: `${share * 100}%` }} />
+      <Progress />
     </div>
   );
 }

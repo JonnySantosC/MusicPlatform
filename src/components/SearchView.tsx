@@ -51,7 +51,7 @@ export function SearchView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cachedIds, setCachedIds] = useState<Record<string, boolean>>(() => offlineFlags(results));
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<ReadonlySet<string>>(new Set());
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
 
   const { favorites, offlineOnly } = usePlayerStore(
@@ -178,14 +178,14 @@ export function SearchView() {
   }
 
   async function handleDownload(track: Track) {
-    setDownloadingId(track.id);
+    setDownloading((ids) => new Set(ids).add(track.id));
     if (await downloadOffline(track)) {
       setCachedIds((p) => ({ ...p, [track.id]: true }));
       pushToast(tr("Downloaded \"{title}\" offline", { title: track.title }), "success");
     } else {
       pushToast(tr("Download failed. Try again."), "warn");
     }
-    setDownloadingId(null);
+    setDownloading((ids) => new Set([...ids].filter((id) => id !== track.id)));
   }
 
   async function handleRemoveDownload(track: Track) {
@@ -203,6 +203,24 @@ export function SearchView() {
   // what you have downloaded.
   const mineOffline = usePlayerStore((s) => s.offlineTracks);
   const [several] = useState(() => readRegistry().list.length > 1);
+
+  // Downloads are also added and removed elsewhere (a song's menu, Downloads):
+  // the computer is asked again which of these it has.
+  const savedCount = Object.keys(mineOffline).length;
+  useEffect(() => {
+    const ids = results.filter((r) => r.source === "youtube").map((r) => r.id);
+    if (several || !ids.length) return;
+    let left = false;
+    void fetch(`/api/cached/batch?ids=${ids.slice(-500).join(",")}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!left && data?.results) setCachedIds((flags) => ({ ...flags, ...data.results }));
+      })
+      .catch(() => {});
+    return () => {
+      left = true;
+    };
+  }, [results, savedCount, several]);
   const downloaded = (r: Track) =>
     several ? Boolean(mineOffline[r.id]) : (cachedIds[r.id] ?? Boolean(offlineFlags([r])[r.id]));
   const isOffline = (r: Track) => r.source === "local" || downloaded(r);
@@ -447,7 +465,7 @@ export function SearchView() {
             index={index}
             liked={favorites.includes(track.id)}
             cached={downloaded(track)}
-            downloading={downloadingId === track.id}
+            downloading={downloading.has(track.id)}
             actions={rowActions}
           />
         ))}

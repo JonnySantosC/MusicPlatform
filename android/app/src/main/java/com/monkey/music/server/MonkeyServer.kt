@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.InputStream
 
 /**
@@ -142,13 +143,15 @@ class MonkeyServer(
             }
             route.startsWith("video/") -> {
                 val file = youtube.fetch(id("video/"), youtube.videoDir, VIDEO)
-                serveFile(session, fileSource(file).let { MediaFile(it.length, "video/mp4", it.open) })
+                serveFile(session, fileSource(file).let { MediaFile(it.length, "video/mp4", it.tag, it.open) })
             }
             route.startsWith("cover/") -> cover(id("cover/"))
             route == "cached/batch" -> {
                 val result = JSONObject()
-                query("ids").split(",").map { it.trim() }.filter { SAFE_ID.matches(it) }.take(500).forEach {
-                    result.put(it, youtube.find(youtube.offlineDir, it) != null)
+                // One look at the folder for the whole list, not five per song.
+                val names = youtube.offlineDir.list()?.toHashSet().orEmpty()
+                query("ids").split(",").map { it.trim() }.filter { SAFE_ID.matches(it) }.take(500).forEach { id ->
+                    result.put(id, CACHE_EXTENSIONS.any { "$id.$it" in names && File(youtube.offlineDir, "$id.$it").length() > 1000 })
                 }
                 json(JSONObject().put("results", result))
             }
@@ -165,16 +168,19 @@ class MonkeyServer(
                 val song = id("offline/download/")
                 // "audio": the song's own upload, saved under the video's name.
                 val audio = query("audio").takeIf { SAFE_ID.matches(it) && it != song }
-                val saved = if (audio != null) {
-                    val source = youtube.find(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
-                    youtube.offlineDir.mkdirs()
-                    CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
-                    File(youtube.offlineDir, "$song.from").writeText(audio)
-                    source.copyTo(File(youtube.offlineDir, "$song.${source.extension}"), overwrite = true)
-                } else youtube.find(youtube.offlineDir, song) ?: youtube.find(youtube.streamDir, song)?.let {
-                    youtube.offlineDir.mkdirs()
-                    it.copyTo(File(youtube.offlineDir, it.name), overwrite = true)
-                } ?: youtube.fetch(song, youtube.offlineDir)
+                // One save of a song at a time: two at once would undo each other's work.
+                val saved = synchronized(saving.getOrPut(song) { Any() }) {
+                    if (audio != null) {
+                        val source = youtube.find(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
+                        youtube.offlineDir.mkdirs()
+                        CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
+                        File(youtube.offlineDir, "$song.from").writeText(audio)
+                        keep(source, File(youtube.offlineDir, "$song.${source.extension}"))
+                    } else youtube.find(youtube.offlineDir, song) ?: youtube.find(youtube.streamDir, song)?.let {
+                        youtube.offlineDir.mkdirs()
+                        keep(it, File(youtube.offlineDir, it.name))
+                    } ?: youtube.fetch(song, youtube.offlineDir)
+                }
                 saveCover(song)
                 json(JSONObject().put("id", song).put("size", saved.length()))
             }
@@ -402,9 +408,27 @@ class MonkeyServer(
         }
         // Whole or not at all.
         val next = File(deviceCopy.path + ".new")
-        next.writeText(JSONObject().put("items", items).toString())
+        FileOutputStream(next).use {
+            it.write(JSONObject().put("items", items).toString().toByteArray())
+            // On the disk before it takes the old one's place, in case the power goes.
+            it.fd.sync()
+        }
         if (!next.renameTo(deviceCopy)) throw ApiError(500, "The copy could not be saved.")
         return json(JSONObject().put("ok", true))
+    }
+
+    private val saving = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    /** Copies under another name first: a half-written file must never play. */
+    private fun keep(source: File, target: File): File {
+        val part = File(target.path + ".saving")
+        try {
+            source.copyTo(part, overwrite = true)
+            check(part.renameTo(target)) { "could not keep the file" }
+        } finally {
+            part.delete()
+        }
+        return target
     }
 
     // ---- covers ----
@@ -435,13 +459,17 @@ class MonkeyServer(
             "ogg", "opus" -> "audio/ogg"
             else -> "application/octet-stream"
         }
-        return MediaFile(file.length(), mime) { FileInputStream(file) }
+        // Says which copy this is, so a file that was replaced is never mixed with the old one.
+        val tag = "\"${file.length().toString(16)}-${file.lastModified().toString(16)}\""
+        return MediaFile(file.length(), mime, tag) { FileInputStream(file) }
     }
 
     /** Serves audio, including the partial requests that seeking needs. */
     private fun serveFile(session: IHTTPSession, media: MediaFile): Response {
-        // One stretch is served. A request for several is answered with the whole file.
-        val range = session.headers["range"]?.takeIf { ',' !in it }
+        // One stretch is served. A request for several is answered with the whole file,
+        // and so is a stretch asked of an older copy.
+        val since = session.headers["if-range"]
+        val range = session.headers["range"]?.takeIf { ',' !in it && (since == null || since == media.tag) }
             ?.let { Regex("bytes=(\\d*)-(\\d*)").find(it) }
             ?.takeIf { it.groupValues[1].isNotEmpty() || it.groupValues[2].isNotEmpty() }
         var start = range?.groupValues?.get(1)?.toLongOrNull() ?: 0L
@@ -458,11 +486,18 @@ class MonkeyServer(
                 addHeader("Content-Range", "bytes */${media.length}")
             }
         }
+        if (range == null && media.tag != null && session.headers["if-none-match"] == media.tag) {
+            return newFixedLengthResponse(Response.Status.NOT_MODIFIED, media.mime, "").apply { addHeader("ETag", media.tag) }
+        }
         val stream = media.open()
         skipFully(stream, start)
         val status = if (range != null) Response.Status.PARTIAL_CONTENT else Response.Status.OK
         return newFixedLengthResponse(status, media.mime, stream, end - start + 1).apply {
             addHeader("Accept-Ranges", "bytes")
+            if (media.tag != null) {
+                addHeader("ETag", media.tag)
+                addHeader("Cache-Control", "no-cache")
+            }
             if (range != null) addHeader("Content-Range", "bytes $start-$end/${media.length}")
         }
     }

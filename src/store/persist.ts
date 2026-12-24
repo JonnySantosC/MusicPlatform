@@ -12,7 +12,7 @@ const PERSIST_KEY = scoped(LIBRARY_KEY);
 const CORRUPT_KEY = scoped(`${LIBRARY_KEY}-unreadable-backup`);
 
 const PERSIST_KEYS: (keyof PlayerState)[] = [
-  "bookmarks",
+  "bookmarks", "localTracks",
   "tracks", "currentIndex", "volume", "enableBeat", "fluidSensitivity",
   "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle",
   "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",
@@ -70,6 +70,9 @@ export function loadInitialPersisted(): Partial<PlayerState> {
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     const clean = sanitizePersisted(parsed?.state ?? parsed) as Partial<PlayerState>;
+
+    // Older saves kept scanned music only in the queue.
+    clean.localTracks ??= (clean.tracks ?? []).filter((t) => t.source === "local");
 
     // Older saves stored only liked ids: rebuild the Track objects.
     if (!clean.favoriteTracks?.length && clean.favorites?.length) {

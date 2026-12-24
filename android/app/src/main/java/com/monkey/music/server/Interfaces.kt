@@ -13,7 +13,7 @@ fun interface WebFiles {
     fun open(path: String): InputStream?
 }
 
-class MediaFile(val length: Long, val mime: String, val open: () -> InputStream)
+class MediaFile(val length: Long, val mime: String, val tag: String?, val open: () -> InputStream)
 
 /** Music already stored on the phone. */
 interface DeviceMusic {

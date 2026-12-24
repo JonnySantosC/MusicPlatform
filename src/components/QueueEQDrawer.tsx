@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Reorder } from "framer-motion";
 import {
   X,
   GripVertical,
   Trash2,
-  Moon,
   Sliders,
   ListMusic,
   Play,
@@ -27,6 +26,8 @@ import { useSelection } from "../useSelection";
 import { inOrderOf } from "../utils/list";
 import { BulkBar } from "./BulkBar";
 import { BackgroundSounds } from "./BackgroundSounds";
+import { SleepTimer } from "./SleepTimer";
+import { miniPillBtn } from "./miniPill";
 import { tr, locale, said } from "../i18n";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
@@ -55,9 +56,6 @@ export function QueueEQDrawer({
     eqPreset,
     reverbMix,
     stereoPan,
-    sleepEndsAt,
-    sleepAtTrackEnd,
-    sleepAfterTrack,
     setQueueOrder,
     removeFromQueue,
     clearQueue,
@@ -71,8 +69,6 @@ export function QueueEQDrawer({
     deleteEQPreset,
     setReverbMix,
     setStereoPan,
-    startSleepTimer,
-    clearSleepTimer,
     setCurrentIndex,
     setIsPlaying,
   } = usePlayerStore(
@@ -88,9 +84,6 @@ export function QueueEQDrawer({
       eqPreset: s.eqPreset,
       reverbMix: s.reverbMix,
       stereoPan: s.stereoPan,
-      sleepEndsAt: s.sleepEndsAt,
-      sleepAtTrackEnd: s.sleepAtTrackEnd,
-      sleepAfterTrack: s.sleepAfterTrack,
       setQueueOrder: s.setQueueOrder,
       removeFromQueue: s.removeFromQueue,
       clearQueue: s.clearQueue,
@@ -104,14 +97,11 @@ export function QueueEQDrawer({
       deleteEQPreset: s.deleteEQPreset,
       setReverbMix: s.setReverbMix,
       setStereoPan: s.setStereoPan,
-      startSleepTimer: s.startSleepTimer,
-      clearSleepTimer: s.clearSleepTimer,
       setCurrentIndex: s.setCurrentIndex,
       setIsPlaying: s.setIsPlaying,
     }))
   );
 
-  const [nowTick, setNowTick] = useState(() => Date.now());
   const [presetName, setPresetName] = useState("");
   const alarmAt = useUiStore((s) => s.alarmAt);
   const [alarmTime, setAlarmTime] = useState("07:00");
@@ -126,16 +116,6 @@ export function QueueEQDrawer({
     pushToast(tr("Saved \"{value}\"", { value: presetName.trim() }), "success");
     setPresetName("");
   }
-
-  useEffect(() => {
-    if (!sleepEndsAt) return;
-    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [sleepEndsAt]);
-
-  const remainingMinutes = sleepEndsAt
-    ? Math.max(0, Math.ceil((sleepEndsAt - nowTick) / 60000))
-    : null;
 
   return (
     <aside
@@ -351,67 +331,7 @@ export function QueueEQDrawer({
             </button>
           )}
 
-          <div
-            style={{
-              padding: "10px 12px",
-              borderRadius: "12px",
-              background: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(255,255,255,0.10)",
-              fontSize: "0.78rem",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                marginBottom: "8px",
-              }}
-            >
-              <Moon size={14} /> {tr("Sleep Timer")}{" "}
-              {remainingMinutes !== null ? tr("({remainingMinutes}m left)", { remainingMinutes }) : ""}
-              {sleepAtTrackEnd ? tr("(end of song)") : ""}
-            </div>
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-              {[15, 30, 60].map((m) => (
-                <button
-                  key={m}
-                  onClick={() => {
-                    startSleepTimer(m);
-                    pushToast(tr("Sleep timer set for {m}m", { m }), "info");
-                  }}
-                  className="btn-glass"
-                  style={miniPillBtn}
-                >
-                  {m}m
-                </button>
-              ))}
-              <button
-                onClick={() => {
-                  sleepAfterTrack();
-                  pushToast(tr("Pausing when this song ends"), "info");
-                }}
-                className={`btn-glass ${sleepAtTrackEnd ? "btn-glass-active" : ""}`}
-                style={miniPillBtn}
-              >
-                {tr("End of song")}
-              </button>
-              {(sleepEndsAt || sleepAtTrackEnd) && (
-                <button
-                  onClick={clearSleepTimer}
-                  className="btn-glass"
-                  style={{
-                    ...miniPillBtn,
-                    color: "#ff9aab",
-                    borderColor: "rgba(255, 120, 140, 0.55)",
-                    background: "rgba(255, 80, 100, 0.26)",
-                  }}
-                >
-                  {tr("Off")}
-                </button>
-              )}
-            </div>
-          </div>
+          <SleepTimer />
 
           <BackgroundSounds />
 
@@ -858,11 +778,3 @@ const tinyIconBtn: React.CSSProperties = {
   flexShrink: 0,
 };
 
-const miniPillBtn: React.CSSProperties = {
-  padding: "5px 10px",
-  borderRadius: "999px",
-  fontSize: "0.72rem",
-  fontWeight: 600,
-  color: "#ffffff",
-  whiteSpace: "nowrap",
-};

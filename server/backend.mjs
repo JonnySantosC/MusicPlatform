@@ -4,7 +4,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import https from "node:https";
 import http from "node:http";
-import { execFile, spawn, spawnSync } from "node:child_process";
+import { pipeline } from "node:stream/promises";
+import { execFile, spawn } from "node:child_process";
 import { isAllowedRequest } from "./security.mjs";
 import { awayAddress, lanAddress } from "./net.mjs";
 import { createConnect } from "./connect.mjs";
@@ -103,23 +104,17 @@ function resolveYtDlp() {
 }
 
 function resolveFFmpeg() {
-  if (ffmpegResolved) return ffmpegResolved;
-  const localNames = process.platform === "win32" ? ["ffmpeg.exe", "ffmpeg"] : ["ffmpeg"];
-  for (const name of localNames) {
-    const candidate = path.join(BIN_DIR, name);
-    if (fs.existsSync(candidate)) {
-      ffmpegResolved = { available: true, localDir: BIN_DIR };
-      return ffmpegResolved;
+  ffmpegResolved ??= (async () => {
+    const localNames = process.platform === "win32" ? ["ffmpeg.exe", "ffmpeg"] : ["ffmpeg"];
+    if (localNames.some((name) => fs.existsSync(path.join(BIN_DIR, name)))) {
+      return { available: true, localDir: BIN_DIR };
     }
-  }
-  try {
-    const res = spawnSync("ffmpeg", ["-version"], { stdio: "ignore", windowsHide: true });
-    if (res.status === 0) {
-      ffmpegResolved = { available: true, localDir: null };
-      return ffmpegResolved;
-    }
-  } catch {}
-  ffmpegResolved = { available: false, localDir: null };
+    // Asked without blocking: everyone else keeps being served meanwhile.
+    const found = await new Promise((done) =>
+      execFile("ffmpeg", ["-version"], { windowsHide: true, timeout: 10_000 }, (err) => done(!err))
+    );
+    return { available: found, localDir: null };
+  })();
   return ffmpegResolved;
 }
 
@@ -227,7 +222,6 @@ async function ensureDir(dir) {
 }
 
 async function findInDirAsync(dir, id) {
-  await ensureDir(dir);
   for (const ext of CACHE_EXTS) {
     const p = path.join(dir, `${id}${ext}`);
     try {
@@ -236,6 +230,31 @@ async function findInDirAsync(dir, id) {
     } catch {}
   }
   return null;
+}
+
+/** Which of these songs are saved, with one look at the folder for all of them. */
+async function savedAmong(ids) {
+  const names = new Set(await fsp.readdir(OFFLINE_DIR).catch(() => []));
+  const found = new Set();
+  await Promise.all(
+    ids.map(async (id) => {
+      for (const ext of CACHE_EXTS) {
+        if (!names.has(`${id}${ext}`)) continue;
+        const st = await fsp.stat(path.join(OFFLINE_DIR, `${id}${ext}`)).catch(() => null);
+        if (st?.isFile() && st.size > 1000) return void found.add(id);
+      }
+    })
+  );
+  return found;
+}
+
+/** One save of a song at a time: two at once would undo each other's work. */
+const saving = new Map();
+function oneAtATime(id, job) {
+  const next = (saving.get(id) ?? Promise.resolve()).catch(() => {}).then(job);
+  saving.set(id, next);
+  next.catch(() => {}).then(() => saving.get(id) === next && saving.delete(id));
+  return next;
 }
 
 async function cleanupPartialFiles(dir, id) {
@@ -299,7 +318,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
     if (existing2) return existing2;
 
     const outTemplate = path.join(targetDir, `${id}.%(ext)s`);
-    const ff = resolveFFmpeg();
+    const ff = await resolveFFmpeg();
 
     const common = [
       "--no-playlist", "--no-warnings", "--socket-timeout", "10",
@@ -508,7 +527,12 @@ async function ytDlpPlaylist(listId) {
   });
 }
 
-async function toTrack(e, fallbackArtist) {
+async function toTracks(entries, fallbackArtist) {
+  const saved = await savedAmong(entries.map((e) => e.id));
+  return entries.map((e) => toTrack(e, fallbackArtist, saved));
+}
+
+function toTrack(e, fallbackArtist, saved) {
   return {
     id: e.id,
     title: e.track || e.title || "Untitled",
@@ -517,7 +541,7 @@ async function toTrack(e, fallbackArtist) {
     coverUrl: `/api/cover/${e.id}`,
     audioUrl: `/api/stream/${e.id}`,
     source: "youtube",
-    cached: Boolean(await findInDirAsync(OFFLINE_DIR, e.id)),
+    cached: saved.has(e.id),
   };
 }
 
@@ -547,8 +571,9 @@ function proxyImage(targetUrl, res) {
     targetUrl,
     { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) },
     (up) => {
-      if (up.statusCode && up.statusCode >= 400) {
-        res.statusCode = up.statusCode;
+      if (up.statusCode !== 200) {
+        up.resume();
+        res.statusCode = up.statusCode >= 400 ? up.statusCode : 502;
         res.end();
         return;
       }
@@ -585,21 +610,26 @@ async function saveOfflineCover(id) {
 
 async function serveAudioFile(filePath, mime, req, res) {
   const stat = await fsp.stat(filePath);
-  const range = req.headers.range;
+  // A stretch asked of an older copy is answered with the whole of this one.
+  const since = req.headers["if-range"];
+  let range = req.headers.range;
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Content-Type", mime);
+  // Says which copy this is, so a file that was replaced is never mixed with the old one.
+  const tag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  res.setHeader("ETag", tag);
+  if (!res.getHeader("Cache-Control")) res.setHeader("Cache-Control", "no-cache");
+  if (since && since !== tag) range = undefined;
 
-  const onStreamError = (stream) => {
-    stream.on("error", () => {
-      if (!res.headersSent) {
-        res.statusCode = 500;
-        res.end();
-      } else {
-        try { res.end(); } catch {}
-      }
-    });
-  };
+  // pipeline closes the file when the other end goes away (a skip or a seek
+  // abandons the request); pipe() would leave it open.
+  const send = (options) => pipeline(fs.createReadStream(filePath, options), res).catch(() => {});
 
+  if (!range && req.headers["if-none-match"] === tag) {
+    res.statusCode = 304;
+    res.end();
+    return;
+  }
   // One stretch is served. A request for several is answered with the whole file.
   const match = range && !range.includes(",") ? /bytes=(\d*)-(\d*)/.exec(range) : null;
   if (match && (match[1] || match[2])) {
@@ -625,9 +655,7 @@ async function serveAudioFile(filePath, mime, req, res) {
       res.end();
       return;
     }
-    const stream = fs.createReadStream(filePath, { start, end });
-    onStreamError(stream);
-    stream.pipe(res);
+    void send({ start, end });
   } else {
     res.statusCode = 200;
     res.setHeader("Content-Length", stat.size);
@@ -635,9 +663,7 @@ async function serveAudioFile(filePath, mime, req, res) {
       res.end();
       return;
     }
-    const stream = fs.createReadStream(filePath);
-    onStreamError(stream);
-    stream.pipe(res);
+    void send();
   }
 }
 
@@ -927,7 +953,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         }
         try {
           const { title, entries, more } = await ytDlpPlaylist(listId);
-          const tracks = await Promise.all(entries.map((e) => toTrack(e, "Unknown Artist")));
+          const tracks = await toTracks(entries, "Unknown Artist");
           sendJson(res, 200, { name: title, tracks, more });
         } catch (err) {
           sendError(res, 502, "Could not read that playlist. Check that it is public.", err);
@@ -943,7 +969,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           const asked = Math.trunc(Number(url.searchParams.get("limit")) || SEARCH_PAGE);
           const limit = Math.min(SEARCH_MOST, Math.max(SEARCH_PAGE, asked));
           const entries = video ? await ytDlpVideo(video) : await ytDlpSearch(q, limit);
-          const results = await Promise.all(entries.map((e) => toTrack(e, "Unknown Artist")));
+          const results = await toTracks(entries, "Unknown Artist");
           // More is likely if this helping added to the one before it.
           sendJson(res, 200, { results, more: !video && limit < SEARCH_MOST && entries.length > limit - SEARCH_PAGE });
         } catch (err) {
@@ -957,7 +983,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         try {
           // "Some artist mix" must not become "mix mix radio".
           const entries = await ytDlpSearch(`${seed.replace(/(\s+(mix|radio))+$/i, "")} mix radio`, 12);
-          const results = await Promise.all(entries.map((e) => toTrack(e, "Radio")));
+          const results = await toTracks(entries, "Radio");
           sendJson(res, 200, { results });
         } catch (err) {
           sendError(res, 500, "Radio mix failed. Try again.", err);
@@ -1020,12 +1046,8 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           .map((s) => s.trim())
           .filter((id) => SAFE_ID_RE.test(id))
           .slice(0, 500);
-        const results = {};
-        await Promise.all(
-          ids.map(async (id) => {
-            results[id] = Boolean(await findInDirAsync(OFFLINE_DIR, id));
-          })
-        );
+        const saved = await savedAmong(ids);
+        const results = Object.fromEntries(ids.map((id) => [id, saved.has(id)]));
         sendJson(res, 200, { results });
         return;
       }
@@ -1169,21 +1191,30 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           // "audio": the song's own upload, saved under the video's name.
           const audio = url.searchParams.get("audio") || "";
           const from = SAFE_ID_RE.test(audio) ? audio : id;
-          let tempFile = await findInDirAsync(STREAM_DIR, from);
-          if (!tempFile && from !== id) tempFile = await downloadToDir(from, STREAM_DIR, 120000);
-          let dest;
-          if (tempFile) {
-            await ensureDir(OFFLINE_DIR);
-            // A copy of the video saved before is replaced.
-            const before = await findInDirAsync(OFFLINE_DIR, id);
-            if (before && from !== id) await fsp.unlink(before).catch(() => {});
-            dest = path.join(OFFLINE_DIR, id + path.extname(tempFile));
-            await fsp.copyFile(tempFile, dest);
-          } else {
-            dest = await downloadToDir(id, OFFLINE_DIR, 120000);
-          }
-          const mark = path.join(OFFLINE_DIR, `${id}.from`);
-          if (from !== id) await fsp.writeFile(mark, from);
+          const dest = await oneAtATime(id, async () => {
+            let tempFile = await findInDirAsync(STREAM_DIR, from);
+            if (!tempFile && from !== id) tempFile = await downloadToDir(from, STREAM_DIR, 120000);
+            let saved;
+            if (tempFile) {
+              await ensureDir(OFFLINE_DIR);
+              // A copy of the video saved before is replaced.
+              const before = await findInDirAsync(OFFLINE_DIR, id);
+              if (before && from !== id) await fsp.unlink(before).catch(() => {});
+              saved = path.join(OFFLINE_DIR, id + path.extname(tempFile));
+              // Under another name until it is all there: a half-written file must never play.
+              const part = `${saved}.saving`;
+              try {
+                await fsp.copyFile(tempFile, part);
+                await fsp.rename(part, saved);
+              } finally {
+                await fsp.rm(part, { force: true });
+              }
+            } else {
+              saved = await downloadToDir(id, OFFLINE_DIR, 120000);
+            }
+            if (from !== id) await fsp.writeFile(path.join(OFFLINE_DIR, `${id}.from`), from);
+            return saved;
+          });
           await saveOfflineCover(id);
           const st = await fsp.stat(dest);
           sendJson(res, 200, { id, size: st.size });

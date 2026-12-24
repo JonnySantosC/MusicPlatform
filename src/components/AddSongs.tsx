@@ -20,6 +20,7 @@ export function AddSongs({ playlist }: { playlist: Playlist }) {
       favoriteTracks: s.favoriteTracks,
       playlists: s.playlists,
       recentlyPlayed: s.recentlyPlayed,
+      localTracks: s.localTracks,
       offlineTracks: s.offlineTracks,
       playCounts: s.playCounts,
       playHistory: s.playHistory,

@@ -1292,4 +1292,10 @@ export const es = {
   "Background sound volume": "Volumen del sonido de fondo",
   "They play on their own or under the music, and the sleep timer ends them.": "Suenan solos o con la música, y el temporizador de sueño los apaga.",
   "Finding more songs...": "Buscando más canciones...",
+  "The song changed, so nothing was bookmarked.": "La canción cambió, así que no se marcó nada.",
+  "Forget it?": "¿Olvidarla?",
+  "Forget this list": "Olvidar esta lista",
+  "The files stay where they are": "Los archivos siguen donde están",
+  "Find in your music": "Buscar en tu música",
+  "Find in your music...": "Busca en tu música...",
 } as const;

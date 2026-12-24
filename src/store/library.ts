@@ -14,6 +14,7 @@ export interface LibrarySource {
   playCounts: Record<string, { count: number; title: string; artist: string }>;
   playHistory: PlayHistoryEntry[];
   tasteSkips?: string[];
+  localTracks?: Track[];
 }
 
 /** Songs left out of recommendations, by themselves or with their playlist. */
@@ -57,6 +58,7 @@ export function knownTracks(lib: LibrarySource): Map<string, Track> {
     if (isYoutubeId(id)) map.set(id, youtubeTrack(id, info.title, info.artist));
   }
   const groups = [
+    lib.localTracks ?? [],
     Object.values(lib.offlineTracks),
     ...lib.playlists.map((p) => p.tracks),
     lib.favoriteTracks,
@@ -142,10 +144,10 @@ export function quickPicks(lib: LibrarySource, now: number, limit = 12): Track[]
 }
 
 /** Apple Music style lists that update themselves from your listening. */
-export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[] {
+export function smartPlaylists(lib: LibrarySource, now: number, allowed: (track: Track) => boolean = () => true): SmartPlaylist[] {
   const known = knownTracks(lib);
   const pick = (ids: string[]) =>
-    ids.map((id) => known.get(id)).filter((t): t is Track => Boolean(t)).slice(0, LIMIT);
+    ids.map((id) => known.get(id)).filter((t): t is Track => Boolean(t) && allowed(t!)).slice(0, LIMIT);
 
   const out = leftOut(lib);
   const recentCounts = new Map<string, number>();
@@ -185,7 +187,7 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
       description: tr("Saved in your library but not heard yet"),
       tracks: pick([...known.keys()].filter((id) => !lib.playCounts[id])),
     },
-    ...replayLists(lib, now),
+    ...replayLists(lib, now).map((list) => ({ ...list, tracks: list.tracks.filter(allowed) })),
   ];
 }
 

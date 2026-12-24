@@ -2,13 +2,11 @@ import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   FolderOpen,
-  Play,
   RefreshCw,
   Loader2,
   Smartphone,
   Download,
   Upload,
-  ListPlus,
   Sparkles,
   TrendingUp,
   Globe,
@@ -16,9 +14,9 @@ import {
 import { saveBlob } from "../utils/save";
 import { isAndroidApp } from "../android";
 import { usePlayerStore, type Track } from "../store/player";
-import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { Bookmarks } from "./Bookmarks";
+import { LocalSongs } from "./LocalSongs";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { Collection } from "./Collection";
 import { useUiStore } from "../store/ui";
@@ -26,27 +24,21 @@ import { tr, trn, said, locale } from "../i18n";
 
 export function LibraryView() {
   const {
-    tracks,
     playCounts,
     favoriteTracks,
     localFolder,
     setLocalFolder,
     addLocalTracks,
-    playTrackNow,
-    addToQueue,
     exportData,
     importData,
     createPlaylistWithTracks,
   } = usePlayerStore(
     useShallow((s) => ({
-      tracks: s.tracks,
       playCounts: s.playCounts,
       favoriteTracks: s.favoriteTracks,
       localFolder: s.localFolder,
       setLocalFolder: s.setLocalFolder,
       addLocalTracks: s.addLocalTracks,
-      playTrackNow: s.playTrackNow,
-      addToQueue: s.addToQueue,
       exportData: s.exportData,
       importData: s.importData,
       createPlaylistWithTracks: s.createPlaylistWithTracks,
@@ -155,8 +147,6 @@ export function LibraryView() {
       setMixLoading(false);
     }
   }
-
-  const localTracks = tracks.filter((t) => t.source === "local");
 
   return (
     <div style={{ maxWidth: "1000px", display: "flex", flexDirection: "column", gap: "24px" }}>
@@ -312,62 +302,12 @@ export function LibraryView() {
             {scanMessage}
           </div>
         )}
-        {localTracks.length > 0 && (
-          <div style={{ marginTop: "14px", display: "flex", flexDirection: "column", gap: "6px" }}>
-            <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
-              {tr("Indexed local tracks: {n}", { n: localTracks.length })}
-            </div>
-            {localTracks.slice(0, 8).map((t) => (
-              <div
-                key={t.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                  padding: "6px 10px",
-                  borderRadius: "10px",
-                  background: "rgba(0,0,0,0.28)",
-                }}
-              >
-                <img src={t.coverUrl} alt="" style={{ width: 32, height: 32, borderRadius: 6, objectFit: "cover" }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: "0.84rem", fontWeight: 600 }}>{t.title}</div>
-                  <div style={{ fontSize: "0.74rem", opacity: 0.68 }}>{t.artist}</div>
-                </div>
-                <button
-                  onClick={() => {
-                    void audioEngine.unlock();
-                    playTrackNow(t);
-                  }}
-                  style={iconMiniBtn}
-                >
-                  <Play size={14} />
-                </button>
-                <button onClick={() => addToQueue(t)} style={iconMiniBtn}>
-                  <ListPlus size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+        <LocalSongs />
       </section>
 
     </div>
   );
 }
-
-const iconMiniBtn: React.CSSProperties = {
-  background: "rgba(255,255,255,0.1)",
-  border: "1px solid rgba(255,255,255,0.18)",
-  color: "white",
-  width: "30px",
-  height: "30px",
-  borderRadius: "8px",
-  display: "grid",
-  placeItems: "center",
-  cursor: "pointer",
-  flexShrink: 0,
-};
 
 const pillBtn: React.CSSProperties = {
   display: "flex",

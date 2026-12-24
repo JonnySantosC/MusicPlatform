@@ -311,6 +311,7 @@ export function sanitizePersisted(data: unknown) {
     playCounts: record(data.playCounts, toPlayCounts),
     playHistory: list(data.playHistory, toHistory),
     recentlyPlayed: list(data.recentlyPlayed, toTracks),
+    localTracks: list(data.localTracks, toTracks),
     eqBands,
     eqPreset: str(data.eqPreset),
     customEqPresets: list(data.customEqPresets, toEqPresets),

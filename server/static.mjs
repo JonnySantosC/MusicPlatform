@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { pipeline } from "node:stream";
 import { PAGE_HEADERS } from "./headers.mjs";
 
 const TYPES = {
@@ -53,9 +54,8 @@ export function createStaticHandler(distDir) {
       res.end();
       return true;
     }
-    fs.createReadStream(file)
-      .on("error", () => res.destroy())
-      .pipe(res);
+    // pipeline closes the file when the other end goes away; pipe() does not.
+    pipeline(fs.createReadStream(file), res, () => {});
     return true;
   };
 }

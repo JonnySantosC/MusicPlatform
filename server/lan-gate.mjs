@@ -53,7 +53,12 @@ export function createLanGate(key, { manifestFile } = {}) {
   return function blocked(req, res) {
     const from = req.socket?.remoteAddress;
     if (isLoopbackAddress(from)) return false;
-    const url = new URL(req.url || "/", "http://monkey");
+    let url;
+    try {
+      url = new URL(req.url || "/", "http://monkey");
+    } catch {
+      return refuse(res, 400, "Bad address");
+    }
     const cookie = /(?:^|;\s*)monkey_key=([a-z0-9]+)/.exec(req.headers.cookie || "")?.[1];
     // An iPhone's Home Screen app has its own cookies, apart from Safari's, so
     // it is opened with the key. Only asked for by a phone already let in.

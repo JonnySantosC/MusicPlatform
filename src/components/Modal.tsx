@@ -1,5 +1,6 @@
 // A small window over the app: closes on Escape or a click outside.
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useDialogFocus } from "../useDialogFocus";
 import { useLostEscape } from "../useLostEscape";
 import { X } from "lucide-react";
 import { tr } from "../i18n";
@@ -16,11 +17,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    panel.current?.focus();
-    return () => before?.focus?.({ preventScroll: true });
-  }, []);
+  useDialogFocus(panel);
 
   // A button that turns itself off drops the focus: Escape must still close.
   useLostEscape(panel, onClose);

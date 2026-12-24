@@ -22,7 +22,14 @@ export function createDeviceSave(file = path.resolve(process.cwd(), ".device-sav
     if (!Object.values(items).every((v) => typeof v === "string")) throw new Error("not a copy");
     // One at a time, and whole or not at all.
     const next = writing.then(async () => {
-      await fsp.writeFile(`${file}.new`, JSON.stringify({ items }), { mode: 0o600 });
+      const handle = await fsp.open(`${file}.new`, "w", 0o600);
+      try {
+        await handle.writeFile(JSON.stringify({ items }));
+        // On the disk before it takes the old one's place, in case the power goes.
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
       await fsp.rename(`${file}.new`, file);
     });
     writing = next.catch(() => {});

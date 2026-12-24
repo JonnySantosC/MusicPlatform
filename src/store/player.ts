@@ -122,6 +122,8 @@ export interface PlayerState {
   playCounts: Record<string, { count: number; title: string; artist: string }>;
   playHistory: PlayHistoryEntry[];
   recentlyPlayed: Track[];
+  /** Music found by scanning: it stays whatever is in the queue. */
+  localTracks: Track[];
   eqBands: number[];
   eqPreset: string;
   pins: Pin[];
@@ -312,6 +314,8 @@ export interface PlayerState {
   setSleepFadeSeconds: (sec: number) => void;
   setLocalFolder: (folder: string) => void;
   addLocalTracks: (newTracks: Track[]) => void;
+  /** Empties the list of scanned music. The files stay where they are. */
+  forgetLocalTracks: () => void;
   toggleOfflineOnly: () => void;
   exportData: () => string;
   importData: (json: string) => boolean;
@@ -331,7 +335,7 @@ export interface PlayerState {
 
 export const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
-  recentlyPlayed: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
+  recentlyPlayed: [], localTracks: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
   followedShows: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
@@ -499,6 +503,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   playCounts: persisted.playCounts ?? {},
   playHistory: persisted.playHistory ?? [],
   recentlyPlayed: persisted.recentlyPlayed ?? [],
+  localTracks: persisted.localTracks ?? [],
   eqBands: persisted.eqBands ?? [...EQ_PRESETS.Flat],
   eqPreset: persisted.eqPreset ?? "Flat",
   customEqPresets: persisted.customEqPresets ?? [],
@@ -1134,14 +1139,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   addLocalTracks: (newTracks) =>
     set((s) => {
-      const existingIds = new Set(s.tracks.map((t) => t.id));
-      const additions = newTracks.filter((t) => !existingIds.has(t.id));
-      if (additions.length === 0) return s;
+      // Scanned again, a song takes its new details and keeps its place.
+      const fresh = new Map(newTracks.map((t) => [t.id, t]));
+      const kept = s.localTracks.map((t) => fresh.get(t.id) ?? t);
+      const have = new Set(kept.map((t) => t.id));
+      const localTracks = [...kept, ...[...fresh.values()].filter((t) => !have.has(t.id))];
+      const queued = new Set(s.tracks.map((t) => t.id));
+      const additions = newTracks.filter((t) => !queued.has(t.id));
+      if (additions.length === 0) return { localTracks };
       const merged = [...s.tracks, ...additions];
       const curId = s.tracks[s.currentIndex]?.id;
       const newIdx = curId ? merged.findIndex((t) => t.id === curId) : s.currentIndex;
-      return { tracks: merged, currentIndex: newIdx >= 0 ? newIdx : 0 };
+      return { localTracks, tracks: merged, currentIndex: newIdx >= 0 ? newIdx : 0 };
     }),
+  forgetLocalTracks: () => set({ localTracks: [] }),
 
   toggleOfflineOnly: () => set((s) => ({ offlineOnly: !s.offlineOnly })),
 
@@ -1160,7 +1171,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       }
       // Restoring means the library becomes what the backup holds, not a mix
       // of the two. Settings the file does not mention stay as they are.
-      const patch: Partial<PlayerState> = { ...emptyLibrary(), ...found };
+      // Backups made before scanned music was listed keep the list as it is.
+      const patch: Partial<PlayerState> = { ...emptyLibrary(), localTracks: get().localTracks, ...found };
       const tracks = patch.tracks ?? get().tracks;
       const index = patch.currentIndex ?? get().currentIndex;
       patch.currentIndex = Math.min(Math.max(0, index), Math.max(0, tracks.length - 1));

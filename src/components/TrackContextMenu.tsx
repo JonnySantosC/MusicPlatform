@@ -50,6 +50,8 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   const leftOutOfMixes = usePlayerStore((s) => s.tasteSkips.includes(track.id));
   const computer = useUiStore((s) => Boolean(s.remote?.player));
   const panel = useRef<HTMLDivElement>(null);
+  // Where the keyboard was, to go back there.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const [position, setPosition] = useState({ left: menu.x, top: menu.y });
 
   // Keep the whole menu on screen, however many entries it has.
@@ -75,7 +77,13 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
 
   function onKeyDown(e: React.KeyboardEvent) {
     e.stopPropagation(); // arrows move in the menu, not the volume or song
-    if (e.key === "Escape") return close();
+    // Leaving with Tab closes the menu, as menus do.
+    if (e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      close();
+      opener?.focus?.({ preventScroll: true });
+      return;
+    }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const items = [...(panel.current?.querySelectorAll("button") ?? [])];
@@ -192,7 +200,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       {entry(<Share2 size={14} />, tr("Share Song"), () => void shareSong(track))}
       {player.tracks[player.currentIndex]?.id === track.id &&
         track.source !== "radio" &&
-        entry(<Bookmark size={14} />, tr("Bookmark This Moment"), bookmarkNow)}
+        entry(<Bookmark size={14} />, tr("Bookmark This Moment"), () => bookmarkNow(track.id))}
       {track.source === "youtube" &&
         entry(
           <Download size={14} />,

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useDialogFocus } from "../useDialogFocus";
 import { motion } from "framer-motion";
 import { X, Plus, Check, ListMusic } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -25,6 +26,8 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
     }))
   );
   const [name, setName] = useState("");
+  const panel = useRef<HTMLDivElement>(null);
+  useDialogFocus(panel);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -60,7 +63,13 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
       }}
     >
       <motion.div
+        ref={panel}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation(); // app shortcuts stay off while the window is open
+          if (e.key === "Escape") onClose();
+        }}
         initial={{ opacity: 0, scale: 0.94, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         className="liquid-glass-ios"

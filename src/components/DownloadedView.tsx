@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useDeferredValue, useRef } from "react";
 import {
   HardDrive,
   Trash2,
@@ -53,26 +53,32 @@ export function DownloadedView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  /** Which request is the newest: an older answer arriving late is ignored. */
+  const asked = useRef(0);
   async function loadList() {
+    const mine = ++asked.current;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/offline/list");
       if (!res.ok) throw new Error(tr("list failed"));
       const data = await res.json();
-      setFiles(Array.isArray(data.files) ? data.files : []);
+      if (mine === asked.current) setFiles(Array.isArray(data.files) ? data.files : []);
     } catch {
+      if (mine !== asked.current) return;
       setFiles([]);
       setError(tr("Could not load offline downloads."));
     } finally {
-      setLoading(false);
+      if (mine === asked.current) setLoading(false);
     }
   }
 
   // Reload when a download finishes elsewhere (e.g. auto-download).
   const downloadCount = Object.keys(library.offlineTracks).length;
+  // Songs saved one after another (a kept playlist) ask for the list once.
   useEffect(() => {
-    void loadList();
+    const id = window.setTimeout(() => void loadList(), asked.current ? 500 : 0);
+    return () => window.clearTimeout(id);
   }, [downloadCount]);
 
   const rows = useMemo(() => {
@@ -114,7 +120,8 @@ export function DownloadedView() {
   }
 
   // What is on screen is also what plays.
-  const shown = query.trim() ? rows.filter((r) => arrange([r.track], query, "custom").length) : rows;
+  const typed = useDeferredValue(query);
+  const shown = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
   const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
   const chapters = rows.filter((r) => isChapter(r.track)).length;
   const songCount = rows.length - chapters;

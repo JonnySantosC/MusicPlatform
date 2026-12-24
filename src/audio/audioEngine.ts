@@ -1283,6 +1283,8 @@ class AudioEngine {
     const clamped = Math.max(0, Math.min(1, v)) * (this.ducked ? 0.3 : 1) * this.sleepRatio * this.fadeRatio;
     this.deckA.volume = 1;
     this.deckB.volume = 1;
+    // Without the mixer an iPhone ignores a level, but it does obey "muted".
+    if (this.direct) this.deckA.muted = this.deckB.muted = clamped === 0;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.01);
     }

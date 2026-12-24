@@ -647,6 +647,22 @@ html:has(.now-playing-shell) {
   }
 }
 
+.bar-more {
+  display: contents;
+}
+/* A narrower bar has no room for it beside the title: it shows when the keyboard reaches it. */
+@media (max-width: 1300px) {
+  .bar-more {
+    display: block;
+    width: 0;
+    overflow: hidden;
+  }
+  .bar-more:focus-within {
+    width: auto;
+    overflow: visible;
+  }
+}
+
 /* Phones: keep play, next, queue and full screen. The full screen player has the rest. */
 @media (max-width: 620px) {
   .player-bar-extra {
