@@ -17,6 +17,7 @@ import { IOS } from "../platform";
 import { LockScreen } from "./lockScreen";
 import { noteBook } from "../books";
 import { jumpFrom, loadSegments, segmentsOf } from "../segments";
+import { trimJump } from "../trim";
 import { songAudioOf } from "../songAudio";
 import { tr } from "../i18n";
 
@@ -295,13 +296,16 @@ class AudioEngine {
           !this.crossfadeActive &&
           !this.isSeeking &&
           dur > fadeSec + 3 &&
-          cur >= dur - fadeSec
+          // A stop time of your own is where the next song fades in.
+          cur >= this.stopsAt(state, dur) - fadeSec &&
+          cur < this.stopsAt(state, dur) + 1.5
         ) {
           this.maybeStartCrossfade(fadeSec);
         }
       }
 
       // Checked here, not in the animation loop, so it also works in the background.
+      if (isActive) this.keepToTimes(el, cur, dur);
       if (isActive) this.skipSilentEnding(el, cur, dur);
       if (isActive) this.skipTalking(el, cur, dur);
 
@@ -562,6 +566,10 @@ class AudioEngine {
 
     const playStandby = () => {
       if (token !== this.crossfadeToken || !this.ctx) return;
+
+      // It fades in from where you like it to start.
+      const from = usePlayerStore.getState().songTrims[nextTrack.id]?.start;
+      if (from && from < standby.duration - 2) standby.currentTime = from;
 
       const t0 = this.ctx.currentTime;
       this.activeDeckGain?.gain.linearRampToValueAtTime(0, t0 + fadeSec);
@@ -1178,6 +1186,18 @@ class AudioEngine {
     } catch {}
   }
 
+  /** The start and stop times you set for this song. */
+  private keepToTimes(el: HTMLAudioElement, position: number, duration: number) {
+    const state = usePlayerStore.getState();
+    const track = state.tracks[state.currentIndex];
+    if (!track || track.source === "radio" || !state.isPlaying || el.paused) return;
+    if (this.isSeeking || this.pendingSeek !== null || this.crossfadeActive) return;
+    // Not yet the song on screen: its times would be someone else's.
+    if (this.currentLoadedUrl !== track.audioUrl) return;
+    const to = trimJump(state.songTrims[track.id], position, duration);
+    if (to !== null) el.currentTime = to;
+  }
+
   /** Jumps over the talking in a music video, when that is switched on. */
   private skipTalking(el: HTMLAudioElement, position: number, duration: number) {
     const state = usePlayerStore.getState();
@@ -1190,6 +1210,11 @@ class AudioEngine {
     if (this.currentLoadedUrl !== track.audioUrl) return;
     const to = jumpFrom(segmentsOf(track.id), position, duration);
     if (to !== null) el.currentTime = to;
+  }
+
+  private stopsAt(state: ReturnType<typeof usePlayerStore.getState>, duration: number) {
+    const end = state.songTrims[state.tracks[state.currentIndex]?.id ?? ""]?.end;
+    return end && end < duration - 1 ? end : duration;
   }
 
   private skipSilentEnding(el: HTMLAudioElement, position: number, duration: number) {

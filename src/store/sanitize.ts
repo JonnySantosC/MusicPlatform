@@ -1,3 +1,4 @@
+import { cleanTrim, type Trim } from "../trim";
 import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
 import { MOST_PLACES, type Place } from "../places";
 import type { Album } from "../discover";
@@ -180,6 +181,17 @@ function toLyricOffsets(v: unknown): Record<string, number> {
   return Object.fromEntries(entries.slice(-MAX_LYRIC_SONGS));
 }
 
+function toTrims(v: unknown): Record<string, Trim> {
+  if (!isObj(v)) return {};
+  const entries: [string, Trim][] = [];
+  for (const [id, raw] of Object.entries(v)) {
+    if (!isObj(raw)) continue;
+    const trim = cleanTrim(num(raw.start, 0, 36_000), num(raw.end, 0, 36_000));
+    if (trim) entries.push([id, trim]);
+  }
+  return Object.fromEntries(entries.slice(-MAX_LYRIC_SONGS));
+}
+
 function toLyricVersions(v: unknown): Record<string, string> {
   if (!isObj(v)) return {};
   const entries = Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].length < 40);
@@ -312,6 +324,7 @@ export function sanitizePersisted(data: unknown) {
     playHistory: list(data.playHistory, toHistory),
     recentlyPlayed: list(data.recentlyPlayed, toTracks),
     localTracks: list(data.localTracks, toTracks),
+    songTrims: record(data.songTrims, toTrims),
     eqBands,
     eqPreset: str(data.eqPreset),
     customEqPresets: list(data.customEqPresets, toEqPresets),

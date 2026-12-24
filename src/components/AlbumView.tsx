@@ -3,6 +3,7 @@ import { Check, Loader2, Play, Plus, Save, Shuffle } from "lucide-react";
 import { useUiStore } from "../store/ui";
 import { usePlayerStore } from "../store/player";
 import { useLoad } from "../useLoad";
+import { useCoverTint } from "../useCoverTint";
 import { matchSongs, playSongs, type SongName } from "../match";
 import { shuffled, totalTime } from "../utils/list";
 import { pushToast } from "../utils/toast";
@@ -19,6 +20,7 @@ export function AlbumView() {
   const [saving, setSaving] = useState<number | null>(null);
   const inLibrary = usePlayerStore((s) => s.savedAlbums.some((a) => a.id === id));
   const album = result.data;
+  const tint = useCoverTint(album?.artwork);
   if (!album) return <LoadState result={result} />;
 
   const songs: SongName[] = album.tracks.map((t) => ({ ...t, artwork: album.artwork }));
@@ -40,7 +42,7 @@ export function AlbumView() {
 
   return (
     <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
-      <header className="glass-panel view-header">
+      <header {...tint}>
         <div className="cover-collage">
           <img src={album.artwork} alt="" />
         </div>

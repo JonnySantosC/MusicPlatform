@@ -107,6 +107,9 @@ interface UiState {
   /** The song whose other uploads are being offered. */
   songVersionFor: Track | null;
   setSongVersionFor: (track: Track | null) => void;
+  /** The song whose start and stop times are being set. */
+  timesFor: Track | null;
+  setTimesFor: (track: Track | null) => void;
   djOn: boolean;
   /** When the wake-up alarm goes off, or null. */
   alarmAt: number | null;
@@ -191,6 +194,7 @@ export const useUiStore = create<UiState>((set, get) => {
   jam: null,
   jamOpen: false,
   songVersionFor: null,
+  timesFor: null,
   djOn: false,
   alarmAt: null,
   setAlarm: (alarmAt) => set({ alarmAt }),
@@ -230,6 +234,7 @@ export const useUiStore = create<UiState>((set, get) => {
     set((s) => (s.jam ? { jam: { ...s.jam, added: [song, ...s.jam.added].slice(0, 20) } } : s)),
   setJamOpen: (jamOpen) => set({ jamOpen, menu: null }),
   setSongVersionFor: (songVersionFor) => set({ songVersionFor, menu: null }),
+  setTimesFor: (timesFor) => set({ timesFor, menu: null }),
 
   setPipWindow: (pipWindow) => set({ pipWindow }),
 

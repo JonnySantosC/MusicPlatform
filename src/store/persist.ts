@@ -12,7 +12,7 @@ const PERSIST_KEY = scoped(LIBRARY_KEY);
 const CORRUPT_KEY = scoped(`${LIBRARY_KEY}-unreadable-backup`);
 
 const PERSIST_KEYS: (keyof PlayerState)[] = [
-  "bookmarks", "localTracks",
+  "bookmarks", "localTracks", "songTrims",
   "tracks", "currentIndex", "volume", "enableBeat", "fluidSensitivity",
   "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle",
   "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",

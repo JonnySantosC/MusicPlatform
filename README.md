@@ -165,6 +165,12 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Bookmarks:** save a moment in a song, episode or chapter (the Bookmark
   button in full screen, the song's menu, or B) and play from there later; they
   are listed in Library.
+- **Start and stop times:** from a song's menu, skip a long intro, talking or
+  a long ending every time that song plays.
+- **Your own music files:** what you scan stays listed in Library, whatever is
+  in the queue.
+- **Cover colours:** playlist and album pages take the colour of their cover.
+- **Downloads in order:** by when they were saved, title, artist or size.
 - **Skip 15 / 30 seconds:** on podcasts and audiobooks the shuffle and repeat
   buttons become back 15 and forward 30, on the lock screen too.
 - **Instrumental breaks:** synced lyrics show three dots filling up while there

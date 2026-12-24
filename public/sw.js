@@ -4,15 +4,19 @@ const BUILD_ID = "__MONKEY_BUILD_ID__";
 const PRECACHE = [/*__MONKEY_PRECACHE__*/];
 
 const CACHE_NAME = `monkey-${BUILD_ID}`;
-const SHELL = ["/index.html", "/manifest.json", "/manifest.es.json", "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"];
+// Without these the app cannot open; the pictures and names are only nice to have.
+const SHELL = ["/index.html"];
+const EXTRAS = ["/manifest.json", "/manifest.es.json", "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"];
+const fresh = (url) => new Request(url, { cache: "reload" });
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) =>
-        cache.addAll([...SHELL, ...PRECACHE].map((u) => new Request(u, { cache: "reload" })))
-      )
+    caches.open(CACHE_NAME).then(async (cache) => {
+      // All of the app or none of it: half a version must never take over.
+      await cache.addAll([...SHELL, ...PRECACHE].map(fresh));
+      // One picture that will not load must not hold the update back.
+      await Promise.all(EXTRAS.map((url) => cache.add(fresh(url)).catch(() => {})));
+    })
   );
 });
 

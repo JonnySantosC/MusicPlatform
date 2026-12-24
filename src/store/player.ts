@@ -1,3 +1,4 @@
+import type { Trim } from "../trim";
 import { shuffled, putBack } from "../utils/list";
 import { withPlace, type Place } from "../places";
 import type { HomeCard } from "../homeCards";
@@ -122,6 +123,7 @@ export interface PlayerState {
   playCounts: Record<string, { count: number; title: string; artist: string }>;
   playHistory: PlayHistoryEntry[];
   recentlyPlayed: Track[];
+  songTrims: Record<string, Trim>;
   /** Music found by scanning: it stays whatever is in the queue. */
   localTracks: Track[];
   eqBands: number[];
@@ -314,6 +316,8 @@ export interface PlayerState {
   setSleepFadeSeconds: (sec: number) => void;
   setLocalFolder: (folder: string) => void;
   addLocalTracks: (newTracks: Track[]) => void;
+  /** Your own start and stop time for a song; null plays it whole again. */
+  setSongTrim: (trackId: string, trim: Trim | null) => void;
   /** Empties the list of scanned music. The files stay where they are. */
   forgetLocalTracks: () => void;
   toggleOfflineOnly: () => void;
@@ -335,7 +339,7 @@ export interface PlayerState {
 
 export const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
-  recentlyPlayed: [], localTracks: [], customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
+  recentlyPlayed: [], localTracks: [], songTrims: {}, customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
   followedShows: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
@@ -504,6 +508,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   playHistory: persisted.playHistory ?? [],
   recentlyPlayed: persisted.recentlyPlayed ?? [],
   localTracks: persisted.localTracks ?? [],
+  songTrims: persisted.songTrims ?? {},
   eqBands: persisted.eqBands ?? [...EQ_PRESETS.Flat],
   eqPreset: persisted.eqPreset ?? "Flat",
   customEqPresets: persisted.customEqPresets ?? [],
@@ -1153,6 +1158,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return { localTracks, tracks: merged, currentIndex: newIdx >= 0 ? newIdx : 0 };
     }),
   forgetLocalTracks: () => set({ localTracks: [] }),
+  setSongTrim: (trackId, trim) =>
+    set((s) => {
+      const songTrims = { ...s.songTrims };
+      if (trim) songTrims[trackId] = trim;
+      else delete songTrims[trackId];
+      return { songTrims };
+    }),
 
   toggleOfflineOnly: () => set((s) => ({ offlineOnly: !s.offlineOnly })),
 

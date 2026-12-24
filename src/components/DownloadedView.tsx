@@ -121,7 +121,19 @@ export function DownloadedView() {
 
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
-  const shown = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
+  const found = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
+  const [order, setOrder] = useState<"saved" | "title" | "artist" | "size">("saved");
+  // Books stay together at the end, in chapter order.
+  const shown = [
+    ...found
+      .filter((r) => !isChapter(r.track))
+      .sort((a, b) =>
+        order === "saved" ? (b.file.modified ?? 0) - (a.file.modified ?? 0)
+        : order === "size" ? b.file.size - a.file.size
+        : a.track[order].localeCompare(b.track[order])
+      ),
+    ...found.filter((r) => isChapter(r.track)),
+  ];
   const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
   const chapters = rows.filter((r) => isChapter(r.track)).length;
   const songCount = rows.length - chapters;
@@ -229,13 +241,22 @@ export function DownloadedView() {
       ) : (
         <>
           {rows.length > 1 && (
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label={tr("Find in Downloads")}
-              placeholder={tr("Find in Downloads...")}
-              className="text-input"
-            />
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label={tr("Find in Downloads")}
+                placeholder={tr("Find in Downloads...")}
+                className="text-input"
+                style={{ flex: 1, minWidth: "180px" }}
+              />
+              <select className="text-input" value={order} aria-label={tr("Sort Downloads")} onChange={(e) => setOrder(e.target.value as typeof order)}>
+                <option value="saved">{tr("Recently saved")}</option>
+                <option value="title">{tr("Title")}</option>
+                <option value="artist">{tr("Artist")}</option>
+                <option value="size">{tr("Largest first")}</option>
+              </select>
+            </div>
           )}
           <div style={{ display: "flex", gap: "8px" }}>
             <button

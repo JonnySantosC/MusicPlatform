@@ -14,6 +14,7 @@ import { FloatingPlayer } from "./components/FloatingPlayer";
 import { JamPanel } from "./components/JamPanel";
 import { PromptModal } from "./components/PromptModal";
 import { SongVersion } from "./components/SongVersion";
+import { SongTimes } from "./components/SongTimes";
 import { BlendModal } from "./components/BlendModal";
 import { GuessGame } from "./components/GuessGame";
 import { Samples } from "./components/Samples";
@@ -245,6 +246,7 @@ export default function App() {
       <CarMode />
       <SongInfo />
       <SongVersion />
+      <SongTimes />
 
       <ShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 

@@ -837,6 +837,26 @@ html:has(.now-playing-shell) {
   padding: clamp(16px, 2vw, 28px);
   border-radius: 20px;
 }
+.glass-panel.view-header-tinted {
+  background:
+    linear-gradient(135deg, rgb(var(--tint) / 0.46), rgb(var(--tint) / 0.1) 68%),
+    rgba(28, 32, 54, calc(var(--glass-alpha) + 0.04));
+}
+.times-row {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.times-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+}
+.times-row input {
+  width: 110px;
+}
 .eyebrow {
   font-size: 0.74rem;
   opacity: 0.72;

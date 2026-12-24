@@ -22,6 +22,7 @@ import { toCsv } from "../songList";
 import { listMessage } from "../shareList";
 import { saveBlob } from "../utils/save";
 import { PinButton } from "./PinButton";
+import { useCoverTint } from "../useCoverTint";
 import { AddSongs } from "./AddSongs";
 import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
@@ -88,6 +89,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const saved = downloadable.filter((t) => offlineTracks[t.id]).length;
   const allDownloaded = downloadable.length > 0 && saved === downloadable.length;
   const covers = [...new Set(tracks.map((t) => t.coverUrl).filter(Boolean))].slice(0, 4);
+  const tint = useCoverTint(playlist.cover ?? covers[0]);
   const length = totalTime(tracks);
   const twice = extraCopies(tracks);
 
@@ -170,7 +172,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
 
   return (
     <div style={{ maxWidth: "960px", display: "flex", flexDirection: "column", gap: "18px" }}>
-      <header className="glass-panel view-header">
+      <header {...tint}>
         <div className="cover-slot">
           <div className={`cover-collage ${!playlist.cover && covers.length === 4 ? "cover-collage-4" : ""}`}>
             {playlist.cover ? (
