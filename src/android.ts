@@ -118,11 +118,26 @@ function report() {
   );
 }
 
+/** Where the bottom bar sits, so a gap under it shows in the test's log. */
+function layout() {
+  const box = (query: string) => {
+    const r = document.querySelector(query)?.getBoundingClientRect();
+    return r ? `${Math.round(r.top)}-${Math.round(r.bottom)}` : "none";
+  };
+  const probe = document.body.appendChild(document.createElement("div"));
+  probe.style.cssText = "position:absolute;padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)";
+  const { paddingTop, paddingBottom } = getComputedStyle(probe);
+  probe.remove();
+  const tab = document.querySelector(".bottom-nav button");
+  return `layout height=${window.innerHeight} screen=${window.screen.height} env=${paddingTop}/${paddingBottom} nav=${box(".bottom-nav")} tab=${tab ? Math.round(tab.getBoundingClientRect().bottom) : "none"} player=${box("footer")}`;
+}
+
 /** A quick check, run by the automated tests on an emulator. */
 async function selfTest() {
   const log = (text: string) => window.MonkeyAndroid!.log(`SELFTEST ${text}`);
   try {
     log("started");
+    log(layout());
     const res = await fetch("/api/search?q=beethoven%20symphony");
     const data = await res.json();
     log(`search ${res.status} ${data.results?.length ?? data.error}`);

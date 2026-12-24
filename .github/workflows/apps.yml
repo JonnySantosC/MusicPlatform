@@ -141,7 +141,8 @@ jobs:
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          # Android 15 draws apps behind the system bars, as current phones do.
+          api-level: 35
           arch: x86_64
           target: google_apis
           emulator-build: "13610412"

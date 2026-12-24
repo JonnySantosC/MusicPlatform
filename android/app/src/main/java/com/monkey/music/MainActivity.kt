@@ -132,6 +132,7 @@ class MainActivity : Activity() {
             frame.setOnApplyWindowInsetsListener { v, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime() or WindowInsets.Type.displayCutout())
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                Log.i("Monkey", "INSETS top=${bars.top} bottom=${bars.bottom} density=${resources.displayMetrics.density}")
                 insets
             }
         }

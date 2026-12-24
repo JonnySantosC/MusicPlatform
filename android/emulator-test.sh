@@ -51,6 +51,9 @@ emulator_gone() {
 wait_for "APP_READY" 120 || fail "the app did not start"
 echo "::notice title=Android::app installed, started and loaded"
 
+wait_for "SELFTEST layout" 30 && grep -E "SELFTEST layout|Monkey.*INSETS" logcat.txt | sed 's/.*Monkey *([^)]*): //' | sort -u |
+  while read -r line; do echo "::notice title=Android layout::$line"; done
+
 if [ "$selftest" != "true" ]; then
   for _ in $(seq 1 90); do
     alive || emulator_gone
