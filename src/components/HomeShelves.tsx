@@ -4,9 +4,10 @@ import { Blend, Car, Compass, GalleryVerticalEnd, Gamepad2, Infinity as Infinity
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
-import { daylist, knownTracks } from "../store/library";
+import { daylist, knownTracks, quickPicks } from "../store/library";
 import { CHOICES, quizPool } from "../quiz";
-import { artistKey, isBlocked } from "../store/blocking";
+import { artistKey, artistName, isBlocked } from "../store/blocking";
+import { songMenu } from "../songMenu";
 import { audioEngine } from "../audio/audioEngine";
 import { playFlow } from "../flow";
 import { buildWeekly } from "../weekly";
@@ -90,11 +91,17 @@ export function HomeShelves() {
       setDriveBusy(false);
     }
   }
+  // Chosen when Home opens, so the boxes do not shuffle about under your finger.
+  const picks = useMemo(() => {
+    const allowed = (t: Track) => !isBlocked(t, { blockedSongs, blockedArtists }) && (!offlineOnly || t.id in library.offlineTracks);
+    return quickPicks(library, now, 36).filter(allowed).slice(0, 12);
+  }, [library, now, offlineOnly, blockedSongs, blockedArtists]);
   const hidden = usePlayerStore((s) => s.hiddenCards);
   const compact = usePlayerStore((s) => s.compactMode);
   const [editing, setEditing] = useState(false);
   // Which boxes there is something to put in.
   const available: Record<HomeCard, boolean> = {
+    picks: picks.length >= 4,
     flow: true,
     weekly: hasTaste,
     dj: djSupported(),
@@ -124,6 +131,42 @@ export function HomeShelves() {
                   {item.cover ? <img src={item.cover} alt="" /> : item.round ? <User size={18} /> : <ListMusic size={18} />}
                 </span>
                 <span className="ellipsis">{item.name}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {shows("picks") && (
+        <section aria-label={tr("Quick Picks")}>
+          <div className="shelf-head">
+            <span className="eyebrow">{tr("Quick Picks")}</span>
+            <button
+              className="btn-glass pill"
+              onClick={() => {
+                void audioEngine.unlock();
+                usePlayerStore.getState().replaceQueueAndPlay(picks, 0);
+              }}
+            >
+              <Play size={14} /> {tr("Play All")}
+            </button>
+          </div>
+          <div className="quick-picks">
+            {picks.map((track, index) => (
+              <button
+                key={track.id}
+                {...songMenu(track)}
+                className="btn-glass quick-pick"
+                onClick={() => {
+                  void audioEngine.unlock();
+                  usePlayerStore.getState().replaceQueueAndPlay(picks, index);
+                }}
+              >
+                <img src={track.coverUrl} alt="" loading="lazy" />
+                <span>
+                  <span className="ellipsis">{track.title}</span>
+                  <span className="ellipsis">{artistName(track.artist)}</span>
+                </span>
               </button>
             ))}
           </div>

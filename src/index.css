@@ -1174,8 +1174,11 @@ html:has(.now-playing-shell) {
 .mix-card h2 {
   font-size: 1.1rem;
 }
-/* "tuesday evening" reads as a title. */
-.daylist h2 {
+/* "tuesday evening" reads as a sentence; Spanish does not capitalise every word. */
+.daylist h2::first-letter {
+  text-transform: uppercase;
+}
+html[lang="en"] .daylist h2 {
   text-transform: capitalize;
 }
 .mix-card p {
@@ -3086,3 +3089,70 @@ body.compact-mode .playlist-row {
 .users-row small { flex-basis: 100%; font-size: 0.76rem; opacity: 0.8; }
 .users-row .pin-input { width: 190px; letter-spacing: 0.2em; }
 .users-row .pin-input::placeholder { letter-spacing: normal; }
+
+/* ---------- Quick Picks on Home ---------- */
+section > .shelf-head + .quick-picks {
+  margin-top: 16px;
+}
+.quick-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+}
+.quick-picks .quick-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 10px 6px 6px;
+  border-radius: 14px;
+  text-align: left;
+  color: #fff;
+}
+.quick-pick img {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.quick-pick > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.quick-pick > span > span + span {
+  font-size: 0.72rem;
+  font-weight: 500;
+  opacity: 0.72;
+}
+body.compact-mode .quick-pick img {
+  width: 34px;
+  height: 34px;
+}
+@media (max-width: 899px) {
+  .quick-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Four rows on a phone; Play All still takes the rest. */
+  .quick-picks .quick-pick:nth-child(n + 9) {
+    display: none;
+  }
+}
+
+/* The length of the song at the end of a seek bar; press for the time left. */
+.seek-end {
+  min-width: 5ch;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: pointer;
+  /* A taller target that leaves the row the height it was. */
+  margin: -4px 0;
+}

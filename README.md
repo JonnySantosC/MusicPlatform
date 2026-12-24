@@ -73,6 +73,11 @@ and recordings over 15 minutes). Volume follows the side buttons.
   between (on Home, once you follow a show).
 - **Jump back in:** Home keeps the playlists, albums, artists and moods you
   played last.
+- **Quick Picks:** up to twelve single songs on Home for this time of day, from
+  what you have been playing and liking; one press plays.
+- **Replay:** Smart Playlists keeps a list of your most played songs for each of
+  the last six months.
+- **Time left:** press the song length at the end of a seek bar.
 - **Your Home:** **Customize** picks which boxes show and their size. **Compact
   Mode** (there, or in Settings) turns them into small squares on a phone and a
   computer.

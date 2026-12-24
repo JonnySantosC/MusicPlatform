@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Play, Shuffle, Save, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
-import { smartPlaylists, type SmartPlaylist } from "../store/library";
+import { smartPlaylists } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
@@ -21,7 +21,7 @@ export function SmartPlaylistsView() {
       playHistory: s.playHistory,
     }))
   );
-  const [openId, setOpenId] = useState<SmartPlaylist["id"]>("on-repeat");
+  const [openId, setOpenId] = useState("on-repeat");
   const [now] = useState(() => Date.now());
 
   const lists = useMemo(() => smartPlaylists(library, now), [library, now]);

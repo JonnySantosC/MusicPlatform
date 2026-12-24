@@ -1228,4 +1228,10 @@ export const es = {
   "Expand sidebar": "Expandir la barra lateral",
   "Collapse or expand the sidebar": "Contraer o expandir la barra lateral",
   "{h} hr {m} min": "{h} h {m} min",
+  "Quick Picks": "Selecciones rápidas",
+  "Show time left": "Mostrar el tiempo restante",
+  "Show song length": "Mostrar la duración",
+  "Replay: {when}": "Lo más escuchado: {when}",
+  "{n} play that month": "{n} reproducción ese mes",
+  "{n} plays that month": "{n} reproducciones ese mes",
 } as const;

@@ -2,6 +2,7 @@
 import { tr } from "./i18n";
 
 export const HOME_CARDS = [
+  ["picks", tr("Quick Picks")],
   ["flow", tr("My Flow")],
   ["weekly", tr("Discover Weekly")],
   ["dj", tr("Monkey DJ")],

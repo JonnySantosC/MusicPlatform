@@ -2,7 +2,7 @@
 // and the Downloaded page.
 import type { PlayHistoryEntry, Playlist, Track } from "./player";
 import { artistKey, artistName } from "./blocking";
-import { tr, locale } from "../i18n";
+import { tr, trn, locale } from "../i18n";
 
 export interface LibrarySource {
   tracks: Track[];
@@ -68,7 +68,8 @@ export function knownTracks(lib: LibrarySource): Map<string, Track> {
 }
 
 export interface SmartPlaylist {
-  id: "on-repeat" | "rediscover" | "recently-liked" | "never-played";
+  /** "on-repeat", "rediscover", ..., or "replay-2026-03" for a month. */
+  id: string;
   name: string;
   description: string;
   tracks: Track[];
@@ -76,6 +77,69 @@ export interface SmartPlaylist {
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 const LIMIT = 50;
+
+/** A month needs this many different songs before it is worth a list. */
+const REPLAY_FEWEST = 3;
+const REPLAY_MONTHS = 6;
+const REPLAY_SONGS = 25;
+
+/** Apple Music style Replay: the most played songs of each recent month. */
+export function replayLists(lib: LibrarySource, now: number): SmartPlaylist[] {
+  const known = knownTracks(lib);
+  const out = leftOut(lib);
+  const months = new Map<string, { at: number; counts: Map<string, number> }>();
+  for (const h of lib.playHistory) {
+    if (h.at > now || out.has(h.id) || !known.has(h.id)) continue;
+    const date = new Date(h.at);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    let month = months.get(key);
+    if (!month) months.set(key, (month = { at: h.at, counts: new Map() }));
+    month.counts.set(h.id, (month.counts.get(h.id) ?? 0) + 1);
+  }
+  return [...months.entries()]
+    .filter(([, month]) => month.counts.size >= REPLAY_FEWEST)
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, REPLAY_MONTHS)
+    .map(([key, month]) => ({
+      id: `replay-${key}`,
+      name: tr("Replay: {when}", { when: new Date(month.at).toLocaleDateString(locale(), { month: "long", year: "numeric" }) }),
+      description: trn(
+        [...month.counts.values()].reduce((a, b) => a + b, 0),
+        "{n} play that month",
+        "{n} plays that month"
+      ),
+      tracks: [...month.counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, REPLAY_SONGS)
+        .map(([id]) => known.get(id)!),
+    }));
+}
+
+/**
+ * Single songs for right now: what you play around this hour, what you have been
+ * playing lately and what you like, leaving out what you have only just heard.
+ */
+export function quickPicks(lib: LibrarySource, now: number, limit = 12): Track[] {
+  const out = leftOut(lib);
+  const part = dayPart(now);
+  const score = new Map<string, number>();
+  const add = (id: string, points: number) => score.set(id, (score.get(id) ?? 0) + points);
+  const justHeard = new Set<string>();
+  for (const h of lib.playHistory) {
+    const age = now - h.at;
+    if (age < 0 || age >= MONTH) continue;
+    if (age < 60 * 60 * 1000) justHeard.add(h.id);
+    add(h.id, dayPart(h.at) === part ? 3 : 1);
+  }
+  for (const id of lib.favorites) add(id, 2);
+  const known = knownTracks(lib);
+  return [...score.entries()]
+    .filter(([id]) => !out.has(id) && !justHeard.has(id))
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => known.get(id))
+    .filter((t): t is Track => Boolean(t) && t!.source !== "radio" && t!.source !== "podcast")
+    .slice(0, limit);
+}
 
 /** Apple Music style lists that update themselves from your listening. */
 export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[] {
@@ -121,6 +185,7 @@ export function smartPlaylists(lib: LibrarySource, now: number): SmartPlaylist[]
       description: tr("Saved in your library but not heard yet"),
       tracks: pick([...known.keys()].filter((id) => !lib.playCounts[id])),
     },
+    ...replayLists(lib, now),
   ];
 }
 

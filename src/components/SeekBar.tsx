@@ -6,6 +6,22 @@ import { audioEngine } from "../audio/audioEngine";
 import { formatTime } from "../utils/time";
 import { tr } from "../i18n";
 
+/** The song's length, or with a press, what is left of it. */
+function EndTime({ at, duration }: { at: number; duration: number }) {
+  const left = usePlayerStore((s) => s.showTimeLeft);
+  return (
+    <button
+      type="button"
+      className="seek-end"
+      aria-pressed={left}
+      title={left ? tr("Show song length") : tr("Show time left")}
+      onClick={() => usePlayerStore.getState().toggleTimeLeft()}
+    >
+      {left && duration > 0 ? `-${formatTime(Math.max(0, duration - at))}` : formatTime(duration)}
+    </button>
+  );
+}
+
 /** The one in the bar at the bottom: seeks when you let go. */
 export function BarSeek({ track }: { track: Track | undefined }) {
   const progress = usePlayerStore((s) => s.progress);
@@ -42,7 +58,7 @@ export function BarSeek({ track }: { track: Track | undefined }) {
         }}
         style={{ flex: 1 }}
       />
-      <span>{live ? "" : formatTime(duration)}</span>
+      {live ? <span /> : <EndTime at={shown} duration={duration} />}
     </div>
   );
 }
@@ -65,7 +81,7 @@ export function FullSeek() {
       />
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", opacity: 0.78 }}>
         <span>{formatTime(progress || 0)}</span>
-        <span>{formatTime(duration || 0)}</span>
+        <EndTime at={progress || 0} duration={duration || 0} />
       </div>
     </div>
   );

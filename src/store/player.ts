@@ -101,7 +101,6 @@ export const EQ_PRESETS: Record<string, number[]> = {
 
 // Each user of this device has their own.
 const PERSIST_KEY = scoped(LIBRARY_KEY);
-const LEGACY_KEY = scoped("monkey-music-store");
 const CORRUPT_KEY = scoped(`${LIBRARY_KEY}-unreadable-backup`);
 
 export interface PlayerState {
@@ -172,6 +171,8 @@ export interface PlayerState {
   iosLiquidGlass: boolean;
   glassClarity: number;
   compactMode: boolean;
+  /** The seek bars show what is left of a song in place of its length. */
+  showTimeLeft: boolean;
   /** The sidebar shows icons only. */
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
@@ -320,6 +321,7 @@ export interface PlayerState {
   toggleIosLiquidGlass: () => void;
   setGlassClarity: (v: number) => void;
   toggleCompactMode: () => void;
+  toggleTimeLeft: () => void;
   setPlaybackRate: (rate: number) => void;
   setReverbMix: (mix: number) => void;
   setStereoPan: (pan: number) => void;
@@ -348,7 +350,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",
   "playCounts", "playHistory", "recentlyPlayed", "eqBands", "eqPreset",
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
-  "iosLiquidGlass", "glassClarity", "compactMode", "sidebarCollapsed",
+  "iosLiquidGlass", "glassClarity", "compactMode", "sidebarCollapsed", "showTimeLeft",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
@@ -396,9 +398,7 @@ function loadInitialPersisted(): Partial<PlayerState> {
   if (typeof window === "undefined") return {};
   let raw: string | null = null;
   try {
-    raw =
-      window.localStorage.getItem(PERSIST_KEY) ??
-      window.localStorage.getItem(LEGACY_KEY);
+    raw = window.localStorage.getItem(PERSIST_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     const clean = sanitizePersisted(parsed?.state ?? parsed) as Partial<PlayerState>;
@@ -625,6 +625,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   iosLiquidGlass: persisted.iosLiquidGlass ?? true,
   glassClarity: persisted.glassClarity ?? 78,
   compactMode: persisted.compactMode ?? false,
+  showTimeLeft: persisted.showTimeLeft ?? false,
   sidebarCollapsed: persisted.sidebarCollapsed ?? false,
   playbackRate: persisted.playbackRate ?? 1,
   showSpeeds: persisted.showSpeeds ?? {},
@@ -1253,6 +1254,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   toggleIosLiquidGlass: () => set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
   setGlassClarity: (v) => set({ glassClarity: Math.max(0, Math.min(100, v)) }),
   toggleCompactMode: () => set((s) => ({ compactMode: !s.compactMode })),
+  toggleTimeLeft: () => set((s) => ({ showTimeLeft: !s.showTimeLeft })),
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   toggleHomeCard: (id) =>
     set((s) => ({
@@ -1368,12 +1370,9 @@ function writeSaved(snapshot: Partial<PlayerState>) {
   try {
     window.localStorage.setItem(PERSIST_KEY, JSON.stringify(snapshot));
   } catch {
-    // Old copies first, then the oldest listening history.
-    window.localStorage.removeItem(LEGACY_KEY);
+    // A set-aside damaged copy first, then the oldest listening history.
     window.localStorage.removeItem(CORRUPT_KEY);
     const trimmed = { ...snapshot, playHistory: snapshot.playHistory?.slice(0, 500) };
     window.localStorage.setItem(PERSIST_KEY, JSON.stringify(trimmed));
   }
-  // The very old save is no longer needed once the current one is written.
-  window.localStorage.removeItem(LEGACY_KEY);
 }

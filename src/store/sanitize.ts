@@ -348,6 +348,7 @@ export function sanitizePersisted(data: unknown) {
     iosLiquidGlass: bool(data.iosLiquidGlass),
     glassClarity: num(data.glassClarity, 0, 100),
     compactMode: bool(data.compactMode),
+    showTimeLeft: bool(data.showTimeLeft),
     sidebarCollapsed: bool(data.sidebarCollapsed),
     playbackRate: num(data.playbackRate, 0.5, 2),
     reverbMix: num(data.reverbMix, 0, 1),
