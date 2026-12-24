@@ -21,6 +21,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { toCsv } from "../songList";
 import { listMessage } from "../shareList";
 import { saveBlob } from "../utils/save";
+import { Suggested } from "./Suggested";
 import { PinButton } from "./PinButton";
 import { useCoverTint } from "../useCoverTint";
 import { AddSongs } from "./AddSongs";
@@ -412,6 +413,8 @@ function Contents({ playlist }: { playlist: Playlist }) {
           {view.map(row)}
         </ul>
       )}
+
+      {!pick.selecting && !query && <Suggested playlist={playlist} />}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { startRadio } from "../radio";
 import { TrackRow } from "./TrackRow";
 import { PinButton } from "./PinButton";
 import { Concerts } from "./Concerts";
+import { FansAlsoLike } from "./FansAlsoLike";
 import { AlbumGrid } from "./AlbumGrid";
 import { useLoad } from "../useLoad";
 import type { Album } from "../discover";
@@ -167,6 +168,8 @@ export function ArtistView() {
           <AlbumGrid albums={albums.slice(0, 18)} />
         </section>
       )}
+
+      <FansAlsoLike artist={name} />
 
       <Concerts artist={name} />
 

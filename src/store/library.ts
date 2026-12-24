@@ -155,6 +155,10 @@ export function smartPlaylists(lib: LibrarySource, now: number, allowed: (track:
     if (now - h.at < MONTH) recentCounts.set(h.id, (recentCounts.get(h.id) ?? 0) + 1);
   }
   const playedRecently = new Set(recentCounts.keys());
+  const earlierCounts = new Map<string, number>();
+  for (const h of lib.playHistory) {
+    if (now - h.at >= MONTH) earlierCounts.set(h.id, (earlierCounts.get(h.id) ?? 0) + 1);
+  }
 
   return [
     {
@@ -164,6 +168,17 @@ export function smartPlaylists(lib: LibrarySource, now: number, allowed: (track:
       tracks: pick(
         [...recentCounts.entries()]
           .filter(([id, count]) => count > 1 && !out.has(id))
+          .sort((a, b) => b[1] - a[1])
+          .map(([id]) => id)
+      ),
+    },
+    {
+      id: "repeat-rewind",
+      name: tr("Repeat Rewind"),
+      description: tr("Once on repeat, not heard this month"),
+      tracks: pick(
+        [...earlierCounts.entries()]
+          .filter(([id, count]) => count >= 3 && !playedRecently.has(id) && !out.has(id))
           .sort((a, b) => b[1] - a[1])
           .map(([id]) => id)
       ),

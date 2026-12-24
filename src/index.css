@@ -599,6 +599,48 @@ html:has(.now-playing-shell) {
   border-radius: 8px;
 }
 
+.suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.suggested-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.suggested > .pill {
+  align-self: flex-start;
+}
+.similar-artists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+.similar-artist {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px;
+  border-radius: 16px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.similar-artist img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.similar-artist span {
+  max-width: 100%;
+}
+
 .lyric-line.active {
   font-size: clamp(1.15rem, 1.6vw, 1.65rem);
   font-weight: 800;

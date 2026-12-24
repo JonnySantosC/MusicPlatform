@@ -1316,4 +1316,12 @@ export const es = {
   "Sort Downloads": "Ordenar Descargas",
   "Recently saved": "Guardadas recientemente",
   "Largest first": "Más grandes primero",
+  "Suggested songs": "Canciones sugeridas",
+  "Refresh": "Actualizar",
+  "Show suggestions": "Ver sugerencias",
+  "Added \"{title}\"": "Se añadió \"{title}\"",
+  "Add {title} to this playlist": "Añadir {title} a esta playlist",
+  "Fans also like": "A sus fans también les gusta",
+  "Repeat Rewind": "Vuelve a escuchar",
+  "Once on repeat, not heard this month": "Las repetías y este mes no las has escuchado",
 } as const;

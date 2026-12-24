@@ -73,6 +73,11 @@ and recordings over 15 minutes). Volume follows the side buttons.
   between (on Home, once you follow a show).
 - **Jump back in:** Home keeps the playlists, albums, artists and moods you
   played last.
+- **Suggested songs:** under a playlist, more like what is in it, added one at a
+  time (on mobile data only when you ask).
+- **Fans also like:** artist pages show who else turns up in music like theirs.
+- **Repeat Rewind:** a smart playlist of songs you once played a lot and have not
+  heard this month.
 - **Quick Picks:** up to twelve single songs on Home for this time of day, from
   what you have been playing and liking; one press plays.
 - **Replay:** Smart Playlists keeps a list of your most played songs for each of
