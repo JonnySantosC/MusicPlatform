@@ -112,6 +112,13 @@ and recordings over 15 minutes). Volume follows the side buttons.
   offline, including ones you add later (on Wi-Fi only).
 - **Podcasts:** New Episodes lists the last month of the shows you follow, and
   each show and audiobook remembers its own speed, apart from your music.
+- **Music videos with talking:** with **Skip Talking Parts** on, a music video
+  that runs longer than its song plays the song's own audio upload, so there is
+  no talking and the lyrics line up.
+- **Storage and reset** (Settings): delete all downloads, clear temporary files,
+  reset Home and recommendations (likes and playlists stay), or erase everything.
+- **Voice search** (Android app, and the browser on the computer itself) and
+  **Save queue** as a playlist.
 - **Shuffle** gives every song a turn before any comes back.
 - **A song that is gone:** if YouTube withdraws an upload, another copy of the
   same song is found and put in its place.

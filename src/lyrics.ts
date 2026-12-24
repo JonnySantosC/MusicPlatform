@@ -129,10 +129,7 @@ export function useLyrics(track: Track | null): Lyrics {
   // A video known to be longer than its song, still playing as the video: the
   // song's timing would run ahead of the singer.
   const swapped = Boolean(track && songAudioOf(track));
-  const runsAhead = useSongAudio((s) => {
-    const found = s.known[id];
-    return Boolean(found) && !swapped;
-  });
+  const runsAhead = useSongAudio((s) => Boolean(s.known[id]) && !swapped);
   const chosen = usePlayerStore((s) => s.lyricVersions[id]);
   const stored = usePlayerStore((s) => s.lyricOffsets[id]);
   const [loaded, setLoaded] = useState<{ id: string; versions: Version[] }>({ id: "", versions: [] });

@@ -166,7 +166,8 @@ function check() {
     const found = known[track.id];
     let next: Track | null = null;
     if (songAudioOf(track)) {
-      if (!wanted) next = withOwnAudio(track, found ? found.video : undefined);
+      // A downloaded one stays: the file saved is the song's audio.
+      if (!wanted && !state.offlineTracks[track.id]) next = withOwnAudio(track, found ? found.video : undefined);
     } else {
       // A downloaded song plays the file that was downloaded.
       if (state.offlineTracks[track.id] || !track.duration || !isMusicVideo(track)) continue;
