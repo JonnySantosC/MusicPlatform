@@ -652,14 +652,24 @@ html:has(.now-playing-shell) {
 }
 /* A narrower bar has no room for it beside the title: it shows when the keyboard reaches it. */
 @media (max-width: 1300px) {
-  .bar-more {
+  .bar-more:not(:focus-within) {
     display: block;
-    width: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
     overflow: hidden;
+    clip-path: inset(50%);
   }
-  .bar-more:focus-within {
-    width: auto;
-    overflow: visible;
+  .bar-more:not(:focus-within) button {
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0;
+  }
+}
+/* The compact bar has no room for it at all. */
+@media (max-width: 1050px) {
+  .player-bar-extra.bar-more {
+    display: none;
   }
 }
 
