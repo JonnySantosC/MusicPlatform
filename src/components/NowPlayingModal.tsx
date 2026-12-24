@@ -515,7 +515,7 @@ export function NowPlayingModal({
                     onClick={cycleRepeat}
                     className={`btn-glass ${repeat !== "off" ? "btn-glass-active" : ""}`}
                     aria-label={tr("Cycle repeat mode")}
-                    title={tr("Repeat: {repeat}", { repeat })}
+                    title={repeat === "off" ? tr("Repeat: OFF") : repeat === "all" ? tr("Repeat: ALL") : tr("Repeat: ONE")}
                   >
                     {repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
                   </button>

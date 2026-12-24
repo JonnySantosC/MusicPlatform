@@ -6,9 +6,9 @@ import { useUiStore } from "../store/ui";
 import { PlaylistFolders } from "./PlaylistFolders";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { Collection } from "./Collection";
-import { tr } from "../i18n";
+import { tr, trn } from "../i18n";
 
-const songs = (count: number) => `${count} song${count === 1 ? "" : "s"}`;
+const songs = (count: number) => trn(count, "{n} song", "{n} songs");
 
 export function PlaylistsView() {
   const playlists = usePlayerStore((s) => s.playlists);

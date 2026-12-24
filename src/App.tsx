@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useLayoutEffect } from "react";
+import { useCallback, useEffect, useMemo, useState, useLayoutEffect, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Home,
@@ -21,6 +21,9 @@ import {
   Maximize2,
   Save,
   Keyboard,
+  EyeOff,
+  PanelLeftClose,
+  PanelLeftOpen,
   TrendingUp,
   Wand2,
   X,
@@ -80,6 +83,8 @@ import { usePlayerStore } from "./store/player";
 import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
 import { tr, trn, locale } from "./i18n";
+
+type SideTool = false | null | { name: string; hint?: string; icon: ReactNode; run: () => void; on?: boolean; wide?: boolean };
 
 const QUICK_MIXES = [
   { label: tr("Synthwave"), seed: "synthwave retrowave mix" },
@@ -192,6 +197,8 @@ export default function App() {
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? window.innerWidth < 900 : false
   );
+  const sidebarCollapsed = usePlayerStore((s) => s.sidebarCollapsed);
+  const rail = !isMobile && sidebarCollapsed;
   const [radioLoading, setRadioLoading] = useState(false);
   const [radioSeed, setRadioSeed] = useState("");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -269,6 +276,11 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       // Ctrl+K / Cmd+K works everywhere, also while typing.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        if (!e.repeat) usePlayerStore.getState().toggleSidebar();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         const ui = useUiStore.getState();
@@ -618,34 +630,40 @@ export default function App() {
         >
           {!isMobile && (
           <aside
-            className={iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}
+            className={`sidebar ${rail ? "sidebar-rail" : ""} ${iosLiquidGlass === false ? "glass-panel" : "liquid-glass-ios"}`}
             style={{
-              width: isMobile ? "auto" : "clamp(215px, 15vw, 305px)",
+              width: isMobile ? "auto" : rail ? 68 : "clamp(215px, 15vw, 305px)",
               margin: isMobile
                 ? "10px 12px 0"
                 : "clamp(12px, 1vw, 22px) 0 0 clamp(12px, 1vw, 22px)",
               borderRadius: isMobile ? "16px" : "clamp(16px, 1.3vw, 24px)",
               padding: isMobile
                 ? "10px 12px"
-                : "clamp(16px, 1.6vw, 28px) clamp(10px, 1vw, 18px)",
+                : rail
+                ? "14px 8px"
+                : "clamp(14px, 1.3vw, 24px) clamp(10px, 1vw, 18px)",
               display: "flex",
               flexDirection: isMobile ? "row" : "column",
               alignItems: isMobile ? "center" : "stretch",
-              gap: "6px",
+              gap: isMobile ? "6px" : "4px",
               flexShrink: 0,
               overflowY: "auto",
+              overflowX: isMobile ? "auto" : "hidden",
             }}
           >
-            <div
-              style={{
-                fontSize: isMobile ? "1rem" : "clamp(1.1rem, 1.2vw, 1.5rem)",
-                fontWeight: 800,
-                padding: isMobile ? "0 8px" : "0 10px 12px",
-                letterSpacing: "-0.02em",
-                marginRight: isMobile ? "auto" : 0,
-              }}
-            >
-              Monkey Music
+            <div className="side-head" style={{ marginRight: isMobile ? "auto" : 0 }}>
+              {!rail && <div className="side-brand">Monkey Music</div>}
+              {!isMobile && (
+                <button
+                  className="btn-glass side-toggle"
+                  onClick={() => usePlayerStore.getState().toggleSidebar()}
+                  aria-label={rail ? tr("Expand sidebar") : tr("Collapse sidebar")}
+                  aria-expanded={!rail}
+                  title={`${rail ? tr("Expand sidebar") : tr("Collapse sidebar")} (Ctrl+B)`}
+                >
+                  {rail ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+                </button>
+              )}
             </div>
 
             {[
@@ -655,6 +673,8 @@ export default function App() {
               { id: "liked", label: tr("Liked Music"), icon: Heart },
               { id: "downloaded", label: tr("Downloaded"), icon: Download },
               { id: "library", label: tr("Library"), icon: Library },
+              // The full list is below when the sidebar is open.
+              ...(rail ? [{ id: "playlists", label: tr("Playlists"), icon: ListMusic }] : []),
               { id: "smart", label: tr("Smart Playlists"), icon: Wand2 },
               { id: "stats", label: tr("Your Sound"), icon: TrendingUp },
               { id: "settings", label: tr("Settings"), icon: Settings },
@@ -664,17 +684,21 @@ export default function App() {
                 <button
                   key={id}
                   onClick={() => setActiveNav(id as Parameters<typeof setActiveNav>[0])}
-                  className={
-                    active ? "btn-glass btn-glass-active" : "btn-glass"
-                  }
+                  className={`side-item btn-glass ${active ? "btn-glass-active" : ""}`}
+                  aria-label={rail ? label : undefined}
+                  aria-current={active ? "page" : undefined}
+                  title={rail ? label : undefined}
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "flex-start",
+                    justifyContent: rail ? "center" : "flex-start",
+                    flexShrink: 0,
                     gap: isMobile ? "6px" : "11px",
                     padding: isMobile
                       ? "8px 10px"
-                      : "clamp(7px, 0.75vw, 11px) 12px",
+                      : rail
+                      ? "8px 0"
+                      : "clamp(6px, 0.55vw, 9px) 12px",
                     borderRadius: "12px",
                     color: "white",
                     fontSize: isMobile
@@ -689,117 +713,53 @@ export default function App() {
                     size={isMobile ? 15 : 17}
                     fill={id === "liked" && active ? "#ff4d8d" : "none"}
                   />
-                  {label}
+                  {!rail && label}
                 </button>
               );
             })}
 
-            <button
-              className="btn-glass pill"
-              style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
-              onClick={() => setPaletteOpen(true)}
-              title={tr("Quick search (Ctrl+K)")}
-            >
-              <Search size={13} /> {tr("Quick Search")}
-            </button>
-            {remote && (
-              <button
-                className="btn-glass pill"
-                style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
-                onClick={() => useUiStore.getState().setRemoteOpen(true)}
-              >
-                <Monitor size={13} /> {tr("Computer")}
-              </button>
-            )}
-            {/* A Jam is started on the computer itself. */}
-            {!isAndroidApp() && !remote && (
-            <button
-              className={`btn-glass pill ${jamRunning ? "btn-glass-active" : ""}`}
-              style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.76rem", flexShrink: 0 }}
-              onClick={() => useUiStore.getState().setJamOpen(true)}
-              title={tr("Let friends on your Wi-Fi add songs")}
-            >
-              <Users size={13} /> {jamRunning ? tr("Jam On") : tr("Jam")}
-            </button>
-            )}
-            {privateSession && (
-              <button
-                className="btn-glass btn-glass-active pill"
-                style={{ justifyContent: "center", padding: "7px 10px", fontSize: "0.74rem", flexShrink: 0 }}
-                onClick={() => usePlayerStore.getState().togglePrivateSession()}
-                title={tr("Nothing you play is remembered. Click to turn off.")}
-              >
-                {tr("Private Session")}
-              </button>
-            )}
+            <div className="side-tools">
+              {(
+                [
+                  // Folded, the Search icon is enough, and "?" still shows the shortcuts.
+                  !rail && { name: tr("Quick Search"), hint: tr("Quick search (Ctrl+K)"), icon: <Search size={14} />, run: () => setPaletteOpen(true), wide: true },
+                  remote && { name: tr("Computer"), icon: <Monitor size={14} />, run: () => useUiStore.getState().setRemoteOpen(true) },
+                  // A Jam is started on the computer itself.
+                  !isAndroidApp() && !remote && {
+                    name: jamRunning ? tr("Jam On") : tr("Jam"), hint: tr("Let friends on your Wi-Fi add songs"), icon: <Users size={14} />,
+                    run: () => useUiStore.getState().setJamOpen(true), on: jamRunning,
+                  },
+                  privateSession && {
+                    name: tr("Private Session"), hint: tr("Nothing you play is remembered. Click to turn off."), icon: <EyeOff size={14} />,
+                    run: () => usePlayerStore.getState().togglePrivateSession(), on: true, wide: true,
+                  },
+                  !isMobile && { name: tr("Mini"), hint: tr("Switch to compact Mini-Player Widget"), icon: <Minimize2 size={14} />, run: toggleMiniPlayerMode },
+                  !isMobile && !rail && { name: tr("Keys"), hint: tr("Keyboard Shortcuts (?)"), icon: <Keyboard size={14} />, run: () => setShortcutsOpen(true) },
+                ] as SideTool[]
+              ).map(
+                (tool) =>
+                  tool && (
+                    <button
+                      key={tool.name}
+                      className={`btn-glass side-tool ${tool.wide ? "side-tool-wide" : ""} ${tool.on ? "btn-glass-active" : ""}`}
+                      onClick={tool.run}
+                      aria-label={rail ? tool.name : undefined}
+                      title={rail ? tool.name : tool.hint}
+                    >
+                      {tool.icon}
+                      {!rail && <span>{tool.name}</span>}
+                    </button>
+                  )
+              )}
+            </div>
 
             {!isMobile && (
               <div
-                style={{
-                  display: "flex",
-                  gap: "6px",
-                  marginTop: "8px",
-                }}
+                className="side-playlists"
               >
-                <button
-                  onClick={toggleMiniPlayerMode}
-                  className="btn-glass"
-                  style={{
-                    flex: 1,
-                    padding: "7px 9px",
-                    borderRadius: "10px",
-                    fontSize: "0.74rem",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "5px",
-                  }}
-                  title={tr("Switch to compact Mini-Player Widget")}
-                >
-                  <Minimize2 size={13} /> {tr("Mini")}
-                </button>
-                <button
-                  onClick={() => setShortcutsOpen(true)}
-                  className="btn-glass"
-                  style={{
-                    flex: 1,
-                    padding: "7px 9px",
-                    borderRadius: "10px",
-                    fontSize: "0.74rem",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "5px",
-                  }}
-                  title={tr("Keyboard Shortcuts (?)")}
-                >
-                  <Keyboard size={13} /> {tr("Keys")}
-                </button>
-              </div>
-            )}
-
-            {!isMobile && activeNav !== "settings" && (
-              <div
-                style={{
-                  marginTop: "12px",
-                  paddingTop: "10px",
-                  borderTop: "1px solid rgba(255,255,255,0.14)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "4px",
-                  minHeight: 0,
-                  flex: 1,
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "0 8px 6px",
-                  }}
-                >
+                <div className="side-playlists-head">
                   <span
+                    className="side-label"
                     style={{
                       fontSize: "0.72rem",
                       letterSpacing: "0.1em",
@@ -811,12 +771,17 @@ export default function App() {
                     {tr("Playlists")}
                   </span>
                   <button
-                    onClick={() => setCreatingPlaylist((v) => !v)}
+                    onClick={() => {
+                      // Naming one needs room to type.
+                      if (rail) usePlayerStore.getState().toggleSidebar();
+                      setCreatingPlaylist((v) => rail || !v);
+                    }}
                     className="btn-glass"
                     aria-label={tr("Create playlist")}
                     style={{
-                      width: "24px",
-                      height: "24px",
+                      width: "28px",
+                      height: "28px",
+                      flexShrink: 0,
                       borderRadius: "7px",
                     }}
                     title={tr("Create playlist")}
@@ -825,7 +790,7 @@ export default function App() {
                   </button>
                 </div>
 
-                {creatingPlaylist && (
+                {creatingPlaylist && !rail && (
                   <form
                     onSubmit={handleCreateSidebarPlaylist}
                     style={{
@@ -868,16 +833,23 @@ export default function App() {
                   </form>
                 )}
 
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "3px",
-                    overflowY: "auto",
-                    paddingRight: "2px",
-                  }}
-                >
-                  {playlists.length === 0 ? (
+                <div className="side-list">
+                  {rail ? (
+                    playlists.map((pl) => {
+                      const cover = pl.cover ?? pl.tracks[0]?.coverUrl;
+                      return (
+                        <button
+                          key={pl.id}
+                          onClick={() => openPlaylist(pl.id)}
+                          className={`btn-glass side-cover ${activeNav === "playlist" && selectedPlaylistId === pl.id ? "btn-glass-active" : ""}`}
+                          aria-label={pl.name}
+                          title={pl.name}
+                        >
+                          {cover ? <img src={cover} alt="" /> : <ListMusic size={16} />}
+                        </button>
+                      );
+                    })
+                  ) : playlists.length === 0 ? (
                     <div
                       style={{
                         fontSize: "0.74rem",
@@ -909,6 +881,7 @@ export default function App() {
                             gap: "9px",
                             padding: "6px 8px",
                             borderRadius: "10px",
+                            flexShrink: 0,
                             color: "white",
                             cursor: "pointer",
                             textAlign: "left",
@@ -920,8 +893,8 @@ export default function App() {
                               src={cover}
                               alt=""
                               style={{
-                                width: 28,
-                                height: 28,
+                                width: 38,
+                                height: 38,
                                 borderRadius: 6,
                                 objectFit: "cover",
                                 flexShrink: 0,
@@ -930,8 +903,8 @@ export default function App() {
                           ) : (
                             <div
                               style={{
-                                width: 28,
-                                height: 28,
+                                width: 38,
+                                height: 38,
                                 borderRadius: 6,
                                 background: "rgba(255,255,255,0.12)",
                                 display: "grid",
@@ -1597,6 +1570,7 @@ export default function App() {
                 ["R", tr("Cycle Repeat (Off / All / One)")],
                 ["S", tr("Your Sound Stats")],
                 ["Ctrl / ⌘ + K", tr("Quick Search")],
+                ["Ctrl / ⌘ + B", tr("Collapse or expand the sidebar")],
                 ["?", tr("Toggle Shortcuts Cheat Sheet")],
               ].map(([key, desc]) => (
                 <div

@@ -1,4 +1,4 @@
-# Working on Aura Music
+# Working on Monkey Music
 
 ## Merging into main
 - After every change, small or big: once the tests pass, commit, push to the

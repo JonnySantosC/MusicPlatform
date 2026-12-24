@@ -129,7 +129,7 @@ export function RecapView() {
                   <TrackRow
                     key={song.id}
                     track={song.track}
-                    detail={`${song.plays} play${song.plays === 1 ? "" : "s"}`}
+                    detail={trn(song.plays, "{n} play", "{n} plays")}
                     onPlay={() => {
                       void audioEngine.unlock();
                       usePlayerStore.getState().replaceQueueAndPlay(top, top.indexOf(song.track!));

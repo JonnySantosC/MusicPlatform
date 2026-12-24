@@ -326,7 +326,7 @@ function Episodes({ id }: { id: string }) {
               const track = episodeTrack(summary, episode);
               const at = progress[track.id] ?? 0;
               const minutes = Math.round(episode.duration / 60);
-              const state = at < 0 ? tr("Played") : at > 5 ? (episode.duration ? tr("{n} min left", { n: Math.max(1, Math.round((episode.duration - at) / 60)) }) : tr("Started")) : minutes ? `${minutes} min` : "";
+              const state = at < 0 ? tr("Played") : at > 5 ? (episode.duration ? tr("{n} min left", { n: Math.max(1, Math.round((episode.duration - at) / 60)) }) : tr("Started")) : minutes ? tr("{n} min", { n: minutes }) : "";
               return (
                 <li key={episode.guid}>
                   <button

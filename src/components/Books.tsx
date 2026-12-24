@@ -204,7 +204,7 @@ function OneBook({ id }: { id: string }) {
               const state =
                 at < 0 ? tr("Played")
                 : at > 5 && track.duration ? tr("{n} min left", { n: Math.max(1, Math.round((track.duration - at) / 60)) })
-                : minutes ? `${minutes} min` : "";
+                : minutes ? tr("{n} min", { n: minutes }) : "";
               return (
                 <li key={track.id}>
                   <button

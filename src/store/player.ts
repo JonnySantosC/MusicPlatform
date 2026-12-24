@@ -172,6 +172,9 @@ export interface PlayerState {
   iosLiquidGlass: boolean;
   glassClarity: number;
   compactMode: boolean;
+  /** The sidebar shows icons only. */
+  sidebarCollapsed: boolean;
+  toggleSidebar: () => void;
   /** Music's speed; see speed.ts for the one in use. */
   playbackRate: number;
   /** A speed for each podcast and audiobook. */
@@ -345,7 +348,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",
   "playCounts", "playHistory", "recentlyPlayed", "eqBands", "eqPreset",
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
-  "iosLiquidGlass", "glassClarity", "compactMode",
+  "iosLiquidGlass", "glassClarity", "compactMode", "sidebarCollapsed",
   "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
@@ -622,6 +625,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   iosLiquidGlass: persisted.iosLiquidGlass ?? true,
   glassClarity: persisted.glassClarity ?? 78,
   compactMode: persisted.compactMode ?? false,
+  sidebarCollapsed: persisted.sidebarCollapsed ?? false,
   playbackRate: persisted.playbackRate ?? 1,
   showSpeeds: persisted.showSpeeds ?? {},
   reverbMix: persisted.reverbMix ?? 0.14,
@@ -1249,6 +1253,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   toggleIosLiquidGlass: () => set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
   setGlassClarity: (v) => set({ glassClarity: Math.max(0, Math.min(100, v)) }),
   toggleCompactMode: () => set((s) => ({ compactMode: !s.compactMode })),
+  toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   toggleHomeCard: (id) =>
     set((s) => ({
       hiddenCards: s.hiddenCards.includes(id) ? s.hiddenCards.filter((c) => c !== id) : [...s.hiddenCards, id],

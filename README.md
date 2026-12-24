@@ -44,6 +44,10 @@ and recordings over 15 minutes). Volume follows the side buttons.
 
 ## Features
 
+- **English and Spanish:** every screen, message and the DJ's voice. Each device
+  starts in its own language; change it under Settings > Language · Idioma. Song
+  titles, artists and podcasts stay as their makers wrote them.
+- **Sidebar:** fold it down to icons with the button at its top, or Ctrl+B.
 - **Users:** several people can share one device, each with their own music,
   playlists, likes, downloads and settings (Settings > Who is listening). The
   device stays signed in until someone switches. The program running Monkey Music also
@@ -242,6 +246,18 @@ it shows a **Reload** button. The version is shown at the bottom of Settings.
 
 The server must be running for search, streaming and local files. Run
 `npm run app:autostart` once so it always is. Server log: `.aura-server.log`.
+
+## Coming from "Aura Music"
+
+The app is now Monkey Music. Music, playlists and settings carry over: update as
+usual. The Windows installer removes the old program and its shortcuts, and the
+Android APK installs over the old one. Internal names (storage keys, the Android
+package, the `%LOCALAPPDATA%\AuraMusic` data folder) keep the old word, because
+changing them would leave your music behind.
+
+An iPhone or iPad Home Screen icon keeps its old label. To rename it: Library >
+**Export Backup** first, then delete the icon (that erases what it saved), add it
+again from Safari, and Library > **Import Backup**.
 
 ## Development
 
