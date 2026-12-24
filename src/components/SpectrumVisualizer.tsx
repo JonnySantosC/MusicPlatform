@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
+import { getAudioLevel, subscribeAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 import { usePlayerStore } from "../store/player";
 import { tr } from "../i18n";
 
@@ -15,6 +15,8 @@ export function SpectrumVisualizer({
 
   useEffect(() => {
     if (isMobile || !showSpectrum) return;
+    // Says the levels are wanted, so they are worked out.
+    const unlisten = subscribeAudioLevel(() => {});
     let raf = 0;
     const update = () => {
       raf = requestAnimationFrame(update);
@@ -29,7 +31,10 @@ export function SpectrumVisualizer({
       }
     };
     raf = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      unlisten();
+    };
   }, [isMobile, showSpectrum]);
 
   if (isMobile || !showSpectrum) return null;

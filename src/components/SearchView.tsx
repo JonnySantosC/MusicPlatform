@@ -1,36 +1,25 @@
 import { listen, voiceSupported } from "../voice";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Search,
-  Play,
   Loader2,
   Disc3,
-  ListPlus,
-  ListEnd,
-  Heart,
-  Download,
-  Trash2,
-  ListMusic,
   Globe,
-  Plus, Mic,
+  Mic,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
-import { audioEngine } from "../audio/audioEngine";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { pushToast } from "../utils/toast";
 import { downloadOffline, removeOffline } from "../offline";
-import { ConfirmButton } from "./ConfirmButton";
-import { ArtistLink, MoreButton, Quality } from "./SongActions";
-import { songMenu } from "../songMenu";
-import { rowSwipe } from "../rowSwipe";
 import { videoLink } from "../links";
 import { fetchWithin } from "../utils/apiFetch";
 import { followingPage } from "../searchPages";
 import { readRegistry } from "../profiles";
 import { MoodTiles } from "./MoodTiles";
 import { LibraryMatches } from "./LibraryMatches";
+import { SearchRow, type RowActions } from "./SearchRow";
 import { tr, trn, said } from "../i18n";
 
 type DurationFilter =
@@ -65,24 +54,8 @@ export function SearchView() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
 
-  const {
-    playTrackNow,
-    replaceQueueAndPlay,
-    playNext,
-    addToQueue,
-    toggleFavorite,
-    favorites,
-    offlineOnly,
-  } = usePlayerStore(
-    useShallow((s) => ({
-      playTrackNow: s.playTrackNow,
-      replaceQueueAndPlay: s.replaceQueueAndPlay,
-      playNext: s.playNext,
-      addToQueue: s.addToQueue,
-      toggleFavorite: s.toggleFavorite,
-      favorites: s.favorites,
-      offlineOnly: s.offlineOnly,
-    }))
+  const { favorites, offlineOnly } = usePlayerStore(
+    useShallow((s) => ({ favorites: s.favorites, offlineOnly: s.offlineOnly }))
   );
 
   async function runSearch(raw: string) {
@@ -229,7 +202,7 @@ export function SearchView() {
   // With several users the file may be someone else's: only your own list says
   // what you have downloaded.
   const mineOffline = usePlayerStore((s) => s.offlineTracks);
-  const several = readRegistry().list.length > 1;
+  const [several] = useState(() => readRegistry().list.length > 1);
   const downloaded = (r: Track) =>
     several ? Boolean(mineOffline[r.id]) : (cachedIds[r.id] ?? Boolean(offlineFlags([r])[r.id]));
   const isOffline = (r: Track) => r.source === "local" || downloaded(r);
@@ -245,6 +218,20 @@ export function SearchView() {
     if (durationFilter === "downloaded") return isCached;
     return true;
   });
+
+  // What the rows call stays the same from one redraw to the next, or every row
+  // would redraw with the page.
+  const latest = useRef({ visibleResults, handleDownload, handleRemoveDownload });
+  useLayoutEffect(() => {
+    latest.current = { visibleResults, handleDownload, handleRemoveDownload };
+  });
+  const [rowActions] = useState<RowActions>(() => ({
+    playAll: (track) =>
+      usePlayerStore.getState().replaceQueueAndPlay([track, ...latest.current.visibleResults.filter((r) => r.id !== track.id)], 0),
+    download: (track) => void latest.current.handleDownload(track),
+    remove: (track) => void latest.current.handleRemoveDownload(track),
+    pick: setPickerTrack,
+  }));
 
   return (
     <div style={{ maxWidth: "980px" }}>
@@ -453,191 +440,17 @@ export function SearchView() {
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-        {visibleResults.map((track, index) => {
-          const isFav = favorites.includes(track.id);
-          const isCached = downloaded(track);
-          const mins = track.duration ? Math.floor(track.duration / 60) : 0;
-          const secs = track.duration ? Math.floor(track.duration % 60) : 0;
-          return (
-            <div
-              key={track.id}
-              className="glass-panel search-row"
-              {...songMenu(track)}
-              {...rowSwipe(track)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: "10px 14px",
-                borderRadius: "14px",
-                border: "1px solid rgba(255,255,255,0.12)",
-                animationDelay: `${(index % 20) * 25}ms`,
-              }}
-            >
-              <img
-                loading="lazy"
-                decoding="async"
-                src={track.coverUrl}
-                alt={track.title}
-                style={{
-                  width: 54,
-                  height: 54,
-                  borderRadius: 10,
-                  objectFit: "cover",
-                  flexShrink: 0,
-                }}
-              />
-              {/* Tapping the song plays it. */}
-              <div
-                style={{ flex: 1, minWidth: 0, cursor: "pointer" }}
-                onClick={() => {
-                  void audioEngine.unlock();
-                  playTrackNow(track);
-                }}
-              >
-                <div
-                  style={{
-                    fontWeight: 700,
-                    fontSize: "0.95rem",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {track.title}
-                </div>
-                <div style={{ opacity: 0.75, fontSize: "0.82rem" }}>
-                  <ArtistLink artist={track.artist} /> <Quality value={track.quality} /> ·{" "}
-                  {track.source === "local"
-                    ? tr("On this computer")
-                    : isCached
-                    ? tr("Downloaded Offline")
-                    : tr("Online Stream")}
-                  {track.duration
-                    ? ` · ${mins}:${secs.toString().padStart(2, "0")}`
-                    : ""}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  flexWrap: "wrap",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <button
-                  aria-label={tr("Play")}
-                  onClick={() => {
-                    void audioEngine.unlock();
-                    playTrackNow(track);
-                  }}
-                  style={actionPillPrimary}
-                >
-                  <Play size={14} fill="#0a0a0f" /> <span className="play-word">{tr("Play")}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    void audioEngine.unlock();
-                    replaceQueueAndPlay(
-                      [track, ...visibleResults.filter((r) => r.id !== track.id)],
-                      0
-                    );
-                  }}
-                  className="btn-glass row-extra"
-                  style={actionIconBtn}
-                  aria-label={tr("Play all results starting here")}
-                  title={tr("Play all results starting here")}
-                >
-                  <ListMusic size={15} />
-                </button>
-
-                <button
-                  onClick={() => {
-                    playNext(track);
-                    pushToast(tr("Will play next"), "info");
-                  }}
-                  className="btn-glass row-extra"
-                  style={actionIconBtn}
-                  aria-label={tr("Play next")}
-                  title={tr("Play next")}
-                >
-                  <ListEnd size={15} />
-                </button>
-
-                <button
-                  onClick={() => {
-                    addToQueue(track);
-                    pushToast(tr("Added to queue"), "success");
-                  }}
-                  className="btn-glass row-extra"
-                  style={actionIconBtn}
-                  aria-label={tr("Add to queue")}
-                  title={tr("Add to queue")}
-                >
-                  <ListPlus size={15} />
-                </button>
-
-                <button
-                  onClick={() => setPickerTrack(track)}
-                  className="btn-glass row-extra"
-                  style={actionIconBtn}
-                  aria-label={tr("Add to playlist")}
-                  title={tr("Add to playlist")}
-                >
-                  <Plus size={15} />
-                </button>
-
-                <button
-                  onClick={() => toggleFavorite(track)}
-                  className={`btn-glass row-extra ${isFav ? "btn-glass-active" : ""}`}
-                  style={{
-                    ...actionIconBtn,
-                    color: isFav ? "#ff6b9d" : "#ffffff",
-                  }}
-                  aria-label={tr("Favorite")}
-                  title={tr("Favorite")}
-                >
-                  <Heart size={15} fill={isFav ? "#ff6b9d" : "none"} />
-                </button>
-
-                {track.source === "youtube" &&
-                  (isCached ? (
-                    <ConfirmButton
-                      onConfirm={() => handleRemoveDownload(track)}
-                      confirmLabel={tr("Remove?")}
-                      className="btn-glass"
-                      style={{ ...actionIconBtn, color: "#6ee7b7" }}
-                      aria-label={tr("Remove offline download")}
-                      title={tr("Remove offline download")}
-                    >
-                      <Trash2 size={15} />
-                    </ConfirmButton>
-                  ) : (
-                    <button
-                      onClick={() => handleDownload(track)}
-                      disabled={downloadingId === track.id}
-                      // On the narrowest phones it lives in the song's menu only.
-                      className="btn-glass row-download"
-                      style={actionIconBtn}
-                      aria-label={tr("Download offline")}
-                      title={tr("Download offline")}
-                    >
-                      {downloadingId === track.id ? (
-                        <Loader2 size={15} className="spin" />
-                      ) : (
-                        <Download size={15} />
-                      )}
-                    </button>
-                  ))}
-                <MoreButton track={track} />
-              </div>
-            </div>
-          );
-        })}
+        {visibleResults.map((track, index) => (
+          <SearchRow
+            key={track.id}
+            track={track}
+            index={index}
+            liked={favorites.includes(track.id)}
+            cached={downloaded(track)}
+            downloading={downloadingId === track.id}
+            actions={rowActions}
+          />
+        ))}
       </div>
 
       {results.length > 0 && !loading && (
@@ -665,28 +478,6 @@ export function SearchView() {
     </div>
   );
 }
-
-const actionPillPrimary: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: "6px",
-  padding: "6px 12px",
-  borderRadius: "999px",
-  border: "none",
-  background: "#ffffff",
-  color: "#0a0a0f",
-  fontWeight: 700,
-  fontSize: "0.78rem",
-  cursor: "pointer",
-};
-
-const actionIconBtn: React.CSSProperties = {
-  width: 32,
-  height: 32,
-  borderRadius: 10,
-  padding: 0,
-  flexShrink: 0,
-};
 
 const tabPill: React.CSSProperties = {
   display: "flex",

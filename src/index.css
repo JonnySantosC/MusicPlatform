@@ -3418,3 +3418,597 @@ body.compact-mode .quick-pick img {
 .has-bottom-nav footer {
   touch-action: none;
 }
+
+/* ---------- A search result ---------- */
+.glass-panel.search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.search-row .row-art {
+  width: 54px;
+  height: 54px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.search-row .row-text {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.search-row .row-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-row .row-sub {
+  opacity: 0.75;
+  font-size: 0.82rem;
+}
+.search-row .row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.search-row .row-play {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #0a0a0f;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.search-row button.row-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.search-row button.row-liked {
+  color: #ff6b9d;
+}
+.search-row button.row-saved {
+  color: #6ee7b7;
+}
+
+/* ---------- The sidebar ---------- */
+aside.sidebar {
+  width: clamp(215px, 15vw, 305px);
+  margin: clamp(12px, 1vw, 22px) 0 0 clamp(12px, 1vw, 22px);
+  border-radius: clamp(16px, 1.3vw, 24px);
+  padding: clamp(14px, 1.3vw, 24px) clamp(10px, 1vw, 18px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+aside.sidebar.sidebar-rail {
+  width: 68px;
+  padding: 14px 8px;
+}
+.sidebar .side-item.btn-glass {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  gap: 11px;
+  padding: clamp(6px, 0.55vw, 9px) 12px;
+  border-radius: 12px;
+  font-size: clamp(0.84rem, 0.84vw, 1.02rem);
+  font-weight: 500;
+  text-align: left;
+}
+.sidebar.sidebar-rail .side-item.btn-glass {
+  justify-content: center;
+  padding: 8px 0;
+}
+.sidebar .side-item.btn-glass[aria-current] {
+  font-weight: 700;
+}
+/* A short window: closer buttons, so the playlists are still on screen. */
+@media (max-height: 760px) {
+  .sidebar .side-item.btn-glass {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+.side-playlists-head .side-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.68;
+  font-weight: 700;
+}
+.side-playlists-head button.side-add {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 7px;
+}
+.side-form {
+  display: flex;
+  gap: 4px;
+  padding: 0 4px 6px;
+}
+.side-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.45);
+  color: white;
+  font-size: 0.78rem;
+}
+.side-form button {
+  padding: 0 9px;
+  border-radius: 8px;
+  border: none;
+  background: #fff;
+  color: #0a0a0f;
+  font-weight: 700;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.side-list .side-playlist.btn-glass {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  text-align: left;
+  width: 100%;
+}
+.side-playlist .side-art {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.side-playlist .side-art-blank {
+  background: rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+}
+.side-playlist-text {
+  min-width: 0;
+  flex: 1;
+}
+.side-playlist-name {
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-playlist-active .side-playlist-name {
+  font-weight: 700;
+}
+.side-playlist-count {
+  font-size: 0.68rem;
+  opacity: 0.65;
+}
+.side-none {
+  font-size: 0.74rem;
+  opacity: 0.62;
+  padding: 4px 8px;
+}
+
+/* ---------- Home ---------- */
+.white-pill {
+  border: none;
+  background: #ffffff;
+  color: #0a0a0f;
+  font-weight: 700;
+  cursor: pointer;
+}
+.home-header {
+  margin-bottom: clamp(16px, 2vh, 28px);
+}
+.home-header h1 {
+  font-size: clamp(1.6rem, 2.2vw, 2.6rem);
+  margin-bottom: 6px;
+}
+@media (max-width: 899.98px) {
+  .home-header h1 {
+    font-size: 1.6rem;
+  }
+}
+.home-header p {
+  opacity: 0.8;
+  font-size: clamp(0.84rem, 0.9vw, 1.05rem);
+}
+.home-mixes {
+  margin-bottom: clamp(16px, 2vh, 26px);
+}
+.home-mixes-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.home-mixes-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  opacity: 0.9;
+  font-weight: 600;
+}
+.home-mixes-note {
+  font-size: 0.72rem;
+  opacity: 0.6;
+}
+.home-mixes-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.home-mixes-list button.home-mix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  max-width: 100%;
+}
+.home-mix span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+section.home-radio {
+  border-radius: clamp(14px, 1.3vw, 20px);
+  padding: clamp(12px, 1.2vw, 18px);
+  margin-bottom: clamp(18px, 2vh, 28px);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.home-radio-icon {
+  opacity: 0.9;
+}
+.home-radio input {
+  flex: 1;
+  min-width: 200px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.26);
+  color: white;
+  font-size: 0.86rem;
+}
+.home-radio .home-radio-play {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+}
+.home-radio button.home-radio-save {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.home-recent {
+  margin-bottom: clamp(18px, 2.2vh, 30px);
+}
+.home-recent h3 {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(0.95rem, 1vw, 1.15rem);
+  opacity: 0.94;
+}
+.home-recent-list {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.home-recent-list button.home-recent-card {
+  flex-shrink: 0;
+  width: 136px;
+  padding: 10px;
+  border-radius: 14px;
+  color: white;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-recent-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.home-recent-title,
+.home-recent-artist {
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-recent-artist {
+  font-size: 0.72rem;
+  font-weight: 400;
+  opacity: 0.72;
+}
+section.home-now {
+  border-radius: clamp(16px, 1.5vw, 24px);
+  padding: clamp(16px, 1.6vw, 26px);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(14px, 1.5vw, 24px);
+  margin-bottom: clamp(20px, 2.4vh, 34px);
+}
+@media (max-width: 899.98px) {
+  section.home-now {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.home-now > img {
+  width: clamp(100px, 9vw, 168px);
+  height: clamp(100px, 9vw, 168px);
+  border-radius: clamp(12px, 1.2vw, 20px);
+  object-fit: cover;
+  cursor: pointer;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+.home-now-text {
+  flex: 1;
+  min-width: 0;
+}
+.home-now-state {
+  font-size: 0.78rem;
+  opacity: 0.72;
+  margin-bottom: 4px;
+  letter-spacing: 0.06em;
+}
+.home-now h2 {
+  font-size: clamp(1.15rem, 1.6vw, 1.9rem);
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-now p {
+  opacity: 0.8;
+  margin-bottom: 14px;
+  font-size: clamp(0.85rem, 0.95vw, 1.12rem);
+}
+.home-now-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.home-now-actions .home-now-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.65rem 1.25rem;
+  border-radius: 999px;
+}
+.home-now-actions button.home-now-love {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.65rem 1rem;
+  border-radius: 999px;
+}
+.home-now-actions button.home-now-loved {
+  color: #ff6b9d;
+}
+section.home-empty {
+  padding: clamp(20px, 2vw, 32px);
+  border-radius: clamp(16px, 1.5vw, 24px);
+  text-align: center;
+  margin-bottom: clamp(20px, 2.4vh, 34px);
+}
+.home-empty h2 {
+  margin-bottom: 8px;
+  font-size: 1.25rem;
+}
+.home-empty p {
+  opacity: 0.78;
+  font-size: 0.9rem;
+  margin-bottom: 16px;
+}
+.home-empty-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.home-empty-actions button {
+  padding: 10px 18px;
+  border-radius: 999px;
+}
+.home-empty-actions button.btn-glass {
+  font-weight: 600;
+}
+.home-queue h3 {
+  margin-bottom: 14px;
+  font-size: clamp(0.95rem, 1vw, 1.2rem);
+  opacity: 0.94;
+}
+
+/* ---------- Mini player ---------- */
+.mini-stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 5;
+}
+.mini-card {
+  width: min(420px, 94vw);
+  border-radius: 26px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mini-label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.78;
+}
+.mini-head button.mini-full {
+  padding: 6px 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+.mini-song {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.mini-song img {
+  width: 96px;
+  height: 96px;
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.6);
+}
+.mini-text {
+  min-width: 0;
+  flex: 1;
+}
+.mini-title {
+  font-weight: 800;
+  font-size: 1.05rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mini-artist {
+  opacity: 0.78;
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+.mini-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.mini-controls button.mini-skip {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+.mini-play {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  color: #0a0a0f;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.mini-none {
+  opacity: 0.78;
+  font-size: 0.9rem;
+}
+
+/* ---------- Keyboard shortcuts ---------- */
+.shortcuts-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.shortcuts-card {
+  width: 100%;
+  max-width: 460px;
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shortcuts-title {
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+.shortcuts-head button.shortcuts-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.shortcuts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  font-size: 0.84rem;
+}
+.shortcuts-row code {
+  background: rgba(255, 255, 255, 0.14);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+.shortcuts-row span {
+  opacity: 0.86;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
+import { getAudioLevel, subscribeAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 
 interface Props {
   colors: string[];
@@ -123,6 +123,9 @@ export function Dynamic3DBackground({
         scale,
       };
     };
+
+    // Says the levels are wanted, so they are worked out.
+    const unlisten = subscribeAudioLevel(() => {});
 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
@@ -263,6 +266,7 @@ export function Dynamic3DBackground({
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
+      unlisten();
       window.removeEventListener("resize", resize);
     };
   }, []);

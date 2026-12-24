@@ -1,7 +1,8 @@
 import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
 import { rateOf } from "../speed";
 import { isBlocked } from "../store/blocking";
-import { audioWanted, publishAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
+import { fetchWithin } from "../utils/apiFetch";
+import { audioWanted, onAudioWanted, publishAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 import { measure, Pulse, shapeAt, type Shape } from "./pulse";
 import { LONGEST_SECONDS, readShape } from "./songShape";
 import { onMobileData } from "../dataSaver";
@@ -13,7 +14,7 @@ import { createVocalReducer } from "./vocalReducer";
 import { repairSong } from "../repair";
 import { loadProgress, saveProgress } from "../discover";
 import { IOS } from "../platform";
-import { onLyricLine, shownAs } from "../nowShowing";
+import { LockScreen } from "./lockScreen";
 import { noteBook } from "../books";
 import { jumpFrom, loadSegments, segmentsOf } from "../segments";
 import { songAudioOf } from "../songAudio";
@@ -22,6 +23,9 @@ import { tr } from "../i18n";
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 type DeckName = "A" | "B";
+
+/** The bars are not drawn on a phone-sized screen, so they are not worked out. */
+const phoneWidth = typeof window !== "undefined" ? window.matchMedia?.("(max-width: 899.98px)") : undefined;
 
 class AudioEngine {
   private deckA: HTMLAudioElement;
@@ -64,6 +68,8 @@ class AudioEngine {
   private sleepCheckedAt = 0;
   private pendingSeek: number | null = null;
   private isSeeking = false;
+  private lockScreen: LockScreen;
+  private seekTimer: number | undefined;
   private playToken = 0;
   private spectrumSmooth = new Array(16).fill(0);
   private watchdogTimer: number | null = null;
@@ -104,9 +110,19 @@ class AudioEngine {
   constructor() {
     this.deckA = this.createDeck("A");
     this.deckB = this.createDeck("B");
-    this.setupMediaSession();
-    onLyricLine(() => {
-      if (this.labelled) this.label(this.labelled);
+    this.lockScreen = new LockScreen({
+      play: () => {
+        usePlayerStore.getState().setIsPlaying(true);
+        void this.syncPlayback();
+      },
+      pause: () => {
+        usePlayerStore.getState().setIsPlaying(false);
+        this.pauseAllDecks();
+      },
+      previous: () => usePlayerStore.getState().prevTrack(),
+      next: () => usePlayerStore.getState().nextTrack(),
+      seek: (seconds) => this.seek(seconds),
+      skip: (seconds) => this.skip(seconds),
     });
     if (IOS) this.readyForIOS();
   }
@@ -146,25 +162,6 @@ class AudioEngine {
     const known = state.tracks[state.currentIndex]?.duration ?? 0;
     const said = this.activeDeck.duration;
     return known > 30 && Number.isFinite(said) && said > known * 1.6 ? known : null;
-  }
-
-  private labelled: Track | null = null;
-
-  /** Tells the lock screen (and a car's display) what is playing. */
-  private label(track: Track) {
-    this.labelled = track;
-    this.setSkipHandlers(track.source === "podcast");
-    if (!("mediaSession" in navigator)) return;
-    try {
-      const cover = track.coverUrl.startsWith("http")
-        ? track.coverUrl
-        : new URL(track.coverUrl, window.location.origin).href;
-      navigator.mediaSession.metadata = new MediaMetadata({
-        ...shownAs(track),
-        album: "Monkey Music",
-        artwork: [{ src: cover, sizes: "512x512", type: "image/jpeg" }],
-      });
-    } catch {}
   }
 
   /** Where the song that is loaded has got to, for what must keep step with it. */
@@ -287,15 +284,7 @@ class AudioEngine {
       const dur = real ?? (el.duration || (isActive ? state.duration : 0) || 0);
 
       if (isActive && dur > 0 && Number.isFinite(dur)) {
-        if ("mediaSession" in navigator) {
-          try {
-            navigator.mediaSession.setPositionState({
-              duration: dur,
-              playbackRate: el.playbackRate,
-              position: Math.min(cur, dur),
-            });
-          } catch {}
-        }
+        this.lockScreen.position(dur, el.playbackRate, cur);
 
         const fadeSec = state.crossfadeSeconds;
         if (
@@ -381,9 +370,20 @@ class AudioEngine {
               now.tracks[now.currentIndex]?.id === lastTrack?.id
             );
           };
-          fetch(`/api/radio?seed=${encodeURIComponent(seed)}`)
+          state.setBuffering(true, tr("Finding more songs..."));
+          // The spinner is ours to clear only while nothing else was chosen.
+          const settle = () => {
+            const now = usePlayerStore.getState();
+            const ours =
+              now.restartEpoch === state.restartEpoch &&
+              now.queueEpoch === state.queueEpoch &&
+              now.tracks[now.currentIndex]?.id === lastTrack?.id;
+            if (ours) now.setBuffering(false, "");
+          };
+          fetchWithin(45_000, `/api/radio?seed=${encodeURIComponent(seed)}`)
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error("radio"))))
             .then((data) => {
+              settle();
               if (!untouched()) return;
               const now = usePlayerStore.getState();
               // Songs were queued while waiting: play those instead.
@@ -391,6 +391,7 @@ class AudioEngine {
               else if (!now.playMix(data.results ?? [])) now.setIsPlaying(false);
             })
             .catch(() => {
+              settle();
               if (untouched()) usePlayerStore.getState().setIsPlaying(false);
             });
         } else {
@@ -605,7 +606,7 @@ class AudioEngine {
             const state = usePlayerStore.getState();
             state.recordPlay(nextTrack);
 
-            this.label(nextTrack);
+            this.lockScreen.label(nextTrack);
 
             usePlayerStore.setState({
               currentIndex: nextIndex,
@@ -786,47 +787,6 @@ class AudioEngine {
     return impulse;
   }
 
-  private setupMediaSession() {
-    if (!("mediaSession" in navigator)) return;
-    try {
-      navigator.mediaSession.setActionHandler("play", () => {
-        usePlayerStore.getState().setIsPlaying(true);
-        void this.syncPlayback();
-      });
-      navigator.mediaSession.setActionHandler("pause", () => {
-        usePlayerStore.getState().setIsPlaying(false);
-        this.pauseAllDecks();
-      });
-      navigator.mediaSession.setActionHandler("previoustrack", () =>
-        usePlayerStore.getState().prevTrack()
-      );
-      navigator.mediaSession.setActionHandler("nexttrack", () =>
-        usePlayerStore.getState().nextTrack()
-      );
-      this.setSkipHandlers(false);
-      navigator.mediaSession.setActionHandler("seekto", (d) => {
-        if (typeof d.seekTime === "number") this.seek(d.seekTime);
-      });
-    } catch {}
-  }
-
-  private skipHandlers: boolean | null = null;
-
-  /**
-   * The lock screen's skip buttons: 15 and 30 seconds for podcasts and books.
-   * iPhones show them in place of Next and Previous, so music goes without.
-   */
-  private setSkipHandlers(spoken: boolean) {
-    if (!("mediaSession" in navigator) || this.skipHandlers === spoken) return;
-    this.skipHandlers = spoken;
-    const wanted = spoken || !IOS;
-    const jump = (by: number) => (d: MediaSessionActionDetails) =>
-      this.skip(Math.sign(by) * (d.seekOffset || Math.abs(by)));
-    try {
-      navigator.mediaSession.setActionHandler("seekbackward", wanted ? jump(spoken ? -15 : -10) : null);
-      navigator.mediaSession.setActionHandler("seekforward", wanted ? jump(spoken ? 30 : 10) : null);
-    } catch {}
-  }
 
   public async unlock() {
     this.ensureGraph();
@@ -840,13 +800,20 @@ class AudioEngine {
   private startPulse() {
     if (this.rafId !== null) return;
     const tick = (now: number) => {
-      this.rafId = requestAnimationFrame(tick);
+      // Nothing on screen moves to the music: stop until something does.
+      if (!audioWanted()) {
+        this.rafId = null;
+        return;
+      }
       const state = usePlayerStore.getState();
       const deck = this.activeDeck;
       if (!state.isPlaying || deck.paused) {
         publishAudioLevel(0, 0, 0);
+        // Paused: said once, and nothing more until it plays again.
+        this.rafId = state.isPlaying ? requestAnimationFrame(tick) : null;
         return;
       }
+      this.rafId = requestAnimationFrame(tick);
       this.readSong(deck, state);
       if (this.shape && this.shape.url === deck.currentSrc) {
         const heard = shapeAt(this.shape.shape, deck.currentTime);
@@ -961,6 +928,13 @@ class AudioEngine {
     this.startLoop();
   }
 
+  /** Starts the loop again after it rested (music resumed, or something wants it). */
+  public wake() {
+    if (this.rafId !== null) return;
+    if (this.direct) this.startPulse();
+    else if (this.analyser) this.startLoop();
+  }
+
   private startLoop() {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
@@ -968,6 +942,11 @@ class AudioEngine {
     }
 
     const tick = (now: number) => {
+      // Nothing on screen moves to the music: stop listening until something does.
+      if (!audioWanted()) {
+        this.rafId = null;
+        return;
+      }
       this.rafId = requestAnimationFrame(tick);
       if (!this.analyser || !this.freqData || !this.timeData) return;
 
@@ -978,6 +957,11 @@ class AudioEngine {
       if (!state.isPlaying || this.activeDeck.paused) {
         for (let b = 0; b < this.spectrumSmooth.length; b++) this.spectrumSmooth[b] *= 0.82;
         publishAudioLevel(0, 0, 0, this.spectrumSmooth);
+        // Paused and the bars have come down: rest until it plays again.
+        if (!state.isPlaying && this.spectrumSmooth.every((v) => v < 0.01) && this.rafId !== null) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
         return;
       }
 
@@ -992,8 +976,7 @@ class AudioEngine {
       const [rms, bassRms] = measure(this.samples, sampleRate);
       const heard = this.pulse.next(rms, bassRms, dt);
 
-      const isPhone = typeof window !== "undefined" && window.innerWidth < 900;
-      const shouldComputeSpectrum = state.showSpectrum && !isPhone;
+      const shouldComputeSpectrum = state.showSpectrum && !phoneWidth?.matches;
 
       if (shouldComputeSpectrum) {
         const minBin = Math.max(1, Math.floor(35 / binHz));
@@ -1144,12 +1127,8 @@ class AudioEngine {
       this.reload(deck, track.source === "radio");
     }
 
-    this.label(track);
-    if ("mediaSession" in navigator) {
-      try {
-        navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
-      } catch {}
-    }
+    this.lockScreen.label(track);
+    this.lockScreen.playing(state.isPlaying);
 
     this.setVolume(state.volume);
     this.setEQ(state.eqBands);
@@ -1249,7 +1228,9 @@ class AudioEngine {
     try {
       if (deck.readyState >= 1) deck.currentTime = clamped;
     } catch {}
-    window.setTimeout(() => {
+    // A newer seek takes over from the one still settling.
+    window.clearTimeout(this.seekTimer);
+    this.seekTimer = window.setTimeout(() => {
       this.isSeeking = false;
       if (this.pendingSeek === clamped && deck.readyState >= 1) {
         try {
@@ -1355,6 +1336,7 @@ export const audioEngine =
   window.__monkeyAudioEngine ?? (window.__monkeyAudioEngine = new AudioEngine());
 
 if (typeof window !== "undefined") {
+  onAudioWanted(() => audioEngine.wake());
   window.addEventListener("beforeunload", () => audioEngine.destroy());
   // iPhones do not send "beforeunload": keep the place in the song on the way out.
   window.addEventListener("pagehide", () => audioEngine.keepPlace());
@@ -1384,6 +1366,7 @@ usePlayerStore.subscribe((state) => {
     state.tracks !== prevStore.tracks;
   const playChanged = state.isPlaying !== prevStore.isPlaying;
   prevStore = state;
+  if (playChanged && state.isPlaying) audioEngine.wake();
   if (restartRequested) {
     audioEngine.seek(0);
     if (state.isPlaying) void audioEngine.syncPlayback();

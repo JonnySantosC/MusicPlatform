@@ -74,6 +74,11 @@ interface UiState {
   /** Set only on a device using the computer's link; "player" is null while Monkey Music is closed there. */
   remote: { player: RemotePlayer | null } | null;
   setRemote: (remote: UiState["remote"]) => void;
+  /** The radio box on Home, kept while you look at other pages. */
+  homeSeed: string;
+  setHomeSeed: (seed: string) => void;
+  homeSeedBusy: boolean;
+  setHomeSeedBusy: (busy: boolean) => void;
   remoteOpen: boolean;
   setRemoteOpen: (open: boolean) => void;
   view: View;
@@ -203,7 +208,14 @@ export const useUiStore = create<UiState>((set, get) => {
   carOpen: false,
   remote: null,
   // Looked at often: unchanged news does not redraw anything.
-  setRemote: (remote) => set((s) => (JSON.stringify(s.remote) === JSON.stringify(remote) ? s : { remote })),
+  // News of a player always differs (it says when it was heard), so only "still
+  // nobody there" is worth skipping.
+  setRemote: (remote) =>
+    set((s) => (remote && s.remote && !remote.player && !s.remote.player ? s : remote === s.remote ? s : { remote })),
+  homeSeed: "",
+  setHomeSeed: (homeSeed) => set({ homeSeed }),
+  homeSeedBusy: false,
+  setHomeSeedBusy: (homeSeedBusy) => set({ homeSeedBusy }),
   remoteOpen: false,
   setRemoteOpen: (remoteOpen) => set({ remoteOpen, menu: null }),
   videoOn: false,

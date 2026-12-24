@@ -1291,4 +1291,5 @@ export const es = {
   "Background sounds": "Sonidos de fondo",
   "Background sound volume": "Volumen del sonido de fondo",
   "They play on their own or under the music, and the sleep timer ends them.": "Suenan solos o con la música, y el temporizador de sueño los apaga.",
+  "Finding more songs...": "Buscando más canciones...",
 } as const;

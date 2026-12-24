@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { changesFromOtherWindow, pickNextIndex, usePlayerStore, type Track } from "./player";
+import { pickNextIndex, usePlayerStore, type Track } from "./player";
+import { changesFromOtherWindow } from "./persist";
 import { sanitizePersisted } from "./sanitize";
 import { smartPlaylists, topArtists } from "./library";
 import { groupByFolder, inOrderOf, putBack } from "../utils/list";

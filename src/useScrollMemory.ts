@@ -22,6 +22,10 @@ export function useScrollMemory() {
   useLayoutEffect(() => {
     if (current.current === key) return;
     current.current = key;
+    // A search asked for before has a number that never comes again.
+    if (key.startsWith("search:")) {
+      for (const old of places.current.keys()) if (old !== key && old.startsWith("search:")) places.current.delete(old);
+    }
     const kept = OWN.has(key.split(":")[0]) || key.startsWith("show:") ? 0 : (places.current.get(key) ?? 0);
     if (node.current) node.current.scrollTop = kept;
   }, [key]);

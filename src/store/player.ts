@@ -4,10 +4,9 @@ import type { HomeCard } from "../homeCards";
 import type { Album } from "../discover";
 import { speedKey } from "../speed";
 import { freshShuffle, lastHeard, markHeard, rested, type Heard } from "../utils/heard";
-import { pushToast } from "../utils/toast";
 import { create } from "zustand";
 import type { FlowTune } from "../picking";
-import { merge, same } from "./merge";
+import { keepSaved, loadInitialPersisted, pickPersistent } from "./persist";
 import {
   MAX_HISTORY,
   makePlaylistId,
@@ -21,7 +20,6 @@ import {
   MAX_BOOKMARKS,
 } from "./sanitize";
 import { loadResume } from "../resume";
-import { LIBRARY_KEY, scoped, stillHere } from "../profiles";
 import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options";
 import { lighter, type DataSaver } from "../dataSaver";
 import { appleAddress, IOS } from "../platform";
@@ -100,8 +98,6 @@ export const EQ_PRESETS: Record<string, number[]> = {
 };
 
 // Each user of this device has their own.
-const PERSIST_KEY = scoped(LIBRARY_KEY);
-const CORRUPT_KEY = scoped(`${LIBRARY_KEY}-unreadable-backup`);
 
 export interface PlayerState {
   tracks: Track[];
@@ -345,88 +341,6 @@ export const emptyLibrary = (): Partial<PlayerState> => ({
  */
 const repeatWindow = (track: Track) =>
   Math.min(60_000, Math.max(5_000, (track.duration || 75) * 800));
-
-const PERSIST_KEYS: (keyof PlayerState)[] = [
-  "bookmarks",
-  "tracks", "currentIndex", "volume", "enableBeat", "fluidSensitivity",
-  "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle",
-  "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",
-  "playCounts", "playHistory", "recentlyPlayed", "eqBands", "eqPreset",
-  "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
-  "iosLiquidGlass", "glassClarity", "compactMode", "sidebarCollapsed", "showTimeLeft",
-  "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
-  "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
-  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
-  "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
-  "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "songForVideos", "iosEffects", "lockLyrics",
-];
-
-// The browser and the installed app can be open together. Each keeps its own
-// queue and playback; likes, playlists, history and settings are shared.
-const PER_WINDOW_KEYS: (keyof PlayerState)[] = [
-  "tracks", "currentIndex", "volume", "shuffle", "repeat", "playbackRate",
-];
-
-/**
- * What another window saved that this one does not have yet. `base` is what was
- * last saved here: anything changed on both sides since then is combined.
- */
-export function changesFromOtherWindow(
-  raw: string,
-  current: PlayerState,
-  base: Partial<PlayerState> = current
-): Partial<PlayerState> | null {
-  let saved: Partial<PlayerState>;
-  try {
-    saved = sanitizePersisted(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-  const patch: Record<string, unknown> = {};
-  for (const key of PERSIST_KEYS) {
-    if (PER_WINDOW_KEYS.includes(key) || saved[key] === undefined) continue;
-    const value = merge(base[key], current[key], saved[key]);
-    if (!same(value, current[key])) patch[key] = value;
-  }
-  return Object.keys(patch).length ? (patch as Partial<PlayerState>) : null;
-}
-
-function pickPersistent(state: PlayerState) {
-  const out: Record<string, unknown> = {};
-  for (const k of PERSIST_KEYS) out[k as string] = state[k];
-  return out as Partial<PlayerState>;
-}
-
-function loadInitialPersisted(): Partial<PlayerState> {
-  if (typeof window === "undefined") return {};
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(PERSIST_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    const clean = sanitizePersisted(parsed?.state ?? parsed) as Partial<PlayerState>;
-
-    // Older saves stored only liked ids: rebuild the Track objects.
-    if (!clean.favoriteTracks?.length && clean.favorites?.length) {
-      const map = new Map<string, Track>();
-      [...(clean.tracks ?? []), ...(clean.playlists ?? []).flatMap((p) => p.tracks)].forEach(
-        (t) => map.set(t.id, t)
-      );
-      clean.favoriteTracks = clean.favorites
-        .map((id) => map.get(id))
-        .filter((t): t is Track => Boolean(t));
-    }
-    return clean;
-  } catch {
-    // Keep a copy instead of silently overwriting it with an empty library.
-    try {
-      if (raw) window.localStorage.setItem(CORRUPT_KEY, raw);
-    } catch {
-      // storage full or blocked
-    }
-    return {};
-  }
-}
 
 /**
  * Smart Shuffle pick: weighted random that favors liked tracks and
@@ -703,12 +617,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   nextTrack: () => {
     const state = get();
     if (!state.tracks.length) return;
-    const current = state.tracks[state.currentIndex];
-    if (state.repeat === "one" && current && !isBlocked(current, state)) {
-      set((s) => ({ progress: 0, restartEpoch: s.restartEpoch + 1 }));
-      return;
-    }
-    const next = upNextIndex(state);
+    // "Repeat one" repeats a song that finishes. Pressing Next still moves on,
+    // and from the last song goes round to the first.
+    const next = upNextIndex(state.repeat === "one" ? { ...state, repeat: "all" } : state);
     if (next === null) {
       set({ isPlaying: false, progress: 0, buffering: false });
       return;
@@ -729,15 +640,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return;
     }
     for (let step = 1; step <= tracks.length; step++) {
+      // With repeat off there is nothing before the first song.
+      if (currentIndex - step < 0 && get().repeat === "off") break;
       const prev = (((currentIndex - step) % tracks.length) + tracks.length) % tracks.length;
       if (isBlocked(tracks[prev], get())) continue;
-      if (prev === currentIndex) {
-        set((s) => ({ progress: 0, isPlaying: true, restartEpoch: s.restartEpoch + 1 }));
-        return;
-      }
+      if (prev === currentIndex) break;
       set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
       return;
     }
+    // Nowhere to go back to: this one starts again.
+    set((s) => ({ progress: 0, isPlaying: true, restartEpoch: s.restartEpoch + 1 }));
   },
 
   playTrackNow: (track) => {
@@ -756,8 +668,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         set({ currentIndex: idx, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track...") });
       }
     } else {
-      tracks.unshift(track);
-      set({ tracks, currentIndex: 0, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track...") });
+      // In after the song that was on: Previous goes back to it, and what was
+      // coming up still comes up.
+      const at = tracks.length ? Math.min(tracks.length, get().currentIndex + 1) : 0;
+      tracks.splice(at, 0, track);
+      set({ tracks, currentIndex: at, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track...") });
     }
   },
 
@@ -1290,96 +1205,4 @@ usePlayerStore.subscribe((state) => {
   if (id && id !== turnOf) markHeard((turnOf = id));
 });
 
-// Manual, throttled persistence that only saves when persisted fields change.
-if (typeof window !== "undefined") {
-  let saveTimer: number | null = null;
-  let latestState = usePlayerStore.getState();
-  let lastRefs = pickPersistent(latestState);
-  /** What this window and the disk last agreed on. */
-  let base = lastRefs;
-  let warnedFull = false;
-  let applyingOtherWindow = false;
-
-  const takeFromDisk = (raw: string) => {
-    const patch = changesFromOtherWindow(raw, usePlayerStore.getState(), base);
-    if (!patch) return;
-    applyingOtherWindow = true;
-    usePlayerStore.setState(patch);
-    applyingOtherWindow = false;
-    latestState = usePlayerStore.getState();
-  };
-
-  const writeNow = () => {
-    saveTimer = null;
-    // Removed from another window: writing would bring their things back.
-    if (!stillHere()) return;
-    try {
-      // The other window may have saved since we last looked: keep its changes.
-      const disk = window.localStorage.getItem(PERSIST_KEY);
-      if (disk) takeFromDisk(disk);
-      const snapshot = pickPersistent(latestState);
-      writeSaved(snapshot);
-      base = snapshot;
-      warnedFull = false;
-    } catch {
-      if (warnedFull) return;
-      warnedFull = true;
-      pushToast(tr("Storage is full, so changes are not being saved. Export a backup in Library."), "warn");
-    }
-  };
-
-  usePlayerStore.subscribe((state) => {
-    latestState = state;
-    const curRefs = pickPersistent(state);
-    // Already on disk: writing it again would bounce between the windows.
-    if (applyingOtherWindow) {
-      lastRefs = curRefs;
-      return;
-    }
-    let changed = false;
-    for (const k of PERSIST_KEYS) {
-      if (curRefs[k] !== lastRefs[k]) {
-        changed = true;
-        break;
-      }
-    }
-    if (!changed) return;
-    lastRefs = curRefs;
-    if (saveTimer === null) {
-      saveTimer = window.setTimeout(writeNow, 350);
-    }
-  });
-
-  window.addEventListener("storage", (event) => {
-    if (event.key !== PERSIST_KEY || !event.newValue) return;
-    takeFromDisk(event.newValue);
-    try {
-      const onDisk = sanitizePersisted(JSON.parse(event.newValue)) as Partial<PlayerState>;
-      base = { ...base, ...onDisk };
-    } catch {
-      // a damaged save: the next write replaces it
-    }
-  });
-
-  window.addEventListener("beforeunload", writeNow);
-  // iPhones do not send "beforeunload" when the app is closed.
-  window.addEventListener("pagehide", writeNow);
-  // Phones close apps without warning: save as soon as Monkey Music is put away.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "hidden" || saveTimer === null) return;
-    window.clearTimeout(saveTimer);
-    writeNow();
-  });
-}
-
-/** Saves, making room if the storage is full. Throws if it still cannot. */
-function writeSaved(snapshot: Partial<PlayerState>) {
-  try {
-    window.localStorage.setItem(PERSIST_KEY, JSON.stringify(snapshot));
-  } catch {
-    // A set-aside damaged copy first, then the oldest listening history.
-    window.localStorage.removeItem(CORRUPT_KEY);
-    const trimmed = { ...snapshot, playHistory: snapshot.playHistory?.slice(0, 500) };
-    window.localStorage.setItem(PERSIST_KEY, JSON.stringify(trimmed));
-  }
-}
+keepSaved(usePlayerStore);
