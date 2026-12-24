@@ -101,7 +101,7 @@ export const EQ_PRESETS: Record<string, number[]> = {
 
 // Each user of this device has their own.
 const PERSIST_KEY = scoped(LIBRARY_KEY);
-const LEGACY_KEY = scoped("aura-music-store");
+const LEGACY_KEY = scoped("monkey-music-store");
 const CORRUPT_KEY = scoped(`${LIBRARY_KEY}-unreadable-backup`);
 
 export interface PlayerState {
@@ -446,7 +446,7 @@ type NextState = BlockList & {
 /** True when the device has no connection at all. */
 export const noSignal = () =>
   (typeof navigator !== "undefined" && navigator.onLine === false) ||
-  (typeof window !== "undefined" && window.AuraAndroid?.isOnline?.() === false);
+  (typeof window !== "undefined" && window.MonkeyAndroid?.isOnline?.() === false);
 
 /** True when the song plays without fetching anything. */
 export const savedHere = (state: Pick<NextState, "offlineTracks">, track: Track) =>

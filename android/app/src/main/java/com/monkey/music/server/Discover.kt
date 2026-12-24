@@ -1,5 +1,5 @@
 // Charts, albums, radio and podcasts, as server/discover.mjs on the computer.
-package com.aura.music.server
+package com.monkey.music.server
 
 import okhttp3.Dns
 import okhttp3.OkHttpClient

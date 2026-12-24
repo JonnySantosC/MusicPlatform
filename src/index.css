@@ -87,6 +87,24 @@ body,
   display: block !important;
 }
 
+/* From an iPhone's Home Screen there are no browser bars, and there iOS can
+   report dvh and % short of the screen, leaving a strip under the page. vh is
+   the whole screen. */
+@media (display-mode: standalone) and (pointer: coarse) {
+  html,
+  body,
+  #root,
+  .fluid-bg-wrapper,
+  .fluid-bg-wrapper > div {
+    height: 100vh;
+  }
+  .fluid-bg-wrapper canvas,
+  .app-layout,
+  .now-playing-shell {
+    height: 100vh !important;
+  }
+}
+
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -1775,16 +1793,18 @@ a.pill {
 }
 
 /* ---------- Phones: bottom tabs ---------- */
-/* A floating bar of the same clear glass as the player above it. */
+/* One dock with the player above it, flush with the edge of the screen, so
+   nothing ever shows underneath or between them. */
 .bottom-nav {
   position: fixed;
-  left: calc(10px + var(--safe-left));
-  right: calc(10px + var(--safe-right));
-  bottom: calc(8px + var(--safe-bottom));
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 45;
-  height: 60px;
-  padding: 0 4px;
-  border-radius: 24px;
+  height: calc(60px + var(--safe-bottom));
+  padding: 0 calc(4px + var(--safe-right)) var(--safe-bottom) calc(4px + var(--safe-left));
+  border-radius: 0 !important;
+  border-width: 1px 0 0 !important;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
@@ -1814,18 +1834,22 @@ a.pill {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 .has-bottom-nav footer {
-  left: calc(10px + var(--safe-left)) !important;
-  right: calc(10px + var(--safe-right)) !important;
-  bottom: calc(74px + var(--safe-bottom)) !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(60px + var(--safe-bottom)) !important;
+  border-radius: 22px 22px 0 0 !important;
+  border-width: 1px 0 0 !important;
+  padding-left: calc(14px + var(--safe-left)) !important;
+  padding-right: calc(14px + var(--safe-right)) !important;
 }
 /* Pages scroll on underneath the glass bars, and end clear of them. */
 .has-bottom-nav .app-layout {
   padding-bottom: 0 !important;
 }
 .has-bottom-nav .app-layout main {
-  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(170px + var(--safe-bottom))
+  padding: calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(150px + var(--safe-bottom))
     calc(16px + var(--safe-left)) !important;
-  scroll-padding-bottom: calc(170px + var(--safe-bottom));
+  scroll-padding-bottom: calc(150px + var(--safe-bottom));
 }
 .more-list {
   display: grid;
@@ -2072,7 +2096,7 @@ body.immersive .ios-hint {
   visibility: hidden;
 }
 .has-bottom-nav .ios-hint {
-  bottom: calc(158px + var(--safe-bottom));
+  bottom: calc(146px + var(--safe-bottom));
 }
 
 /* ---------- Song or Video ---------- */
@@ -2134,15 +2158,15 @@ body.immersive .ios-hint {
 @media (orientation: landscape) and (max-height: 520px) {
   /* The two bars share one line, so the page keeps its height. */
   .has-bottom-nav .bottom-nav {
-    left: calc(50% + 4px);
-    bottom: calc(6px + var(--safe-bottom));
+    left: 50%;
+    padding-left: 4px;
   }
   .has-bottom-nav footer {
-    right: calc(50% + 4px) !important;
-    bottom: calc(6px + var(--safe-bottom)) !important;
-    height: 60px !important;
-    padding: 0 10px !important;
-    border-radius: 24px !important;
+    right: 50% !important;
+    bottom: 0 !important;
+    height: calc(60px + var(--safe-bottom)) !important;
+    padding: 0 10px var(--safe-bottom) calc(10px + var(--safe-left)) !important;
+    border-radius: 22px 0 0 0 !important;
   }
   .has-bottom-nav footer img {
     width: 40px !important;
@@ -2157,14 +2181,14 @@ body.immersive .ios-hint {
     gap: 6px;
   }
   .has-bottom-nav .app-layout main {
-    padding-bottom: calc(92px + var(--safe-bottom)) !important;
-    scroll-padding-bottom: calc(92px + var(--safe-bottom));
+    padding-bottom: calc(76px + var(--safe-bottom)) !important;
+    scroll-padding-bottom: calc(76px + var(--safe-bottom));
   }
   .has-bottom-nav .toast-item {
     transform: translateY(calc(10px - var(--safe-bottom)));
   }
   .has-bottom-nav .ios-hint {
-    bottom: calc(76px + var(--safe-bottom));
+    bottom: calc(68px + var(--safe-bottom));
   }
   /* Full screen: the cover on the left, the song and its buttons on the right. */
   .now-playing-center,

@@ -6,8 +6,8 @@ describe("users on one device", () => {
     const registry = cleanRegistry(null);
     expect(registry.current).toBe(MAIN);
     expect(registry.list).toHaveLength(1);
-    expect(scoped("aura-music-resume", MAIN)).toBe("aura-music-resume");
-    expect(scoped("aura-music-resume", "u1")).toBe("aura-music-resume@u1");
+    expect(scoped("monkey-music-resume", MAIN)).toBe("monkey-music-resume");
+    expect(scoped("monkey-music-resume", "u1")).toBe("monkey-music-resume@u1");
   });
 
   it("ignores damaged entries and a current user who is gone", () => {

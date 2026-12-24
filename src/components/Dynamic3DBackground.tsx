@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { getAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 
 interface Props {
   colors: string[];

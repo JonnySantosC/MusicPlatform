@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getAudioLevel, subscribeAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { getAudioLevel, subscribeAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 import { fragmentFor, VERTEX } from "./shader";
 import { paletteAt, STRENGTH, type ColorChoice, type Intensity, type Scene } from "./options";
 import { judge, startMotion, startPace, step } from "./motion";

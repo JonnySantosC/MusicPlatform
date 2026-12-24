@@ -10,7 +10,7 @@ export function useWakeLock(active: boolean) {
   useEffect(() => {
     if (!active) return;
 
-    const android = window.AuraAndroid;
+    const android = window.MonkeyAndroid;
     if (android?.keepAwake) {
       if (holders++ === 0) android.keepAwake(true);
       return () => {

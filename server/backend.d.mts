@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-export function createAuraApiMiddleware(options?: {
+export function createMonkeyApiMiddleware(options?: {
   lan?: boolean;
   lanKey?: string | null;
 }): (req: IncomingMessage, res: ServerResponse, next?: () => void) => Promise<void>;

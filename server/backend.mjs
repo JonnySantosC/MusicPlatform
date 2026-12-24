@@ -43,7 +43,7 @@ const VIDEO_DIR = path.join(STREAM_DIR, "video");
 const VIDEO = "bestvideo[ext=mp4][vcodec^=avc1][height<=480]/best[ext=mp4][height<=480][protocol^=https]/18";
 const FORMATS = new Map([[LIGHT_DIR, LIGHT], [APPLE_DIR, APPLE_BEST], [APPLE_LIGHT_DIR, APPLE_LIGHT], [VIDEO_DIR, VIDEO]]);
 // The installed Windows version keeps programs apart from your data.
-const BIN_DIR = path.resolve(process.env.AURA_BIN_DIR || path.join(process.cwd(), "bin"));
+const BIN_DIR = path.resolve(process.env.MONKEY_BIN_DIR || path.join(process.cwd(), "bin"));
 const ROOTS_FILE = path.resolve(process.cwd(), ".local-roots.json");
 
 const AUDIO_EXTS = new Set([
@@ -785,11 +785,11 @@ function sendError(res, status, publicMessage, err) {
     sendJson(res, 429, { error: "Too many requests at once. Try again in a moment." });
     return;
   }
-  if (err) console.error("[aura-api]", err);
+  if (err) console.error("[monkey-api]", err);
   sendJson(res, status, { error: publicMessage });
 }
 
-export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", lanKey = null } = {}) {
+export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1", lanKey = null } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
   const connect = createConnect();
   const credits = createMusicBrainz();
@@ -800,7 +800,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
   const savedLyrics = createSavedLyrics(LYRICS_DIR);
   const creditsCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 200 });
 
-  return async function auraApi(req, res, next) {
+  return async function monkeyApi(req, res, next) {
     try {
       const url = new URL(req.url || "", "http://localhost");
 
@@ -817,7 +817,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
       await rootsReady;
 
       if (url.pathname === "/api/health") {
-        sendJson(res, 200, { ok: true, service: "aura-music-api", pid: process.pid });
+        sendJson(res, 200, { ok: true, service: "monkey-music-api", pid: process.pid });
         return;
       }
 
@@ -1156,7 +1156,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
       }
 
       if (url.pathname === "/api/local/scan") {
-        if (!isLoopback(req) && process.env.AURA_ALLOW_REMOTE_SCAN !== "1") {
+        if (!isLoopback(req) && process.env.MONKEY_ALLOW_REMOTE_SCAN !== "1") {
           sendError(res, 403, "Local scanning is restricted to this computer.");
           return;
         }
@@ -1336,7 +1336,7 @@ export function createAuraApiMiddleware({ lan = process.env.AURA_LAN === "1", la
 
       if (url.pathname === "/api/concerts") {
         const artist = (url.searchParams.get("artist") || "").trim().slice(0, 100);
-        const key = String(req.headers["x-aura-ticketmaster"] || "").trim();
+        const key = String(req.headers["x-monkey-ticketmaster"] || "").trim();
         if (!artist || !/^[A-Za-z0-9]{10,64}$/.test(key)) { sendError(res, 400, "Add your Ticketmaster key in Settings."); return; }
         try {
           sendJson(res, 200, { events: await findConcerts(artist, key) });

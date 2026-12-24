@@ -17,7 +17,7 @@ const args = new Set(process.argv.slice(2));
 // playlists and your likes (stored per address) all stay.
 const PORT = Number(process.env.PORT || 5173);
 const APP_URL = `http://localhost:${PORT}`;
-const LOG_FILE = path.join(root, ".aura-server.log");
+const LOG_FILE = path.join(root, ".monkey-server.log");
 const DIST = path.join(root, "dist");
 // New builds go here first, so a failed build never damages the running app.
 const NEXT = path.join(root, "dist-next");
@@ -25,7 +25,7 @@ const NEXT = path.join(root, "dist-next");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function fail(message) {
-  console.error(`\n[aura] ${message}\n`);
+  console.error(`\n[monkey] ${message}\n`);
   process.exit(1);
 }
 
@@ -48,7 +48,7 @@ async function health() {
         signal: AbortSignal.timeout(1500),
       });
       const data = await res.json();
-      if (data?.service === "aura-music-api") return data;
+      if (data?.service === "monkey-music-api") return data;
     } catch {}
   }
   return null;
@@ -93,7 +93,7 @@ function installMissing() {
   const { dependencies = {} } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const missing = Object.keys(dependencies).filter((name) => !fs.existsSync(path.join(root, "node_modules", name, "package.json")));
   if (!missing.length) return;
-  console.log(`[aura] Installing new packages (${missing.join(", ")})...`);
+  console.log(`[monkey] Installing new packages (${missing.join(", ")})...`);
   const res = spawnSync("npm install --no-fund --no-audit", { cwd: root, stdio: "inherit", shell: true });
   if (res.status !== 0) fail('Could not install the new packages. Run "npm install" and try again.');
 }
@@ -109,7 +109,7 @@ function build() {
     ["Checking the code", [tsc, "-b"]],
     ["Building the app", [vite, "build", "--outDir", NEXT, "--emptyOutDir"]],
   ]) {
-    console.log(`[aura] ${label}...`);
+    console.log(`[monkey] ${label}...`);
     const res = spawnSync(process.execPath, argv, { cwd: root, stdio: "inherit" });
     if (res.status !== 0) fail(`${label} failed. The previous version is left untouched.`);
   }
@@ -137,7 +137,7 @@ async function startServer() {
     detached: true,
     windowsHide: true,
     stdio: ["ignore", log, log],
-    env: { ...process.env, PORT: String(PORT), AURA_LAN: args.has("--lan") ? "1" : "0" },
+    env: { ...process.env, PORT: String(PORT), MONKEY_LAN: args.has("--lan") ? "1" : "0" },
   });
   child.unref();
   fs.closeSync(log);
@@ -160,21 +160,21 @@ function openBrowser() {
       ? ["open", [APP_URL]]
       : ["xdg-open", [APP_URL]];
   const child = spawn(command, argv, { stdio: "ignore", detached: true, windowsHide: true });
-  child.on("error", () => console.log(`[aura] Open ${APP_URL} in your browser.`));
+  child.on("error", () => console.log(`[monkey] Open ${APP_URL} in your browser.`));
   child.unref();
 }
 
 if (args.has("--stop")) {
-  if (await stopServer()) console.log("[aura] Server stopped.");
+  if (await stopServer()) console.log("[monkey] Server stopped.");
 } else {
   const needsBuild = !args.has("--no-build") || !fs.existsSync(path.join(DIST, "index.html"));
   if (needsBuild) build();
   await stopServer();
   if (needsBuild) publish();
   await startServer();
-  console.log(`\n[aura] Monkey Music is running at ${APP_URL}`);
-  console.log("[aura] The browser and the installed app now show the same version.");
-  console.log('[aura] You can close this window. Stop it any time with "npm run app:stop".');
-  if (args.has("--lan")) console.log("[aura] Phone address: see Library > Phone on same Wi-Fi.");
+  console.log(`\n[monkey] Monkey Music is running at ${APP_URL}`);
+  console.log("[monkey] The browser and the installed app now show the same version.");
+  console.log('[monkey] You can close this window. Stop it any time with "npm run app:stop".');
+  if (args.has("--lan")) console.log("[monkey] Phone address: see Library > Phone on same Wi-Fi.");
   if (!args.has("--no-open")) openBrowser();
 }

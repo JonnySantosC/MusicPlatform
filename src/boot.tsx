@@ -6,7 +6,7 @@ import { language } from "./i18n";
 import "./android";
 
 document.documentElement.lang = language();
-window.AuraAndroid?.setLanguage?.(language());
+window.MonkeyAndroid?.setLanguage?.(language());
 // An iPhone or a computer reads the app's name and shortcuts from here.
 if (language() === "es") document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest.es.json");
 

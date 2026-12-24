@@ -6,9 +6,9 @@
         android:shortcutShortLabel="@string/shortcut_search">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aura.music"
-            android:targetClass="com.aura.music.ShortcutActivity"
-            android:data="aura://go/search" />
+            android:targetPackage="com.monkey.music"
+            android:targetClass="com.monkey.music.ShortcutActivity"
+            android:data="monkey://go/search" />
     </shortcut>
     <shortcut
         android:shortcutId="liked"
@@ -16,9 +16,9 @@
         android:shortcutShortLabel="@string/shortcut_liked">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aura.music"
-            android:targetClass="com.aura.music.ShortcutActivity"
-            android:data="aura://go/liked" />
+            android:targetPackage="com.monkey.music"
+            android:targetClass="com.monkey.music.ShortcutActivity"
+            android:data="monkey://go/liked" />
     </shortcut>
     <shortcut
         android:shortcutId="playlists"
@@ -26,9 +26,9 @@
         android:shortcutShortLabel="@string/shortcut_playlists">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aura.music"
-            android:targetClass="com.aura.music.ShortcutActivity"
-            android:data="aura://go/playlists" />
+            android:targetPackage="com.monkey.music"
+            android:targetClass="com.monkey.music.ShortcutActivity"
+            android:data="monkey://go/playlists" />
     </shortcut>
     <shortcut
         android:shortcutId="discover"
@@ -36,8 +36,8 @@
         android:shortcutShortLabel="@string/shortcut_discover">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aura.music"
-            android:targetClass="com.aura.music.ShortcutActivity"
-            android:data="aura://go/discover" />
+            android:targetPackage="com.monkey.music"
+            android:targetClass="com.monkey.music.ShortcutActivity"
+            android:data="monkey://go/discover" />
     </shortcut>
 </shortcuts>

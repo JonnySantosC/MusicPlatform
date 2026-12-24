@@ -7,16 +7,16 @@ import { audioEngine } from "./audio/audioEngine";
 import { playFlow } from "./flow";
 import { pushToast } from "./utils/toast";
 import "./android";
-import { tr, locale } from "./i18n"; // declares window.AuraAndroid
+import { tr, locale } from "./i18n"; // declares window.MonkeyAndroid
 
 export const djSupported = () =>
-  typeof window.speechSynthesis !== "undefined" || Boolean(window.AuraAndroid);
+  typeof window.speechSynthesis !== "undefined" || Boolean(window.MonkeyAndroid);
 
 const EVERY = 3; // songs between comments
 
 function say(text: string) {
-  if (window.AuraAndroid) {
-    window.AuraAndroid.speak(text);
+  if (window.MonkeyAndroid) {
+    window.MonkeyAndroid.speak(text);
     audioEngine.duck(true);
     window.setTimeout(() => audioEngine.duck(false), 1500 + text.length * 60);
     return;
@@ -35,7 +35,7 @@ export function stopDj() {
   unsubscribe?.();
   unsubscribe = null;
   window.speechSynthesis?.cancel();
-  window.AuraAndroid?.stopSpeaking();
+  window.MonkeyAndroid?.stopSpeaking();
   audioEngine.duck(false);
   useUiStore.getState().setDjOn(false);
 }

@@ -1,7 +1,7 @@
 // Remembers where you were in a song, so reopening Monkey Music carries on from there.
 // Kept in its own key: it changes every few seconds, the library does not.
 import { scoped } from "./profiles";
-const KEY = scoped("aura-music-resume");
+const KEY = scoped("monkey-music-resume");
 
 export function saveResume(id: string, position: number) {
   try {

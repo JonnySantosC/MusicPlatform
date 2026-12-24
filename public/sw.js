@@ -1,9 +1,9 @@
 // Monkey Music service worker. `npm run build` fills in the two values below, so
 // every build is detected as an update by the browser and the installed app.
-const BUILD_ID = "__AURA_BUILD_ID__";
-const PRECACHE = [/*__AURA_PRECACHE__*/];
+const BUILD_ID = "__MONKEY_BUILD_ID__";
+const PRECACHE = [/*__MONKEY_PRECACHE__*/];
 
-const CACHE_NAME = `aura-${BUILD_ID}`;
+const CACHE_NAME = `monkey-${BUILD_ID}`;
 const SHELL = ["/index.html", "/manifest.json", "/manifest.es.json", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"];
 
 self.addEventListener("install", (event) => {

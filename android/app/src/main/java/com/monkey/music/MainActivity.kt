@@ -1,4 +1,4 @@
-package com.aura.music
+package com.monkey.music
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -38,7 +38,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         current = this
-        val app = application as AuraApp
+        val app = application as MonkeyApp
         try {
             app.server
         } catch (e: Exception) {
@@ -59,7 +59,7 @@ class MainActivity : Activity() {
         bridge = Bridge(this)
         val view = WebView(this)
         web = view
-        view.setBackgroundColor(getColor(R.color.aura_background))
+        view.setBackgroundColor(getColor(R.color.monkey_background))
         // No bar or glow drawn by Android itself over the app.
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         }
         // Keep playing when the app is in the background.
         view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
-        view.addJavascriptInterface(bridge, "AuraAndroid")
+        view.addJavascriptInterface(bridge, "MonkeyAndroid")
 
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -81,7 +81,7 @@ class MainActivity : Activity() {
                 // Only Monkey Music's own server may run inside the app: the page can
                 // ask Android to do things, and another app could serve a page
                 // on this phone too.
-                if (url.scheme == "http" && url.host == "127.0.0.1" && url.port == AuraApp.PORT) return false
+                if (url.scheme == "http" && url.host == "127.0.0.1" && url.port == MonkeyApp.PORT) return false
                 open(url)
                 return true
             }
@@ -94,7 +94,7 @@ class MainActivity : Activity() {
                 if (BuildConfig.DEBUG && intent.getBooleanExtra("selftest", false)) {
                     // The page's code can still be starting: wait until the test is there.
                     view.evaluateJavascript(
-                        "(function wait() { window.auraSelfTest ? window.auraSelfTest() : setTimeout(wait, 1000) })()", null,
+                        "(function wait() { window.monkeySelfTest ? window.monkeySelfTest() : setTimeout(wait, 1000) })()", null,
                     )
                 }
             }
@@ -139,9 +139,9 @@ class MainActivity : Activity() {
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setCookie(AuraApp.BASE, "aura=${app.token}; Path=/; SameSite=Strict")
+            setCookie(MonkeyApp.BASE, "monkey=${app.token}; Path=/; SameSite=Strict")
         }
-        view.loadUrl("${AuraApp.BASE}/index.html")
+        view.loadUrl("${MonkeyApp.BASE}/index.html")
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), ASK_NOTIFICATIONS)
@@ -160,7 +160,7 @@ class MainActivity : Activity() {
 
     private fun takeShortcut(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme != "aura" || data.host != "go") return
+        if (data.scheme != "monkey" || data.host != "go") return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         page = data.lastPathSegment?.takeIf { it in SHORTCUT_PAGES }
     }
@@ -169,7 +169,7 @@ class MainActivity : Activity() {
         val to = page ?: return
         page = null
         web?.evaluateJavascript(
-            "(function wait(p) { window.auraGo ? window.auraGo(p) : setTimeout(function () { wait(p) }, 500) })(${JSONObject.quote(to)})", null,
+            "(function wait(p) { window.monkeyGo ? window.monkeyGo(p) : setTimeout(function () { wait(p) }, 500) })(${JSONObject.quote(to)})", null,
         )
     }
 
@@ -185,23 +185,23 @@ class MainActivity : Activity() {
         shared = null
         // The page's code can still be starting: wait until it is listening.
         web?.evaluateJavascript(
-            "(function wait(t) { window.auraShare ? window.auraShare(t) : setTimeout(function () { wait(t) }, 500) })(${JSONObject.quote(text)})", null,
+            "(function wait(t) { window.monkeyShare ? window.monkeyShare(t) : setTimeout(function () { wait(t) }, 500) })(${JSONObject.quote(text)})", null,
         )
     }
 
     /** A button press from the lock screen, notification or headset. */
     fun media(command: String) {
-        runOnUiThread { web?.evaluateJavascript("window.auraMedia && window.auraMedia(${JSONObject.quote(command)})", null) }
+        runOnUiThread { web?.evaluateJavascript("window.monkeyMedia && window.monkeyMedia(${JSONObject.quote(command)})", null) }
     }
 
     fun askForMusic() {
-        requestPermissions(arrayOf((application as AuraApp).device.permission), ASK_MUSIC)
+        requestPermissions(arrayOf((application as MonkeyApp).device.permission), ASK_MUSIC)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (requestCode == ASK_MUSIC) {
             val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-            web?.evaluateJavascript("window.auraMusicPermission && window.auraMusicPermission($granted)", null)
+            web?.evaluateJavascript("window.monkeyMusicPermission && window.monkeyMusicPermission($granted)", null)
         }
     }
 
@@ -225,7 +225,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         val view = web ?: return super.onBackPressed()
-        view.evaluateJavascript("window.auraBack ? window.auraBack() : false") { handled ->
+        view.evaluateJavascript("window.monkeyBack ? window.monkeyBack() : false") { handled ->
             if (handled != "true") moveTaskToBack(true)
         }
     }

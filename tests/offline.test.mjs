@@ -5,7 +5,7 @@ import path from "node:path";
 import { createSavedLyrics } from "../server/saved-lyrics.mjs";
 import { createDiscover } from "../server/discover.mjs";
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-offline-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-offline-"));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const offline = async () => {

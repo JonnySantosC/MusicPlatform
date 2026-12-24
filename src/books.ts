@@ -51,8 +51,8 @@ export type FullBook = Book & { description: string; chapters: Chapter[] };
 
 export const bookCover = (id: string) => `https://archive.org/services/img/${id}`;
 
-const KEY = scoped("aura-books");
-const KEPT = scoped("aura-books-kept");
+const KEY = scoped("monkey-books");
+const KEPT = scoped("monkey-books-kept");
 
 /** Books whose chapter list is kept, so their page opens with no signal. */
 export function keptBooks(): FullBook[] {

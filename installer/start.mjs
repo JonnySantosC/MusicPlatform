@@ -1,6 +1,6 @@
 // Starts the installed Monkey Music: runs the server if needed and opens it in
 // an app window. Program files stay read-only; your data lives in
-// %LOCALAPPDATA%\AuraMusic and survives updates and reinstalls.
+// %LOCALAPPDATA%\MonkeyMusic and survives updates and reinstalls.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 
 const app = path.dirname(fileURLToPath(import.meta.url));
 const program = path.resolve(app, "..");
-const data = path.join(process.env.LOCALAPPDATA || os.homedir(), "AuraMusic");
-const PORT = Number(process.env.AURA_PORT || 5173);
+const data = path.join(process.env.LOCALAPPDATA || os.homedir(), "MonkeyMusic");
+const PORT = Number(process.env.MONKEY_PORT || 5173);
 const URL_ = `http://localhost:${PORT}`;
 const args = new Set(process.argv.slice(2));
 fs.mkdirSync(data, { recursive: true });
@@ -34,7 +34,7 @@ async function health() {
   try {
     const res = await fetch(`http://127.0.0.1:${PORT}/api/health`, { signal: AbortSignal.timeout(1500) });
     const body = await res.json();
-    return body?.service === "aura-music-api" ? body : null;
+    return body?.service === "monkey-music-api" ? body : null;
   } catch {
     return null;
   }
@@ -76,7 +76,7 @@ async function startServer() {
   // The installed app is for this computer alone: nothing inherited from the
   // system may open it to the network.
   const inherited = { ...process.env };
-  for (const name of ["HOST", "AURA_LAN", "AURA_ALLOW_REMOTE_SCAN", "AURA_LAN_ADDRESS"]) delete inherited[name];
+  for (const name of ["HOST", "MONKEY_LAN", "MONKEY_ALLOW_REMOTE_SCAN", "MONKEY_LAN_ADDRESS"]) delete inherited[name];
   spawn(process.execPath, [path.join(app, "server", "prod.mjs")], {
     cwd: data,
     detached: true,
@@ -85,10 +85,10 @@ async function startServer() {
     env: {
       ...inherited,
       PORT: String(PORT),
-      AURA_DIST: path.join(app, "dist"),
-      AURA_BIN_DIR: path.join(program, "bin"),
+      MONKEY_DIST: path.join(app, "dist"),
+      MONKEY_BIN_DIR: path.join(program, "bin"),
       // The server updates yt-dlp itself, so a download never meets a half-replaced file.
-      AURA_UPDATE_STAMP: args.has("--no-update") ? "" : path.join(data, "yt-dlp-checked.txt"),
+      MONKEY_UPDATE_STAMP: args.has("--no-update") ? "" : path.join(data, "yt-dlp-checked.txt"),
     },
   }).unref();
   fs.closeSync(log);

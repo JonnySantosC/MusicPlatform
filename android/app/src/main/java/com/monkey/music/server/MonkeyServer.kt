@@ -1,4 +1,4 @@
-package com.aura.music.server
+package com.monkey.music.server
 
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
@@ -36,7 +36,7 @@ private val PAGE_HEADERS = mapOf(
     "Permissions-Policy" to "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()",
 )
 
-class AuraServer(
+class MonkeyServer(
     port: Int,
     dataDir: File,
     private val files: WebFiles,
@@ -73,7 +73,7 @@ class AuraServer(
         } catch (e: ApiError) {
             error(e.status, e.message ?: "Failed")
         } catch (e: Exception) {
-            System.err.println("aura: ${session.uri}: $e")
+            System.err.println("monkey: ${session.uri}: $e")
             // 410 tells the player to look for another copy of the song.
             if (session.uri.startsWith("/api/stream/") && isGone(e.message)) error(410, "YouTube will not play this video.")
             else error(502, "That did not work. Check your internet connection.")
@@ -82,9 +82,9 @@ class AuraServer(
 
     private fun api(session: IHTTPSession, route: String): Response {
         if (route == "health") {
-            return json(JSONObject().put("ok", true).put("service", "aura-music-api").put("pid", 0).put("platform", "android"))
+            return json(JSONObject().put("ok", true).put("service", "monkey-music-api").put("pid", 0).put("platform", "android"))
         }
-        if (token != null && session.cookies.read("aura") != token) throw ApiError(403, "Blocked: not from Monkey Music.")
+        if (token != null && session.cookies.read("monkey") != token) throw ApiError(403, "Blocked: not from Monkey Music.")
         fun query(name: String) = session.parameters[name]?.firstOrNull()?.trim().orEmpty()
         fun id(prefix: String): String {
             val id = route.removePrefix(prefix)
@@ -200,7 +200,7 @@ class AuraServer(
             route == "translate" -> translate(session)
             route == "concerts" -> {
                 val artist = query("artist")
-                val key = session.headers["x-aura-ticketmaster"].orEmpty().trim()
+                val key = session.headers["x-monkey-ticketmaster"].orEmpty().trim()
                 if (artist.isEmpty() || !Regex("^[A-Za-z0-9]{10,64}$").matches(key)) {
                     throw ApiError(400, "Add your Ticketmaster key in Settings.")
                 }

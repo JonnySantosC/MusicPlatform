@@ -6,7 +6,7 @@ import { IOS, onHomeScreen } from "../platform";
 import { usePlayerStore } from "../store/player";
 import { tr } from "../i18n";
 
-const DISMISSED = "aura-ios-hint";
+const DISMISSED = "monkey-ios-hint";
 
 /** In Safari: how to get Monkey Music on the Home Screen, where it fills the screen. */
 export function HomeScreenHint() {

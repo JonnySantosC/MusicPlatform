@@ -7,7 +7,7 @@ import { pushToast } from "./utils/toast";
 import { nextAt } from "./picking";
 import { tr } from "./i18n";
 
-const KEY = "aura-alarm";
+const KEY = "monkey-alarm";
 let timer: number | null = null;
 
 async function ring() {

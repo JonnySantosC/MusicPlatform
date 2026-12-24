@@ -195,11 +195,11 @@ cd android
 gradle :app:assembleRelease
 ```
 
-You need JDK 17, the Android SDK and Gradle 8.14. Set `AURA_KEYSTORE` (path to
-your `.jks` file, alias `aura`) and `AURA_KEYSTORE_PASSWORD` to sign with your own
+You need JDK 17, the Android SDK and Gradle 8.14. Set `MONKEY_KEYSTORE` (path to
+your `.jks` file, alias `monkey`) and `MONKEY_KEYSTORE_PASSWORD` to sign with your own
 key. **Keep that key:** Android only installs an update over the app if it was
 signed with the same one. GitHub Actions signs with it too if you add the
-repository secrets `AURA_KEYSTORE_BASE64` and `AURA_KEYSTORE_PASSWORD`.
+repository secrets `MONKEY_KEYSTORE_BASE64` and `MONKEY_KEYSTORE_PASSWORD`.
 
 Copy `app-arm64-v8a-release.apk` to the phone, open it and allow installs from
 that source. The phone app also has a home screen widget. Jam is only on the PC.
@@ -245,19 +245,17 @@ it shows a **Reload** button. The version is shown at the bottom of Settings.
 | `npm run app:autostart:remove` | Undo that |
 
 The server must be running for search, streaming and local files. Run
-`npm run app:autostart` once so it always is. Server log: `.aura-server.log`.
+`npm run app:autostart` once so it always is. Server log: `.monkey-server.log`.
 
-## Coming from "Aura Music"
+## Coming from an older version
 
-The app is now Monkey Music. Music, playlists and settings carry over: update as
-usual. The Windows installer removes the old program and its shortcuts, and the
-Android APK installs over the old one. Internal names (storage keys, the Android
-package, the `%LOCALAPPDATA%\AuraMusic` data folder) keep the old word, because
-changing them would leave your music behind.
+Monkey Music starts fresh: it does not read what earlier versions saved.
 
-An iPhone or iPad Home Screen icon keeps its old label. To rename it: Library >
-**Export Backup** first, then delete the icon (that erases what it saved), add it
-again from Safari, and Library > **Import Backup**.
+- **Computer:** run `npm run app:stop` before you update.
+- **Windows installer:** it removes the earlier program and its shortcuts.
+- **Android:** this is a new app to the phone. Uninstall the old one.
+- **iPhone and iPad:** delete the old Home Screen icon and add the app again
+  from Safari.
 
 ## Development
 

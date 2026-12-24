@@ -81,9 +81,9 @@ export const JAM_PAGE = `<!doctype html>
     for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.textContent);
     for (const node of document.querySelectorAll("input")) node.placeholder = t(node.placeholder);
   }
-  try { $("name").value = localStorage.getItem("aura-jam-name") || ""; } catch {}
+  try { $("name").value = localStorage.getItem("monkey-jam-name") || ""; } catch {}
   $("name").addEventListener("change", () => {
-    try { localStorage.setItem("aura-jam-name", $("name").value); } catch {}
+    try { localStorage.setItem("monkey-jam-name", $("name").value); } catch {}
   });
 
   function row(song, withArt) {

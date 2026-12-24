@@ -10,10 +10,10 @@ const EVERY = 20_000;
 
 /** What belongs in the copy: everything of Monkey Music's except keys and damaged saves. */
 export const inCopy = (key: string) =>
-  key.startsWith("aura-") && !key.startsWith("aura-music-keys") && !key.includes("unreadable");
+  key.startsWith("monkey-") && !key.startsWith("monkey-music-keys") && !key.includes("unreadable");
 
 /** True once something of a user's is saved here. */
-const hasUsers = (keys: string[]) => keys.some((k) => k === "aura-profiles" || k.startsWith("aura-music-store"));
+const hasUsers = (keys: string[]) => keys.some((k) => k === "monkey-profiles" || k.startsWith("monkey-music-store"));
 
 let kept = false;
 /** Whether this device holds a second copy (not when visiting another computer's Monkey Music). */

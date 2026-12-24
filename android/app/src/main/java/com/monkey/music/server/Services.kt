@@ -1,5 +1,5 @@
 // The free online services, as on the computer version (server/*.mjs).
-package com.aura.music.server
+package com.monkey.music.server
 
 import org.json.JSONArray
 import org.json.JSONObject

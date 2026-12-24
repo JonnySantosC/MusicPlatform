@@ -26,7 +26,7 @@ describe("outside addresses written unusually", () => {
 
 describe("music folders", () => {
   it.skipIf(process.platform === "win32")("does not follow a shortcut out of the folder", () => {
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), "aura-"));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-"));
     const music = path.join(base, "music");
     fs.mkdirSync(music);
     fs.writeFileSync(path.join(base, "secret.txt"), "x");

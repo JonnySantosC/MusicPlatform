@@ -1,4 +1,4 @@
-package com.aura.music
+package com.monkey.music
 
 import android.Manifest
 import android.content.ContentUris
@@ -9,9 +9,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
-import com.aura.music.server.DeviceMusic
-import com.aura.music.server.MediaFile
-import com.aura.music.server.Song
+import com.monkey.music.server.DeviceMusic
+import com.monkey.music.server.MediaFile
+import com.monkey.music.server.Song
 import java.io.ByteArrayOutputStream
 
 /** The music files already on the phone. */

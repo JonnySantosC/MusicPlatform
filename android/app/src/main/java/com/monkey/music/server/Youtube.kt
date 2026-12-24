@@ -1,4 +1,4 @@
-package com.aura.music.server
+package com.monkey.music.server
 
 import org.json.JSONArray
 import org.json.JSONObject

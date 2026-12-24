@@ -113,7 +113,7 @@ export function RecapView() {
               className="btn-glass pill"
               onClick={async () => {
                 const canvas = drawRecap({ ...data, period: label });
-                const ok = await saveCanvas(canvas, `aura-recap-${period}.png`);
+                const ok = await saveCanvas(canvas, `monkey-recap-${period}.png`);
                 pushToast(ok ? tr("Picture saved to your downloads") : tr("Could not make the picture."), ok ? "success" : "warn");
               }}
             >

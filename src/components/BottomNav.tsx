@@ -1,7 +1,7 @@
 // Phones: tabs along the bottom, with everything else under "More".
 import { useEffect, useState } from "react";
 import {
-  Compass, Download, EyeOff, Heart, Home, Library, ListMusic, Menu, Search, Settings,
+  Compass, EyeOff, Home, Library, ListMusic, Menu, Search, Settings,
   Monitor, TrendingUp, Users, Wand2,
 } from "lucide-react";
 import { usePlayerStore } from "../store/player";
@@ -19,8 +19,6 @@ const TABS: [View, string, typeof Home][] = [
 
 const MORE: [View, string, typeof Home][] = [
   ["library", tr("Library"), Library],
-  ["liked", tr("Liked Music"), Heart],
-  ["downloaded", tr("Downloaded"), Download],
   ["smart", tr("Smart Playlists"), Wand2],
   ["stats", tr("Your Sound"), TrendingUp],
   ["settings", tr("Settings"), Settings],
@@ -40,8 +38,8 @@ export function BottomNav() {
   }, []);
 
   const inMore = MORE.some(([id]) => id === view);
-  // A playlist that is open belongs to the Playlists tab.
-  const tab = view === "playlist" ? "playlists" : view;
+  // An open playlist, Liked Music and Downloaded are all reached from Playlists.
+  const tab = view === "playlist" || view === "liked" || view === "downloaded" ? "playlists" : view;
   const choose = (run: () => void) => () => {
     setMore(false);
     run();

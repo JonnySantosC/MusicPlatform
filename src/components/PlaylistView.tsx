@@ -33,8 +33,8 @@ async function sendPlaylist(name: string, tracks: Track[]) {
   const made = listMessage(name, tracks);
   if (!made) return pushToast(tr("Only songs from YouTube can be shared."), "warn");
   const note = made.left ? " " + tr("{n} could not be included.", { n: made.left }) : "";
-  if (window.AuraAndroid?.shareText) {
-    window.AuraAndroid.shareText(made.message);
+  if (window.MonkeyAndroid?.shareText) {
+    window.MonkeyAndroid.shareText(made.message);
     if (note) pushToast(note.trim(), "info");
     return;
   }

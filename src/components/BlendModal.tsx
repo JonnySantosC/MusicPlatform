@@ -14,10 +14,10 @@ import { Modal } from "./Modal";
 import { scoped } from "../profiles";
 import { tr, said } from "../i18n";
 
-const NAME_KEY = scoped("aura-blend-name");
-const ID_KEY = scoped("aura-blend-id");
+const NAME_KEY = scoped("monkey-blend-name");
+const ID_KEY = scoped("monkey-blend-id");
 /** Person → the playlist made for them. */
-const MADE_KEY = scoped("aura-blend-lists");
+const MADE_KEY = scoped("monkey-blend-lists");
 
 function myId() {
   const fresh = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -60,7 +60,7 @@ function Sheet({ initial }: { initial: string }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ id: string; count: number; match: number; shared: string[] } | null>(null);
   const close = () => useUiStore.getState().setBlend(null);
-  const phoneShare = window.AuraAndroid?.shareText;
+  const phoneShare = window.MonkeyAndroid?.shareText;
   // Closing the window calls the blend off.
   const open = useRef(true);
   useEffect(() => {
@@ -81,7 +81,7 @@ function Sheet({ initial }: { initial: string }) {
     const message = tr("Blend your music with mine in Monkey Music:") + `
 ${code}`;
     if (phoneShare) {
-      window.AuraAndroid!.shareText!(message);
+      window.MonkeyAndroid!.shareText!(message);
       return;
     }
     try {

@@ -50,7 +50,7 @@ const text = (value: unknown, max: number) => (typeof value === "string" ? value
 
 /** Reads a code out of a message. It comes from outside, so every part is checked. */
 export function readTasteCode(message: string): Taste | null {
-  const found = /(?:MONKEY|AURA)-BLEND:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
+  const found = /MONKEY-BLEND:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
   if (!found) return null;
   try {
     const raw = atob(found[1].replace(/-/g, "+").replace(/_/g, "/"));

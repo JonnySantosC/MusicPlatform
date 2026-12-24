@@ -17,7 +17,7 @@ bin/ffmpeg
 .DS_Store
 src-tauri/target
 src-tauri/binaries/*.exe
-.aura-server.log
+.monkey-server.log
 android/.gradle
 android/build
 android/app/build

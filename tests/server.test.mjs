@@ -3,7 +3,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAuraApiMiddleware, playlistIdFromUrl, videoIdFromUrl } from "../server/backend.mjs";
+import { createMonkeyApiMiddleware, playlistIdFromUrl, videoIdFromUrl } from "../server/backend.mjs";
 import { isAllowedRequest } from "../server/security.mjs";
 import { createLimiter, createTtlCache } from "../server/limit.mjs";
 
@@ -42,7 +42,7 @@ describe("over real HTTP", () => {
   let base;
 
   beforeAll(async () => {
-    const api = createAuraApiMiddleware();
+    const api = createMonkeyApiMiddleware();
     server = http.createServer((req, res) => api(req, res));
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -120,13 +120,13 @@ describe("music files on this computer", () => {
   let folder;
 
   beforeAll(async () => {
-    folder = await fs.mkdtemp(path.join(os.tmpdir(), "aura-scan-"));
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), "monkey-scan-"));
     // One ID3 tag holding only the album's artist (TPE2), then silence.
     const text = Buffer.from("\0Band Name", "latin1");
     const frame = Buffer.concat([Buffer.from("TPE2"), Buffer.from([0, 0, 0, text.length, 0, 0]), text]);
     const head = Buffer.concat([Buffer.from("ID3"), Buffer.from([3, 0, 0, 0, 0, 0, frame.length])]);
     await fs.writeFile(path.join(folder, "Song.mp3"), Buffer.concat([head, frame, Buffer.alloc(2000)]));
-    const api = createAuraApiMiddleware();
+    const api = createMonkeyApiMiddleware();
     server = http.createServer((req, res) => api(req, res));
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${server.address().port}`;

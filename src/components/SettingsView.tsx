@@ -584,7 +584,7 @@ export function SettingsView() {
           <div style={{ fontSize: "0.8rem", opacity: 0.72 }}>
             {tr("Reloads the page while keeping your playlists and favorites.")}
             <br />
-            {tr("Version {version} — the browser and the installed app should show the same one.", { version: __AURA_BUILD_ID__ })}
+            {tr("Version {version} — the browser and the installed app should show the same one.", { version: __MONKEY_BUILD_ID__ })}
           </div>
         </div>
         <button

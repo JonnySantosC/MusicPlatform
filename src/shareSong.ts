@@ -34,7 +34,7 @@ async function copy(text: string): Promise<boolean> {
 
 export async function shareSong(track: Track) {
   const text = songMessage(track);
-  if (window.AuraAndroid?.shareText) return window.AuraAndroid.shareText(text);
+  if (window.MonkeyAndroid?.shareText) return window.MonkeyAndroid.shareText(text);
   if (typeof navigator.share === "function") {
     try {
       await navigator.share({ text });

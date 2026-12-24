@@ -1,24 +1,24 @@
-package com.aura.music
+package com.monkey.music
 
-import com.aura.music.server.AuraServer
-import com.aura.music.server.Translator
-import com.aura.music.server.NewestFirst
-import com.aura.music.server.isGone
-import com.aura.music.server.SafeStreams
-import com.aura.music.server.Streams
-import com.aura.music.server.Upstream
-import com.aura.music.server.albumOfSong
-import com.aura.music.server.isPublic
-import com.aura.music.server.parseFeed
-import com.aura.music.server.HttpReply
-import com.aura.music.server.captionTrack
-import com.aura.music.server.captionsToLrc
-import com.aura.music.server.chooseLyrics
-import com.aura.music.server.cleanTitle
-import com.aura.music.server.songFrom
-import com.aura.music.server.playlistId
-import com.aura.music.server.splitArtist
-import com.aura.music.server.videoId
+import com.monkey.music.server.MonkeyServer
+import com.monkey.music.server.Translator
+import com.monkey.music.server.NewestFirst
+import com.monkey.music.server.isGone
+import com.monkey.music.server.SafeStreams
+import com.monkey.music.server.Streams
+import com.monkey.music.server.Upstream
+import com.monkey.music.server.albumOfSong
+import com.monkey.music.server.isPublic
+import com.monkey.music.server.parseFeed
+import com.monkey.music.server.HttpReply
+import com.monkey.music.server.captionTrack
+import com.monkey.music.server.captionsToLrc
+import com.monkey.music.server.chooseLyrics
+import com.monkey.music.server.cleanTitle
+import com.monkey.music.server.songFrom
+import com.monkey.music.server.playlistId
+import com.monkey.music.server.splitArtist
+import com.monkey.music.server.videoId
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -76,13 +76,13 @@ class ServerTest {
             Upstream(if (partial) 206 else 200, found, "audio".byteInputStream())
         }
     }
-    private lateinit var server: AuraServer
+    private lateinit var server: MonkeyServer
     private lateinit var base: String
 
     @Before
     fun start() {
         val pages = mapOf("index.html" to "<title>Monkey Music</title>", "assets/app.js" to "1")
-        server = AuraServer(0, folder.root, { path -> pages[path]?.let { ByteArrayInputStream(it.toByteArray()) } }, downloader, null, "secret", web, streams)
+        server = MonkeyServer(0, folder.root, { path -> pages[path]?.let { ByteArrayInputStream(it.toByteArray()) } }, downloader, null, "secret", web, streams)
         server.start()
         base = "http://127.0.0.1:${server.listeningPort}"
     }
@@ -94,7 +94,7 @@ class ServerTest {
         fun json() = JSONObject(String(body))
     }
 
-    private fun get(path: String, cookie: String? = "aura=secret", range: String? = null, post: String? = null): Got {
+    private fun get(path: String, cookie: String? = "monkey=secret", range: String? = null, post: String? = null): Got {
         val connection = URL(base + path).openConnection() as HttpURLConnection
         cookie?.let { connection.setRequestProperty("Cookie", it) }
         range?.let { connection.setRequestProperty("Range", it) }
@@ -209,9 +209,9 @@ class ServerTest {
     @Test
     fun keepsACopyOfTheUsers() {
         assertEquals(0, get("/api/device/save").json().getJSONObject("items").length())
-        val copy = """{"items":{"aura-profiles":"{}","aura-music-store-v10":"ñ 中"}}"""
+        val copy = """{"items":{"monkey-profiles":"{}","monkey-music-store-v10":"ñ 中"}}"""
         assertEquals(200, get("/api/device/save", post = copy).status)
-        assertEquals("ñ 中", get("/api/device/save").json().getJSONObject("items").getString("aura-music-store-v10"))
+        assertEquals("ñ 中", get("/api/device/save").json().getJSONObject("items").getString("monkey-music-store-v10"))
         assertEquals(400, get("/api/device/save", post = """{"items":{"a":1}}""").status)
         assertEquals(400, get("/api/device/save", post = "nonsense").status)
         assertEquals(403, get("/api/device/save", cookie = null).status)
@@ -226,7 +226,7 @@ class ServerTest {
         assertEquals(404, get("/..%2F..%2Fsecret.txt").status)
         assertEquals(200, get("/api/health", cookie = null).status)
         assertEquals(403, get("/api/search?q=x", cookie = null).status)
-        assertEquals(403, get("/api/search?q=x", cookie = "aura=wrong").status)
+        assertEquals(403, get("/api/search?q=x", cookie = "monkey=wrong").status)
     }
 
     @Test

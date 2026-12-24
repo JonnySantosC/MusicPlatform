@@ -173,7 +173,7 @@ function hostOneWindow(): () => void {
     const mine = new AbortController();
     let end = () => {};
     navigator.locks
-      .request("aura-connect", line ? { signal: line.signal } : { steal: true }, () => {
+      .request("monkey-connect", line ? { signal: line.signal } : { steal: true }, () => {
         if (waiting === line) waiting = null;
         current = mine;
         end = host(mine.signal);

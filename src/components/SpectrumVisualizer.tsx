@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { getAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 import { usePlayerStore } from "../store/player";
 import { tr } from "../i18n";
 

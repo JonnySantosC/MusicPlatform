@@ -1,8 +1,8 @@
-package com.aura.music
+package com.monkey.music
 
 import android.content.Context
 import android.util.Log
-import com.aura.music.server.Downloader
+import com.monkey.music.server.Downloader
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.util.concurrent.atomic.AtomicBoolean
@@ -41,7 +41,7 @@ class YtDlp(private val context: Context) : Downloader {
 
     /** YouTube changes often, so fetch a newer yt-dlp once a week. */
     private fun update() {
-        val prefs = context.getSharedPreferences("aura", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("monkey", Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("updated", 0) < WEEK) return
         if (!updating.compareAndSet(false, true)) return // once per app start
         thread(isDaemon = true) {

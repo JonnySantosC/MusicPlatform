@@ -22,7 +22,7 @@ export function Concerts({ artist }: { artist: string }) {
     const controller = new AbortController();
     fetch(`/api/concerts?artist=${encodeURIComponent(artist)}`, {
       signal: controller.signal,
-      headers: { "x-aura-ticketmaster": key },
+      headers: { "x-monkey-ticketmaster": key },
     })
       .then(async (res) => {
         const data = await res.json().catch(() => null);

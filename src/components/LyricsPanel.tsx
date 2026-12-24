@@ -69,7 +69,7 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
   const share = async () => {
     const words = lines.slice(Math.max(0, active)).filter((l) => l.text).slice(0, 3);
     const card = drawLyricCard(words.map((l) => l.text), track.title, artistName(track.artist));
-    const ok = await saveCanvas(card, "aura-lyrics.png");
+    const ok = await saveCanvas(card, "monkey-lyrics.png");
     pushToast(ok ? tr("Lyric card saved to your downloads") : tr("Could not make the picture."), ok ? "success" : "warn");
   };
 

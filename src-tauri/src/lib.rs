@@ -25,7 +25,7 @@ fn is_backend_healthy(url: &str) -> bool {
 }
 
 fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Error> {
-    // Use the folder containing aura-music.exe as the working directory
+    // Use the folder containing monkey-music.exe as the working directory
     // so the sidecar can find yt-dlp.exe / ffmpeg.exe / ffprobe.exe
     // both in development and after installation.
     let exe_dir = std::env::current_exe()
@@ -43,17 +43,17 @@ fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Er
 
     let mut command = app
         .shell()
-        .sidecar("aura-server")?
+        .sidecar("monkey-server")?
         .current_dir(exe_dir);
     if let Some(stamp) = stamp {
-        command = command.env("AURA_UPDATE_STAMP", stamp);
+        command = command.env("MONKEY_UPDATE_STAMP", stamp);
     }
 
     let (_events, child) = command
         .env("HOST", "127.0.0.1")
         .env("PORT", "4173")
         // The server stops by itself if this program is force-closed.
-        .env("AURA_PARENT_PID", std::process::id().to_string())
+        .env("MONKEY_PARENT_PID", std::process::id().to_string())
         .spawn()?;
     Ok(child)
 }
@@ -96,7 +96,7 @@ pub fn run() {
                 Err(err) => app
                     .dialog()
                     .message(format!(
-                        "Monkey Music could not start its music server.\n\n{err}\n\nA virus scanner may have blocked aura-server. Reinstalling usually fixes this."
+                        "Monkey Music could not start its music server.\n\n{err}\n\nA virus scanner may have blocked monkey-server. Reinstalling usually fixes this."
                     ))
                     .title("Monkey Music")
                     .kind(MessageDialogKind::Error)

@@ -1,8 +1,8 @@
-package com.aura.music
+package com.monkey.music
 
-import com.aura.music.server.Downloader
-import com.aura.music.server.HttpReply
-import com.aura.music.server.Web
+import com.monkey.music.server.Downloader
+import com.monkey.music.server.HttpReply
+import com.monkey.music.server.Web
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

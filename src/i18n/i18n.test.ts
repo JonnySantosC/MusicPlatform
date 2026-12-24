@@ -7,7 +7,7 @@ import { es } from "./es";
 const screens = import.meta.glob("../**/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 /** Names that are the same in every language, and the picker's two-language heading. */
-const SAME = /^(Aura|Monkey Music|YouTube Music|Internet Archive|exportify\.app|EQ|FX|FX \/ EQ|QR|DJ|AI|Language|Idioma)$/;
+const SAME = /^(Monkey|Monkey Music|YouTube Music|Internet Archive|exportify\.app|EQ|FX|FX \/ EQ|QR|DJ|AI|Language|Idioma)$/;
 const SHOWN = new Set(["title", "aria-label", "placeholder", "alt", "label", "sub", "confirmLabel", "hint"]);
 
 function untranslated(path: string, source: string) {
@@ -43,6 +43,11 @@ describe("English and Spanish", () => {
     const places = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
     const wrong = Object.entries(es).filter(([en, spanish]) => places(en) !== places(spanish) && !/\{n\} result\b/.test(en));
     expect(wrong).toEqual([]);
+  });
+
+  it("never translates the app's name", () => {
+    const lost = Object.entries(es).filter(([english, spanish]) => english.includes("Monkey Music") && !spanish.includes("Monkey Music"));
+    expect(lost).toEqual([]);
   });
 
   it("leaves no screen with words written only in English", () => {

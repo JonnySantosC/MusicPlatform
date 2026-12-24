@@ -29,8 +29,8 @@ LangString OpenIt ${LANG_SPANISH} "Abrir Monkey Music"
 LangString StopIt ${LANG_ENGLISH} "Stop Monkey Music"
 LangString StopIt ${LANG_SPANISH} "Detener Monkey Music"
 
-; The app was called Aura Music. Its program files and shortcuts go; the music
-; and downloads, which live in %LOCALAPPDATA%\AuraMusic, stay where they are.
+; Removes the program installed under the app's earlier name, so the two never
+; fight over the same port. Its downloads folder is left alone.
 !macro RemoveOldName
   StrCpy $0 "$LOCALAPPDATA\Programs\AuraMusic"
   IfFileExists "$0\app\start.mjs" 0 +2
@@ -90,5 +90,5 @@ Section "Uninstall"
   Delete "$DESKTOP\Monkey Music.lnk"
   RMDir /r "$SMPROGRAMS\Monkey Music"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
-  ; Downloads in %LOCALAPPDATA%\AuraMusic are kept.
+  ; Downloads in %LOCALAPPDATA%\MonkeyMusic are kept.
 SectionEnd

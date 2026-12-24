@@ -6,8 +6,8 @@ export type DataSaver = "off" | "mobile" | "always";
 /** True on mobile data, or wherever the system says data costs something. */
 export function onMobileData(): boolean {
   if (typeof window === "undefined") return false;
-  const phone = window.AuraAndroid?.isMetered;
-  if (phone) return window.AuraAndroid!.isMetered!();
+  const phone = window.MonkeyAndroid?.isMetered;
+  if (phone) return window.MonkeyAndroid!.isMetered!();
   const link = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection;
   return Boolean(link?.saveData || link?.type === "cellular");
 }

@@ -4,14 +4,14 @@ plugins {
 }
 
 // Sign with your own key when given one, so updates install over each other.
-val keystore: String? = System.getenv("AURA_KEYSTORE")
+val keystore: String? = System.getenv("MONKEY_KEYSTORE")
 
 android {
-    namespace = "com.aura.music"
+    namespace = "com.monkey.music"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aura.music"
+        applicationId = "com.monkey.music"
         minSdk = 26
         targetSdk = 35
         // Always higher than the last build, so it installs as an update.
@@ -34,9 +34,9 @@ android {
         if (keystore != null) {
             create("own") {
                 storeFile = file(keystore)
-                storePassword = System.getenv("AURA_KEYSTORE_PASSWORD")
-                keyAlias = "aura"
-                keyPassword = System.getenv("AURA_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("MONKEY_KEYSTORE_PASSWORD")
+                keyAlias = "monkey"
+                keyPassword = System.getenv("MONKEY_KEYSTORE_PASSWORD")
             }
         }
     }
@@ -46,7 +46,7 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName(if (keystore != null) "own" else "debug")
             if (keystore == null) {
-                logger.warn("WARNING: no AURA_KEYSTORE, so this APK is signed with a test key. It will not update an installed Monkey Music.")
+                logger.warn("WARNING: no MONKEY_KEYSTORE, so this APK is signed with a test key. It will not update an installed Monkey Music.")
             }
         }
     }

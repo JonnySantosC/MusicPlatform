@@ -82,11 +82,11 @@ export function LibraryView() {
       const data = await res.json();
       if (res.status === 403 && isAndroidApp()) {
         // Ask once, then look again if it was allowed.
-        window.auraMusicPermission = (granted) => {
-          delete window.auraMusicPermission;
+        window.monkeyMusicPermission = (granted) => {
+          delete window.monkeyMusicPermission;
           if (granted) void handleScanFolder();
         };
-        window.AuraAndroid!.requestMusicPermission();
+        window.MonkeyAndroid!.requestMusicPermission();
       }
       if (!res.ok) throw new Error(data.error || tr("Scan failed"));
       const found: Track[] = data.tracks || [];
@@ -104,7 +104,7 @@ export function LibraryView() {
 
   async function handleExportBackup() {
     const blob = new Blob([exportData()], { type: "application/json" });
-    const ok = await saveBlob(`aura-music-backup-${new Date().toISOString().slice(0, 10)}.json`, blob);
+    const ok = await saveBlob(`monkey-music-backup-${new Date().toISOString().slice(0, 10)}.json`, blob);
     setBackupMsg(ok ? tr("Backup exported.") : tr("Could not save the backup."));
   }
 

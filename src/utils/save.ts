@@ -7,7 +7,7 @@ export function saveBlob(fileName: string, blob: Blob): Promise<boolean> {
       const reader = new FileReader();
       reader.onload = () => {
         const base64 = String(reader.result).split(",")[1] ?? "";
-        resolve(window.AuraAndroid!.saveFile(fileName, blob.type || "application/octet-stream", base64));
+        resolve(window.MonkeyAndroid!.saveFile(fileName, blob.type || "application/octet-stream", base64));
       };
       reader.onerror = () => resolve(false);
       reader.readAsDataURL(blob);

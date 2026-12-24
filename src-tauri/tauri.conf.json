@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Monkey Music",
   "version": "1.0.0",
-  "identifier": "com.auramusic.desktop",
+  "identifier": "com.monkeymusic.desktop",
   "build": {
     "beforeDevCommand": "node scripts/predev.mjs && npm run dev",
     "devUrl": "http://localhost:5173",
@@ -29,7 +29,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/aura-server"],
+    "externalBin": ["binaries/monkey-server"],
     "resources": {
       "binaries/yt-dlp.exe": "yt-dlp.exe",
       "binaries/ffmpeg.exe": "ffmpeg.exe",

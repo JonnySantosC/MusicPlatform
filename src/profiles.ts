@@ -3,20 +3,20 @@
 // may set a PIN, which is asked before switching to them: it stops taps landing
 // in their music, but it is not real security (nothing is encrypted).
 
-const REGISTRY = "aura-profiles";
+const REGISTRY = "monkey-profiles";
 /** The first user. What was saved before there were users belongs to them. */
 export const MAIN = "main";
 export const MAX_PROFILES = 6;
 export const MAX_PROFILE_NAME = 24;
 export const PROFILE_COLORS = ["#8b5cf6", "#ec4899", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444"];
 
-export const LIBRARY_KEY = "aura-music-store-v10";
-const KEYS_KEY = "aura-music-keys";
+export const LIBRARY_KEY = "monkey-music-store-v10";
+const KEYS_KEY = "monkey-music-keys";
 /** Everything saved per person, under its name for the first user. */
 const PERSONAL = [
-  LIBRARY_KEY, "aura-music-store", `${LIBRARY_KEY}-unreadable-backup`, "aura-music-resume",
-  "aura-podcast-progress", "aura-discover-weekly", "aura-folders-shut", "aura-blend-name",
-  "aura-blend-id", "aura-blend-lists", "aura-quiz-best", "aura-books", "aura-books-kept", "aura-language",
+  LIBRARY_KEY, "monkey-music-store", `${LIBRARY_KEY}-unreadable-backup`, "monkey-music-resume",
+  "monkey-podcast-progress", "monkey-discover-weekly", "monkey-folders-shut", "monkey-blend-name",
+  "monkey-blend-id", "monkey-blend-lists", "monkey-quiz-best", "monkey-books", "monkey-books-kept", "monkey-language",
 ];
 
 export interface Profile {
@@ -163,8 +163,8 @@ export function switchProfile(id: string) {
   if (id === profileId || !registry.list.some((p) => p.id === id)) return;
   writeRegistry({ ...registry, current: id });
   // The phone's notification must not go on naming the last person's song.
-  window.AuraAndroid?.stopSpeaking?.();
-  window.AuraAndroid?.updateNowPlaying(
+  window.MonkeyAndroid?.stopSpeaking?.();
+  window.MonkeyAndroid?.updateNowPlaying(
     JSON.stringify({ title: "Monkey Music", artist: "", cover: "", playing: false, position: 0, duration: 0 })
   );
   window.location.reload();

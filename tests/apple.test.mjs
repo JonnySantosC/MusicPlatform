@@ -5,7 +5,7 @@ import path from "node:path";
 import { createLanGate } from "../server/lan-gate.mjs";
 import { chunkLines, clipBytes, translateLines } from "../server/translate.mjs";
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-apple-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-apple-"));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 function ask(gate, url, { cookie } = {}) {
@@ -22,7 +22,7 @@ describe("adding Monkey Music to an iPhone's Home Screen", () => {
   const gate = createLanGate(key, { manifestFile });
 
   it("puts the key in the address the Home Screen app opens, for a phone already let in", () => {
-    const reply = ask(gate, "/manifest.json", { cookie: `aura_key=${key}` });
+    const reply = ask(gate, "/manifest.json", { cookie: `monkey_key=${key}` });
     expect(reply.blocked).toBe(true);
     expect(JSON.parse(reply.body)).toEqual({ name: "Monkey Music", start_url: `/?key=${key}` });
     expect(reply.headers["Cache-Control"]).toBe("no-store");
@@ -31,7 +31,7 @@ describe("adding Monkey Music to an iPhone's Home Screen", () => {
   it("never gives the key to anyone else", () => {
     // Served as the plain file, by the usual route.
     expect(ask(gate, "/manifest.json").blocked).toBe(false);
-    expect(ask(gate, "/manifest.json", { cookie: "aura_key=wrongwrong" }).blocked).toBe(false);
+    expect(ask(gate, "/manifest.json", { cookie: "monkey_key=wrongwrong" }).blocked).toBe(false);
   });
 });
 

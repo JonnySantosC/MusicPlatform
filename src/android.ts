@@ -28,18 +28,18 @@ export interface AndroidBridge {
 declare global {
   interface Window {
     /** Provided by the Android app. */
-    AuraAndroid?: AndroidBridge;
-    auraMedia?: (command: string) => void;
-    auraShare?: (text: string) => void;
+    MonkeyAndroid?: AndroidBridge;
+    monkeyMedia?: (command: string) => void;
+    monkeyShare?: (text: string) => void;
     /** A shortcut from the app's icon. */
-    auraGo?: (page: string) => void;
-    auraBack?: () => boolean;
-    auraMusicPermission?: (granted: boolean) => void;
-    auraSelfTest?: () => Promise<void>;
+    monkeyGo?: (page: string) => void;
+    monkeyBack?: () => boolean;
+    monkeyMusicPermission?: (granted: boolean) => void;
+    monkeySelfTest?: () => Promise<void>;
   }
 }
 
-export const isAndroidApp = () => typeof window !== "undefined" && Boolean(window.AuraAndroid);
+export const isAndroidApp = () => typeof window !== "undefined" && Boolean(window.MonkeyAndroid);
 
 /** Play, pause, next and so on, from the lock screen or a headset. */
 export function handleMedia(command: string) {
@@ -80,9 +80,9 @@ export function goBack() {
 /** A song shared from another app, such as YouTube, or a Blend code. */
 export async function playShared(text: string) {
   // Only opens the window: nothing is blended until you press the button.
-  if (/(MONKEY|AURA)-BLEND:/.test(text)) return useUiStore.getState().setBlend({ code: text });
+  if (/MONKEY-BLEND:/.test(text)) return useUiStore.getState().setBlend({ code: text });
   // A shared playlist waits in the import box until you press Import.
-  if (/(MONKEY|AURA)-LIST:/.test(text)) {
+  if (/MONKEY-LIST:/.test(text)) {
     useUiStore.getState().setSharedList(text);
     useUiStore.getState().go("playlists");
     return pushToast(tr("Press Import to add the shared playlist."), "info");
@@ -104,7 +104,7 @@ function report() {
   const state = usePlayerStore.getState();
   const track = state.tracks[state.currentIndex];
   if (!track) return;
-  window.AuraAndroid!.updateNowPlaying(
+  window.MonkeyAndroid!.updateNowPlaying(
     JSON.stringify({
       // With lyrics on the lock screen, the line being sung.
       ...shownAs({ title: track.title, artist: artistName(track.artist) }),
@@ -120,7 +120,7 @@ function report() {
 
 /** A quick check, run by the automated tests on an emulator. */
 async function selfTest() {
-  const log = (text: string) => window.AuraAndroid!.log(`SELFTEST ${text}`);
+  const log = (text: string) => window.MonkeyAndroid!.log(`SELFTEST ${text}`);
   try {
     log("started");
     const res = await fetch("/api/search?q=beethoven%20symphony");
@@ -148,16 +148,16 @@ async function selfTest() {
 
 export function startAndroidBridge() {
   if (!isAndroidApp()) return () => {};
-  window.auraMedia = handleMedia;
-  window.auraBack = goBack;
-  window.auraShare = (text) => void playShared(text);
-  window.auraGo = (page) => {
+  window.monkeyMedia = handleMedia;
+  window.monkeyBack = goBack;
+  window.monkeyShare = (text) => void playShared(text);
+  window.monkeyGo = (page) => {
     if (page !== "search" && page !== "liked" && page !== "discover" && page !== "playlists") return;
     useUiStore.getState().setNowPlayingOpen(false);
     useUiStore.getState().go(page);
   };
-  window.auraSelfTest = selfTest;
-  window.AuraAndroid!.log("APP_READY");
+  window.monkeySelfTest = selfTest;
+  window.MonkeyAndroid!.log("APP_READY");
 
   let last = "";
   let reportedAt = 0;
@@ -175,10 +175,10 @@ export function startAndroidBridge() {
   return () => {
     unsubscribe();
     unline();
-    delete window.auraMedia;
-    delete window.auraBack;
-    delete window.auraShare;
-    delete window.auraGo;
-    delete window.auraSelfTest;
+    delete window.monkeyMedia;
+    delete window.monkeyBack;
+    delete window.monkeyShare;
+    delete window.monkeyGo;
+    delete window.monkeySelfTest;
   };
 }

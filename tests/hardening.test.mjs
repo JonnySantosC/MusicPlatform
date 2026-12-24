@@ -37,7 +37,7 @@ describe("phones on the Wi-Fi", () => {
     expect(link.headers.Location).toBe("/");
     expect(link.headers["Set-Cookie"]).toContain("HttpOnly");
 
-    expect(ask(gate, "/api/search?q=x", { cookie: `other=1; aura_key=${key}` }).blocked).toBe(false);
+    expect(ask(gate, "/api/search?q=x", { cookie: `other=1; monkey_key=${key}` }).blocked).toBe(false);
   });
 
   it("slows down someone guessing", () => {
@@ -50,7 +50,7 @@ describe("phones on the Wi-Fi", () => {
   });
 
   it("makes a key once and keeps it", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-key-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-key-"));
     const file = path.join(dir, ".lan-key");
     const first = loadKey(file);
     expect(first).toMatch(/^[a-z2-9]{10}$/);
@@ -61,7 +61,7 @@ describe("phones on the Wi-Fi", () => {
 
 describe("the app's pages", () => {
   it("only run Monkey Music's own scripts and cannot be framed", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-dist-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-dist-"));
     fs.writeFileSync(path.join(dir, "index.html"), "<!doctype html>");
     const serve = createStaticHandler(dir);
     const server = http.createServer((req, res) => serve(req, res));
@@ -75,7 +75,7 @@ describe("the app's pages", () => {
   });
 
   it("get the same rules in the phone app", () => {
-    const kotlin = fs.readFileSync("android/app/src/main/java/com/aura/music/server/AuraServer.kt", "utf8");
+    const kotlin = fs.readFileSync("android/app/src/main/java/com/monkey/music/server/MonkeyServer.kt", "utf8");
     const block = kotlin.slice(kotlin.indexOf('"Content-Security-Policy" to listOf('), kotlin.indexOf(").joinToString"));
     const rules = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).slice(1);
     expect(rules.join("; ")).toBe(CONTENT_POLICY);
@@ -105,7 +105,7 @@ describe("a key guessed with accents", () => {
 
 describe("the weekly yt-dlp update", () => {
   it("runs once a week and remembers when", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-"));
     const stamp = path.join(dir, "checked.txt");
     const runs = [];
     const run = (exe, args, options, done) => {
@@ -123,7 +123,7 @@ describe("the weekly yt-dlp update", () => {
 
 describe("a failed yt-dlp update", () => {
   it("is not remembered, so it is tried again", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aura-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-"));
     const stamp = path.join(dir, "checked.txt");
     let runs = 0;
     const offline = (exe, args, options, done) => {

@@ -1,6 +1,6 @@
 // Lyrics already found are kept on the phone, so downloaded songs still have
 // their words with no signal. As server/saved-lyrics.mjs on the computer.
-package com.aura.music.server
+package com.monkey.music.server
 
 import org.json.JSONObject
 import java.io.File

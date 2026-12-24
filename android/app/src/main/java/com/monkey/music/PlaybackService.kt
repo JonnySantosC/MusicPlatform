@@ -1,4 +1,4 @@
-package com.aura.music
+package com.monkey.music
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -65,7 +65,7 @@ class PlaybackService : Service() {
             isActive = true
         }
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aura:playback")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "monkey:playback")
             .apply { setReferenceCounted(false) }
         val noisy = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(unplugged, noisy, RECEIVER_NOT_EXPORTED)
@@ -176,14 +176,14 @@ class PlaybackService : Service() {
         artworkFor = path
         artwork = null
         if (!path.startsWith("/api/") && !path.startsWith("https://")) return
-        val token = (application as AuraApp).token
+        val token = (application as MonkeyApp).token
         thread(isDaemon = true) {
             val picture = runCatching {
-                val address = if (path.startsWith("/")) AuraApp.BASE + path else path
+                val address = if (path.startsWith("/")) MonkeyApp.BASE + path else path
                 val connection = URL(address).openConnection() as HttpURLConnection
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 10_000
-                if (path.startsWith("/")) connection.setRequestProperty("Cookie", "aura=$token")
+                if (path.startsWith("/")) connection.setRequestProperty("Cookie", "monkey=$token")
                 connection.inputStream.use { BitmapFactory.decodeStream(it) }
             }.getOrNull()
             main.post {

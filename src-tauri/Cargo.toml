@@ -1,12 +1,12 @@
 [package]
-name = "aura-music"
+name = "monkey-music"
 version = "1.0.0"
 description = "Monkey Music Desktop"
 authors = ["Monkey Music"]
 edition = "2021"
 
 [lib]
-name = "aura_music_lib"
+name = "monkey_music_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

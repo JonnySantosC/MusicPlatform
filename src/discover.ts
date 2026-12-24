@@ -72,7 +72,7 @@ export const episodeTrack = (show: Show, e: Episode): Track => ({
 });
 
 /** Where you stopped in each episode. Kept apart from the library. */
-const KEY = scoped("aura-podcast-progress");
+const KEY = scoped("monkey-podcast-progress");
 
 export function loadProgress(): Record<string, number> {
   try {

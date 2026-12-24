@@ -66,7 +66,7 @@ fs.writeFileSync(
   path.join(app, "package.json"),
   JSON.stringify(
     {
-      name: "aura-music-app",
+      name: "monkey-music-app",
       version,
       private: true,
       type: "module",

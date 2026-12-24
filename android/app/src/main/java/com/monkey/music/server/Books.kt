@@ -1,6 +1,6 @@
 // Free audiobooks and the talking parts of music videos, as server/books.mjs and
 // server/segments.mjs on the computer.
-package com.aura.music.server
+package com.monkey.music.server
 
 import org.json.JSONArray
 import org.json.JSONObject

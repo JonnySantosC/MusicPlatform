@@ -4,7 +4,7 @@ import { pushToast } from "./utils/toast";
 import { MAIN, profileId, scoped } from "./profiles";
 import { tr } from "./i18n";
 
-const KEY = "aura-music-keys";
+const KEY = "monkey-music-keys";
 
 export interface Keys {
   gemini?: string;

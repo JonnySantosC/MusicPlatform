@@ -1,7 +1,7 @@
 import http from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectOrder, connectSong, createConnect } from "../server/connect.mjs";
-import { createAuraApiMiddleware } from "../server/backend.mjs";
+import { createMonkeyApiMiddleware } from "../server/backend.mjs";
 
 const A = "window-aaaa";
 const B = "window-bbbb";
@@ -137,7 +137,7 @@ describe("Monkey Connect over real HTTP", () => {
   let base;
 
   beforeAll(async () => {
-    const api = createAuraApiMiddleware({ lan: true });
+    const api = createMonkeyApiMiddleware({ lan: true });
     server = http.createServer((req, res) => {
       // The test says which device a request comes from.
       Object.defineProperty(req.socket, "remoteAddress", { value: req.headers["x-test-from"] ?? "127.0.0.1", configurable: true });

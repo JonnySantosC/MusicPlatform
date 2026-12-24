@@ -1,4 +1,4 @@
-package com.aura.music
+package com.monkey.music
 
 import android.app.Activity
 import android.content.Intent

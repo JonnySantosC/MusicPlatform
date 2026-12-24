@@ -53,8 +53,8 @@ export function createLanGate(key, { manifestFile } = {}) {
   return function blocked(req, res) {
     const from = req.socket?.remoteAddress;
     if (isLoopbackAddress(from)) return false;
-    const url = new URL(req.url || "/", "http://aura");
-    const cookie = /(?:^|;\s*)aura_key=([a-z0-9]+)/.exec(req.headers.cookie || "")?.[1];
+    const url = new URL(req.url || "/", "http://monkey");
+    const cookie = /(?:^|;\s*)monkey_key=([a-z0-9]+)/.exec(req.headers.cookie || "")?.[1];
     // An iPhone's Home Screen app has its own cookies, apart from Safari's, so
     // it is opened with the key. Only asked for by a phone already let in.
     if (manifestFile && MANIFESTS.has(url.pathname) && matches(cookie)) {
@@ -77,7 +77,7 @@ export function createLanGate(key, { manifestFile } = {}) {
     if (matches(given)) {
       url.searchParams.delete("key");
       res.statusCode = 302;
-      res.setHeader("Set-Cookie", `aura_key=${key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
+      res.setHeader("Set-Cookie", `monkey_key=${key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
       res.setHeader("Location", `${url.pathname}${url.search}`);
       res.setHeader("Cache-Control", "no-store");
       res.end();

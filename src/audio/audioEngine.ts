@@ -1,7 +1,7 @@
 import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
 import { rateOf } from "../speed";
 import { isBlocked } from "../store/blocking";
-import { audioWanted, publishAudioLevel } from "../aura-background/renderer/audioLevelBridge";
+import { audioWanted, publishAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
 import { measure, Pulse, shapeAt, type Shape } from "./pulse";
 import { LONGEST_SECONDS, readShape } from "./songShape";
 import { onMobileData } from "../dataSaver";
@@ -1337,18 +1337,18 @@ class AudioEngine {
     this.pauseAllDecks();
     this.stopFade();
     try { this.ctx?.close(); } catch {}
-    delete window.__auraAudioEngine;
+    delete window.__monkeyAudioEngine;
   }
 }
 
 declare global {
   interface Window {
-    __auraAudioEngine?: AudioEngine;
+    __monkeyAudioEngine?: AudioEngine;
   }
 }
 
 export const audioEngine =
-  window.__auraAudioEngine ?? (window.__auraAudioEngine = new AudioEngine());
+  window.__monkeyAudioEngine ?? (window.__monkeyAudioEngine = new AudioEngine());
 
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", () => audioEngine.destroy());

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FluidBackground } from "./aura-background";
+import { FluidBackground } from "./monkey-background";
 import { Dynamic3DBackground } from "./components/Dynamic3DBackground";
 import { usePalette } from "./usePalette";
 import { Visualizer } from "./visualizer/Visualizer";

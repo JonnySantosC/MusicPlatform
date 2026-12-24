@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createAuraApiMiddleware } from "./server/backend.mjs";
+import { createMonkeyApiMiddleware } from "./server/backend.mjs";
 import { createLanGate, loadKey } from "./server/lan-gate.mjs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -9,7 +9,7 @@ import react from "@vitejs/plugin-react";
 function stampServiceWorker(buildId: string): Plugin {
   let outDir = "dist";
   return {
-    name: "aura-stamp-service-worker",
+    name: "monkey-stamp-service-worker",
     apply: "build",
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
@@ -21,27 +21,27 @@ function stampServiceWorker(buildId: string): Plugin {
       const assets = fs.readdirSync(assetDir).map((f) => JSON.stringify(`/assets/${f}`));
       const source = fs
         .readFileSync(swFile, "utf8")
-        .replace("__AURA_BUILD_ID__", buildId)
-        .replace("/*__AURA_PRECACHE__*/", assets.join(", "));
+        .replace("__MONKEY_BUILD_ID__", buildId)
+        .replace("/*__MONKEY_PRECACHE__*/", assets.join(", "));
       fs.writeFileSync(swFile, source);
     },
   };
 }
 
 export default defineConfig(({ command }) => {
-  // Only this computer, unless AURA_LAN=1 asks for phones on the Wi-Fi too.
-  const lan = process.env.AURA_LAN === "1";
+  // Only this computer, unless MONKEY_LAN=1 asks for phones on the Wi-Fi too.
+  const lan = process.env.MONKEY_LAN === "1";
   const buildId = command === "build" ? new Date().toISOString().slice(0, 19) : "dev";
 
   return {
     define: {
-      __AURA_BUILD_ID__: JSON.stringify(buildId),
+      __MONKEY_BUILD_ID__: JSON.stringify(buildId),
     },
     plugins: [
       react(),
       stampServiceWorker(buildId),
       {
-        name: "aura-music-api",
+        name: "monkey-music-api",
         configureServer(server) {
           // Phones on the Wi-Fi need the secret link, as with "npm run app:lan".
           const lanKey = lan ? loadKey(path.resolve(server.config.root, ".lan-key")) : null;
@@ -51,7 +51,7 @@ export default defineConfig(({ command }) => {
               if (!blocked(req, res)) next();
             });
           }
-          server.middlewares.use(createAuraApiMiddleware({ lan, lanKey }));
+          server.middlewares.use(createMonkeyApiMiddleware({ lan, lanKey }));
         },
       },
     ],

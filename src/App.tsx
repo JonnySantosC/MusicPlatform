@@ -652,7 +652,7 @@ export default function App() {
             }}
           >
             <div className="side-head" style={{ marginRight: isMobile ? "auto" : 0 }}>
-              {!rail && <div className="side-brand">Monkey Music</div>}
+              {!rail && <div className="side-brand" translate="no">Monkey Music</div>}
               {!isMobile && (
                 <button
                   className="btn-glass side-toggle"

@@ -1,6 +1,6 @@
 import http from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createAuraApiMiddleware } from "../server/backend.mjs";
+import { createMonkeyApiMiddleware } from "../server/backend.mjs";
 import { localQuality, pickArchiveFile } from "../server/quality.mjs";
 
 const files = [
@@ -41,7 +41,7 @@ describe("lossless archive search", () => {
           : { files }
       );
     });
-    const api = createAuraApiMiddleware();
+    const api = createMonkeyApiMiddleware();
     server = http.createServer((req, res) => api(req, res));
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${server.address().port}`;

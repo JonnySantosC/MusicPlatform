@@ -8,7 +8,7 @@ import { shuffled } from "./utils/list";
 import { fetchRadio } from "./radio";
 import { scoped } from "./profiles";
 
-const KEY = scoped("aura-discover-weekly");
+const KEY = scoped("monkey-discover-weekly");
 
 export function savedWeekly(now = Date.now()): Track[] | null {
   try {

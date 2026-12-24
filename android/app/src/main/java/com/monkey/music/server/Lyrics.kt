@@ -1,6 +1,6 @@
 // Choosing the right lyrics for the song that is actually playing, as on the
 // computer (server/lyrics.mjs): same title, same artist and the same length.
-package com.aura.music.server
+package com.monkey.music.server
 
 import org.json.JSONArray
 import org.json.JSONObject

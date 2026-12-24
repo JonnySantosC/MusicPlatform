@@ -10,7 +10,7 @@ import { useQuietPlayer } from "../useQuietPlayer";
 import { scoped } from "../profiles";
 import { tr } from "../i18n";
 
-const BEST_KEY = scoped("aura-quiz-best");
+const BEST_KEY = scoped("monkey-quiz-best");
 /** The first play of a song may have to fetch all of it. */
 const LOAD_PATIENCE_MS = 45_000;
 

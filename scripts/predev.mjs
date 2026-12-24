@@ -7,7 +7,7 @@ const sidecar = path.join(
   projectRoot,
   "src-tauri",
   "binaries",
-  "aura-server-x86_64-pc-windows-msvc.exe"
+  "monkey-server-x86_64-pc-windows-msvc.exe"
 );
 
 function run(cmd) {
@@ -17,8 +17,8 @@ function run(cmd) {
 }
 
 // 1. Fast kill of lingering Monkey Music processes (ignore if not running)
-run('taskkill /F /IM "aura-music.exe" /T');
-run('taskkill /F /IM "aura-server-x86_64-pc-windows-msvc.exe" /T');
+run('taskkill /F /IM "monkey-music.exe" /T');
+run('taskkill /F /IM "monkey-server-x86_64-pc-windows-msvc.exe" /T');
 
 // 2. Free port 5173 only if something is actually listening
 try {

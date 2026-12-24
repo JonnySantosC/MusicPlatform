@@ -5,7 +5,7 @@ import { groupByFolder } from "../utils/list";
 import { scoped } from "../profiles";
 
 /** Which folders are shut is remembered on this device. */
-const SHUT_KEY = scoped("aura-folders-shut");
+const SHUT_KEY = scoped("monkey-folders-shut");
 
 function shutBefore(): string[] {
   try {

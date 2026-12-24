@@ -1,14 +1,14 @@
-package com.aura.music
+package com.monkey.music
 
 import android.app.Application
-import com.aura.music.server.AuraServer
-import com.aura.music.server.WebFiles
+import com.monkey.music.server.MonkeyServer
+import com.monkey.music.server.WebFiles
 import java.security.SecureRandom
 
 /** Keeps the built-in server running for as long as the app's process lives. */
-class AuraApp : Application() {
+class MonkeyApp : Application() {
     val token: String by lazy {
-        val prefs = getSharedPreferences("aura", MODE_PRIVATE)
+        val prefs = getSharedPreferences("monkey", MODE_PRIVATE)
         prefs.getString("token", null) ?: ByteArray(24).also { SecureRandom().nextBytes(it) }
             .joinToString("") { "%02x".format(it) }
             .also { prefs.edit().putString("token", it).apply() }
@@ -21,9 +21,9 @@ class AuraApp : Application() {
      * The port never changes: the web view keeps your library under this
      * address, so a different one would look like an empty app.
      */
-    val server: AuraServer by lazy {
+    val server: MonkeyServer by lazy {
         val web = WebFiles { path -> runCatching { assets.open("www/$path") }.getOrNull() }
-        AuraServer(PORT, filesDir, web, downloader, device, token).apply { start(60_000, true) }
+        MonkeyServer(PORT, filesDir, web, downloader, device, token).apply { start(60_000, true) }
     }
 
     companion object {

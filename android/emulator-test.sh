@@ -8,14 +8,14 @@ APK="$(ls app/build/outputs/apk/debug/*x86_64*.apk)"
 adb() { timeout 120 adb "$@"; }
 
 adb install -r "$APK" || exit 1
-adb shell pm grant com.aura.music android.permission.POST_NOTIFICATIONS || true
+adb shell pm grant com.monkey.music android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 : > logcat.txt
 command adb logcat -v time Monkey:* chromium:* System.err:W AndroidRuntime:E ActivityManager:I DEBUG:F lowmemorykiller:I '*:S' >> logcat.txt 2>&1 &
 recorder=$!
 trap 'kill "$recorder" 2>/dev/null' EXIT
 selftest="${1:-true}"
-adb shell am start -W -n com.aura.music/.MainActivity --ez selftest "$selftest" || exit 1
+adb shell am start -W -n com.monkey.music/.MainActivity --ez selftest "$selftest" || exit 1
 
 alive() { [ "$(timeout 20 adb get-state 2>/dev/null)" = "device" ]; }
 
@@ -28,7 +28,7 @@ wait_for() { # pattern, seconds
   return 1
 }
 
-show_log() { grep -E "Monkey|AndroidRuntime|DEBUG|lowmemorykiller|com.aura" logcat.txt | tail -80; }
+show_log() { grep -E "Monkey|AndroidRuntime|DEBUG|lowmemorykiller|com.monkey" logcat.txt | tail -80; }
 
 fail() {
   show_log
@@ -36,13 +36,13 @@ fail() {
   exit 1
 }
 
-last_note() { grep -E "SELFTEST|aura:|APP_READY" logcat.txt | tail -1 | sed 's/.*): //'; }
+last_note() { grep -E "SELFTEST|monkey:|APP_READY" logcat.txt | tail -1 | sed 's/.*): //'; }
 
 emulator_gone() {
   show_log
   # Why did the emulator stop? The CI machine's own log tells.
   echo "::notice title=CI machine::emulator running: $(pgrep -c -f qemu-system); $(sudo dmesg 2>/dev/null | grep -iE "qemu|segfault|out of memory|killed process" | tail -3 | tr '\n' ' ')"
-  grep -qE "FATAL EXCEPTION|Fatal signal.*com\.aura" logcat.txt && fail "the app crashed"
+  grep -qE "FATAL EXCEPTION|Fatal signal.*com\.monkey" logcat.txt && fail "the app crashed"
   echo "::notice title=Android last lines::$(grep -E "Monkey|chromium|System.err" logcat.txt | tail -6 | sed 's/^.\{19\}//' | cut -c1-160 | tr '\n' ' ')"
   echo "::warning title=Android emulator::the emulator stopped responding after: $(last_note)"
   exit 0
@@ -69,7 +69,7 @@ case $? in
     version=$(grep -E "YTDLP_READY" logcat.txt | tail -1 | sed 's/.*YTDLP_READY //')
     echo "::notice title=Android yt-dlp::version $version, $result"
     # The server writes why a request failed; show the end of it.
-    reason=$(grep -A60 "aura: /api/search" logcat.txt | grep "System.err" | sed 's/.*): //' | tr '\n' ' ' | tail -c 1200)
+    reason=$(grep -A60 "monkey: /api/search" logcat.txt | grep "System.err" | sed 's/.*): //' | tr '\n' ' ' | tail -c 1200)
     [ -z "$reason" ] || echo "::notice title=Android search error::$reason"
     ;;
   2) emulator_gone ;;
@@ -85,7 +85,7 @@ for line in "SELFTEST stream" "YTDLP_UPDATED" "SELFTEST search-after-update" "yt
   found=$(grep -E "$line" logcat.txt | tail -1 | sed 's/.*Monkey *([^)]*): //')
   [ -z "$found" ] || echo "::notice title=Android::$found"
 done
-reason=$(grep -A60 "aura: /api/stream" logcat.txt | grep "System.err" | sed 's/.*): //' | tr '\n' ' ')
+reason=$(grep -A60 "monkey: /api/stream" logcat.txt | grep "System.err" | sed 's/.*): //' | tr '\n' ' ')
 [ -z "$reason" ] || echo "::notice title=Android stream error::${reason:0:300} ... ${reason: -900}"
 [ "$status" = 2 ] && emulator_gone
 

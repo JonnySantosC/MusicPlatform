@@ -17,7 +17,7 @@ interface Addition {
 }
 
 // Only the window that started the Jam collects songs, even after a reload.
-const HOST_FLAG = "aura-jam-host";
+const HOST_FLAG = "monkey-jam-host";
 
 let timer: number | null = null;
 const fromGuests = new Set<string>();

@@ -1,23 +1,23 @@
 // Production server: the API plus the built web app, on one address.
 import http from "node:http";
 import path from "node:path";
-import { createAuraApiMiddleware, keepYtDlpFresh, killAllChildren } from "./backend.mjs";
+import { createMonkeyApiMiddleware, keepYtDlpFresh, killAllChildren } from "./backend.mjs";
 import { isAllowedRequest } from "./security.mjs";
 import { createStaticHandler } from "./static.mjs";
 import { createLanGate, loadKey } from "./lan-gate.mjs";
 
 // Any address other devices can reach needs the phone lock, however it was asked for.
 const exposed = Boolean(process.env.HOST) && !["localhost", "127.0.0.1", "::1"].includes(process.env.HOST);
-const LAN = process.env.AURA_LAN === "1" || exposed;
+const LAN = process.env.MONKEY_LAN === "1" || exposed;
 const PORT = Number(process.env.PORT || 4173);
 // "localhost" can mean IPv4 or IPv6, so listen on both.
 const HOSTS = process.env.HOST ? [process.env.HOST] : LAN ? ["0.0.0.0"] : ["127.0.0.1", "::1"];
 
 // Other devices need this to get in; the computer itself does not.
 const lanKey = LAN ? loadKey(path.resolve(process.cwd(), ".lan-key")) : null;
-const DIST = process.env.AURA_DIST || path.resolve(process.cwd(), "dist");
+const DIST = process.env.MONKEY_DIST || path.resolve(process.cwd(), "dist");
 const lanBlocked = lanKey ? createLanGate(lanKey, { manifestFile: path.join(DIST, "manifest.json") }) : () => false;
-const apiMiddleware = createAuraApiMiddleware({ lan: LAN, lanKey });
+const apiMiddleware = createMonkeyApiMiddleware({ lan: LAN, lanKey });
 const serveStatic = createStaticHandler(DIST);
 
 function notFound(res) {
@@ -36,7 +36,7 @@ async function handle(req, res) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,POST,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Range, Content-Type, x-aura-ticketmaster");
+    res.setHeader("Access-Control-Allow-Headers", "Range, Content-Type, x-monkey-ticketmaster");
     res.setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
   }
 
@@ -56,7 +56,7 @@ async function handle(req, res) {
 
 function onRequest(req, res) {
   handle(req, res).catch((err) => {
-    console.error("[aura-server]", err);
+    console.error("[monkey-server]", err);
     if (!res.headersSent) res.statusCode = 500;
     res.end();
   });
@@ -70,21 +70,21 @@ for (const host of HOSTS) {
     failed += 1;
     // A machine without IPv6 is fine as long as IPv4 works (and vice versa).
     if (err.code === "EADDRINUSE" || failed === HOSTS.length) {
-      console.error(`[aura-server] cannot listen on port ${PORT}: ${err.message}`);
+      console.error(`[monkey-server] cannot listen on port ${PORT}: ${err.message}`);
       process.exit(1);
     }
   });
   server.listen(PORT, host, () => {
     listening += 1;
-    if (listening === 1) console.log(`[aura-server] Monkey Music is at http://localhost:${PORT}`);
+    if (listening === 1) console.log(`[monkey-server] Monkey Music is at http://localhost:${PORT}`);
   });
 }
 
 // The installed app names a file here to remember when yt-dlp was last updated.
-if (process.env.AURA_UPDATE_STAMP) keepYtDlpFresh(process.env.AURA_UPDATE_STAMP);
+if (process.env.MONKEY_UPDATE_STAMP) keepYtDlpFresh(process.env.MONKEY_UPDATE_STAMP);
 
 // The desktop shell passes its own id: if it is force-closed, do not linger.
-const parent = Number(process.env.AURA_PARENT_PID);
+const parent = Number(process.env.MONKEY_PARENT_PID);
 if (parent > 0) {
   setInterval(() => {
     try {

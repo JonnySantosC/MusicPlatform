@@ -38,7 +38,7 @@ ${code}`,
 
 /** Reads a playlist out of a message. It comes from outside, so every part is checked. */
 export function readList(message: string): { name: string; tracks: Track[] } | null {
-  const found = /(?:MONKEY|AURA)-LIST:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
+  const found = /MONKEY-LIST:([A-Za-z0-9_-]+)/.exec(message.slice(0, MAX_CODE));
   if (!found) return null;
   try {
     const raw = atob(found[1].replace(/-/g, "+").replace(/_/g, "/"));

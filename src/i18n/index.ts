@@ -11,9 +11,9 @@ export type Key = keyof typeof es;
 export type Language = "en" | "es";
 export type LanguageChoice = Language | "auto";
 
-const SAVED = "aura-language";
+const SAVED = "monkey-language";
 
-/** The first of the device's languages that Aura speaks, else English. */
+/** The first of the device's languages that Monkey speaks, else English. */
 export function detectLanguage(languages: readonly string[]): Language {
   for (const tag of languages) {
     const found = /^(en|es)\b/i.exec(tag ?? "");
