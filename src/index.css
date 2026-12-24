@@ -622,6 +622,18 @@ html:has(.now-playing-shell) {
   display: none;
   gap: 6px;
 }
+/* A middling window: the right side gives up a word and some slider, so it
+   never reaches into the song's length and the controls stay centred. */
+@media (max-width: 1280px) {
+  .beat-word {
+    display: none;
+  }
+}
+@media (max-width: 1180px) {
+  .player-bar-grid .volume-control input {
+    width: 46px !important;
+  }
+}
 
 @media (max-width: 1050px) {
   .player-bar-grid {

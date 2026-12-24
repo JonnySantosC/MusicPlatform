@@ -377,9 +377,10 @@ export function PlayerBar({
                 fontSize: "0.74rem",
                 fontWeight: 700,
               }}
+              aria-label={tr("Beat")}
               title={tr("Toggle beat-reactive 3D background")}
             >
-              <Activity size={14} /> {tr("Beat")}
+              <Activity size={14} /> <span className="beat-word">{tr("Beat")}</span>
             </button>
             <div className="player-bar-extra volume-control" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <Volume2 size={17} style={{ opacity: 0.85 }} />

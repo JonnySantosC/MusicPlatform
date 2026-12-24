@@ -1234,4 +1234,6 @@ export const es = {
   "Replay: {when}": "Lo más escuchado: {when}",
   "{n} play that month": "{n} reproducción ese mes",
   "{n} plays that month": "{n} reproducciones ese mes",
+  "{n} s sooner": "{n} s antes",
+  "{n} s later": "{n} s después",
 } as const;

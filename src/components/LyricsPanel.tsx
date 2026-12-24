@@ -114,7 +114,7 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
               {tr("Later")}
             </button>
             <span aria-live="polite">
-              {offset === 0 ? tr("Lyrics timing") : `${Math.round(Math.abs(offset) * 10) / 10} s ${offset > 0 ? "sooner" : "later"}`}
+              {offset === 0 ? tr("Lyrics timing") : tr(offset > 0 ? "{n} s sooner" : "{n} s later", { n: Math.round(Math.abs(offset) * 10) / 10 })}
             </span>
             <button className="btn-glass" onClick={() => setOffset(track.id, offset + 0.5, versionId)} title={tr("Lyrics are running late: show them sooner")}>
               {tr("Sooner")}
