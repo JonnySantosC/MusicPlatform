@@ -72,6 +72,17 @@ describe("translation", () => {
     expect(chunks.map((c) => c.length)).toEqual([4, 4, 2]);
   });
 
+  it("does not ask about a stretch of empty lines", async () => {
+    let asked = 0;
+    const count = async () => {
+      asked += 1;
+      return new Response(JSON.stringify({ responseStatus: 200, responseData: { translatedText: "x" } }));
+    };
+    // A line as long as a request may be, then nothing: the blanks are a request of their own.
+    expect(await translateLines(["é".repeat(300), "", ""], "es", "en", count)).toEqual(["x", "", ""]);
+    expect(asked).toBe(1);
+  });
+
   it("keeps lines matched up and reports a used-up allowance", async () => {
     const ok = async (url) => {
       const text = new URL(url).searchParams.get("q");

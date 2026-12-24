@@ -157,13 +157,24 @@ export function SearchView() {
 
   function handleSearch(e: React.SyntheticEvent) {
     e.preventDefault();
+    stopHearing();
     void runSearch(query);
   }
 
   const [hearing, setHearing] = useState(false);
+  const callOff = useRef<(() => void) | null>(null);
+  /** Stops listening: something was typed or chosen instead. */
+  function stopHearing() {
+    callOff.current?.();
+    callOff.current = null;
+    setHearing(false);
+  }
+  useEffect(() => () => callOff.current?.(), []);
   function speak() {
+    // A second press on the microphone stops it.
+    if (hearing) return stopHearing();
     setHearing(true);
-    listen(
+    callOff.current = listen(
       (text) => {
         setHearing(false);
         setQuery(text);
@@ -320,7 +331,10 @@ export function SearchView() {
           <Search size={18} style={{ opacity: 0.75 }} />
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              if (hearing) stopHearing();
+              setQuery(e.target.value);
+            }}
             placeholder={
               sourceMode === "archive"
                 ? tr("Search public-domain recordings...")
@@ -381,6 +395,7 @@ export function SearchView() {
                 key={q}
                 className="btn-glass pill"
                 onClick={() => {
+                  stopHearing();
                   setQuery(q);
                   void runSearch(q);
                 }}

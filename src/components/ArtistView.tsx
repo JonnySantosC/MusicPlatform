@@ -20,6 +20,8 @@ import { tr, trn, said } from "../i18n";
 type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
 
 export function ArtistView() {
+  // One mix is being fetched: a second press would only ask for it again.
+  const [starting, setStarting] = useState(false);
   const artist = useUiStore((s) => s.artist) ?? "";
   const name = artistName(artist);
   const key = artistKey(artist);
@@ -131,7 +133,11 @@ export function ArtistView() {
           <button className="btn-glass pill" onClick={() => play(shuffleForPlay(everything))} disabled={blocked || !everything.length}>
             <Shuffle size={15} /> {tr("Shuffle")}
           </button>
-          <button className="btn-glass pill" onClick={() => void startRadio(`${name} mix`, name)} disabled={blocked}>
+          <button className="btn-glass pill" onClick={() => {
+              setStarting(true);
+              void startRadio(`${name} mix`, name).finally(() => setStarting(false));
+            }}
+            disabled={blocked || starting}>
             <Radio size={15} /> {tr("Radio")}
           </button>
           <button

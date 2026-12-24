@@ -7,9 +7,12 @@ import { audioEngine } from "./audio/audioEngine";
 import { pushToast } from "./utils/toast";
 import { fetchRadio } from "./radio";
 import { tr } from "./i18n";
+import { stillWanted } from "./stillWanted";
 
-export async function playFlow() {
+/** True when the Flow is what is now playing. */
+export async function playFlow(): Promise<boolean> {
   void audioEngine.unlock(); // while the click still counts
+  const wanted = stillWanted();
   // Songs left out of recommendations shape nothing here, and are not offered.
   const state = tasteLibrary(usePlayerStore.getState());
   const out = leftOut(state);
@@ -35,6 +38,9 @@ export async function playFlow() {
   const mixes = await Promise.allSettled(seeds.map(fetchRadio));
   const fresh = shuffled(mixes.flatMap((m) => (m.status === "fulfilled" ? m.value : []))).filter((t) => !out.has(t.id));
 
-  if (usePlayerStore.getState().playMix(flowMix(tune, liked, played, fresh))) pushToast(tr("Your Flow is playing"), "success");
+  if (!wanted()) return false;
+  const started = usePlayerStore.getState().playMix(flowMix(tune, liked, played, fresh));
+  if (started) pushToast(tr("Your Flow is playing"), "success");
   else pushToast(tr("Could not build your Flow. Check your connection."), "warn");
+  return started;
 }

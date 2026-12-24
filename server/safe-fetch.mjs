@@ -105,6 +105,8 @@ function request(url, { headers = {}, signal, lookup }) {
         if (unzip) {
           body = unzip();
           res.on("error", (err) => body.destroy(err)).pipe(body);
+          // Given up on part way (too large, or aborted): hang up as well.
+          body.on("close", () => res.destroy());
         }
         const empty = [204, 205, 304].includes(res.statusCode) || (res.statusCode >= 300 && res.statusCode < 400);
         if (empty) res.destroy();

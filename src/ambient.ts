@@ -85,12 +85,15 @@ const savedVolume = () => {
 export const useAmbient = create<{ sound: Sound | null; volume: number }>(() => ({ sound: null, volume: savedVolume() }));
 
 let element: HTMLAudioElement | null = null;
+/** Goes up with each choice: only the latest may say that it failed. */
+let turn = 0;
 const made = new Map<Sound, string>();
 
 /** Call from a press: a browser lets sound start only then. */
 export function playSound(sound: Sound | null) {
   element ??= new Audio();
   element.loop = true;
+  const mine = ++turn;
   if (!sound) {
     element.pause();
     useAmbient.setState({ sound: null });
@@ -101,7 +104,8 @@ export function playSound(sound: Sound | null) {
   element.src = url;
   element.volume = useAmbient.getState().volume;
   useAmbient.setState({ sound });
-  void element.play()?.catch(() => useAmbient.setState({ sound: null }));
+  // Choosing another before this one has started rejects this one: that is no failure.
+  void element.play()?.catch(() => mine === turn && useAmbient.setState({ sound: null }));
 }
 
 export function setSoundVolume(volume: number) {
@@ -127,6 +131,11 @@ function followSleepTimer() {
   }, Math.max(0, sleepEndsAt - Date.now()));
 }
 if (typeof window !== "undefined") {
-  usePlayerStore.subscribe((s, before) => s.sleepEndsAt !== before.sleepEndsAt && s.sleepEndsAt && followSleepTimer());
+  usePlayerStore.subscribe((s, before) => {
+    if (s.sleepEndsAt === before.sleepEndsAt) return;
+    // The player clears its timer when it runs out: the sounds still have their turn to come.
+    const ranOut = !s.sleepEndsAt && before.sleepEndsAt !== null && Date.now() >= before.sleepEndsAt - 1500;
+    if (!ranOut) followSleepTimer();
+  });
   useAmbient.subscribe((s, before) => s.sound !== before.sound && followSleepTimer());
 }

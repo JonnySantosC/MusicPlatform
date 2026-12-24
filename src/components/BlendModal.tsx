@@ -1,4 +1,5 @@
 // Make one mix out of two people's taste by swapping a code.
+import { stillWanted } from "../stillWanted";
 import { useEffect, useRef, useState } from "react";
 import { Blend, Copy, ListMusic, Loader2, Share2 } from "lucide-react";
 import { useUiStore } from "../store/ui";
@@ -99,6 +100,7 @@ ${code}`;
       return;
     }
     void audioEngine.unlock(); // while the click still counts
+    const wanted = stillWanted();
     setBusy(true);
     setStatus(tr("Blending..."));
     const state = usePlayerStore.getState();
@@ -136,10 +138,10 @@ ${code}`;
         window.localStorage.setItem(MADE_KEY, JSON.stringify({ ...made, [person]: id }));
       } catch {}
     }
-    store.playMix(tracks);
+    const started = wanted() && store.playMix(tracks);
     setStatus("");
     setResult({ id, count: tracks.length, match: tasteMatch(own, other), shared });
-    pushToast(tr("{title} is playing", { title }), "success");
+    if (started) pushToast(tr("{title} is playing", { title }), "success");
   }
 
   return (

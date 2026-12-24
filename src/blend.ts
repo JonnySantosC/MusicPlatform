@@ -85,7 +85,9 @@ export function blendTarget(
   const person = blendPerson(other);
   const last = person ? playlists.find((p) => p.id === made[person]) : undefined;
   if (last) return { id: last.id, title: last.name };
-  const base = tr("Blend with {name}", { name: other.name });
+  // A code without a name is read as "a friend", which has a word in each language.
+  const name = other.name === "a friend" ? tr("a friend") : other.name;
+  const base = tr("Blend with {name}", { name });
   const taken = new Set(playlists.map((p) => p.name));
   let title = base;
   for (let n = 2; taken.has(title); n++) title = `${base} (${n})`;

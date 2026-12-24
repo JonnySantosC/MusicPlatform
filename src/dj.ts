@@ -14,11 +14,17 @@ export const djSupported = () =>
 
 const EVERY = 3; // songs between comments
 
+/** When the phone's voice is done: it does not say so itself. */
+let quiet = 0;
+/** Goes up each time the DJ is started or stopped, so only the latest press counts. */
+let turn = 0;
+
 function say(text: string) {
   if (window.MonkeyAndroid) {
     window.MonkeyAndroid.speak(text);
     audioEngine.duck(true);
-    window.setTimeout(() => audioEngine.duck(false), 1500 + text.length * 60);
+    window.clearTimeout(quiet);
+    quiet = window.setTimeout(() => audioEngine.duck(false), 1500 + text.length * 60);
     return;
   }
   window.speechSynthesis.cancel();
@@ -32,6 +38,8 @@ function say(text: string) {
 let unsubscribe: (() => void) | null = null;
 
 export function stopDj() {
+  turn += 1;
+  window.clearTimeout(quiet);
   unsubscribe?.();
   unsubscribe = null;
   window.speechSynthesis?.cancel();
@@ -46,8 +54,10 @@ export async function startDj() {
     return;
   }
   stopDj();
-  await playFlow();
-  if (!usePlayerStore.getState().isPlaying) return;
+  const mine = turn;
+  const started = await playFlow();
+  // Pressed again, switched off, or something else chosen while the mix was made.
+  if (!started || mine !== turn) return;
   useUiStore.getState().setDjOn(true);
 
   let spokenFor = "";

@@ -19,7 +19,11 @@ fn is_backend_healthy(url: &str) -> bool {
     };
 
     match client.get(url).send() {
-        Ok(resp) => resp.status().is_success(),
+        // Something else using this port must not be taken for the music server.
+        Ok(resp) => {
+            resp.status().is_success()
+                && resp.text().is_ok_and(|body| body.contains("monkey-music-api"))
+        }
         Err(_) => false,
     }
 }

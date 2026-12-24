@@ -7,8 +7,16 @@ export const MAX_IMPORT = 200;
 /** The most the server reads from a playlist link. */
 export const MAX_PLAYLIST_IMPORT = 500;
 
+/** What a file puts between its columns: the commonest of the three in its first line. */
+function delimiterOf(text: string) {
+  const first = (text.split(/\r?\n/, 1)[0] ?? "").replace(/"[^"]*"/g, "");
+  const count = (mark: string) => first.split(mark).length - 1;
+  return [",", ";", "\t"].reduce((best, mark) => (count(mark) > count(best) ? mark : best));
+}
+
 /** Splits CSV text into rows, respecting quotes. */
 export function parseCsv(text: string): string[][] {
+  const delimiter = delimiterOf(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -20,7 +28,7 @@ export function parseCsv(text: string): string[][] {
       else if (c === '"') quoted = false;
       else cell += c;
     } else if (c === '"') quoted = true;
-    else if (c === "," || c === ";" || c === "\t") {
+    else if (c === delimiter) {
       row.push(cell);
       cell = "";
     } else if (c === "\n" || c === "\r") {
@@ -48,8 +56,10 @@ export function parseSongList(raw: string, limit = MAX_IMPORT): SongName[] {
     const title = TITLE.map((n) => names.indexOf(n)).find((i) => i >= 0);
     const artist = ARTIST.map((n) => names.indexOf(n)).find((i) => i >= 0);
     if (title !== undefined && artist !== undefined) {
+      // The apostrophe that keeps a spreadsheet from running a name (see toCsv) is not part of it.
+      const cell = (value = "") => value.trim().replace(/^'(?=[=+\-@])/, "");
       return rows
-        .map((r) => ({ title: (r[title] ?? "").trim(), artist: (r[artist] ?? "").trim() }))
+        .map((r) => ({ title: cell(r[title]), artist: cell(r[artist]) }))
         .filter((s) => s.title)
         .slice(0, limit);
     }

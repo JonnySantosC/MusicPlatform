@@ -170,9 +170,20 @@ class AudioEngine {
     return this.currentLoadedUrl ? this.activeDeck.currentTime : null;
   }
 
+  private refusedAt = 0;
+
+  /**
+   * Whether the browser has been holding sound back since "since": a song it
+   * would not start, or a mixer that stays asleep until a tap.
+   */
+  public heldBack(since: number): boolean {
+    return this.refusedAt >= since || (!this.direct && this.ctx?.state === "suspended");
+  }
+
   /** The browser wants a tap before it will make sound: not a broken song. */
   private needsTap(err: unknown) {
     if ((err as { name?: string })?.name !== "NotAllowedError") return false;
+    this.refusedAt = Date.now();
     this.clearWatchdog();
     const state = usePlayerStore.getState();
     state.setBuffering(false, "");
@@ -391,7 +402,7 @@ class AudioEngine {
               const now = usePlayerStore.getState();
               // Songs were queued while waiting: play those instead.
               if (pickNextIndex(now) !== null) now.nextTrack();
-              else if (!now.playMix(found)) now.setIsPlaying(false);
+              else if (!now.playMix(found, true)) now.setIsPlaying(false);
             })
             .catch(() => {
               settle();
@@ -745,7 +756,7 @@ class AudioEngine {
       // Music only: a downloaded book's chapters are not shuffled into it.
       const downloads = Object.values(state.offlineTracks).filter((t) => !t.id.startsWith("book-") && !isBlocked(t, state));
       if (!downloads.length) return false;
-      state.replaceQueueAndPlay(shuffleForPlay(downloads), 0);
+      state.replaceQueueAndPlay(shuffleForPlay(downloads), 0, true);
     }
     pushToast(tr("No signal: playing your downloads"), "info");
     return true;

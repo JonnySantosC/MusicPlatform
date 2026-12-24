@@ -16,17 +16,27 @@ const BREAK = 8;
 
 const NONE: LyricLine[] = [];
 
+/** A line about the file, such as "[ar:Band]" or "[by:Someone]": not words to sing. */
+const ABOUT = /^\s*\[(ar|al|ti|au|lr|by|re|tool|ve|length|la|language|id|encoding|offset)\s*:[^\]]*\]\s*$/i;
+/** Some files time each word as well ("<00:12.30>"). */
+const WORD_STAMP = /<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g;
+
 /** Reads timed ("[01:02.50] words") or plain lyrics. */
 export function parseLyrics(raw: string): LyricLine[] {
   const out: LyricLine[] = [];
   // Timed lines without words: where the singing stops.
   const silent: number[] = [];
-  const stamp = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+  const stamp = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+  // "[offset:500]": every line is due that many thousandths of a second sooner.
+  const shift = Number(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im.exec(raw)?.[1] ?? 0) / 1000;
 
   for (const rawLine of raw.split(/\r?\n/)) {
+    if (ABOUT.test(rawLine)) continue;
     const matches = [...rawLine.matchAll(stamp)];
-    const text = rawLine.replace(stamp, "").trim();
-    const times = matches.map((m) => Number(m[1]) * 60 + Number(m[2]) + Number(`0.${(m[3] || "0").padEnd(3, "0")}`));
+    const text = rawLine.replace(stamp, "").replace(WORD_STAMP, "").replace(/\s{2,}/g, " ").trim();
+    const times = matches.map((m) =>
+      Math.max(0, Number(m[1]) * 60 + Number(m[2]) + Number(`0.${(m[3] || "0").padEnd(3, "0")}`) - shift)
+    );
     if (!text) silent.push(...times);
     else if (!times.length) out.push({ time: null, text });
     else for (const time of times) out.push({ time, text });

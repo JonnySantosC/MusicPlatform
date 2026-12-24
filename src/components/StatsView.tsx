@@ -1,4 +1,5 @@
 import { fetchRadio } from "../radio";
+import { stillWanted } from "../stillWanted";
 import { useMemo, useState } from "react";
 import {
   Headphones,
@@ -152,7 +153,9 @@ export function StatsView() {
     setRadioArtist(artist);
     try {
       void audioEngine.unlock();
+      const wanted = stillWanted();
       const results = await fetchRadio(artist);
+      if (!wanted()) return;
       if (!usePlayerStore.getState().playMix(results)) throw new Error(tr("nothing left"));
       pushToast(tr("{artist} radio mix loaded", { artist }), "success");
     } catch {

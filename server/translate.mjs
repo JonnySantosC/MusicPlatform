@@ -46,6 +46,11 @@ export async function translateLines(lines, from, to, fetchImpl = (...args) => f
   });
   const out = [];
   for (const chunk of chunkLines(clipped)) {
+    // Nothing but empty lines (the rest of a very long song): there is nothing to ask.
+    if (!chunk.some((line) => line.trim())) {
+      out.push(...chunk.map(() => ""));
+      continue;
+    }
     const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk.join("\n"))}&langpair=${from}|${to}`;
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(10000) });
     const data = await res.json().catch(() => null);

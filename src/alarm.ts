@@ -5,26 +5,78 @@ import { audioEngine } from "./audio/audioEngine";
 import { playFlow } from "./flow";
 import { pushToast } from "./utils/toast";
 import { nextAt } from "./picking";
+import { isBlocked } from "./store/blocking";
+import { shuffled } from "./utils/list";
 import { tr } from "./i18n";
 
 const KEY = "monkey-alarm";
 let timer: number | null = null;
 
+/** How long a browser is given to start the sound, or to refuse to. */
+const SETTLE = 2000;
+
+/** Forgets the alarm that has rung, but not one set since. */
+function done(rang: string | null) {
+  if (window.localStorage.getItem(KEY) === rang) window.localStorage.removeItem(KEY);
+}
+
+/** Starts the music on the next press anywhere, which is what the browser wants. */
+let onPress: (() => void) | null = null;
+function stopWaiting() {
+  if (!onPress) return;
+  window.removeEventListener("click", onPress);
+  window.removeEventListener("keydown", onPress);
+  onPress = null;
+}
+
+function ringOnPress(rang: string | null) {
+  stopWaiting();
+  onPress = () => {
+    stopWaiting();
+    void audioEngine.unlock();
+    audioEngine.fadeIn(30);
+    // Pressing play itself has started it already.
+    if (usePlayerStore.getState().tracks.length) usePlayerStore.getState().setIsPlaying(true);
+    done(rang);
+  };
+  window.addEventListener("click", onPress);
+  window.addEventListener("keydown", onPress);
+  pushToast(tr("Your alarm is ringing. Tap anywhere to start the music."), "warn");
+}
+
+/** With nothing queued and no signal, your own downloads still wake you. */
+function playSaved() {
+  const state = usePlayerStore.getState();
+  const saved = Object.values(state.offlineTracks).filter((t) => !t.id.startsWith("book-"));
+  const songs = [...saved, ...state.localTracks].filter((t) => !isBlocked(t, state));
+  if (songs.length) state.replaceQueueAndPlay(shuffled(songs), 0);
+}
+
 async function ring() {
-  window.localStorage.removeItem(KEY);
+  const at = Date.now();
+  const rang = window.localStorage.getItem(KEY);
   useUiStore.getState().setAlarm(null);
   // A muted alarm would not wake anyone.
   if (!usePlayerStore.getState().volume) usePlayerStore.getState().setVolume(0.8);
   // After a reload a browser may hold sound until a tap: that must not hold up the alarm.
-  await Promise.race([audioEngine.unlock().catch(() => {}), new Promise((done) => window.setTimeout(done, 1000))]);
+  await Promise.race([audioEngine.unlock().catch(() => {}), new Promise((next) => window.setTimeout(next, 1000))]);
   // Rise gently over half a minute.
   audioEngine.fadeIn(30);
   // The quiz and Samples keep the player quiet: an alarm must not be kept quiet.
   useUiStore.getState().setGameOpen(false);
   useUiStore.getState().setSamplesOpen(false);
   if (usePlayerStore.getState().tracks.length) usePlayerStore.getState().setIsPlaying(true);
-  else await playFlow();
-  pushToast(tr("Good morning! Your alarm is playing."), "success");
+  else {
+    await playFlow();
+    if (!usePlayerStore.getState().tracks.length) playSaved();
+  }
+  // Kept until sound is really coming out, so a reload does not lose the alarm.
+  await new Promise((next) => window.setTimeout(next, SETTLE));
+  if (audioEngine.heldBack(at)) ringOnPress(rang);
+  else {
+    done(rang);
+    pushToast(tr("Good morning! Your alarm is playing."), "success");
+  }
 }
 
 /** How late a missed alarm still rings. */
@@ -54,6 +106,7 @@ function arm(at: number) {
 export function setAlarm(time: string) {
   if (!/^\d{2}:\d{2}$/.test(time)) return;
   void audioEngine.unlock(); // the click allows sound later
+  stopWaiting();
   const at = nextAt(time, Date.now());
   try {
     window.localStorage.setItem(KEY, String(at));
@@ -64,6 +117,7 @@ export function setAlarm(time: string) {
 }
 
 export function cancelAlarm() {
+  stopWaiting();
   if (timer !== null) window.clearTimeout(timer);
   timer = null;
   window.localStorage.removeItem(KEY);

@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cutLockfile } from "./lockfile.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const work = path.join(root, "release", "windows");
@@ -51,7 +52,6 @@ await download(`${NODE}/win-x64/node.exe`, `${NODE}/SHASUMS256.txt`, "win-x64/no
 await download(`${YTDLP}/yt-dlp.exe`, `${YTDLP}/SHA2-256SUMS`, "yt-dlp.exe", path.join(stage, "bin", "yt-dlp.exe"));
 
 const app = path.join(stage, "app");
-const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 fs.cpSync(path.join(root, "dist"), path.join(app, "dist"), { recursive: true });
 fs.cpSync(path.join(root, "server"), path.join(app, "server"), {
   recursive: true,
@@ -62,22 +62,13 @@ fs.copyFileSync(path.join(root, "installer", "start.mjs"), path.join(app, "start
 // The server needs a few libraries; everything else is already inside dist.
 const libraries = ["music-metadata", "fast-xml-parser"];
 const version = `1.0.${Math.floor(Date.now() / 1000 / 60 / 60)}`;
-fs.writeFileSync(
-  path.join(app, "package.json"),
-  JSON.stringify(
-    {
-      name: "monkey-music-app",
-      version,
-      private: true,
-      type: "module",
-      dependencies: Object.fromEntries(libraries.map((name) => [name, pkg.dependencies[name]])),
-    },
-    null,
-    2
-  )
-);
+const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
+const { manifest, lockfile } = cutLockfile(lock, libraries, { name: "monkey-music-app", version });
+fs.writeFileSync(path.join(app, "package.json"), JSON.stringify(manifest, null, 2));
+fs.writeFileSync(path.join(app, "package-lock.json"), JSON.stringify(lockfile, null, 2));
 // Through a shell: Node refuses to start npm.cmd on Windows without one.
-execSync("npm install --omit=dev --no-audit --no-fund --ignore-scripts", { cwd: app, stdio: "inherit" });
+// "ci" installs exactly what the lockfile says, or stops.
+execSync("npm ci --omit=dev --no-audit --no-fund --ignore-scripts", { cwd: app, stdio: "inherit" });
 
 const output = path.join(root, "release", "MonkeyMusic-Setup.exe");
 const option = process.platform === "win32" ? "/" : "-";

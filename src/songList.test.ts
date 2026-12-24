@@ -73,4 +73,14 @@ describe("alarm and scrobbling rules", () => {
     expect(countsAsListen(240, 1000)).toBe(true);
     expect(countsAsListen(20, 30)).toBe(false);
   });
+
+  it("reads back its own file unchanged, even a name that starts like a formula", () => {
+    const songs = [{ title: "-1; the end", artist: "@band" }];
+    expect(parseSongList(toCsv(songs))).toEqual(songs);
+  });
+
+  it("splits only on the mark the file uses", () => {
+    expect(parseSongList("Track Name,Artist\nYes; No,Band")).toEqual([{ title: "Yes; No", artist: "Band" }]);
+    expect(parseSongList("Title;Artist\nOne, two;Band")).toEqual([{ title: "One, two", artist: "Band" }]);
+  });
 });

@@ -136,6 +136,39 @@ describe("a station that stops sending", () => {
   });
 });
 
+describe("a listener who leaves while the station is thinking", () => {
+  it("lets the stream go instead of holding it for ever", async () => {
+    let give;
+    // A station that hands over one more piece even after being told to stop.
+    const external = async () =>
+      new Response(new ReadableStream({ start: (c) => (give = () => c.enqueue(new Uint8Array(256 * 1024))) }), {
+        headers: { "content-type": "audio/mpeg" },
+      });
+    const discover = createDiscover({ external, stallMs: 60_000 });
+    let finished = false;
+    let closed;
+    const gone = new Promise((r) => (closed = r));
+    const server = http.createServer((req, res) => {
+      res.on("close", closed);
+      void discover.pipe("https://radio.example/live", req, res).then(() => (finished = true));
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const leaving = new AbortController();
+      const asked = fetch(`http://127.0.0.1:${server.address().port}/`, { signal: leaving.signal }).catch(() => {});
+      await expect.poll(() => Boolean(give)).toBe(true);
+      leaving.abort();
+      await gone;
+      give();
+      await expect.poll(() => finished, { timeout: 2000 }).toBe(true);
+      await asked;
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+});
+
 describe("episodes without a date", () => {
   it("are listed after the dated ones", () => {
     const item = (title, date) =>

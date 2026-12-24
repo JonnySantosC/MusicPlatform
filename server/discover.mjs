@@ -113,6 +113,18 @@ export function parseFeed(xml) {
   return { title: plain(channel.title, 200), description: plain(channel.description, 800), episodes };
 }
 
+/** Resolves once more can be written, or once there is nobody to write to. */
+const roomIn = (res) =>
+  new Promise((resolve) => {
+    const done = () => {
+      res.off("drain", done);
+      res.off("close", done);
+      resolve();
+    };
+    res.on("drain", done);
+    res.on("close", done);
+  });
+
 export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = safeFetch, stallMs = 30_000 } = {}) {
   const cache = createTtlCache({ ttlMs: 15 * 60 * 1000, max: 300 });
   const stations = new Map(); // id -> stream address
@@ -278,14 +290,18 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
     },
 
     async pipe(address, req, res) {
+      // Left already, while the address was being looked up: ask for nothing.
+      if (res.destroyed) return;
       const controller = new AbortController();
       res.on("close", () => controller.abort());
       const connect = setTimeout(() => controller.abort(), 20000);
       const headers = { ...HEADERS };
       if (req.headers.range) headers.Range = req.headers.range;
-      const upstream = await external(address, { headers, signal: controller.signal });
-      clearTimeout(connect);
-      if (!upstream.ok || !upstream.body) throw new Error(`stream ${upstream.status}`);
+      const upstream = await external(address, { headers, signal: controller.signal }).finally(() => clearTimeout(connect));
+      if (!upstream.ok || !upstream.body) {
+        controller.abort();
+        throw new Error(`stream ${upstream.status}`);
+      }
       res.statusCode = upstream.status;
       for (const name of ["content-type", "content-length", "content-range", "accept-ranges"]) {
         const value = upstream.headers.get(name);
@@ -312,12 +328,15 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
             }),
           ]).finally(() => clearTimeout(timer));
           if (done) break;
-          if (!res.write(value)) await new Promise((r) => res.once("drain", r).once("close", r));
+          // A listener who has left will never say "drain" or "close" again.
+          if (!res.write(value) && !res.destroyed) await roomIn(res);
           if (res.destroyed) break;
         }
       } catch {
         // the player closed the stream, or the station stopped sending
       }
+      // Nobody is listening: stop the station too.
+      if (res.destroyed) controller.abort();
       // A stall must look like a broken stream, not like the end of the song.
       if (stalled) {
         controller.abort();

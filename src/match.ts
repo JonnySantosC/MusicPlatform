@@ -7,6 +7,7 @@ import { bestMatch, type SongName } from "./picking";
 export type { SongName };
 import { pushToast } from "./utils/toast";
 import { tr } from "./i18n";
+import { stillWanted } from "./stillWanted";
 
 export async function matchSong(song: SongName): Promise<Track | null> {
   const res = await fetch(`/api/search?q=${encodeURIComponent(`${song.artist} ${song.title}`)}`);
@@ -48,6 +49,7 @@ let playing = 0;
 export async function playSongs(songs: SongName[], start = 0) {
   void audioEngine.unlock();
   const job = ++playing;
+  const wanted = stillWanted();
   const order = [...songs.slice(start), ...songs.slice(0, start)];
   let first: Track | null = null;
   let at = 0;
@@ -57,7 +59,7 @@ export async function playSongs(songs: SongName[], start = 0) {
     pushToast(err instanceof Error ? err.message : tr("Search failed."), "warn");
     return;
   }
-  if (job !== playing) return;
+  if (job !== playing || !wanted()) return;
   if (!first) {
     pushToast(tr("Could not find that song."), "warn");
     return;

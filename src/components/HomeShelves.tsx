@@ -1,4 +1,5 @@
 // Top of Home: pinned favourites, My Flow and the time-of-day mix.
+import { stillWanted } from "../stillWanted";
 import { useMemo, useState } from "react";
 import { Blend, Car, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, SlidersHorizontal, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -49,9 +50,10 @@ export function HomeShelves() {
   async function playWeekly() {
     setWeeklyBusy(true);
     void audioEngine.unlock();
+    const wanted = stillWanted();
     try {
       const tracks = await buildWeekly();
-      if (!usePlayerStore.getState().playMix(tracks)) pushToast(tr("Could not build it. Check your connection."), "warn");
+      if (wanted() && !usePlayerStore.getState().playMix(tracks)) pushToast(tr("Could not build it. Check your connection."), "warn");
     } finally {
       setWeeklyBusy(false);
     }
@@ -81,8 +83,10 @@ export function HomeShelves() {
   async function playDrive() {
     setDriveBusy(true);
     void audioEngine.unlock(); // while the click still counts
+    const wanted = stillWanted();
     try {
       const tracks = await buildDrive();
+      if (!wanted()) return;
       if (!tracks) pushToast(tr("Nothing new from your shows, or no connection."), "warn");
       else {
         usePlayerStore.getState().replaceQueueAndPlay(tracks, 0);

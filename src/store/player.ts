@@ -195,6 +195,8 @@ export interface PlayerState {
   restartEpoch: number;
   /** Goes up each time a whole new list is started. */
   queueEpoch: number;
+  /** Counts the songs and lists you have started yourself (see stillWanted). */
+  pickEpoch: number;
   /** Songs saved for offline listening, so they keep their title and artwork. */
   offlineTracks: Record<string, Track>;
   autoOfflineLikes: boolean;
@@ -248,7 +250,8 @@ export interface PlayerState {
   nextTrack: () => void;
   prevTrack: () => void;
   playTrackNow: (track: Track) => void;
-  replaceQueueAndPlay: (list: Track[], startIndex?: number) => void;
+  /** "byItself" is for what the app starts on its own, not on a press of yours. */
+  replaceQueueAndPlay: (list: Track[], startIndex?: number, byItself?: boolean) => void;
   playNext: (track: Track) => void;
   addToQueue: (track: Track) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
@@ -303,7 +306,7 @@ export interface PlayerState {
   clearHistory: () => void;
   setPlaylistTracks: (playlistId: string, tracks: Track[]) => void;
   /** Queues a generated mix, leaving out blocked songs. False if none are left. */
-  playMix: (list: Track[]) => boolean;
+  playMix: (list: Track[], byItself?: boolean) => boolean;
   blockSong: (track: Track, days?: number) => void;
   unblockSong: (id: string) => void;
   blockArtist: (artist: string) => void;
@@ -581,6 +584,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   skipSilence: persisted.skipSilence ?? true,
   restartEpoch: 0,
   queueEpoch: 0,
+  pickEpoch: 0,
   offlineTracks: persisted.offlineTracks ?? {},
   autoOfflineLikes: persisted.autoOfflineLikes ?? false,
   sleepAtTrackEnd: false,
@@ -615,6 +619,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setCurrentIndex: (index) => {
     const tracks = get().tracks;
     if (!tracks.length) return;
+    set((s) => ({ pickEpoch: s.pickEpoch + 1 }));
     const safe = ((index % tracks.length) + tracks.length) % tracks.length;
     if (safe === get().currentIndex) {
       // Picking the current song again starts it from the top.
@@ -681,6 +686,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   playTrackNow: (track) => {
+    set((s) => ({ pickEpoch: s.pickEpoch + 1 }));
     const tracks = [...get().tracks];
     const idx = tracks.findIndex((t) => t.id === track.id);
     if (idx >= 0) {
@@ -704,12 +710,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
   },
 
-  replaceQueueAndPlay: (list, startIndex = 0) => {
+  replaceQueueAndPlay: (list, startIndex = 0, byItself = false) => {
     if (!list.length) return;
     const startId = list[Math.min(Math.max(0, startIndex), list.length - 1)].id;
     const tracks = uniqueById(list);
     const currentIndex = Math.max(0, tracks.findIndex((t) => t.id === startId));
-    set((s) => ({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1 }));
+    set((s) => ({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + (byItself ? 0 : 1) }));
   },
 
   playNext: (track) => {
@@ -863,7 +869,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set({ tracks: next, currentIndex: Math.max(0, next.findIndex((t) => t.id === current)) });
   },
 
-  clearQueue: () => set({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, duration: 0, buffering: false }),
+  clearQueue: () =>
+    set((s) => ({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, duration: 0, buffering: false, pickEpoch: s.pickEpoch + 1 })),
 
   toggleFavorite: (track) =>
     set((s) => {
@@ -1056,10 +1063,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       ),
     })),
 
-  playMix: (list) => {
+  playMix: (list, byItself = false) => {
     const allowed = uniqueSongs(list.filter((t) => !isBlocked(t, get())));
     if (!allowed.length) return false;
-    get().replaceQueueAndPlay(allowed, 0);
+    get().replaceQueueAndPlay(allowed, 0, byItself);
     return true;
   },
 
@@ -1102,7 +1109,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const pl = get().playlists.find((p) => p.id === playlistId);
     if (!pl || !pl.tracks.length) return;
     const safeIndex = Math.min(Math.max(0, startIndex), pl.tracks.length - 1);
-    set((s) => ({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1 }));
+    set((s) => ({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + 1 }));
   },
 
   setEQBand: (bandIndex, value) =>
