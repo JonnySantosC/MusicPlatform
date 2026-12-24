@@ -16,7 +16,7 @@ document.addEventListener(
   "error",
   (e) => {
     const img = e.target;
-    if (img instanceof HTMLImageElement && img.getAttribute("src") !== "/icon.svg") img.src = "/icon.svg";
+    if (img instanceof HTMLImageElement && img.getAttribute("src") !== "/icon-512.png") img.src = "/icon-512.png";
   },
   true
 );

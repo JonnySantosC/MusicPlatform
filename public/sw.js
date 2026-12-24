@@ -4,7 +4,7 @@ const BUILD_ID = "__MONKEY_BUILD_ID__";
 const PRECACHE = [/*__MONKEY_PRECACHE__*/];
 
 const CACHE_NAME = `monkey-${BUILD_ID}`;
-const SHELL = ["/index.html", "/manifest.json", "/manifest.es.json", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"];
+const SHELL = ["/index.html", "/manifest.json", "/manifest.es.json", "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

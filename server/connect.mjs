@@ -35,7 +35,7 @@ export function connectSong(value) {
     title: text(value.title, 300) || "Untitled",
     artist: text(value.artist, 300) || "Unknown Artist",
     audioUrl,
-    coverUrl: /^(\/(?!\/)|https:\/\/)/.test(coverUrl) ? coverUrl : "/icon.svg",
+    coverUrl: /^(\/(?!\/)|https:\/\/)/.test(coverUrl) ? coverUrl : "/icon-512.png",
     duration: number(value.duration, 0, 10_000_000) ?? 0,
     ...(["youtube", "local", "podcast", "radio", "archive"].includes(value.source) && { source: value.source }),
   };

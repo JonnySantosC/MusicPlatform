@@ -1197,7 +1197,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           }
         } catch {}
         res.writeHead(302, {
-          Location: "/icon.svg",
+          Location: "/icon-512.png",
         });
         res.end();
         return;

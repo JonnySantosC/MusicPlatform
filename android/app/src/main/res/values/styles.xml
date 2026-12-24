@@ -5,4 +5,5 @@
         <item name="android:navigationBarColor">@color/monkey_background</item>
     </style>
     <color name="monkey_background">#0B0C1A</color>
+    <color name="launcher_background">#FF8F1F</color>
 </resources>

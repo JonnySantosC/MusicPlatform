@@ -17,7 +17,7 @@ describe("what may pass between phone and computer", () => {
     for (const audioUrl of ["https://evil.example/a.mp3", "file:///etc/passwd", "//evil.example/a", "/api/../secret", "javascript:alert(1)", ""]) {
       expect(connectSong({ ...song, audioUrl })).toBeNull();
     }
-    expect(connectSong({ ...song, coverUrl: "//evil.example/x.png" }).coverUrl).toBe("/icon.svg");
+    expect(connectSong({ ...song, coverUrl: "//evil.example/x.png" }).coverUrl).toBe("/icon-512.png");
     expect(connectSong({ ...song, title: "x".repeat(900), extra: "no" })).toMatchObject({ title: "x".repeat(300) });
     expect(connectSong({ ...song, extra: "no" }).extra).toBeUndefined();
   });

@@ -62,7 +62,7 @@ function boostSaturation(rgb: [number, number, number], factor = 1.15): string {
 const cache = new Map<string, CoverSwatch[]>();
 
 // The app's own icon stands in when a song or station has no picture.
-const hasPicture = (url?: string | null): url is string => Boolean(url) && url !== "/icon.svg";
+const hasPicture = (url?: string | null): url is string => Boolean(url) && url !== "/icon-512.png";
 
 async function readCover(url: string): Promise<CoverSwatch[]> {
   const palette = await Vibrant.from(url).getPalette();

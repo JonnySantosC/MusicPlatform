@@ -49,7 +49,7 @@ export const stationTrack = (s: Station): Track => ({
   id: `radio-${s.id}`,
   title: s.name,
   artist: [s.country, s.tags].filter(Boolean).join(" · ") || tr("Live radio"),
-  coverUrl: s.icon || "/icon.svg",
+  coverUrl: s.icon || "/icon-512.png",
   audioUrl: `/api/discover/radio/play?id=${encodeURIComponent(s.id)}`,
   source: "radio",
 });

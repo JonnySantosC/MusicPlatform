@@ -1842,6 +1842,12 @@ a.pill {
   padding-left: calc(14px + var(--safe-left)) !important;
   padding-right: calc(14px + var(--safe-right)) !important;
 }
+/* A shade behind the dock's glass, so the page under it never competes with
+   the song and the tabs. */
+.has-bottom-nav footer,
+.has-bottom-nav .bottom-nav {
+  background-color: rgba(10, 12, 28, 0.42) !important;
+}
 /* Pages scroll on underneath the glass bars, and end clear of them. */
 .has-bottom-nav .app-layout {
   padding-bottom: 0 !important;

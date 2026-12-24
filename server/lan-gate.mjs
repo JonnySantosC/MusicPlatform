@@ -12,7 +12,7 @@ const TRIES_PER_MINUTE = 20;
 /** Needed to add the page to a phone's home screen; they hold no data. */
 /** The same page about the app, in each language. */
 const MANIFESTS = new Set(["/manifest.json", "/manifest.es.json"]);
-const OPEN = new Set([...MANIFESTS, "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png"]);
+const OPEN = new Set([...MANIFESTS, "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"]);
 
 export function loadKey(file) {
   try {

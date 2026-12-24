@@ -5,7 +5,7 @@ import { extraCopies } from "./utils/list";
 import { merge } from "./store/merge";
 
 const song = (id: string, title: string, artist = "Band", duration = 200): Track => ({
-  id, title, artist, duration, coverUrl: "/icon.svg", audioUrl: `/api/stream/${id}`, source: "youtube",
+  id, title, artist, duration, coverUrl: "/icon-512.png", audioUrl: `/api/stream/${id}`, source: "youtube",
 });
 
 describe("duplicate songs in a playlist", () => {
