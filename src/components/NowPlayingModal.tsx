@@ -30,6 +30,7 @@ import { bookmarkNow } from "../bookmarks";
 import { rateOf } from "../speed";
 import { LyricsPanel } from "./LyricsPanel";
 import { FullSeek } from "./SeekBar";
+import { LoopButton } from "./LoopButton";
 import { FluidSlider, VolumePill } from "./PlayerSliders";
 import { VisualsOverlay } from "./VisualsOverlay";
 import { useVisualsOnly } from "../useVisualsOnly";
@@ -409,7 +410,7 @@ export function NowPlayingModal({
               </div>
             </div>
 
-            <FullSeek />
+            <FullSeek lyrics={lyrics} />
 
             {/* Live 16-band analyser (Settings toggle, desktop only) */}
             {spectrumBarsOn && <SpectrumVisualizer isMobile={isMobile} />}
@@ -551,6 +552,7 @@ export function NowPlayingModal({
                   {tr("Bookmark")}
                 </button>
               )}
+              {currentTrack && currentTrack.source !== "radio" && <LoopButton track={currentTrack} />}
             </div>
           </div>
 

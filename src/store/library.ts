@@ -143,6 +143,17 @@ export function quickPicks(lib: LibrarySource, now: number, limit = 12): Track[]
     .slice(0, limit);
 }
 
+/** Ids played between three and seven weeks ago, the most played first. */
+export function aboutAMonthAgo(history: PlayHistoryEntry[], now: number): string[] {
+  const day = 86_400_000;
+  const counts = new Map<string, number>();
+  for (const h of history) {
+    const age = now - h.at;
+    if (age >= 21 * day && age < 49 * day) counts.set(h.id, (counts.get(h.id) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+
 /** Apple Music style lists that update themselves from your listening. */
 export function smartPlaylists(lib: LibrarySource, now: number, allowed: (track: Track) => boolean = () => true): SmartPlaylist[] {
   const known = knownTracks(lib);
@@ -182,6 +193,12 @@ export function smartPlaylists(lib: LibrarySource, now: number, allowed: (track:
           .sort((a, b) => b[1] - a[1])
           .map(([id]) => id)
       ),
+    },
+    {
+      id: "month-ago",
+      name: tr("A Month Ago"),
+      description: tr("What you were playing about a month back"),
+      tracks: pick(aboutAMonthAgo(lib.playHistory, now).filter((id) => !out.has(id))),
     },
     {
       id: "rediscover",

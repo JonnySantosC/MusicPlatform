@@ -19,7 +19,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "playCounts", "playHistory", "recentlyPlayed", "eqBands", "eqPreset",
   "localFolder", "offlineOnly", "showSpectrum", "showLyrics",
   "iosLiquidGlass", "glassClarity", "compactMode", "sidebarCollapsed", "showTimeLeft",
-  "playbackRate", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
+  "playbackRate", "pitchFollows", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
   "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
   "visualScene", "visualColor", "visualIntensity", "visualLyrics", "flowTune",
@@ -29,7 +29,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
 // The browser and the installed app can be open together. Each keeps its own
 // queue and playback; likes, playlists, history and settings are shared.
 const PER_WINDOW_KEYS: (keyof PlayerState)[] = [
-  "tracks", "currentIndex", "volume", "shuffle", "repeat", "playbackRate",
+  "tracks", "currentIndex", "volume", "shuffle", "repeat", "playbackRate", "pitchFollows",
 ];
 
 /**

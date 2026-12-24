@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
-import { EyeOff, Trash2, X } from "lucide-react";
+import { EyeOff, ListPlus, Trash2, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type PlayHistoryEntry, type Track } from "../store/player";
 import { knownTracks } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
-import { pushUndo } from "../utils/toast";
+import { pushToast, pushUndo } from "../utils/toast";
+import { useUiStore } from "../store/ui";
+import { uniqueSongs } from "../sameSong";
 import { ConfirmButton } from "./ConfirmButton";
 import { TrackRow } from "./TrackRow";
 import { tr, locale } from "../i18n";
@@ -53,6 +55,20 @@ export function HistoryView() {
     usePlayerStore.getState().playTrackNow(track);
   }
 
+  function saveDay(label: string, at: number) {
+    // Every play of that day, not only those scrolled to, first heard first.
+    const songs = library.playHistory
+      .filter((h) => dayLabel(h.at, now) === label)
+      .reverse()
+      .flatMap((h) => known.get(h.id) ?? []);
+    const list = uniqueSongs(songs);
+    if (!list.length) return pushToast(tr("None of these songs are still available"), "warn");
+    const name = tr("Listening, {day}", { day: new Date(at).toLocaleDateString(locale(), { month: "short", day: "numeric" }) });
+    const id = usePlayerStore.getState().createPlaylistWithTracks(name, list);
+    useUiStore.getState().openPlaylist(id);
+    pushToast(tr("Saved {n} tracks to playlist \"{label}\"", { n: list.length, label: name }), "success");
+  }
+
   function remove(entry: PlayHistoryEntry) {
     usePlayerStore.getState().removeHistoryEntry(entry);
     pushUndo(tr("Removed from history"), () =>
@@ -97,7 +113,12 @@ export function HistoryView() {
       ) : (
         days.map(({ label, entries }) => (
           <section key={label}>
-            <h2 className="section-title">{label}</h2>
+            <div className="history-day">
+              <h2 className="section-title">{label}</h2>
+              <button type="button" className="btn-glass pill" onClick={() => saveDay(label, entries[0].at)}>
+                <ListPlus size={14} /> {tr("Save as playlist")}
+              </button>
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {entries.map((entry) => {
                 const track = known.get(entry.id);

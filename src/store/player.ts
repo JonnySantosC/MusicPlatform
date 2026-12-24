@@ -125,6 +125,12 @@ export interface PlayerState {
   playHistory: PlayHistoryEntry[];
   recentlyPlayed: Track[];
   songTrims: Record<string, Trim>;
+  /** A part of one song played over and over; "to" is null until its end is marked. */
+  loop: { id: string; from: number; to: number | null } | null;
+  setLoop: (loop: PlayerState["loop"]) => void;
+  /** Speed changes the pitch too, as on a record: "slowed" and "sped up". */
+  pitchFollows: boolean;
+  setVibe: (vibe: "slowed" | "sped" | null) => void;
   /** Music found by scanning: it stays whatever is in the queue. */
   localTracks: Track[];
   eqBands: number[];
@@ -510,6 +516,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   recentlyPlayed: persisted.recentlyPlayed ?? [],
   localTracks: persisted.localTracks ?? [],
   songTrims: persisted.songTrims ?? {},
+  loop: null,
+  setLoop: (loop) => set({ loop }),
+  pitchFollows: persisted.pitchFollows ?? false,
+  setVibe: (vibe) =>
+    set(
+      vibe === "slowed"
+        ? { playbackRate: 0.85, reverbMix: 0.45, pitchFollows: true }
+        : vibe === "sped"
+          ? { playbackRate: 1.2, reverbMix: 0.14, pitchFollows: true }
+          : { playbackRate: 1, reverbMix: 0.14, pitchFollows: false }
+    ),
   eqBands: persisted.eqBands ?? [...EQ_PRESETS.Flat],
   eqPreset: persisted.eqPreset ?? "Flat",
   customEqPresets: persisted.customEqPresets ?? [],
@@ -1211,7 +1228,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set((s) => {
       const value = Math.max(0.5, Math.min(2, rate));
       const key = speedKey(s.tracks[s.currentIndex]);
-      if (key === null) return { playbackRate: value };
+      // A speed chosen by itself keeps the voice as it is.
+      if (key === null) return { playbackRate: value, pitchFollows: false };
       const rest = { ...s.showSpeeds };
       delete rest[key];
       return { showSpeeds: Object.fromEntries([...Object.entries(rest), [key, value]].slice(-200)) };

@@ -16,3 +16,8 @@ export function rateOf(state: {
   const key = speedKey(state.tracks[state.currentIndex]);
   return key === null ? state.playbackRate : (state.showSpeeds[key] ?? 1);
 }
+
+/** Whether the pitch is to be kept at this speed: not for "slowed" or "sped up" music. */
+export function keepsPitch(state: { tracks: Track[]; currentIndex: number; pitchFollows: boolean }): boolean {
+  return !state.pitchFollows || speedKey(state.tracks[state.currentIndex]) !== null;
+}

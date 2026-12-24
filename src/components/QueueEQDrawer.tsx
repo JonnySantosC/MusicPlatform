@@ -29,6 +29,8 @@ import { BackgroundSounds } from "./BackgroundSounds";
 import { SleepTimer } from "./SleepTimer";
 import { miniPillBtn } from "./miniPill";
 import { tr, locale, said } from "../i18n";
+import { QueueTime } from "./QueueTime";
+import { VibeButtons } from "./VibeButtons";
 
 const EQ_LABELS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
 
@@ -366,6 +368,7 @@ export function QueueEQDrawer({
             {tr("Drag ⋮⋮ to reorder")} ({shuffle ? tr("Shuffle ON") : tr("In Order")} ·{" "}
             {repeat === "off" ? tr("Repeat: OFF") : repeat === "all" ? tr("Repeat: ALL") : tr("Repeat: ONE")})
           </div>
+          <QueueTime />
 
           <div
             style={{
@@ -657,6 +660,7 @@ export function QueueEQDrawer({
             padding: "6px 2px",
           }}
         >
+          <VibeButtons />
           <div
             style={{
               padding: "14px",

@@ -363,6 +363,7 @@ export function sanitizePersisted(data: unknown) {
     glassClarity: num(data.glassClarity, 0, 100),
     compactMode: bool(data.compactMode),
     showTimeLeft: bool(data.showTimeLeft),
+    pitchFollows: bool(data.pitchFollows),
     sidebarCollapsed: bool(data.sidebarCollapsed),
     playbackRate: num(data.playbackRate, 0.5, 2),
     reverbMix: num(data.reverbMix, 0, 1),

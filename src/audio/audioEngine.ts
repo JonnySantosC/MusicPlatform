@@ -1,5 +1,5 @@
 import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
-import { rateOf } from "../speed";
+import { keepsPitch, rateOf } from "../speed";
 import { fetchSongRadio } from "../station";
 import { isBlocked } from "../store/blocking";
 import { audioWanted, onAudioWanted, publishAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
@@ -290,6 +290,7 @@ class AudioEngine {
         const fadeSec = state.crossfadeSeconds;
         if (
           fadeSec > 0 &&
+          !this.looping(state) &&
           // Fading needs the mixer: iOS ignores a player's own volume.
           this.ctx !== null &&
           state.isPlaying &&
@@ -1192,6 +1193,14 @@ class AudioEngine {
     if (this.isSeeking || this.pendingSeek !== null || this.crossfadeActive) return;
     // Not yet the song on screen: its times would be someone else's.
     if (this.currentLoadedUrl !== track.audioUrl) return;
+    const loop = state.loop;
+    // A part marked in another song is done with.
+    if (loop && loop.id !== track.id) state.setLoop(null);
+    // Only on reaching the end of the part: seeking well past it leaves it.
+    else if (loop && loop.to !== null && position >= loop.to && position < loop.to + 2) {
+      el.currentTime = loop.from;
+      return;
+    }
     const to = trimJump(state.songTrims[track.id], position, duration);
     if (to !== null) el.currentTime = to;
   }
@@ -1210,6 +1219,10 @@ class AudioEngine {
     if (to !== null) el.currentTime = to;
   }
 
+  private looping(state: ReturnType<typeof usePlayerStore.getState>) {
+    return state.loop?.to != null && state.loop.id === state.tracks[state.currentIndex]?.id;
+  }
+
   private stopsAt(state: ReturnType<typeof usePlayerStore.getState>, duration: number) {
     const end = state.songTrims[state.tracks[state.currentIndex]?.id ?? ""]?.end;
     return end && end < duration - 1 ? end : duration;
@@ -1220,7 +1233,7 @@ class AudioEngine {
     const track = state.tracks[state.currentIndex];
     const listening =
       state.skipSilence && state.isPlaying && !el.paused && !this.isSeeking && !this.crossfadeActive &&
-      track?.source !== "radio" && this.tailAnalyser && this.ctx?.state === "running";
+      track?.source !== "radio" && !this.looping(state) && this.tailAnalyser && this.ctx?.state === "running";
     if (!listening) {
       this.quietSince = null;
       return;
@@ -1321,13 +1334,14 @@ class AudioEngine {
     );
   }
 
-  public setPlaybackRate(rate: number) {
+  public setPlaybackRate(rate: number, keepPitch = keepsPitch(usePlayerStore.getState())) {
     if (!Number.isFinite(rate)) return;
     const clamped = Math.max(0.5, Math.min(2, rate));
     // The default too: loading a song resets the speed to it.
     for (const deck of [this.deckA, this.deckB]) {
       deck.defaultPlaybackRate = clamped;
       deck.playbackRate = clamped;
+      deck.preservesPitch = keepPitch;
     }
   }
 
@@ -1378,7 +1392,7 @@ usePlayerStore.subscribe((state) => {
   if (state.reverbMix !== prevStore.reverbMix) audioEngine.setReverbMix(state.reverbMix);
   if (state.stereoPan !== prevStore.stereoPan) audioEngine.setStereoPan(state.stereoPan);
   const rate = rateOf(state);
-  if (rate !== rateOf(prevStore)) audioEngine.setPlaybackRate(rate);
+  if (rate !== rateOf(prevStore) || keepsPitch(state) !== keepsPitch(prevStore)) audioEngine.setPlaybackRate(rate);
   if (state.normalizeAudio !== prevStore.normalizeAudio) {
     audioEngine.applyNormalization(state.normalizeAudio);
   }

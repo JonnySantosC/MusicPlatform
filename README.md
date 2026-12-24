@@ -78,6 +78,8 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Fans also like:** artist pages show who else turns up in music like theirs.
 - **Repeat Rewind:** a smart playlist of songs you once played a lot and have not
   heard this month.
+- **A Month Ago:** what you were playing about a month back; any day in History
+  can be saved as a playlist.
 - **Quick Picks:** up to twelve single songs on Home for this time of day, from
   what you have been playing and liking; one press plays.
 - **Replay:** Smart Playlists keeps a list of your most played songs for each of
@@ -112,7 +114,9 @@ and recordings over 15 minutes). Volume follows the side buttons.
   look and "Cover Colors", which tints the screen from the cover with nothing
   moving.
 - **Listening:** crossfade, silent endings skipped, EQ with your own presets,
-  reverb, speed, mono audio, Sing mode (turns the voice down on stereo songs),
+  reverb, speed, one-press Slowed + Reverb and Sped Up, mono audio, Sing mode (turns the voice down on stereo songs),
+  Loop part (repeat from one press to the next), the words under your finger
+  while you drag the seek bar, the time left in the queue and when it ends,
   synced lyrics with timing adjustment, translation into English or Spanish,
   share cards, floating mini player, sleep timer, wake-up alarm, resume where you left off.
 - **Keep Downloaded:** switch it on for a playlist and its songs are saved for

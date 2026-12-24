@@ -2,6 +2,7 @@
 // each player is not redrawn several times a second.
 import { useRef, useState } from "react";
 import { usePlayerStore, type Track } from "../store/player";
+import { lyricIndexAt, type Lyrics } from "../lyrics";
 import { audioEngine } from "../audio/audioEngine";
 import { formatTime } from "../utils/time";
 import { tr } from "../i18n";
@@ -91,14 +92,25 @@ export function BarSeek({ track }: { track: Track | undefined }) {
 }
 
 /** The one in the full screen player. */
-export function FullSeek() {
+export function FullSeek({ lyrics }: { lyrics?: Lyrics }) {
   const progress = usePlayerStore((s) => s.progress);
   const duration = usePlayerStore((s) => s.duration);
   const live = usePlayerStore((s) => s.tracks[s.currentIndex]?.source === "radio");
   const drag = useSeekDrag(progress);
   const shown = drag.dragTime ?? (progress || 0);
+  // While dragging: the words being sung where the finger is.
+  const words =
+    drag.dragTime !== null && lyrics?.trusted
+      ? lyrics.lines[lyricIndexAt(lyrics.lines, drag.dragTime, lyrics.offset)]?.text
+      : "";
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "6px", position: "relative" }}>
+      {drag.dragTime !== null && !live && (
+        <div className="seek-peek" aria-hidden="true">
+          <strong>{formatTime(drag.dragTime)}</strong>
+          {words && <span className="ellipsis">{words}</span>}
+        </div>
+      )}
       <input
         type="range"
         min={0}
