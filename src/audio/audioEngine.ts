@@ -208,6 +208,19 @@ class AudioEngine {
     }, 500);
   }
 
+  /**
+   * Says that a song is being waited for. "stalled" also comes while a song
+   * plays on happily from what it already has (often, on an iPhone): nothing is
+   * said then.
+   */
+  private noticeWait(name: DeckName, el: HTMLAudioElement) {
+    if (name !== this.activeDeckName) return;
+    const state = usePlayerStore.getState();
+    if (!state.isPlaying || el.readyState >= 3) return;
+    state.setBuffering(true, tr("Loading..."));
+    this.armWatchdogForCurrent();
+  }
+
   private createDeck(name: DeckName): HTMLAudioElement {
     const el = new Audio();
     el.crossOrigin = "anonymous";
@@ -257,27 +270,12 @@ class AudioEngine {
       }
     });
 
-    el.addEventListener("waiting", () => {
-      if (name !== this.activeDeckName) return;
-      const s = usePlayerStore.getState();
-      if (s.isPlaying) {
-        s.setBuffering(true, "Buffering...");
-        this.armWatchdogForCurrent();
-      }
-    });
-
-    el.addEventListener("stalled", () => {
-      if (name !== this.activeDeckName) return;
-      const s = usePlayerStore.getState();
-      if (s.isPlaying) {
-        s.setBuffering(true, "Stream stalled, recovering...");
-        this.armWatchdogForCurrent();
-      }
-    });
+    el.addEventListener("waiting", () => this.noticeWait(name, el));
+    el.addEventListener("stalled", () => this.noticeWait(name, el));
 
     el.addEventListener("error", () => {
       if (name !== this.activeDeckName) return;
-      this.handlePlaybackFailure("Stream error");
+      this.handlePlaybackFailure();
     });
 
     el.addEventListener("seeked", () => {
@@ -490,7 +488,7 @@ class AudioEngine {
       if (!s.isPlaying) return;
       const deck = this.activeDeck;
       if (deck.readyState >= 3 && !deck.paused) return;
-      this.handlePlaybackFailure(tr("Stream took too long to respond"));
+      this.handlePlaybackFailure();
     }, ms);
   }
 
@@ -664,7 +662,7 @@ class AudioEngine {
     }
   }
 
-  private handlePlaybackFailure(reason: string) {
+  private handlePlaybackFailure() {
     // The player element and play() both report the same broken stream.
     if (this.failedLoad === this.loadId) return;
     this.failedLoad = this.loadId;
@@ -681,8 +679,7 @@ class AudioEngine {
     if (!state.isPlaying) return;
     if (this.retryCount < 1) {
       this.retryCount += 1;
-      state.setBuffering(true, tr("Retrying stream..."));
-      pushToast(tr("{reason} — retrying once...", { reason }), "warn");
+      state.setBuffering(true, tr("Loading..."));
       const url = this.currentLoadedUrl;
       window.setTimeout(() => {
         const now = usePlayerStore.getState();
@@ -695,7 +692,7 @@ class AudioEngine {
           void deck.play().catch((err: unknown) => {
             // Pausing interrupts play(): that is not a failure.
             if ((err as { name?: string })?.name === "AbortError" || this.needsTap(err)) return;
-            if (load === this.loadId) this.handlePlaybackFailure(tr("Playback blocked or failed"));
+            if (load === this.loadId) this.handlePlaybackFailure();
           });
         } catch {
           this.skipAfterFailure();
@@ -737,7 +734,7 @@ class AudioEngine {
       const again = this.loadId;
       void this.activeDeck.play().catch((err: unknown) => {
         if ((err as { name?: string })?.name === "AbortError" || this.needsTap(err)) return;
-        if (again === this.loadId) this.handlePlaybackFailure(tr("Playback blocked or failed"));
+        if (again === this.loadId) this.handlePlaybackFailure();
       });
       return;
     }
@@ -768,7 +765,7 @@ class AudioEngine {
     if (saved(current)) return false;
     const next = pickNextIndex({ ...state, repeat: "all" });
     if (next !== null && saved(state.tracks[next])) {
-      usePlayerStore.setState({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
+      usePlayerStore.setState({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading...") });
     } else {
       // Music only: a downloaded book's chapters are not shuffled into it.
       const downloads = Object.values(state.offlineTracks).filter((t) => !t.id.startsWith("book-") && !isBlocked(t, state));
@@ -1155,7 +1152,7 @@ class AudioEngine {
       this.toRecord = track;
 
       if (state.isPlaying) {
-        state.setBuffering(true, tr("Loading stream..."));
+        state.setBuffering(true, tr("Loading..."));
       }
     } else if (state.isPlaying && this.broken !== null) {
       // Asked for again: it gets its retry again.
@@ -1183,7 +1180,7 @@ class AudioEngine {
         const name = (err as { name?: string })?.name;
         if (name === "AbortError") return;
         if (token === this.playToken && !this.needsTap(err)) {
-          this.handlePlaybackFailure(tr("Playback blocked or failed"));
+          this.handlePlaybackFailure();
         }
       }
     } else {

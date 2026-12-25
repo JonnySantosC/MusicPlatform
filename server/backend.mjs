@@ -426,6 +426,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
   if (existing) return existing;
 
   const key = `${targetDir}:${id}`;
+  toWarm.delete(key);
   const inFlight = downloadPromises.get(key);
   if (inFlight) return inFlight;
 
@@ -517,9 +518,41 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
     .finally(() => {
       downloadPromises.delete(key);
       arrivals.delete(key);
+      warmNext();
     })
     .catch(() => {});
   return promise;
+}
+
+// Songs fetched before they are asked for: a short line, one at a time, and only
+// while nothing that was asked for is coming in. The oldest guess gives way.
+const WARM_MOST = 4;
+const toWarm = new Map();
+let warming = false;
+
+function warmNext() {
+  if (warming || downloadPromises.size) return;
+  const [key, song] = toWarm.entries().next().value ?? [];
+  if (!song) return;
+  toWarm.delete(key);
+  warming = true;
+  downloadToDir(song.id, song.dir, 60000)
+    .catch(() => {})
+    .finally(() => {
+      warming = false;
+      warmNext();
+    });
+}
+
+/** Puts a song in that line. False when it is already on its way. */
+function warmSong(id, dir) {
+  const key = `${dir}:${id}`;
+  if (downloadPromises.has(key)) return false;
+  toWarm.delete(key);
+  toWarm.set(key, { id, dir });
+  while (toWarm.size > WARM_MOST) toWarm.delete(toWarm.keys().next().value);
+  warmNext();
+  return true;
 }
 
 async function runYtDlpJson(args, timeoutMs, maxBytes) {
@@ -1287,11 +1320,8 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
             if (filePath) await fsp.utimes(filePath, new Date(), new Date()).catch(() => {});
           }
           const dir = light ? (apple ? APPLE_LIGHT_DIR : LIGHT_DIR) : cacheDir;
-          // Fetched ahead of being asked for, only while nothing else is.
           if (url.searchParams.get("warm") === "1") {
-            const start = !filePath && downloadPromises.size === 0;
-            if (start) downloadToDir(id, dir, 60000).catch(() => {});
-            sendJson(res, 202, { warming: start });
+            sendJson(res, 202, { warming: !filePath && warmSong(id, dir) });
             return;
           }
           if (!filePath) {

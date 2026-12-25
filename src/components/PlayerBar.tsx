@@ -177,7 +177,7 @@ export function PlayerBar({
                         }}
                       >
                         <Loader2 size={12} className="spin" />
-                        {bufferingText || tr("Buffering...")}
+                        {bufferingText || tr("Loading...")}
                       </span>
                     ) : (
                       <>

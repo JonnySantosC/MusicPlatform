@@ -501,7 +501,7 @@ function skipIfBlocked() {
     progress: 0,
     isPlaying: true,
     buffering: true,
-    bufferingText: tr("Loading track..."),
+    bufferingText: tr("Loading..."),
   });
 }
 
@@ -632,7 +632,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (!last) return s;
       return {
         tracks: last.tracks, currentIndex: last.currentIndex, progress: last.progress,
-        isPlaying: true, buffering: true, bufferingText: tr("Loading track..."),
+        isPlaying: true, buffering: true, bufferingText: tr("Loading..."),
         queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + 1,
         // Pressing again goes back to the one being left.
         lastQueue: null, ...keepQueue(s, last.tracks),
@@ -676,7 +676,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set((s) => ({ progress: 0, isPlaying: true, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
-    set({ currentIndex: safe, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
+    set({ currentIndex: safe, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading...") });
   },
   // With nothing queued there is nothing to play.
   setIsPlaying: (isPlaying) => set((s) => ({ isPlaying: isPlaying && s.tracks.length > 0 })),
@@ -712,7 +712,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set((s) => ({ progress: 0, isPlaying: true, restartEpoch: s.restartEpoch + 1 }));
       return;
     }
-    set({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
+    set({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading...") });
   },
 
   prevTrack: () => {
@@ -728,7 +728,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const prev = (((currentIndex - step) % tracks.length) + tracks.length) % tracks.length;
       if (isBlocked(tracks[prev], get())) continue;
       if (prev === currentIndex) break;
-      set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading track...") });
+      set({ currentIndex: prev, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading...") });
       return;
     }
     // Nowhere to go back to: this one starts again.
@@ -746,17 +746,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           progress: 0,
           restartEpoch: s.restartEpoch + 1,
           buffering: true,
-          bufferingText: tr("Loading track..."),
+          bufferingText: tr("Loading..."),
         }));
       } else {
-        set({ currentIndex: idx, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track...") });
+        set({ currentIndex: idx, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading...") });
       }
     } else {
       // In after the song that was on: Previous goes back to it, and what was
       // coming up still comes up.
       const at = tracks.length ? Math.min(tracks.length, get().currentIndex + 1) : 0;
       tracks.splice(at, 0, track);
-      set({ tracks, currentIndex: at, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track...") });
+      set({ tracks, currentIndex: at, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading...") });
     }
   },
 
@@ -765,7 +765,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const startId = list[Math.min(Math.max(0, startIndex), list.length - 1)].id;
     const tracks = uniqueById(list);
     const currentIndex = Math.max(0, tracks.findIndex((t) => t.id === startId));
-    set((s) => ({ ...keepQueue(s, tracks), tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + (byItself ? 0 : 1) }));
+    set((s) => ({ ...keepQueue(s, tracks), tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + (byItself ? 0 : 1) }));
   },
 
   playNext: (track) => {
@@ -1159,7 +1159,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const pl = get().playlists.find((p) => p.id === playlistId);
     if (!pl || !pl.tracks.length) return;
     const safeIndex = Math.min(Math.max(0, startIndex), pl.tracks.length - 1);
-    set((s) => ({ ...keepQueue(s, pl.tracks), tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + 1 }));
+    set((s) => ({ ...keepQueue(s, pl.tracks), tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + 1 }));
   },
 
   setEQBand: (bandIndex, value) =>

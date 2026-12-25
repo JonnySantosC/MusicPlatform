@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { arrange, songScores, type SongSort } from "../utils/list";
 import { Heart, Play, Shuffle, HardDriveDownload, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -9,6 +9,7 @@ import { songMenu } from "../songMenu";
 import { rowSwipe } from "../rowSwipe";
 import { pushUndo } from "../utils/toast";
 import { tr, trn } from "../i18n";
+import { warmFirst } from "../warm";
 
 export function LikedView() {
   const {
@@ -35,6 +36,8 @@ export function LikedView() {
     return favoriteTracks.filter((t) => ids.has(t.id));
   }, [favoriteTracks, favorites]);
   const keep = usePlayerStore((s) => s.autoOfflineLikes);
+  // Its first songs are fetched ahead, to start at once when pressed.
+  useEffect(() => warmFirst(usePlayerStore.getState().favoriteTracks), []);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SongSort>("custom");
   // What is on screen is also what plays.

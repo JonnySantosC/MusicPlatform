@@ -150,13 +150,17 @@ describe.skipIf(process.platform === "win32")("a song still coming in", () => {
     const warm = await fetch(`${base}/api/stream/song0000003?warm=1`);
     expect(warm.status).toBe(202);
     expect(await warm.json()).toEqual({ warming: true });
-    // One at a time: a second guess is not fetched alongside it.
-    expect(await (await fetch(`${base}/api/stream/song0000004?warm=1`)).json()).toEqual({ warming: false });
+    // One at a time: a second guess waits its turn.
+    expect(await (await fetch(`${base}/api/stream/song0000004?warm=1`)).json()).toEqual({ warming: true });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(runs()).not.toContain("song0000004");
     go("song0000003");
     const res = await fetch(`${base}/api/stream/song0000003`);
     expect((await res.arrayBuffer()).byteLength).toBe(SIZE);
     expect(runs().filter((id) => id === "song0000003")).toHaveLength(1);
-    expect(runs()).not.toContain("song0000004");
+    // Then the next in line, without being asked again.
+    go("song0000004");
+    await expect.poll(() => runs()).toContain("song0000004");
   }, 20_000);
 
   it("is not downloaded a second time to keep it offline", async () => {

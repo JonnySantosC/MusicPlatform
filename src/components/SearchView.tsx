@@ -20,7 +20,7 @@ import { readRegistry } from "../profiles";
 import { MoodTiles } from "./MoodTiles";
 import { LibraryMatches } from "./LibraryMatches";
 import { SearchRow, type RowActions } from "./SearchRow";
-import { warm } from "../warm";
+import { warmFirst } from "../warm";
 import { tr, trn, said } from "../i18n";
 import { putKeyboardAway } from "../utils/keyboard";
 
@@ -100,8 +100,8 @@ export function SearchView() {
       setCachedIds(offlineFlags(list));
       if (!link) {
         usePlayerStore.getState().addSearch(q);
-        // The top answer is the one most often pressed.
-        warm(list[0]);
+        // The top answers are the ones most often pressed.
+        warmFirst(list, 3);
       } else if (list[0]) usePlayerStore.getState().playTrackNow(list[0]);
     } catch (err) {
       if (mine !== newestSearch.id) return;

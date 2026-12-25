@@ -12,3 +12,8 @@ export function warm(track: Track | undefined) {
   if (!address.startsWith("/api/stream/")) return;
   void fetch(`${address}${address.includes("?") ? "&" : "?"}warm=1`).catch(() => {});
 }
+
+/** The first few of a list just shown: the ones most often pressed. */
+export function warmFirst(tracks: Track[], count = 2) {
+  tracks.filter((t) => t.source === "youtube").slice(0, count).forEach(warm);
+}

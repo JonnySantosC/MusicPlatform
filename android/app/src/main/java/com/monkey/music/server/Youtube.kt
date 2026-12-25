@@ -176,6 +176,8 @@ class ArrivingStream(private val download: Download) : InputStream() {
 }
 
 class Youtube(private val downloader: Downloader, private val dataDir: File) {
+    private val WARM_MOST = 4
+
     val streamDir = File(dataDir, "stream-cache")
     val offlineDir = File(dataDir, "offline-cache")
     /** Small versions, fetched while saving mobile data. */
@@ -273,11 +275,40 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
         return download.takeIf { it.size > 0 }
     }
 
-    /** Fetches a song ahead of being asked for, while nothing else is coming in. */
+    private class Guess(val id: String, val dir: File, val format: String)
+
+    private val guesses = LinkedHashMap<String, Guess>()
+    private var guessing = false
+
+    /**
+     * Lines a song up to be fetched before it is asked for: a short line, one at
+     * a time, the oldest giving way. False when it is here or on its way.
+     */
     fun warm(id: String, dir: File, format: String = BEST): Boolean {
-        if (find(dir, id) != null || downloads.isNotEmpty()) return false
-        thread(isDaemon = true) { runCatching { arriving(id, dir, format) } }
+        require(SAFE_ID.matches(id)) { "Invalid id" }
+        val key = "${dir.name}/$id"
+        if (find(dir, id) != null || downloads.containsKey(key)) return false
+        synchronized(guesses) {
+            guesses.remove(key)
+            guesses[key] = Guess(id, dir, format)
+            while (guesses.size > WARM_MOST) guesses.remove(guesses.keys.first())
+            if (!guessing) {
+                guessing = true
+                thread(isDaemon = true) { fetchGuesses() }
+            }
+        }
         return true
+    }
+
+    private fun fetchGuesses() {
+        while (true) {
+            // What was asked for has the line to itself.
+            while (downloads.isNotEmpty()) Thread.sleep(200)
+            val next = synchronized(guesses) {
+                guesses.keys.firstOrNull()?.let { guesses.remove(it) }.also { if (it == null) guessing = false }
+            } ?: return
+            runCatching { arriving(next.id, next.dir, next.format) }
+        }
     }
 
     /** Waits for a download of this song under way, if there is one. */

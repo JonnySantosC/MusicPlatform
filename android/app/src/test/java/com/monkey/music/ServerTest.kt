@@ -328,11 +328,16 @@ class ServerTest {
         assertTrue(get("/api/stream/vid00000009?warm=1").json().getBoolean("warming"))
         var waited = 0
         while (downloader.calls.none { "-o" in it } && waited++ < 50) Thread.sleep(100)
-        // One at a time: a second guess is not fetched alongside it.
-        assertFalse(get("/api/stream/vid00000010?warm=1").json().getBoolean("warming"))
+        // One at a time: a second guess waits its turn.
+        assertTrue(get("/api/stream/vid00000010?warm=1").json().getBoolean("warming"))
+        Thread.sleep(300)
+        assertEquals(1, downloader.calls.count { "-o" in it })
         gate.countDown()
         assertArrayEquals(tone, get("/api/stream/vid00000009").body)
-        assertEquals(1, downloader.calls.count { "-o" in it })
+        // Then the next in line, without being asked again.
+        waited = 0
+        while (downloader.calls.count { "-o" in it } < 2 && waited++ < 50) Thread.sleep(100)
+        assertEquals(2, downloader.calls.count { "-o" in it })
     }
 
     @Test

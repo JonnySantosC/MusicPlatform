@@ -18,6 +18,7 @@ import type { Album } from "../discover";
 import { arrange, turned } from "../utils/list";
 import { useSorting } from "../sorting";
 import { SortControl } from "./SortControl";
+import { warmFirst } from "../warm";
 import { tr, trn, said } from "../i18n";
 
 type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
@@ -71,6 +72,7 @@ export function ArtistView() {
           return other.includes(key) || key.includes(other);
         });
         setFound({ key, tracks: own.length ? own : all, matched: own.length > 0, error: null });
+        warmFirst(own.length ? own : all);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;

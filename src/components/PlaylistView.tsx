@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
   Plus, Download, EyeOff, FileDown, GripVertical, HardDriveDownload, ListMusic, ListPlus, Loader2, Pencil, Play,
@@ -30,6 +30,7 @@ import { ArtistLink, MoreButton } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { rowSwipe } from "../rowSwipe";
 import { tr, trn } from "../i18n";
+import { warmFirst } from "../warm";
 
 /** By message on the phone; copied, or saved as a file, elsewhere. */
 async function sendPlaylist(name: string, tracks: Track[]) {
@@ -54,6 +55,8 @@ async function sendPlaylist(name: string, tracks: Track[]) {
 
 export function PlaylistView() {
   const playlistId = useUiStore((s) => s.playlistId);
+  // Its first songs are fetched ahead, to start at once when pressed.
+  useEffect(() => warmFirst(usePlayerStore.getState().playlists.find((p) => p.id === playlistId)?.tracks ?? []), [playlistId]);
   const playlist = usePlayerStore((s) => s.playlists.find((p) => p.id === playlistId));
   if (!playlist) {
     return <div className="glass-panel notice">{tr("That playlist is gone. Pick another from the list.")}</div>;
