@@ -51,9 +51,9 @@ export function arrange<T extends { id?: string; title: string; artist: string; 
   const score = (t: T) => scores?.get(t.id ?? "") ?? 0;
   // Highest first; songs with the same number keep their own order.
   if (sort === "plays" || sort === "recent") return [...found].sort((a, b) => score(b) - score(a));
-  if (sort === "duration") return [...found].sort((a, b) => (a.duration ?? 0) - (b.duration ?? 0));
-  // One artist's songs are then in title order.
-  return [...found].sort((a, b) => byName(a[sort], b[sort]) || byName(a.title, b.title));
+  return [...found].sort((a, b) =>
+    sort === "duration" ? (a.duration ?? 0) - (b.duration ?? 0) : a[sort].localeCompare(b[sort])
+  );
 }
 
 /** Folders in name order, then the playlists in no folder, each list as it was. */

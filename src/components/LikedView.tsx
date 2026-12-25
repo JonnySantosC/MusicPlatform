@@ -1,7 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { arrange, songScores, turned, type SongSort } from "../utils/list";
-import { useSorting } from "../sorting";
-import { SortControl } from "./SortControl";
+import { arrange, songScores, type SongSort } from "../utils/list";
 import { Heart, Play, Shuffle, HardDriveDownload, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore } from "../store/player";
@@ -11,8 +9,6 @@ import { songMenu } from "../songMenu";
 import { rowSwipe } from "../rowSwipe";
 import { pushUndo } from "../utils/toast";
 import { tr, trn } from "../i18n";
-
-const SORTS: readonly SongSort[] = ["custom", "title", "artist", "duration", "plays", "recent"];
 
 export function LikedView() {
   const {
@@ -40,14 +36,14 @@ export function LikedView() {
   }, [favoriteTracks, favorites]);
   const keep = usePlayerStore((s) => s.autoOfflineLikes);
   const [query, setQuery] = useState("");
-  const sort = useSorting("liked", SORTS);
+  const [sort, setSort] = useState<SongSort>("custom");
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
   const playCounts = usePlayerStore((s) => s.playCounts);
   const history = usePlayerStore((s) => s.playHistory);
   const likedTracks = useMemo(
-    () => turned(arrange(allLiked, typed, sort.by, songScores(sort.by, playCounts, history)), sort.reverse),
-    [allLiked, typed, sort.by, sort.reverse, playCounts, history]
+    () => arrange(allLiked, typed, sort, songScores(sort, playCounts, history)),
+    [allLiked, typed, sort, playCounts, history]
   );
 
   function playLiked(from: number) {
@@ -118,18 +114,19 @@ export function LikedView() {
             className="text-input"
             style={{ flex: 1, minWidth: "180px" }}
           />
-          <SortControl
-            label={tr("Sort Liked Music")}
-            sort={sort}
-            options={[
-              ["custom", tr("Date liked")],
-              ["title", tr("Title")],
-              ["artist", tr("Artist")],
-              ["duration", tr("Length")],
-              ["plays", tr("Most played")],
-              ["recent", tr("Recently played")],
-            ]}
-          />
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SongSort)}
+            aria-label={tr("Sort Liked Music")}
+            className="text-input"
+          >
+            <option value="custom">{tr("Date liked")}</option>
+            <option value="title">{tr("Title")}</option>
+            <option value="artist">{tr("Artist")}</option>
+            <option value="duration">{tr("Length")}</option>
+            <option value="plays">{tr("Most played")}</option>
+            <option value="recent">{tr("Recently played")}</option>
+          </select>
         </div>
       )}
 
