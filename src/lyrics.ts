@@ -131,7 +131,6 @@ export function useLyrics(track: Track | null): Lyrics {
   const title = track?.title ?? "";
   const artist = track?.artist ?? "";
   const source = track?.source;
-  const inline = (track as unknown as { lyrics?: string } | null)?.lyrics;
   const known = Math.round(track?.duration || 0);
   // Some files only say how long they are once they play.
   const playing = usePlayerStore((s) => (s.tracks[s.currentIndex]?.id === id ? Math.round(s.duration || 0) : 0));
@@ -160,9 +159,6 @@ export function useLyrics(track: Track | null): Lyrics {
     const load = async () => {
       // Spoken words and live radio have no song lyrics to look for.
       if (source === "podcast" || source === "radio") return show([]);
-      if (typeof inline === "string" && inline.trim()) {
-        return show([{ id: "file", label: tr("From the file"), exact: true, syncedLyrics: inline, plainLyrics: null }]);
-      }
       const query = new URLSearchParams({ title, artist, duration: String(duration) });
       const data = await get(`/api/lyrics?${query}`).catch(() => null);
       let versions: Version[] = data?.versions ?? [];
@@ -178,11 +174,15 @@ export function useLyrics(track: Track | null): Lyrics {
         ]);
       }
     };
-    void load();
+    // The length is part of the question: give the player a moment to learn it,
+    // so that a song is not asked about twice.
+    const wait = duration ? null : window.setTimeout(() => void load(), 2500);
+    if (wait === null) void load();
     return () => {
       cancelled = true;
+      if (wait !== null) window.clearTimeout(wait);
     };
-  }, [id, title, artist, source, inline, duration, swapped, runsAhead]);
+  }, [id, title, artist, source, duration, swapped, runsAhead]);
 
   const versions = loaded.id === id ? loaded.versions : [];
   const index = Math.max(0, versions.findIndex((v) => v.id === chosen));
@@ -203,7 +203,10 @@ export function useLyrics(track: Track | null): Lyrics {
     versions: versions.length,
     versionId: current?.id ?? "",
     offset: fits ? (stored ?? 0) : 0,
-    nextVersion: () => usePlayerStore.getState().setLyricVersion(id, versions[(index + 1) % versions.length].id),
+    nextVersion: () => {
+      const next = versions[(index + 1) % versions.length];
+      if (next) usePlayerStore.getState().setLyricVersion(id, next.id);
+    },
   };
 }
 

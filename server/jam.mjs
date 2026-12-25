@@ -152,6 +152,8 @@ export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_
   }
 
   let starting = null;
+  /** Goes up with each stop, so a start still on its way knows it was called off. */
+  let stops = 0;
   const link = () => `http://${session.address}:${server.address().port}/j/${session.token}`;
 
   return {
@@ -159,8 +161,12 @@ export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_
     async start() {
       const address = findAddress();
       if (!address) return null;
+      const before = stops;
       starting ??= (async () => {
-        server ??= await listen();
+        const opened = server ?? (await listen());
+        // Stopped while the door was being opened: shut it again.
+        if (before !== stops) return void opened.close();
+        server = opened;
         session ??= {
           token: crypto.randomBytes(16).toString("hex"),
           address,
@@ -176,7 +182,7 @@ export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_
         watch.unref?.();
       })().finally(() => (starting = null));
       await starting;
-      return { url: link() };
+      return session ? { url: link() } : null;
     },
     status: () => ({ url: session ? link() : null }),
     /** The host reports what is playing and collects the songs guests added. */
@@ -196,6 +202,7 @@ export function createJam({ search, findAddress = lanAddress, hostGoneMs = HOST_
   };
 
   function stop() {
+    stops += 1;
     session = null;
     clearInterval(watch);
     watch = null;

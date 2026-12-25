@@ -2,6 +2,7 @@
 import type { Track } from "./store/player";
 import { scoped } from "./profiles";
 import { tr } from "./i18n";
+import { fetchWithin } from "./utils/apiFetch";
 
 export interface Album {
   id: string;
@@ -15,7 +16,7 @@ export interface Album {
 
 /** The album a song is on, or null when none is known. */
 export async function findAlbum(title: string, artist: string): Promise<string | null> {
-  const res = await fetch(`/api/discover/song-album?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`);
+  const res = await fetchWithin(30_000, `/api/discover/song-album?title=${encodeURIComponent(title)}&artist=${encodeURIComponent(artist)}`);
   if (!res.ok) throw new Error(tr("lookup failed"));
   const data = await res.json();
   return typeof data.id === "string" ? data.id : null;

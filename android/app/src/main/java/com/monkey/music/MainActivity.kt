@@ -245,6 +245,11 @@ class MainActivity : Activity() {
         }
     }
 
+    /** The phone's voice finished a line. */
+    fun spoken() {
+        runOnUiThread { web?.evaluateJavascript("window.monkeySpoke && window.monkeySpoke()", null) }
+    }
+
     private fun heard(text: String?) {
         val value = if (text == null) "null" else JSONObject.quote(text.take(200))
         web?.evaluateJavascript("window.monkeyHeard && window.monkeyHeard($value)", null)

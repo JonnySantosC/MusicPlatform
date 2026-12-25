@@ -11,10 +11,15 @@ export function mostPlayed(
   skip: (track: Track) => boolean = () => false,
   most = SMART_MOST
 ): Track[] {
-  return Object.entries(plays)
+  const often = Object.entries(plays)
     .filter(([, p]) => p.count >= ENOUGH)
-    .sort((a, b) => b[1].count - a[1].count)
-    .map(([id]) => known.get(id))
-    .filter((t): t is Track => Boolean(t) && t!.source === "youtube" && !skip(t!))
-    .slice(0, most);
+    .sort((a, b) => b[1].count - a[1].count);
+  const out: Track[] = [];
+  // Stops once there are enough: a long history is not gone through to the end.
+  for (const [id] of often) {
+    if (out.length >= most) break;
+    const track = known.get(id);
+    if (track?.source === "youtube" && !skip(track)) out.push(track);
+  }
+  return out;
 }

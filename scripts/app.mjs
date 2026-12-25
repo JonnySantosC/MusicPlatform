@@ -148,6 +148,10 @@ async function startServer() {
     if (child.exitCode !== null) break;
     await sleep(250);
   }
+  // Not left running half started, holding the port.
+  try {
+    if (child.exitCode === null) killServer(child.pid);
+  } catch {}
   const tail = fs.readFileSync(LOG_FILE, "utf8").split("\n").slice(-15).join("\n");
   fail(`The server did not start. Last log lines:\n${tail}`);
 }

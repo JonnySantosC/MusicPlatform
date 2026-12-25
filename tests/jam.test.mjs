@@ -99,3 +99,16 @@ describe("Jam", () => {
     expect(await offline.start()).toBeNull();
   });
 });
+
+describe("a Jam stopped before it has finished starting", () => {
+  it("stays stopped", async () => {
+    const jam = createJam({ findAddress: () => "127.0.0.1", search: async () => [] });
+    const starting = jam.start();
+    jam.stop();
+    expect(await starting).toBeNull();
+    expect(jam.status()).toEqual({ url: null });
+    // And can be started afresh.
+    expect((await jam.start()).url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/j\//);
+    jam.stop();
+  });
+});

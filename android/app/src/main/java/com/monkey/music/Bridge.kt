@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Base64
 import android.util.Log
 import android.view.WindowManager
@@ -83,6 +84,14 @@ class Bridge(private val activity: MainActivity) {
             }
             voice = TextToSpeech(activity.applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
+                    // The page turns the music back up when the line is over.
+                    voice?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+                        override fun onDone(utteranceId: String?) = activity.spoken()
+
+                        @Deprecated("Still required by the class")
+                        override fun onError(utteranceId: String?) = activity.spoken()
+                    })
                     voice?.language = Words.voice(activity)
                     voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
                 }

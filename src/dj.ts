@@ -14,7 +14,7 @@ export const djSupported = () =>
 
 const EVERY = 3; // songs between comments
 
-/** When the phone's voice is done: it does not say so itself. */
+/** Turns the music back up if the phone's voice never says it has finished. */
 let quiet = 0;
 /** Goes up each time the DJ is started or stopped, so only the latest press counts. */
 let turn = 0;
@@ -24,7 +24,13 @@ function say(text: string) {
     window.MonkeyAndroid.speak(text);
     audioEngine.duck(true);
     window.clearTimeout(quiet);
-    quiet = window.setTimeout(() => audioEngine.duck(false), 1500 + text.length * 60);
+    const done = () => {
+      window.clearTimeout(quiet);
+      audioEngine.duck(false);
+    };
+    window.monkeySpoke = done;
+    // Longer than the slowest voice should need.
+    quiet = window.setTimeout(done, 4000 + text.length * 90);
     return;
   }
   window.speechSynthesis.cancel();

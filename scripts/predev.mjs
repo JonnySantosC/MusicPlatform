@@ -46,7 +46,8 @@ try {
 // 3. Ensure sidecar is writable/readable (fast, no PowerShell spawn)
 if (fs.existsSync(sidecar)) {
   try {
-    fs.chmodSync(sidecar, 0o666);
+    // Writable by its owner only: it is a program that gets run.
+    fs.chmodSync(sidecar, 0o755);
   } catch {}
 }
 

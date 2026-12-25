@@ -24,7 +24,10 @@ export async function fetchFeeds(ids: string[], signal?: AbortSignal): Promise<F
       try {
         const res = await fetchWithin(30_000, `/api/discover/podcast?id=${encodeURIComponent(id)}`, { signal });
         const data: (Show & { episodes: Episode[] }) | null = res.ok ? await res.json() : null;
-        return data && { show: { id: data.id, title: data.title, author: data.author, artwork: data.artwork }, episodes: data.episodes };
+        // An answer with no list of episodes is not a show.
+        if (!data || !Array.isArray(data.episodes)) return null;
+        const { id: show, title, author, artwork } = data;
+        return { show: { id: show, title, author, artwork }, episodes: data.episodes };
       } catch {
         return null;
       }

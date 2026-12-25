@@ -55,9 +55,9 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\MonkeyMusic"
           & "$dir\runtime\node.exe" "$dir\app\start.mjs" --no-open --no-update
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:LOCALAPPDATA\MonkeyMusic\server.log"; throw "launcher failed" }
-          $health = Invoke-RestMethod http://127.0.0.1:5173/api/health
+          $health = Invoke-RestMethod http://127.0.0.1:5173/api/health -TimeoutSec 30
           if ($health.service -ne "monkey-music-api") { throw "wrong service" }
-          $page = Invoke-WebRequest http://127.0.0.1:5173/ -UseBasicParsing
+          $page = Invoke-WebRequest http://127.0.0.1:5173/ -UseBasicParsing -TimeoutSec 30
           if ($page.Content -notmatch "Monkey Music") { throw "app page missing" }
           $version = & "$dir\bin\yt-dlp.exe" --version
           Write-Output "::notice title=Windows::installed and running, yt-dlp $version"
@@ -68,6 +68,21 @@ jobs:
           } catch {
             Write-Output "::warning title=Windows search::search failed on the CI machine"
           }
+      # What a click on the desktop icon does: the launcher run through conhost,
+      # which keeps a console window from showing.
+      - name: Start it the way the desktop shortcut does
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\MonkeyMusic"
+          & "$dir\runtime\node.exe" "$dir\app\start.mjs" --stop
+          $desktop = [Environment]::GetFolderPath('Desktop')
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$desktop\Monkey Music.lnk")
+          Start-Process $link.TargetPath -ArgumentList "$($link.Arguments) --no-open --no-update"
+          $health = $null
+          foreach ($try in 1..60) {
+            try { $health = Invoke-RestMethod http://127.0.0.1:5173/api/health -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 }
+          }
+          if ($health.service -ne "monkey-music-api") { throw "the shortcut did not start the server" }
       - name: Stop and uninstall
         shell: pwsh
         run: |

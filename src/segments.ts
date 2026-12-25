@@ -1,4 +1,5 @@
 // Jumping over the parts of a music video that are not music.
+import { fetchWithin } from "./utils/apiFetch";
 
 export interface Segments {
   /** Length of the video the parts were marked on. */
@@ -18,7 +19,8 @@ export function loadSegments(id: string) {
   if (known.has(id) || asked.has(id) || !/^[A-Za-z0-9_-]{11}$/.test(id)) return;
   if (Date.now() - (failed.get(id) ?? -RETRY_AFTER) < RETRY_AFTER) return;
   asked.add(id);
-  fetch(`/api/segments/${id}`)
+  // One that never answers would otherwise never be asked again.
+  fetchWithin(30_000, `/api/segments/${id}`)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error("segments"))))
     .then((data) => known.set(id, { duration: Number(data.duration) || 0, parts: data.parts ?? [] }))
     // Not reachable: left a while before asking again.

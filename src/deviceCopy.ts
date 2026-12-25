@@ -10,7 +10,11 @@ const EVERY = 20_000;
 
 /** What belongs in the copy: everything of Monkey Music's except keys and damaged saves. */
 export const inCopy = (key: string) =>
-  key.startsWith("monkey-") && !key.startsWith("monkey-music-keys") && !key.includes("unreadable");
+  key.startsWith("monkey-") &&
+  !key.startsWith("monkey-music-keys") &&
+  !key.includes("unreadable") &&
+  // A reset still waiting: restored later, it would wipe what was just brought back.
+  key !== "monkey-reset";
 
 /** True once something of a user's is saved here. */
 const hasUsers = (keys: string[]) => keys.some((k) => k === "monkey-profiles" || k.startsWith("monkey-music-store"));

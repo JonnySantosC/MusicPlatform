@@ -7,10 +7,12 @@ import { bestMatch, type SongName } from "./picking";
 export type { SongName };
 import { pushToast } from "./utils/toast";
 import { tr } from "./i18n";
+import { fetchWithin } from "./utils/apiFetch";
 import { stillWanted } from "./stillWanted";
 
 export async function matchSong(song: SongName): Promise<Track | null> {
-  const res = await fetch(`/api/search?q=${encodeURIComponent(`${song.artist} ${song.title}`)}`);
+  // A search that never answers must not stop the rest of the list.
+  const res = await fetchWithin(60_000, `/api/search?q=${encodeURIComponent(`${song.artist} ${song.title}`)}`);
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || tr("Search failed."));
   const found = bestMatch(data.results ?? [], song);

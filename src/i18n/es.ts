@@ -1046,7 +1046,6 @@ export const es = {
   "The Jam ended because the server restarted.": "El Jam terminó porque el servidor se reinició.",
   "Could not start a Jam.": "No se pudo iniciar un Jam.",
   "Storage is full, so the key could not be saved.": "El almacenamiento está lleno, así que no se pudo guardar la clave.",
-  "From the file": "Del archivo",
   "Captions from this video": "Subtítulos de este video",
   "Could not find that song.": "No se pudo encontrar esa canción.",
   "Songs played": "Canciones reproducidas",

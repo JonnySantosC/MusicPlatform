@@ -45,6 +45,8 @@ declare global {
     monkeyInsets?: (bottom: number) => void;
     /** Set while the app is waiting for what was said. */
     monkeyHeard?: (text: string | null) => void;
+    /** The phone's voice finished a line. */
+    monkeySpoke?: () => void;
   }
 }
 

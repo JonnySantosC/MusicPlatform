@@ -30,9 +30,14 @@ export function settle() {
  */
 function handOnPress(press: PointerEvent) {
   let held = true;
-  const release = () => (held = false);
-  window.addEventListener("pointerup", release, { once: true, capture: true });
-  window.addEventListener("pointercancel", release, { once: true, capture: true });
+  // Only one of the two ever comes: that one takes both away.
+  const release = () => {
+    held = false;
+    window.removeEventListener("pointerup", release, true);
+    window.removeEventListener("pointercancel", release, true);
+  };
+  window.addEventListener("pointerup", release, true);
+  window.addEventListener("pointercancel", release, true);
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       if (!held) return;

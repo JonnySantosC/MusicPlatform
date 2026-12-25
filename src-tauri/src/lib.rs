@@ -4,7 +4,10 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{Manager, RunEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-use tauri_plugin_shell::{process::CommandChild, ShellExt};
+use tauri_plugin_shell::{
+    process::{CommandChild, CommandEvent},
+    ShellExt,
+};
 
 /// The music server this window started, so closing the window stops it.
 struct Server(Mutex<Option<CommandChild>>);
@@ -28,7 +31,19 @@ fn is_backend_healthy(url: &str) -> bool {
     }
 }
 
-fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Error> {
+/// What the server says, as it happens.
+type Events = tauri::async_runtime::Receiver<CommandEvent>;
+
+/// Says why nothing works, rather than leaving a window that does nothing.
+fn explain(app: &tauri::AppHandle, message: String) {
+    app.dialog()
+        .message(message)
+        .title("Monkey Music")
+        .kind(MessageDialogKind::Error)
+        .show(|_| {});
+}
+
+fn start_server(app: &tauri::App) -> Result<(Events, CommandChild), tauri_plugin_shell::Error> {
     // Use the folder containing monkey-music.exe as the working directory
     // so the sidecar can find yt-dlp.exe / ffmpeg.exe / ffprobe.exe
     // both in development and after installation.
@@ -60,13 +75,12 @@ fn start_server(app: &tauri::App) -> Result<CommandChild, tauri_plugin_shell::Er
         command = command.env("MONKEY_UPDATE_STAMP", stamp);
     }
 
-    let (_events, child) = command
+    command
         .env("HOST", "127.0.0.1")
         .env("PORT", "4173")
         // The server stops by itself if this program is force-closed.
         .env("MONKEY_PARENT_PID", std::process::id().to_string())
-        .spawn()?;
-    Ok(child)
+        .spawn()
 }
 
 /// Windows ends only the process asked for, so yt-dlp and ffmpeg would keep
@@ -98,20 +112,35 @@ pub fn run() {
             }
 
             match start_server(app) {
-                Ok(child) => {
+                Ok((mut events, child)) => {
                     if let Ok(mut server) = app.state::<Server>().0.lock() {
                         *server = Some(child);
                     }
+                    // Starting is not the same as staying up, such as when the port is taken.
+                    let handle = app.handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        while let Some(event) = events.recv().await {
+                            if !matches!(event, CommandEvent::Terminated(_)) {
+                                continue;
+                            }
+                            // Taken out when the window closes: then stopping is expected.
+                            let unasked = handle.state::<Server>().0.lock().is_ok_and(|s| s.is_some());
+                            if unasked {
+                                explain(
+                                    &handle,
+                                    "Monkey Music's music server stopped. Another program may be using port 4173. Restarting the computer usually fixes this.\n\nEl servidor de música de Monkey Music se detuvo. Otro programa puede estar usando el puerto 4173. Reiniciar la computadora suele solucionarlo."
+                                        .into(),
+                                );
+                            }
+                        }
+                    });
                 }
-                // Say why nothing works, rather than closing without a word.
-                Err(err) => app
-                    .dialog()
-                    .message(format!(
-                        "Monkey Music could not start its music server.\n\n{err}\n\nA virus scanner may have blocked monkey-server. Reinstalling usually fixes this."
-                    ))
-                    .title("Monkey Music")
-                    .kind(MessageDialogKind::Error)
-                    .show(|_| {}),
+                Err(err) => explain(
+                    app.handle(),
+                    format!(
+                        "Monkey Music could not start its music server. A virus scanner may have blocked monkey-server. Reinstalling usually fixes this.\n\nMonkey Music no pudo iniciar su servidor de música. Es posible que un antivirus haya bloqueado monkey-server. Reinstalar suele solucionarlo.\n\n{err}"
+                    ),
+                ),
             }
             Ok(())
         })

@@ -1,4 +1,5 @@
 import { tr } from "./i18n";
+import { artistKey, artistName } from "./store/blocking";
 
 const QUICK_MIXES = [
   { label: tr("Synthwave"), seed: "synthwave retrowave mix" },
@@ -16,17 +17,22 @@ export function getDailyMixes(playCounts: Record<string, { artist: string; count
   // Your own midnight, not London's.
   const dayIndex = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
 
-  const artistPlays = new Map<string, number>();
+  // One artist however a video spells them: "Adele", "adele", "Adele - Topic".
+  const artistPlays = new Map<string, { name: string; count: number }>();
   for (const entry of Object.values(playCounts)) {
     if (!entry?.artist) continue;
-    artistPlays.set(entry.artist, (artistPlays.get(entry.artist) ?? 0) + (entry.count || 1));
+    const key = artistKey(entry.artist);
+    const found = artistPlays.get(key) ?? { name: artistName(entry.artist), count: 0 };
+    found.count += entry.count || 1;
+    artistPlays.set(key, found);
   }
-  const topArtists = [...artistPlays.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([name]) => name)
-    .slice(0, 2);
+  const topArtists = [...artistPlays.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 2)
+    .map((a) => a.name);
+  const liked = [...new Map(favoriteArtists.map((a) => [artistKey(a), artistName(a)])).values()];
 
-  const pool = topArtists.length >= 1 ? topArtists : favoriteArtists.slice(0, 2);
+  const pool = topArtists.length >= 1 ? topArtists : liked.slice(0, 2);
   const artistMixes = pool.map((artist) => ({
     label: tr("More {artist}", { artist }),
     seed: `${artist} mix`,

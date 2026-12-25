@@ -58,9 +58,14 @@ const KEPT = scoped("monkey-books-kept");
 export function keptBooks(): FullBook[] {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
-    return Array.isArray(saved)
-      ? saved.filter((b) => typeof b?.id === "string" && typeof b?.title === "string" && Array.isArray(b?.chapters))
-      : [];
+    if (!Array.isArray(saved)) return [];
+    return saved
+      .filter((b) => typeof b?.id === "string" && typeof b?.title === "string" && Array.isArray(b?.chapters))
+      .map((b: FullBook) => ({
+        ...b,
+        // A chapter with no file would be asked for as a file named "undefined".
+        chapters: b.chapters.filter((c) => typeof c?.file === "string" && typeof c?.title === "string"),
+      }));
   } catch {
     return [];
   }

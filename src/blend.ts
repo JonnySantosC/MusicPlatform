@@ -25,7 +25,8 @@ export function myTaste(all: LibrarySource, name: string): Taste {
   const lib = tasteLibrary(all);
   const known = knownTracks(all);
   // Newest likes first, as they are stored.
-  const liked = lib.favoriteTracks.filter((t) => lib.favorites.includes(t.id));
+  const likedIds = new Set(lib.favorites);
+  const liked = lib.favoriteTracks.filter((t) => likedIds.has(t.id));
   const played = Object.entries(lib.playCounts)
     .sort((a, b) => b[1].count - a[1].count)
     .flatMap(([id]) => known.get(id) ?? []);

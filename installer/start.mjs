@@ -77,7 +77,7 @@ async function startServer() {
   // system may open it to the network.
   const inherited = { ...process.env };
   for (const name of ["HOST", "MONKEY_LAN", "MONKEY_ALLOW_REMOTE_SCAN", "MONKEY_LAN_ADDRESS"]) delete inherited[name];
-  spawn(process.execPath, [path.join(app, "server", "prod.mjs")], {
+  const server = spawn(process.execPath, [path.join(app, "server", "prod.mjs")], {
     cwd: data,
     detached: true,
     windowsHide: true,
@@ -90,12 +90,19 @@ async function startServer() {
       // The server updates yt-dlp itself, so a download never meets a half-replaced file.
       MONKEY_UPDATE_STAMP: args.has("--no-update") ? "" : path.join(data, "yt-dlp-checked.txt"),
     },
-  }).unref();
+  });
+  server.unref();
   fs.closeSync(log);
   for (let i = 0; i < 80; i++) {
     if (await health()) return;
     await sleep(250);
   }
+  // It may have come up during that last wait.
+  if (await health()) return;
+  // Given up on: it must not stay behind with no window, holding the port.
+  try {
+    killServer(server.pid);
+  } catch {}
   const log_ = path.join(data, "server.log");
   explain(say(`Monkey Music did not start. Details are in ${log_}`, `Monkey Music no inició. Los detalles están en ${log_}`));
   process.exit(1);

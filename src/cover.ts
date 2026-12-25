@@ -19,11 +19,15 @@ export async function coverFromFile(file: File): Promise<string> {
   const picture = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error(tr("no canvas"));
-  const { x, y, side } = middleSquare(picture.width, picture.height);
-  context.drawImage(picture, x, y, side, side, 0, 0, SIZE, SIZE);
-  picture.close();
+  // Given back even when drawing fails: a photo can be very large.
+  try {
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error(tr("no canvas"));
+    const { x, y, side } = middleSquare(picture.width, picture.height);
+    context.drawImage(picture, x, y, side, side, 0, 0, SIZE, SIZE);
+  } finally {
+    picture.close();
+  }
   for (const quality of [0.85, 0.7, 0.55, 0.4]) {
     const data = canvas.toDataURL("image/jpeg", quality);
     if (data.length <= MAX_COVER) return data;

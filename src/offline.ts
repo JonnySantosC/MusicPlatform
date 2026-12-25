@@ -109,20 +109,21 @@ const RETRY_EVERY = 5 * 60 * 1000;
 function wanted(): Track[] {
   const state = usePlayerStore.getState();
   const list = new Map<string, Track>();
+  const notKept = new Set(state.notKept);
   if (state.autoOfflineLikes) {
     for (const t of state.favoriteTracks) {
       if (t.source === "youtube" && state.favorites.includes(t.id)) list.set(t.id, t);
     }
   }
   if (state.smartDownloads) {
-    const skip = (t: Track) => state.notKept.includes(t.id) || isBlocked(t, state);
+    const skip = (t: Track) => notKept.has(t.id) || isBlocked(t, state);
     for (const t of mostPlayed(state.playCounts, knownTracks(state), skip)) list.set(t.id, t);
   }
   for (const playlist of state.playlists) {
     if (!playlist.keep) continue;
     for (const t of playlist.tracks) {
       // One removed from Downloads by hand stays removed.
-      if (t.source === "youtube" && !state.notKept.includes(t.id) && !isBlocked(t, state)) list.set(t.id, t);
+      if (t.source === "youtube" && !notKept.has(t.id) && !isBlocked(t, state)) list.set(t.id, t);
     }
   }
   return [...list.values()];

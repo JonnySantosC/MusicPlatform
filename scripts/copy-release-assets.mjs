@@ -11,11 +11,17 @@ const files = ["yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe"];
 fs.mkdirSync(outDir, { recursive: true });
 fs.mkdirSync(outBinDir, { recursive: true });
 
+const missing = [];
+
 for (const f of files) {
   const src = path.join(srcDir, f);
-  if (!fs.existsSync(src)) continue;
+  if (!fs.existsSync(src)) {
+    missing.push(f);
+    continue;
+  }
   fs.copyFileSync(src, path.join(outDir, f));
   fs.copyFileSync(src, path.join(outBinDir, f));
 }
 
-console.log("[copy-release-assets] Copied media tools to release folder.");
+if (missing.length) console.warn(`[copy-release-assets] Missing from src-tauri/binaries, not copied: ${missing.join(", ")}`);
+else console.log("[copy-release-assets] Copied media tools to release folder.");

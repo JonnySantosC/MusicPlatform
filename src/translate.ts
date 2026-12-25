@@ -76,6 +76,14 @@ export function translationTarget(from: string, mineNow: string = language()): "
   return mine === "en" ? "es" : "en";
 }
 
+/** The answer, or an error when it takes longer than someone would wait. */
+function soon<T>(work: Promise<T>, ms = 20_000): Promise<T> {
+  return new Promise((done, fail) => {
+    const timer = setTimeout(() => fail(new Error("slow")), ms);
+    work.then(done, fail).finally(() => clearTimeout(timer));
+  });
+}
+
 const cache = new Map<string, string[]>();
 
 /** Translates each line into English or Spanish. Throws with a message fit to show. */
@@ -95,7 +103,8 @@ export async function translateLyrics(
   const pair = { sourceLanguage: from, targetLanguage: to };
   try {
     if (window.Translator && (await window.Translator.availability(pair)) !== "unavailable") {
-      const translator = await window.Translator.create(pair);
+      // A language pack still downloading can take minutes: not waited for.
+      const translator = await soon(window.Translator.create(pair));
       result = [];
       for (const line of lines) result.push(line.trim() ? await translator.translate(line) : "");
     }
