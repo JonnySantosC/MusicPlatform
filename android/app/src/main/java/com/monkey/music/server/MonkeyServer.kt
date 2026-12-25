@@ -120,7 +120,7 @@ class MonkeyServer(
                 val (name, songs, more) = youtube.playlist(list)
                 json(JSONObject().put("name", name).put("tracks", youtube.tracks(songs, "Unknown Artist")).put("more", more))
             }
-            route.startsWith("stream/cleanup") -> {
+            route == "stream/cleanup" -> {
                 var bytes = 0L
                 youtube.streamDir.listFiles()?.forEach { file ->
                     val size = file.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
@@ -235,13 +235,13 @@ class MonkeyServer(
             }
             route == "local/scan" -> {
                 val songs = device?.scan() ?: throw ApiError(403, "Allow Monkey Music to read your music, then scan again.")
-                val tracks = songs.map {
+                val tracks = songs.take(PHONE_MOST).map {
                     JSONObject().put("id", "local-${it.id}").put("title", it.title).put("artist", it.artist)
                         .put("duration", it.seconds).put("quality", it.quality ?: JSONObject.NULL)
                         .put("coverUrl", "/api/local/cover?path=${it.id}").put("audioUrl", "/api/local/stream?path=${it.id}")
                         .put("source", "local")
                 }
-                json(JSONObject().put("tracks", JSONArray(tracks)).put("truncated", false))
+                json(JSONObject().put("tracks", JSONArray(tracks)).put("truncated", songs.size > PHONE_MOST))
             }
             route == "local/stream" -> serveFile(session, device?.file(query("path")) ?: throw ApiError(404, "File not found"))
             route == "local/cover" -> {
@@ -325,7 +325,11 @@ class MonkeyServer(
     private fun relay(session: IHTTPSession, address: String): Response {
         val range = session.headers["range"]?.let { mapOf("Range" to it) } ?: emptyMap()
         val upstream = streams.open(address, range)
-        check(upstream.status < 400) { "stream ${upstream.status}" }
+        // A redirect with nowhere to go is no more a station than an error page is.
+        if (upstream.status !in 200..299) {
+            upstream.body.close()
+            throw IllegalStateException("stream ${upstream.status}")
+        }
         // Never let a stream be shown as a web page from Monkey Music's own address.
         val type = upstream.headers["content-type"].orEmpty()
         val mime = if (Regex("^(audio|video|application/(ogg|octet-stream))", RegexOption.IGNORE_CASE).containsMatchIn(type)) type else "audio/mpeg"

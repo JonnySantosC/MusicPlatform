@@ -69,6 +69,9 @@ class NewestFirst(private var free: Int) {
     private val lock = ReentrantLock()
     private val waiting = ArrayDeque<Condition>()
 
+    /** How many are waiting their turn. */
+    internal val queued: Int get() = lock.withLock { waiting.size }
+
     fun <T> run(task: () -> T): T {
         lock.withLock {
             if (free > 0) {

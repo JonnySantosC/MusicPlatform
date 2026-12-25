@@ -60,8 +60,7 @@ class Bridge(private val activity: MainActivity) {
             val intent = Intent(activity, PlaybackService::class.java)
             // Start only from a playing state: Android forbids it from the background otherwise.
             runCatching {
-                if (PlaybackService.now.playing) activity.startForegroundService(intent) else if (activity.serviceStarted) activity.startService(intent)
-                if (PlaybackService.now.playing) activity.serviceStarted = true
+                if (PlaybackService.now.playing) activity.startForegroundService(intent) else if (PlaybackService.running) activity.startService(intent)
             }
         }
     }

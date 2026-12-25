@@ -290,6 +290,8 @@ class Discover(private val web: Web) {
 
     private fun remember(list: JSONArray) = JSONArray(
         list.objects()
+            // Start over now and then: a station that is missing is looked up again by its id.
+            .also { if (stations.size > 2000) stations.clear() }
             .filter { it.optString("stationuuid").isNotEmpty() && it.optString("url_resolved").startsWith("https://") && it.optInt("hls") == 0 }
             .map {
                 val id = it.getString("stationuuid")

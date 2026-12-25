@@ -40,6 +40,7 @@ class PlaybackService : Service() {
     private var artwork: Bitmap? = null
     private var artworkFor = ""
     private val main = Handler(Looper.getMainLooper())
+    private var gone = false
 
     // Headphones pulled out: do not blast the speaker.
     private val unplugged = object : BroadcastReceiver() {
@@ -50,6 +51,7 @@ class PlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         audio = getSystemService(AUDIO_SERVICE) as AudioManager
         val channel = NotificationChannel(CHANNEL, Words.of(this).getString(R.string.channel_playback), NotificationManager.IMPORTANCE_LOW)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
@@ -184,10 +186,11 @@ class PlaybackService : Service() {
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 10_000
                 if (path.startsWith("/")) connection.setRequestProperty("Cookie", "monkey=$token")
-                connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                connection.inputStream.use { small(it.readBytes()) }
             }.getOrNull()
             main.post {
-                if (artworkFor == path && picture != null) {
+                // Not after the service has gone: that would take the wake lock again.
+                if (!gone && artworkFor == path && picture != null) {
                     artwork = picture
                     show()
                 }
@@ -195,7 +198,24 @@ class PlaybackService : Service() {
         }
     }
 
+    /** The picture no larger than a notification needs: some are thousands of pixels wide. */
+    private fun small(data: ByteArray): Bitmap? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, size)
+        var step = 1
+        while (maxOf(size.outWidth, size.outHeight) / (step * 2) >= ART_SIZE) step *= 2
+        val picture = BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = step }) ?: return null
+        val longest = maxOf(picture.width, picture.height)
+        if (longest <= ART_SIZE) return picture
+        return Bitmap.createScaledBitmap(
+            picture, maxOf(1, picture.width * ART_SIZE / longest), maxOf(1, picture.height * ART_SIZE / longest), true,
+        )
+    }
+
     override fun onDestroy() {
+        gone = true
+        running = false
+        main.removeCallbacksAndMessages(null)
         unregisterReceiver(unplugged)
         focus?.let { audio.abandonAudioFocusRequest(it) }
         wakeLock?.release()
@@ -225,6 +245,12 @@ class PlaybackService : Service() {
         private const val ID = 1
         private const val BACK = "skip:-15"
         private const val FORWARD = "skip:30"
+        private const val ART_SIZE = 512
+
+        /** Whether the service is up, however many screens have come and gone. */
+        @Volatile
+        var running = false
+            private set
 
         @Volatile
         var now = NowPlaying()

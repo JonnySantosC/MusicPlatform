@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Google keeps for a new phone: your library only. Naming what goes in
+     leaves out the key to the server inside the app, and the downloaded songs,
+     which would be over the size limit and stop the whole backup. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- The second copy of the users and their libraries. -->
+        <include domain="file" path="device-save.json" />
+        <!-- The app's own saved data in the web view. -->
+        <include domain="root" path="app_webview/Default/Local Storage/" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- The second copy of the users and their libraries. -->
+        <include domain="file" path="device-save.json" />
+        <!-- The app's own saved data in the web view. -->
+        <include domain="root" path="app_webview/Default/Local Storage/" />
+    </device-transfer>
+</data-extraction-rules>

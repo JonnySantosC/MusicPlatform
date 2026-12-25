@@ -9,7 +9,8 @@ import java.io.File
 
 /** Stands in for yt-dlp: four songs, and "downloads" that are a short tone. */
 class FakeDownloader(private val tone: ByteArray = ByteArray(4000) { (it % 251).toByte() }) : Downloader {
-    val calls = ArrayList<List<String>>()
+    // Written by the server's threads and read by the test's.
+    val calls = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
 
     @Synchronized
     override fun run(args: List<String>): String {
@@ -32,7 +33,7 @@ class FakeDownloader(private val tone: ByteArray = ByteArray(4000) { (it % 251).
 }
 
 class FakeWeb(private val answer: (String) -> HttpReply = { HttpReply(404, ByteArray(0)) }) : Web {
-    val asked = ArrayList<String>()
+    val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     @Synchronized
     override fun get(url: String, headers: Map<String, String>): HttpReply {

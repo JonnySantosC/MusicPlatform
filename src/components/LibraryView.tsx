@@ -88,7 +88,9 @@ export function LibraryView() {
       addLocalTracks(found);
       setScanMessage(
         trn(found.length, "Added {n} local track.", "Added {n} local tracks.") +
-          (data.truncated ? " " + tr("The folder has more; scan a sub-folder to add the rest.") : "")
+          (data.truncated
+            ? " " + (isAndroidApp() ? tr("Only the first 3000 songs were added.") : tr("The folder has more; scan a sub-folder to add the rest."))
+            : "")
       );
     } catch (err) {
       setScanMessage(tr("Error: {message}", { message: said(err instanceof Error ? err.message : String(err)) }));

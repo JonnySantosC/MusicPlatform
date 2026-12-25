@@ -14,8 +14,8 @@ class HarnessTest {
     fun serve() {
         val dist = System.getenv("MONKEY_HARNESS")
         assumeTrue(dist != null)
-        val tone = File(System.getenv("MONKEY_TONE")).readBytes()
-        val data = File(System.getenv("MONKEY_DATA")).apply { mkdirs() }
+        val tone = System.getenv("MONKEY_TONE")?.let { File(it).readBytes() } ?: ByteArray(4000) { (it % 251).toByte() }
+        val data = (System.getenv("MONKEY_DATA")?.let { File(it) } ?: kotlin.io.path.createTempDirectory("monkey").toFile()).apply { mkdirs() }
         val server = MonkeyServer(
             47821, data,
             { path -> File(dist, path).takeIf { it.isFile }?.inputStream() },

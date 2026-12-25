@@ -1,6 +1,10 @@
 package com.monkey.music
 
 import com.monkey.music.server.MonkeyServer
+import com.monkey.music.server.PHONE_MOST
+import com.monkey.music.server.Song
+import com.monkey.music.server.MediaFile
+import com.monkey.music.server.DeviceMusic
 import com.monkey.music.server.Translator
 import com.monkey.music.server.NewestFirst
 import com.monkey.music.server.isGone
@@ -392,18 +396,60 @@ class ServerTest {
         val gate = NewestFirst(1)
         val order = java.util.Collections.synchronizedList(ArrayList<String>())
         val hold = java.util.concurrent.CountDownLatch(1)
+        val started = java.util.concurrent.CountDownLatch(1)
         fun start(name: String) = kotlin.concurrent.thread {
             gate.run {
-                if (name == "first") hold.await()
+                if (name == "first") {
+                    started.countDown()
+                    hold.await()
+                }
                 order.add(name)
             }
         }
-        val threads = listOf("first", "older", "newer").map { name ->
-            start(name).also { Thread.sleep(150) }
+        // Each is waited for by what it has done, not by how long it might take.
+        fun until(ready: () -> Boolean) {
+            var waited = 0
+            while (!ready() && waited++ < 1000) Thread.sleep(5)
+            assertTrue(ready())
         }
+        val first = start("first")
+        assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val older = start("older")
+        until { gate.queued == 1 }
+        val newer = start("newer")
+        until { gate.queued == 2 }
+        val threads = listOf(first, older, newer)
         hold.countDown()
         threads.forEach { it.join(5000) }
         assertEquals(listOf("first", "newer", "older"), order.toList())
+    }
+
+    /** Puts another server in the place of the usual one; it is stopped the same way. */
+    private fun serveWith(device: DeviceMusic? = null, outside: Streams = streams) {
+        server.stop()
+        server = MonkeyServer(0, folder.root, { null }, downloader, device, "secret", web, outside)
+        server.start()
+        base = "http://127.0.0.1:${server.listeningPort}"
+    }
+
+    @Test
+    fun a_redirect_to_nowhere_is_not_played_as_a_station() {
+        serveWith(outside = Streams { _, _ -> Upstream(302, emptyMap(), "".byteInputStream()) })
+        assertEquals(502, get("/api/discover/radio/play?id=s-1").status)
+    }
+
+    @Test
+    fun says_when_the_phone_has_more_songs_than_are_listed() {
+        for ((count, more) in listOf(PHONE_MOST to false, PHONE_MOST + 1 to true)) {
+            serveWith(object : DeviceMusic {
+                override fun scan() = List(count) { Song("$it", "t", "a", 1.0, null) }
+                override fun file(id: String): MediaFile? = null
+                override fun cover(id: String): ByteArray? = null
+            })
+            val found = get("/api/local/scan?dir=device").json()
+            assertEquals(PHONE_MOST, found.getJSONArray("tracks").length())
+            assertEquals(more, found.getBoolean("truncated"))
+        }
     }
 
     @Test

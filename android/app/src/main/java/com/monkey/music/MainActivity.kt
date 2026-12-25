@@ -35,7 +35,6 @@ class MainActivity : Activity() {
     private var shared: String? = null
     private var page: String? = null
     private var loaded = false
-    var serviceStarted = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,6 +56,10 @@ class MainActivity : Activity() {
         if (savedInstanceState == null) {
             takeShared(intent)
             takeShortcut(intent)
+        } else {
+            // What was still waiting for the page when the screen was built again.
+            shared = savedInstanceState.getString(SAVED_SHARED)
+            page = savedInstanceState.getString(SAVED_PAGE)
         }
 
         bridge = Bridge(this)
@@ -177,6 +180,13 @@ class MainActivity : Activity() {
         web?.evaluateJavascript("window.monkeyInsets && window.monkeyInsets($px)", null)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Android's saved state has little room: a huge paste is let go.
+        shared?.takeIf { it.length <= 50_000 }?.let { outState.putString(SAVED_SHARED, it) }
+        page?.let { outState.putString(SAVED_PAGE, it) }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeShared(intent)
@@ -289,6 +299,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val SAVED_SHARED = "shared"
+        private const val SAVED_PAGE = "page"
         private const val PICK_FILE = 1
         private const val ASK_NOTIFICATIONS = 2
         private const val ASK_MUSIC = 3

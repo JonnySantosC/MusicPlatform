@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.util.Size
 import com.monkey.music.server.DeviceMusic
 import com.monkey.music.server.MediaFile
+import com.monkey.music.server.PHONE_MOST
 import com.monkey.music.server.Song
 import java.io.ByteArrayOutputStream
 
@@ -35,7 +36,7 @@ class PhoneMusic(private val context: Context) : DeviceMusic {
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, columns, "${MediaStore.Audio.Media.IS_MUSIC} != 0", null,
             "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE",
         )?.use { cursor ->
-            while (cursor.moveToNext() && songs.size < 3000) {
+            while (songs.size <= PHONE_MOST && cursor.moveToNext()) {
                 val mime = cursor.getString(4).orEmpty()
                 songs.add(
                     Song(

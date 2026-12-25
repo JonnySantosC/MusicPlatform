@@ -15,9 +15,12 @@ fun interface WebFiles {
 
 class MediaFile(val length: Long, val mime: String, val tag: String?, val open: () -> InputStream)
 
+/** The most songs of the phone's own that are listed. */
+const val PHONE_MOST = 3000
+
 /** Music already stored on the phone. */
 interface DeviceMusic {
-    /** Null when the listener has not given permission yet. */
+    /** Null when the listener has not given permission yet. One more than PHONE_MOST tells of more. */
     fun scan(): List<Song>?
     fun file(id: String): MediaFile?
     fun cover(id: String): ByteArray?

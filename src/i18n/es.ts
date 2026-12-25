@@ -463,6 +463,7 @@ export const es = {
   "Scan failed": "No se pudo escanear",
   "Added {n} local track.": "Se agregó {n} canción local.",
   "Added {n} local tracks.": "Se agregaron {n} canciones locales.",
+  "Only the first 3000 songs were added.": "Solo se agregaron las primeras 3000 canciones.",
   "The folder has more; scan a sub-folder to add the rest.": " La carpeta tiene más; escanea una subcarpeta para agregar el resto.",
   "Error: {message}": "Error: {message}",
   "Backup exported.": "Copia de seguridad exportada.",
