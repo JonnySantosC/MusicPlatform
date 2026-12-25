@@ -69,6 +69,11 @@ jobs:
             $times = curl.exe -s -D headers.txt -o NUL -w "status %{http_code}, first byte %{time_starttransfer} s, all %{time_total} s" "http://127.0.0.1:5173/api/stream/$($found.results[0].id)"
             $early = if (Select-String -Path headers.txt -Pattern "no-store" -Quiet) { "sent while downloading" } else { "sent when whole" }
             Write-Output "::notice title=Windows play::$times, $early"
+            # A refusal is explained in the server's log, not to the caller.
+            if ($times -notmatch "status 2") {
+              $why = Select-String -Path "$env:LOCALAPPDATA\MonkeyMusic\server.log" -Pattern "ERROR" | Select-Object -Last 1
+              Write-Output "::notice title=Windows play refused::$($why.Line)"
+            }
           } catch {
             Write-Output "::warning title=Windows search::search failed on the CI machine"
           }
