@@ -23,7 +23,9 @@ class YtDlp(private val context: Context) : Downloader {
         true
     }
 
-    override fun run(args: List<String>): String {
+    override fun run(args: List<String>): String = run(args) {}
+
+    override fun run(args: List<String>, onLine: (String) -> Unit): String {
         check(ready)
         val request = YoutubeDLRequest(emptyList<String>())
         // Settings files lying around must not change what yt-dlp does.
@@ -31,7 +33,7 @@ class YtDlp(private val context: Context) : Downloader {
         val started = System.currentTimeMillis()
         Log.i(TAG, "yt-dlp run")
         try {
-            return files.read { YoutubeDL.getInstance().execute(request).out }
+            return files.read { YoutubeDL.getInstance().execute(request, null) { _, _, line -> onLine(line) }.out }
         } finally {
             Log.i(TAG, "yt-dlp done in ${System.currentTimeMillis() - started} ms")
             // Afterwards, so the first search is not kept waiting.

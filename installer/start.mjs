@@ -85,6 +85,8 @@ async function startServer() {
     env: {
       ...inherited,
       PORT: String(PORT),
+      MONKEY_INSTALLED: "1",
+      MONKEY_NO_UNPACKED: args.has("--no-update") ? "1" : "",
       MONKEY_DIST: path.join(app, "dist"),
       MONKEY_BIN_DIR: path.join(program, "bin"),
       // The server updates yt-dlp itself, so a download never meets a half-replaced file.

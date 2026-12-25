@@ -20,6 +20,7 @@ import { readRegistry } from "../profiles";
 import { MoodTiles } from "./MoodTiles";
 import { LibraryMatches } from "./LibraryMatches";
 import { SearchRow, type RowActions } from "./SearchRow";
+import { warm } from "../warm";
 import { tr, trn, said } from "../i18n";
 
 type DurationFilter =
@@ -90,8 +91,11 @@ export function SearchView() {
       const list: Track[] = data.results || [];
       setSearch({ results: list, next: data.more ? followingPage(endpoint) : undefined });
       setCachedIds(offlineFlags(list));
-      if (!link) usePlayerStore.getState().addSearch(q);
-      else if (list[0]) usePlayerStore.getState().playTrackNow(list[0]);
+      if (!link) {
+        usePlayerStore.getState().addSearch(q);
+        // The top answer is the one most often pressed.
+        warm(list[0]);
+      } else if (list[0]) usePlayerStore.getState().playTrackNow(list[0]);
     } catch (err) {
       if (mine !== newestSearch.id) return;
       setError(err instanceof Error ? err.message : tr("Search failed. Try again."));

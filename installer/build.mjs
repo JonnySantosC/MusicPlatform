@@ -55,7 +55,7 @@ const app = path.join(stage, "app");
 fs.cpSync(path.join(root, "dist"), path.join(app, "dist"), { recursive: true });
 fs.cpSync(path.join(root, "server"), path.join(app, "server"), {
   recursive: true,
-  filter: (file) => !file.endsWith(".d.mts"),
+  filter: (file) => !file.endsWith(".d.mts") && !file.endsWith(".test.mjs"),
 });
 fs.copyFileSync(path.join(root, "installer", "start.mjs"), path.join(app, "start.mjs"));
 

@@ -6,6 +6,9 @@ import java.io.InputStream
 interface Downloader {
     /** Runs yt-dlp and returns what it printed. Throws if it fails. */
     fun run(args: List<String>): String
+
+    /** As [run], handing over each printed line as soon as it is there. */
+    fun run(args: List<String>, onLine: (String) -> Unit): String = run(args).also { it.lineSequence().forEach(onLine) }
 }
 
 /** The files the web app is made of. */

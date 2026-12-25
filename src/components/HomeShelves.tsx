@@ -1,4 +1,4 @@
-// Top of Home: pinned favourites, My Flow and the time-of-day mix.
+// Top of Home: pinned favourites, what is made for you, then Quick Picks.
 import { stillWanted } from "../stillWanted";
 import { useMemo, useState } from "react";
 import { Blend, Car, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, SlidersHorizontal, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
@@ -135,42 +135,6 @@ export function HomeShelves() {
                   {item.cover ? <img src={item.cover} alt="" /> : item.round ? <User size={18} /> : <ListMusic size={18} />}
                 </span>
                 <span className="ellipsis">{item.name}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {shows("picks") && (
-        <section aria-label={tr("Quick Picks")}>
-          <div className="shelf-head">
-            <span className="eyebrow">{tr("Quick Picks")}</span>
-            <button
-              className="btn-glass pill"
-              onClick={() => {
-                void audioEngine.unlock();
-                usePlayerStore.getState().replaceQueueAndPlay(picks, 0);
-              }}
-            >
-              <Play size={14} /> {tr("Play All")}
-            </button>
-          </div>
-          <div className="quick-picks">
-            {picks.map((track, index) => (
-              <button
-                key={track.id}
-                {...songMenu(track)}
-                className="btn-glass quick-pick"
-                onClick={() => {
-                  void audioEngine.unlock();
-                  usePlayerStore.getState().replaceQueueAndPlay(picks, index);
-                }}
-              >
-                <img src={track.coverUrl} alt="" loading="lazy" />
-                <span>
-                  <span className="ellipsis">{track.title}</span>
-                  <span className="ellipsis">{artistName(track.artist)}</span>
-                </span>
               </button>
             ))}
           </div>
@@ -356,6 +320,42 @@ export function HomeShelves() {
           </section>
         )}
       </div>
+
+      {shows("picks") && (
+        <section aria-label={tr("Quick Picks")}>
+          <div className="shelf-head">
+            <span className="eyebrow">{tr("Quick Picks")}</span>
+            <button
+              className="btn-glass pill"
+              onClick={() => {
+                void audioEngine.unlock();
+                usePlayerStore.getState().replaceQueueAndPlay(picks, 0);
+              }}
+            >
+              <Play size={14} /> {tr("Play All")}
+            </button>
+          </div>
+          <div className="quick-picks">
+            {picks.map((track, index) => (
+              <button
+                key={track.id}
+                {...songMenu(track)}
+                className="btn-glass quick-pick"
+                onClick={() => {
+                  void audioEngine.unlock();
+                  usePlayerStore.getState().replaceQueueAndPlay(picks, index);
+                }}
+              >
+                <img src={track.coverUrl} alt="" loading="lazy" />
+                <span>
+                  <span className="ellipsis">{track.title}</span>
+                  <span className="ellipsis">{artistName(track.artist)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { Download, RefreshCw, WifiOff, ServerOff } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isAndroidApp } from "../android";
+import { findInstalled, rememberInstalled } from "../installed";
+import { onHomeScreen } from "../platform";
 import { pushToast } from "../utils/toast";
 import { tr } from "../i18n";
 
@@ -27,6 +29,9 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     useState<BeforeInstallPromptEvent | null>(null);
   const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
   const [serverDown, setServerDown] = useState(false);
+  // Unknown until both have answered: the button must not flash up and vanish.
+  const [hereAlready, setHereAlready] = useState<boolean | null>(null);
+  const [onComputer, setOnComputer] = useState<boolean | null>(null);
   const [offline, setOffline] = useState(
     typeof navigator !== "undefined" ? !navigator.onLine : false
   );
@@ -37,6 +42,8 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
     const onInstalled = () => {
+      rememberInstalled();
+      setHereAlready(true);
       setDeferredPrompt(null);
       pushToast(tr("Monkey Music installed!"), "success");
     };
@@ -49,6 +56,7 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
       pushToast(tr("Offline mode — downloaded music still works"), "warn");
     };
 
+    void findInstalled(onHomeScreen()).then(setHereAlready);
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
     window.addEventListener("online", onOnline);
@@ -155,6 +163,8 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
         const res = await fetch("/api/health", { signal: AbortSignal.timeout(4000) });
         if (!res.ok) throw new Error("unhealthy");
         failures = 0;
+        const body = await res.json().catch(() => null);
+        if (!stopped) setOnComputer(body?.installed === true);
       } catch {
         failures += 1;
       }
@@ -182,7 +192,8 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     }
   }
 
-  if (!slot || (!deferredPrompt && !applyUpdate && !offline && !serverDown)) return null;
+  const offerInstall = deferredPrompt !== null && hereAlready === false && onComputer === false;
+  if (!slot || (!offerInstall && !applyUpdate && !offline && !serverDown)) return null;
 
   // In the page itself, above its title: floating, these covered the buttons
   // in the top corner.
@@ -198,7 +209,7 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
         </button>
       )}
 
-      {deferredPrompt && (
+      {offerInstall && (
         <button onClick={handleInstall} className="btn-glass btn-glass-active" style={pill}>
           <Download size={14} /> {tr("Install Monkey Music App")}
         </button>

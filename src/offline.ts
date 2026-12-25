@@ -219,13 +219,13 @@ export function startAutoOffline(): () => void {
 
 let activeJob = 0;
 
-/** Stops after the song that is downloading now. */
+/** Stops after the songs that are downloading now. */
 export function cancelDownloadMany() {
   activeJob = 0;
   useUiStore.getState().setDownloadJob(null);
 }
 
-/** Download a whole list, one song at a time, with progress shown under `key`. */
+/** Download a whole list, with progress shown under `key`. */
 export async function downloadMany(key: string, tracks: Track[]) {
   if (useUiStore.getState().downloadJob) {
     pushToast(tr("Another download is still running."), "warn");
@@ -239,19 +239,33 @@ export async function downloadMany(key: string, tracks: Track[]) {
   }
   const job = (activeJob = Date.now());
   let failed = 0;
-  for (let done = 0; done < todo.length; done++) {
-    useUiStore.getState().setDownloadJob({ key, done, total: todo.length, failed });
-    if (!(await downloadOffline(todo[done]))) failed += 1;
-    if (activeJob !== job) return; // cancelled
-  }
+  let done = 0;
+  let next = 0;
+  const show = () => useUiStore.getState().setDownloadJob({ key, done, total: todo.length, failed });
+  show();
+  // A few side by side: most of the wait for each is not the download itself.
+  // A phone fetches fewer, so playing something never waits behind them.
+  const atOnce = Math.min(window.MonkeyAndroid ? 2 : 3, todo.length);
+  await Promise.all(
+    Array.from({ length: atOnce }, async () => {
+      while (next < todo.length && activeJob === job) {
+        const ok = await downloadOffline(todo[next++]);
+        if (activeJob !== job) return; // cancelled
+        if (!ok) failed += 1;
+        done += 1;
+        show();
+      }
+    })
+  );
+  if (activeJob !== job) return;
   activeJob = 0;
   useUiStore.getState().setDownloadJob(null);
   const ok = todo.length - failed;
-  const done = isChapter(todo[0])
+  const saidSo = isChapter(todo[0])
     ? trn(ok, "Downloaded {n} chapter", "Downloaded {n} chapters")
     : trn(ok, "Downloaded {n} song", "Downloaded {n} songs");
   pushToast(
-    failed ? tr("{done}, {failed} failed.", { done, failed }) : done,
+    failed ? tr("{done}, {failed} failed.", { done: saidSo, failed }) : saidSo,
     failed ? "warn" : "success"
   );
 }

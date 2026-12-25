@@ -5,6 +5,9 @@ export function createMonkeyApiMiddleware(options?: {
   lanKey?: string | null;
 }): (req: IncomingMessage, res: ServerResponse, next?: () => void) => Promise<void>;
 export function killAllChildren(): void;
+export function downloaderReady(): Promise<void>;
+export function keepUnpacked(dir: string, options?: unknown): boolean;
+export function installedHere(env?: Record<string, string | undefined>, platform?: string): boolean;
 export function updateYtDlp(run?: unknown): Promise<boolean>;
 export function keepYtDlpFresh(stamp: string, run?: unknown): void;
 export function playlistIdFromUrl(raw: string): string | null;

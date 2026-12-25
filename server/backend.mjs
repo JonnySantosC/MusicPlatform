@@ -20,6 +20,8 @@ import { createDeviceSave } from "./device-save.mjs";
 import { BOOK_ID, createBooks } from "./books.mjs";
 import { createSegments } from "./segments.mjs";
 import { createSavedLyrics } from "./saved-lyrics.mjs";
+import { ANNOUNCE, announced, rangeOf, serveArriving } from "./arriving.mjs";
+import { fetchUnpacked, unpackedCopy } from "./unpacked.mjs";
 import { BusyError, createLimiter, createTtlCache, mapWithConcurrency } from "./limit.mjs";
 
 const STREAM_DIR = path.resolve(process.cwd(), ".stream-cache");
@@ -56,12 +58,26 @@ const MAX_SCAN_FILES = 2000;
 const MAX_IMPORT_TRACKS = 500;
 
 const downloadPromises = new Map();
+/** For each song coming in: settles once yt-dlp has said how big it is. */
+const arrivals = new Map();
+function arrival(key) {
+  let entry = arrivals.get(key);
+  if (!entry) {
+    let tell;
+    const told = new Promise((resolve) => (tell = resolve));
+    entry = { told, tell };
+    arrivals.set(key, entry);
+  }
+  return entry;
+}
+// The folders a player waits on; a download kept for later is only served whole.
+const WAITED_ON = new Set([STREAM_DIR, LIGHT_DIR]);
 const activeChildren = new Set();
 
 // yt-dlp is heavy, so cap how many run at once.
 const searchLimit = createLimiter(3);
 const streamLimit = createLimiter(3, { newestFirst: true });
-const offlineLimit = createLimiter(2);
+const offlineLimit = createLimiter(3);
 const searchCache = createTtlCache({ ttlMs: 5 * 60 * 1000, max: 100 });
 const captionsCache = createTtlCache({ ttlMs: 60 * 60 * 1000, max: 100 });
 const lyricsCache = createTtlCache({ ttlMs: 60 * 60 * 1000, max: 300 });
@@ -89,7 +105,12 @@ async function saveRoots() {
   } catch {}
 }
 
-function resolveYtDlp() {
+/** The unpacked copy, which starts much sooner on Windows. */
+let unpacked = null;
+
+const resolveYtDlp = () => unpacked ?? bundledYtDlp();
+
+function bundledYtDlp() {
   if (ytdlpResolved) return ytdlpResolved;
   const localNames = process.platform === "win32" ? ["yt-dlp.exe", "yt-dlp"] : ["yt-dlp"];
   for (const name of localNames) {
@@ -150,7 +171,7 @@ function checkJsRuntime() {
 let updating = Promise.resolve();
 
 /** Waits until yt-dlp can be started: not being updated, and looked over. */
-async function downloaderReady() {
+export async function downloaderReady() {
   await updating;
   await checkJsRuntime();
 }
@@ -160,7 +181,8 @@ export function updateYtDlp(run = execFile) {
   updating = (async () => {
     while (activeChildren.size) await new Promise((r) => setTimeout(r, 500));
     return new Promise((done) =>
-      run(resolveYtDlp(), ["--ignore-config", "-U"], { windowsHide: true, timeout: 120_000 }, (err) => {
+      // The unpacked copy cannot update itself; it is fetched anew instead.
+      run(bundledYtDlp(), ["--ignore-config", "-U"], { windowsHide: true, timeout: 120_000 }, (err) => {
         // The new one may understand, or need, what the old one did not.
         if (!err) {
           runtimeChecked = null;
@@ -196,8 +218,30 @@ export function keepYtDlpFresh(stamp, run) {
   setInterval(check, 6 * 60 * 60 * 1000).unref();
 }
 
+/**
+ * On Windows with the one-file program here: has the unpacked copy fetched and
+ * used, looking for a newer one once a day.
+ */
+export function keepUnpacked(dir, { platform = process.platform, fetch = fetchUnpacked, delay = 5000 } = {}) {
+  if (platform !== "win32" || !fs.existsSync(path.join(BIN_DIR, "yt-dlp.exe"))) return false;
+  const use = (file) => {
+    if (file === unpacked) return;
+    unpacked = file;
+    runtimeChecked = null;
+    runtimeArgs = [];
+  };
+  use(unpackedCopy(dir));
+  const check = () =>
+    fetch(dir).then(use, (err) => console.error("[monkey-server] unpacked yt-dlp:", err.message));
+  // Not at once: whatever was opened to be played comes first.
+  setTimeout(check, delay).unref();
+  setInterval(check, 24 * 60 * 60 * 1000).unref();
+  return true;
+}
+
 function spawnYtDlp(args) {
-  const proc = spawn(resolveYtDlp(), ["--ignore-config", ...runtimeArgs, ...args], {
+  const program = resolveYtDlp();
+  const proc = spawn(program, ["--ignore-config", ...runtimeArgs, ...args], {
     stdio: ["ignore", "pipe", "pipe"],
     detached: process.platform !== "win32",
     windowsHide: true,
@@ -205,7 +249,11 @@ function spawnYtDlp(args) {
   activeChildren.add(proc);
   const forget = () => activeChildren.delete(proc);
   proc.on("close", forget);
-  proc.on("error", forget);
+  proc.on("error", () => {
+    forget();
+    // It would not start (removed by a virus scanner, say): back to the other.
+    if (program === unpacked) unpacked = null;
+  });
   return proc;
 }
 
@@ -278,7 +326,8 @@ async function sizeOf(file) {
   return (await Promise.all(inside.map((name) => sizeOf(path.join(file, name))))).reduce((a, b) => a + b, 0);
 }
 
-async function pruneStreamCache(dir = STREAM_DIR, maxFiles = 40, maxBytes = 600 * 1024 * 1024) {
+// A song already here starts at once, so a good many are kept.
+async function pruneStreamCache(dir = STREAM_DIR, maxFiles = 150, maxBytes = 1024 * 1024 * 1024) {
   try {
     const entries = await fsp.readdir(dir, { withFileTypes: true });
     const files = [];
@@ -328,6 +377,7 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
 
     const args = [
       ...(ff.localDir ? ["--ffmpeg-location", ff.localDir] : []),
+      ...(WAITED_ON.has(targetDir) ? ANNOUNCE : []),
       "-f",
       FORMATS.get(targetDir) ?? BEST,
       ...common,
@@ -353,11 +403,26 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
         }
       };
 
-      const timer = setTimeout(() => {
-        killTree(proc.pid);
-        finish(new Error(`Download timed out after ${Math.round(timeoutMs / 1000)}s`));
-      }, timeoutMs);
+      const giveUp = (ms) =>
+        setTimeout(() => {
+          killTree(proc.pid);
+          finish(new Error(`Download timed out after ${Math.round(ms / 1000)}s`));
+        }, ms);
+      let timer = giveUp(timeoutMs);
 
+      let said = "";
+      proc.stdout.on("data", (d) => {
+        if (said.length > 4000) return;
+        said += d.toString();
+        const size = said.split("\n").slice(0, -1).map(announced).find(Boolean);
+        if (!size) return;
+        said = "x".repeat(4001); // heard: nothing more is read
+        arrival(key).tell({ file: path.join(targetDir, `${id}.webm`), size });
+        // It is coming, and may be being listened to: an hour-long mix on a
+        // slow line is not cut off for being long.
+        clearTimeout(timer);
+        if (!settled) timer = giveUp(Math.max(timeoutMs, 10 * 60_000));
+      });
       proc.stderr.on("data", (d) => {
         if (stderr.length < 4000) stderr += d.toString();
       });
@@ -379,7 +444,12 @@ async function downloadToDir(id, targetDir, timeoutMs = 25000) {
   });
 
   downloadPromises.set(key, promise);
-  promise.finally(() => downloadPromises.delete(key)).catch(() => {});
+  promise
+    .finally(() => {
+      downloadPromises.delete(key);
+      arrivals.delete(key);
+    })
+    .catch(() => {});
   return promise;
 }
 
@@ -630,18 +700,9 @@ async function serveAudioFile(filePath, mime, req, res) {
     res.end();
     return;
   }
-  // One stretch is served. A request for several is answered with the whole file.
-  const match = range && !range.includes(",") ? /bytes=(\d*)-(\d*)/.exec(range) : null;
-  if (match && (match[1] || match[2])) {
-    let start = match[1] ? parseInt(match[1], 10) : 0;
-    let end = match[2] ? parseInt(match[2], 10) : stat.size - 1;
-    // "bytes=-500" asks for the last 500.
-    if (!match[1]) {
-      start = Math.max(0, stat.size - end);
-      end = stat.size - 1;
-    }
-    if (!Number.isFinite(start) || start < 0) start = 0;
-    if (!Number.isFinite(end) || end >= stat.size) end = stat.size - 1;
+  const asked = rangeOf(range, stat.size);
+  if (asked) {
+    const { start, end } = asked;
     if (start > end || start >= stat.size) {
       res.statusCode = 416;
       res.setHeader("Content-Range", `bytes */${stat.size}`);
@@ -698,6 +759,17 @@ export function isAllowedLocalPath(filePath, roots = allowedLocalRoots) {
     if (lowerResolved === lowerRoot || lowerResolved.startsWith(lowerRoot + path.sep)) return true;
   }
   return false;
+}
+
+/**
+ * Whether this computer has Monkey Music installed (the Windows setup, or the
+ * desktop app), so the page does not offer to install what is already there.
+ */
+export function installedHere(env = process.env, platform = process.platform) {
+  if (env.MONKEY_INSTALLED === "1" || env.MONKEY_PARENT_PID) return true;
+  // The setup's own folder: the copy run from the project folder sees it too.
+  const local = platform === "win32" ? env.LOCALAPPDATA : null;
+  return Boolean(local) && fs.existsSync(path.join(local, "Programs", "MonkeyMusic", "app", "start.mjs"));
 }
 
 function isLoopback(req) {
@@ -860,7 +932,8 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
       await rootsReady;
 
       if (url.pathname === "/api/health") {
-        sendJson(res, 200, { ok: true, service: "monkey-music-api", pid: process.pid });
+        // Another device on the Wi-Fi has not installed anything by this.
+        sendJson(res, 200, { ok: true, service: "monkey-music-api", pid: process.pid, installed: isLoopback(req) && installedHere() });
         return;
       }
 
@@ -1103,9 +1176,30 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
             // Marked as just used, so songs played often stay in the cache.
             if (filePath) await fsp.utimes(filePath, new Date(), new Date()).catch(() => {});
           }
-          // A long song on a slow connection needs well over the few seconds a
-          // short one does.
-          if (!filePath) filePath = await downloadToDir(id, light ? (apple ? APPLE_LIGHT_DIR : LIGHT_DIR) : cacheDir, 60000);
+          const dir = light ? (apple ? APPLE_LIGHT_DIR : LIGHT_DIR) : cacheDir;
+          // Fetched ahead of being asked for, only while nothing else is.
+          if (url.searchParams.get("warm") === "1") {
+            const start = !filePath && downloadPromises.size === 0;
+            if (start) downloadToDir(id, dir, 60000).catch(() => {});
+            sendJson(res, 202, { warming: start });
+            return;
+          }
+          if (!filePath) {
+            // A long song on a slow connection needs well over the few seconds
+            // a short one does.
+            const key = `${dir}:${id}`;
+            const coming = WAITED_ON.has(dir) ? arrival(key).told : null;
+            const job = downloadToDir(id, dir, 60000);
+            // Sent on as it arrives, when what arrives allows that.
+            const live = coming && (await Promise.race([coming, job.then(() => null)]));
+            if (live) {
+              job.catch((err) => console.error("[monkey-api]", err.message));
+              await serveArriving({ ...live, job }, req, res);
+              return;
+            }
+            filePath = await job;
+            arrivals.delete(key);
+          }
           await serveAudioFile(filePath, getMime(path.extname(filePath)), req, res);
         } catch (err) {
           // 410 tells the player to look for another copy of the song.
@@ -1192,6 +1286,8 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           const audio = url.searchParams.get("audio") || "";
           const from = SAFE_ID_RE.test(audio) ? audio : id;
           const dest = await oneAtATime(id, async () => {
+            // One being fetched to play is waited for, not fetched twice.
+            await downloadPromises.get(`${STREAM_DIR}:${from}`)?.catch(() => {});
             let tempFile = await findInDirAsync(STREAM_DIR, from);
             if (!tempFile && from !== id) tempFile = await downloadToDir(from, STREAM_DIR, 120000);
             let saved;

@@ -1,7 +1,7 @@
 // Production server: the API plus the built web app, on one address.
 import http from "node:http";
 import path from "node:path";
-import { createMonkeyApiMiddleware, keepYtDlpFresh, killAllChildren } from "./backend.mjs";
+import { createMonkeyApiMiddleware, downloaderReady, keepUnpacked, keepYtDlpFresh, killAllChildren } from "./backend.mjs";
 import { isAllowedRequest } from "./security.mjs";
 import { createStaticHandler } from "./static.mjs";
 import { createLanGate, loadKey } from "./lan-gate.mjs";
@@ -79,6 +79,11 @@ for (const host of HOSTS) {
     if (listening === 1) console.log(`[monkey-server] Monkey Music is at http://localhost:${PORT}`);
   });
 }
+
+if (process.env.MONKEY_NO_UNPACKED !== "1") keepUnpacked(path.resolve(process.cwd(), ".yt-dlp-fast"));
+
+// Looked over now, so the first song does not wait for it.
+downloaderReady().catch(() => {});
 
 // The installed app names a file here to remember when yt-dlp was last updated.
 if (process.env.MONKEY_UPDATE_STAMP) keepYtDlpFresh(process.env.MONKEY_UPDATE_STAMP);

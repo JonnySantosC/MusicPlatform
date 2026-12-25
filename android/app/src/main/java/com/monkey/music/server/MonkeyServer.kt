@@ -136,10 +136,19 @@ class MonkeyServer(
                 // Only when that download really is this audio, not the video.
                 val kept = query("as").takeIf { SAFE_ID.matches(it) && File(youtube.offlineDir, "$it.from").let { mark -> mark.isFile && mark.readText() == song } }
                     ?.let { youtube.find(youtube.offlineDir, it) }
-                val file = kept ?: youtube.find(youtube.offlineDir, song)
-                    ?: if (query("quality") == "low") youtube.find(youtube.streamDir, song) ?: youtube.fetch(song, youtube.lightDir, LIGHT)
-                    else youtube.fetch(song, youtube.streamDir)
-                serveFile(session, fileSource(file))
+                val light = query("quality") == "low"
+                val dir = if (light) youtube.lightDir else youtube.streamDir
+                val format = if (light) LIGHT else BEST
+                val ready = kept ?: youtube.find(youtube.offlineDir, song)
+                    ?: if (light) youtube.find(youtube.streamDir, song) else null
+                if (query("warm") == "1") {
+                    json(JSONObject().put("warming", ready == null && youtube.warm(song, dir, format)))
+                } else {
+                    // Sent on as it arrives, when what arrives allows that.
+                    val coming = if (ready == null) youtube.arriving(song, dir, format) else null
+                    if (coming != null) serveArriving(session, coming)
+                    else serveFile(session, fileSource(ready ?: youtube.fetch(song, dir, format)))
+                }
             }
             route.startsWith("video/") -> {
                 val file = youtube.fetch(id("video/"), youtube.videoDir, VIDEO)
@@ -171,12 +180,12 @@ class MonkeyServer(
                 // One save of a song at a time: two at once would undo each other's work.
                 val saved = synchronized(saving.getOrPut(song) { Any() }) {
                     if (audio != null) {
-                        val source = youtube.find(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
+                        val source = youtube.underWay(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
                         youtube.offlineDir.mkdirs()
                         CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
                         File(youtube.offlineDir, "$song.from").writeText(audio)
                         keep(source, File(youtube.offlineDir, "$song.${source.extension}"))
-                    } else youtube.find(youtube.offlineDir, song) ?: youtube.find(youtube.streamDir, song)?.let {
+                    } else youtube.find(youtube.offlineDir, song) ?: youtube.underWay(youtube.streamDir, song)?.let {
                         youtube.offlineDir.mkdirs()
                         keep(it, File(youtube.offlineDir, it.name))
                     } ?: youtube.fetch(song, youtube.offlineDir)
@@ -467,6 +476,14 @@ class MonkeyServer(
         val tag = "\"${file.length().toString(16)}-${file.lastModified().toString(16)}\""
         return MediaFile(file.length(), mime, tag) { FileInputStream(file) }
     }
+
+    /** A song sent on to the player while it is still being downloaded. */
+    private fun serveArriving(session: IHTTPSession, download: Download): Response =
+        serveFile(session, MediaFile(download.size, "audio/webm", null) { ArrivingStream(download) }).apply {
+            addHeader("Cache-Control", "no-store")
+            // A download that fails part way must end the connection, not leave it waiting.
+            closeConnection(true)
+        }
 
     /** Serves audio, including the partial requests that seeking needs. */
     private fun serveFile(session: IHTTPSession, media: MediaFile): Response {

@@ -5,6 +5,7 @@ dist-next
 release
 .stream-cache
 .offline-cache
+.yt-dlp-fast/
 .lyrics-cache
 .audio-cache
 .local-roots.json

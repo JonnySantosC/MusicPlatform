@@ -6,6 +6,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "related_applications": [
+    { "platform": "webapp", "url": "/manifest.json" },
+    { "platform": "webapp", "url": "/manifest.es.json" }
+  ],
   "orientation": "any",
   "background_color": "#060710",
   "theme_color": "#060710",

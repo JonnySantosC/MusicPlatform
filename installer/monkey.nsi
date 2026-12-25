@@ -84,6 +84,8 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\runtime"
   RMDir /r "$INSTDIR\bin"
+  ; The quicker copy of yt-dlp the app fetched for itself.
+  RMDir /r "$LOCALAPPDATA\MonkeyMusic\.yt-dlp-fast"
   Delete "$INSTDIR\monkey.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

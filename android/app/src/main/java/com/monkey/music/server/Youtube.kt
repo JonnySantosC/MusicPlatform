@@ -3,11 +3,17 @@ package com.monkey.music.server
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.InputStream
+import java.io.RandomAccessFile
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.locks.Condition
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
 val SAFE_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
@@ -104,6 +110,71 @@ internal const val LIGHT = "bestaudio[acodec^=opus][abr<=80]/bestaudio[abr<=80]/
 /** The picture only, up to 480p: the sound stays with the song already playing. */
 internal const val VIDEO = "bestvideo[ext=mp4][vcodec^=avc1][height<=480]/best[ext=mp4][height<=480][protocol^=https]/18"
 
+/** What yt-dlp is asked to say just before it starts writing. As server/arriving.mjs. */
+private val ANNOUNCE = listOf("--print", "before_dl:MONKEY %(filesize)s %(ext)s %(protocol)s", "--no-simulate")
+private val SAID = Regex("^MONKEY (\\d+) webm https?\\s*$")
+
+/** The size of what is coming, when it can be sent on as it arrives. */
+fun announced(line: String): Long? = SAID.find(line)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
+
+/** A download under way. */
+class Download(val file: File) {
+    /** Opens once the size is known, or the download is over. */
+    val told = CountDownLatch(1)
+    /** Opens once it is over. */
+    val over = CountDownLatch(1)
+    /** More than zero when it can be sent on as it arrives. */
+    @Volatile var size = 0L
+    @Volatile var ended = false
+    @Volatile var failure: Exception? = null
+}
+
+/** Reads a file that is still being written, waiting for what is not there yet. */
+class ArrivingStream(private val download: Download) : InputStream() {
+    private val part = File(download.file.path + ".part")
+    private var at = 0L
+    @Volatile private var closed = false
+
+    override fun skip(n: Long): Long = n.coerceAtLeast(0).also { at += it }
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (len == 0) return 0
+        while (!closed && at < download.size) {
+            // Looked at before reading: what landed just before the end is not missed.
+            val ended = download.ended
+            val want = minOf(len.toLong(), download.size - at).toInt()
+            var count = readAt(part, b, off, want)
+            if (count <= 0) count = readAt(download.file, b, off, want)
+            if (count > 0) {
+                at += count
+                return count
+            }
+            if (ended) throw IOException("The download ended short")
+            Thread.sleep(60)
+        }
+        return -1
+    }
+
+    override fun close() {
+        closed = true
+    }
+
+    private fun readAt(file: File, b: ByteArray, off: Int, len: Int): Int = try {
+        RandomAccessFile(file, "r").use {
+            if (it.length() <= at) return 0
+            it.seek(at)
+            it.read(b, off, len)
+        }
+    } catch (_: FileNotFoundException) {
+        0
+    }
+}
+
 class Youtube(private val downloader: Downloader, private val dataDir: File) {
     val streamDir = File(dataDir, "stream-cache")
     val offlineDir = File(dataDir, "offline-cache")
@@ -115,6 +186,7 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
     private val searchSlots = Semaphore(3)
     private val downloadSlots = NewestFirst(3)
     private val locks = ConcurrentHashMap<String, Any>()
+    private val downloads = ConcurrentHashMap<String, Download>()
 
     fun search(query: String, count: Int = 12): List<JSONObject> {
         videoId(query)?.let { return video(it) }
@@ -172,8 +244,50 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
     fun find(dir: File, id: String): File? =
         CACHE_EXTENSIONS.map { File(dir, "$id.$it") }.firstOrNull { it.isFile && it.length() > 1000 }
 
+    /**
+     * The download of a song that is not here yet, when it can be sent on while
+     * it arrives. Null when there is a whole file to serve instead (see
+     * [fetch]). Everyone asking for the same song shares one download.
+     */
+    fun arriving(id: String, dir: File, format: String = BEST): Download? {
+        require(SAFE_ID.matches(id)) { "Invalid id" }
+        if (find(dir, id) != null) return null
+        val key = "${dir.name}/$id"
+        val mine = Download(File(dir, "$id.webm"))
+        val running = downloads.putIfAbsent(key, mine)
+        if (running == null) thread(isDaemon = true) {
+            try {
+                fetch(id, dir, format, mine)
+            } catch (e: Exception) {
+                mine.failure = e
+            } finally {
+                mine.ended = true
+                downloads.remove(key, mine)
+                mine.told.countDown()
+                mine.over.countDown()
+            }
+        }
+        val download = running ?: mine
+        download.told.await()
+        download.failure?.let { throw it }
+        return download.takeIf { it.size > 0 }
+    }
+
+    /** Fetches a song ahead of being asked for, while nothing else is coming in. */
+    fun warm(id: String, dir: File, format: String = BEST): Boolean {
+        if (find(dir, id) != null || downloads.isNotEmpty()) return false
+        thread(isDaemon = true) { runCatching { arriving(id, dir, format) } }
+        return true
+    }
+
+    /** Waits for a download of this song under way, if there is one. */
+    fun underWay(dir: File, id: String): File? {
+        downloads["${dir.name}/$id"]?.over?.await()
+        return find(dir, id)
+    }
+
     /** The audio file for a song, downloading it first if needed. */
-    fun fetch(id: String, dir: File, format: String = BEST): File {
+    fun fetch(id: String, dir: File, format: String = BEST, download: Download? = null): File {
         require(SAFE_ID.matches(id)) { "Invalid id" }
         find(dir, id)?.let {
             // Marked as just used, so songs played often stay in the cache.
@@ -185,14 +299,22 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
             find(dir, id)?.let { return it }
             dir.mkdirs()
             downloadSlots.run {
-                downloader.run(listOf(
+                val args = (if (download != null) ANNOUNCE else emptyList()) + listOf(
                     "--no-playlist", "--no-warnings", "--socket-timeout", "15", "--retries", "2",
                     "-f", format,
                     "-o", File(dir, "$id.%(ext)s").absolutePath,
                     "https://www.youtube.com/watch?v=$id",
-                ))
+                )
+                downloader.run(args) { line ->
+                    val size = announced(line)
+                    if (download != null && size != null) {
+                        download.size = size
+                        download.told.countDown()
+                    }
+                }
             }
-            if (dir == streamDir || dir == lightDir) prune(dir, keep = 30)
+            // A song already here starts at once, so a good many are kept.
+            if (dir == streamDir || dir == lightDir) prune(dir, keep = 60)
             // Videos are large: only the last few are kept.
             if (dir == videoDir) prune(dir, keep = 4)
             return find(dir, id) ?: throw IllegalStateException("Download produced no file")

@@ -64,10 +64,18 @@ function useSeekDrag(progress: number) {
   };
 }
 
+/**
+ * The song's length. Before it has loaded (the app just opened where you left
+ * off) the one the song came with is shown, not 0:00.
+ */
+function useDuration() {
+  return usePlayerStore((s) => s.duration || s.tracks[s.currentIndex]?.duration || 0);
+}
+
 /** The one in the bar at the bottom: seeks when you let go. */
 export function BarSeek({ track }: { track: Track | undefined }) {
   const progress = usePlayerStore((s) => s.progress);
-  const duration = usePlayerStore((s) => s.duration);
+  const duration = useDuration();
   const drag = useSeekDrag(progress);
   const shown = drag.dragTime ?? progress;
   const live = track?.source === "radio";
@@ -94,7 +102,7 @@ export function BarSeek({ track }: { track: Track | undefined }) {
 /** The one in the full screen player. */
 export function FullSeek({ lyrics }: { lyrics?: Lyrics }) {
   const progress = usePlayerStore((s) => s.progress);
-  const duration = usePlayerStore((s) => s.duration);
+  const duration = useDuration();
   const live = usePlayerStore((s) => s.tracks[s.currentIndex]?.source === "radio");
   const drag = useSeekDrag(progress);
   const shown = drag.dragTime ?? (progress || 0);

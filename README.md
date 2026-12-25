@@ -122,6 +122,10 @@ and recordings over 15 minutes). Volume follows the side buttons.
   number, the end of the song or after three), wake-up alarm with a playlist of
   your choice (if a browser holds its sound back, it starts on your next tap),
   resume where you left off, number keys 0-9 to jump through a song.
+- **Quick to start:** a song plays while it is still downloading, the top search
+  result is fetched before you press it (not on mobile data; the switch is
+  Settings > Preload Next Track), a list downloads a few songs at a time, and
+  recently played songs are kept ready.
 - **Previous queue:** played something else and lost what you had lined up? The
   button in the queue brings it back, at the same song and place (until the app
   closes).
@@ -361,7 +365,9 @@ that same browser (for example both Edge, or both Chrome).
   radio address can never point back into your home network.
 - **Downloads are checked.** The installer's Node.js and yt-dlp are verified
   against the checksums their makers publish. yt-dlp updates itself weekly from
-  its official releases, because YouTube changes often.
+  its official releases, because YouTube changes often. On Windows an unpacked
+  copy of it, which starts much sooner, is fetched from the same releases,
+  checked the same way, and looked at once a day.
 - **No admin rights.** The Windows app installs for your user only.
 
 The installer and the APK are not signed by a paid certificate authority, so

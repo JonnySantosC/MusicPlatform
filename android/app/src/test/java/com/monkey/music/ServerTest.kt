@@ -27,6 +27,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -273,6 +274,64 @@ class ServerTest {
         assertTrue(policy.contains("frame-ancestors 'none'"))
         assertEquals("nosniff", connection.getHeaderField("X-Content-Type-Options"))
         connection.disconnect()
+    }
+
+    private fun open(path: String, range: String? = null): HttpURLConnection {
+        val connection = URL(base + path).openConnection() as HttpURLConnection
+        connection.setRequestProperty("Cookie", "monkey=secret")
+        connection.readTimeout = 10_000
+        range?.let { connection.setRequestProperty("Range", it) }
+        return connection
+    }
+
+    @Test
+    fun a_song_is_sent_on_while_it_downloads() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        downloader.gate = gate
+        val connection = open("/api/stream/vid00000007", range = "bytes=0-")
+        assertEquals(206, connection.responseCode)
+        assertEquals("bytes 0-4999/5000", connection.getHeaderField("Content-Range"))
+        val input = java.io.DataInputStream(connection.inputStream)
+        // The first half is here while the download is still held up.
+        val first = ByteArray(2500)
+        input.readFully(first)
+        assertArrayEquals(tone.copyOf(2500), first)
+        // Keeping it offline meanwhile waits for this download instead of starting another.
+        val kept = java.util.concurrent.CompletableFuture.supplyAsync { get("/api/offline/download/vid00000007").status }
+        gate.countDown()
+        assertArrayEquals(tone.copyOfRange(2500, 5000), input.readBytes())
+        assertEquals(200, kept.get(10, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(1, downloader.calls.count { "-o" in it })
+    }
+
+    @Test
+    fun a_download_that_fails_part_way_ends_the_connection() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        downloader.gate = gate
+        downloader.fails = true
+        val connection = open("/api/stream/vid00000008")
+        assertEquals(200, connection.responseCode)
+        val input = java.io.DataInputStream(connection.inputStream)
+        input.readFully(ByteArray(2500))
+        gate.countDown()
+        val rest = runCatching { input.readBytes().size }
+        // Cut off, not left waiting: an error, or fewer bytes than promised.
+        assertTrue(rest.isFailure || rest.getOrThrow() < 2500)
+        assertFalse(rest.exceptionOrNull() is java.net.SocketTimeoutException)
+    }
+
+    @Test
+    fun a_song_can_be_fetched_before_it_is_asked_for() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        downloader.gate = gate
+        assertTrue(get("/api/stream/vid00000009?warm=1").json().getBoolean("warming"))
+        var waited = 0
+        while (downloader.calls.none { "-o" in it } && waited++ < 50) Thread.sleep(100)
+        // One at a time: a second guess is not fetched alongside it.
+        assertFalse(get("/api/stream/vid00000010?warm=1").json().getBoolean("warming"))
+        gate.countDown()
+        assertArrayEquals(tone, get("/api/stream/vid00000009").body)
+        assertEquals(1, downloader.calls.count { "-o" in it })
     }
 
     @Test
