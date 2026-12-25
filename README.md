@@ -118,7 +118,8 @@ and recordings over 15 minutes). Volume follows the side buttons.
   Loop part (repeat from one press to the next), the words under your finger
   while you drag the seek bar, the time left in the queue and when it ends,
   synced lyrics with timing adjustment, translation into English or Spanish,
-  share cards, floating mini player, sleep timer, wake-up alarm, resume where you left off.
+  share cards, floating mini player, sleep timer, wake-up alarm (if a browser holds its sound back, it starts on your
+  next tap), resume where you left off.
 - **Keep Downloaded:** switch it on for a playlist and its songs are saved for
   offline, including ones you add later (on Wi-Fi only).
 - **Podcasts:** New Episodes lists the last month of the shows you follow, and
