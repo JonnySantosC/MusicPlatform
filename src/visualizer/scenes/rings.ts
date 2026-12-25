@@ -183,7 +183,8 @@ void main() {
   float big = 1.0;
   // Now and then a bead is thrown up towards the eye on a beat.
   if (aDot.z > 0.99) {
-    float leap = clamp(uBeat * 0.6 + uLevel * 0.7, 0.0, 1.0);
+    // Mostly the loudness, which rises smoothly; a beat alone would make them jerk.
+    float leap = clamp(uBeat * 0.2 + uLevel * 1.1, 0.0, 1.0);
     y += 55.0 * leap * fract(aDot.z * 97.0);
     radius *= 1.0 + 0.6 * leap * fract(aDot.z * 31.0);
     big = 1.0 + 8.0 * leap * (0.3 + 0.7 * fract(aDot.z * 53.0));
