@@ -66,3 +66,22 @@ describe("translation and DJ helpers", () => {
     expect(djLine(track, { plays: 6, liked: true, first: false, now })).toContain("keep coming back");
   });
 });
+
+describe("how many songs are asked for", () => {
+  it("is kept between 5 and 50, and 20 when not said", () => {
+    expect(parsePrompt("1 songs of jazz").count).toBe(5);
+    expect(parsePrompt("99 tracks of jazz").count).toBe(50);
+    expect(parsePrompt("jazz").count).toBe(20);
+  });
+});
+
+describe("the DJ's other lines", () => {
+  const track = { id: "a", title: "Song (Official Video)", artist: "Band - Topic", coverUrl: "", audioUrl: "/a" };
+  const line = (plays: number, liked: boolean) => djLine(track, { plays, liked, first: false, now: 0 });
+
+  it("knows a liked song, a new one and any other", () => {
+    expect(line(1, true)).toBe("Here's one of your favourites. Song by Band.");
+    expect(line(0, false)).toBe("Something new for you. Song by Band.");
+    expect(line(2, false)).toBe("Up next, Song by Band.");
+  });
+});

@@ -13,7 +13,9 @@ describe("visualizer choices", () => {
   });
 
   it("stays near the cover's colour, or uses the chosen one", () => {
-    expect(Math.abs(toHsl(paletteAt("cover", cover, 100)[0])[0] - 0) % 346).toBeLessThanOrEqual(14);
+    const hue = toHsl(paletteAt("cover", cover, 100)[0])[0];
+    // Hues go round: 355 is as near to red (0) as 5 is.
+    expect(Math.min(hue, 360 - hue)).toBeLessThanOrEqual(14);
     const [blue] = paletteAt("blue", cover, 0);
     expect(blue[2]).toBeGreaterThan(blue[0]);
     const [gold] = paletteAt("gold", cover, 0);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { usePlayerStore, type Track } from "./store/player";
 import { topArtists } from "./store/library";
 import { noise, SOUNDS, wav } from "./ambient";
@@ -11,6 +11,10 @@ const next = (id: string) => {
   usePlayerStore.getState().playNext(song(id));
   return [queue(), playing()];
 };
+
+// Each case starts from an untouched store.
+const fresh = usePlayerStore.getState();
+beforeEach(() => usePlayerStore.setState(fresh, true));
 
 describe("Play Next", () => {
   it("puts an earlier song right after the one playing", () => {
@@ -50,7 +54,9 @@ describe("background sounds", () => {
       expect(loud).toBeGreaterThan(0.05);
       expect(loud).toBeLessThanOrEqual(1);
       // No jump where the end meets the start, beyond what neighbours have.
-      expect(Math.abs(loop[0] - loop[loop.length - 1])).toBeLessThan(sound === "white" || sound === "rain" ? 1 : 0.2);
+      let step = 0;
+      for (let i = 1; i < loop.length; i++) step = Math.max(step, Math.abs(loop[i] - loop[i - 1]));
+      expect(Math.abs(loop[0] - loop[loop.length - 1])).toBeLessThanOrEqual(step);
     }
     const file = new DataView(wav(new Float32Array([0, 1, -1])));
     expect([file.byteLength, file.getInt16(46, true), file.getInt16(48, true)]).toEqual([50, 32767, -32767]);

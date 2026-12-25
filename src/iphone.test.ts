@@ -47,8 +47,20 @@ describe("sharing a song", () => {
 describe("closing a prompted playlist while it searches", () => {
   it("ends quietly", async () => {
     const stop = new AbortController();
-    stop.abort();
+    let asked = 0;
+    // The panel is closed while the first search is still on its way.
+    vi.stubGlobal("fetch", (_: string, init?: { signal?: AbortSignal }) => {
+      asked += 1;
+      return new Promise((_, fail) => {
+        init?.signal?.addEventListener("abort", () => fail(new DOMException("closed", "AbortError")));
+        queueMicrotask(() => stop.abort());
+      });
+    });
     const made = await generatePlaylist("chill jazz", { useTaste: false, onProgress: () => {}, signal: stop.signal });
     expect(made.tracks).toEqual([]);
+    // No search was started after it was closed.
+    expect(asked).toBeGreaterThan(0);
+    expect(asked).toBeLessThanOrEqual(2);
+    vi.unstubAllGlobals();
   });
 });

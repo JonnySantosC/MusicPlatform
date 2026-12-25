@@ -52,6 +52,23 @@ describe("the second copy on the device", () => {
     expect(used.getItem("monkey-music-store-v10")).toBe("mine");
   });
 
+  it("keeps what fits when there is not room for all of it", () => {
+    const small = storage();
+    const put = small.setItem.bind(small);
+    const full = new Proxy(small, {
+      get: (target, key) =>
+        key === "setItem"
+          ? (k: string, v: string) => {
+              if (k.startsWith("monkey-music-store")) throw new Error("full");
+              put(k, v);
+            }
+          : Reflect.get(target, key),
+    });
+    expect(restore(full, JSON.parse(snapshot(storage(saved))!))).toBe(true);
+    expect(full.getItem("monkey-profiles")).toBe('{"current":"u1"}');
+    expect(full.getItem("monkey-music-store-v10")).toBeNull();
+  });
+
   it("takes only Monkey Music's own text from a copy", () => {
     const empty = storage();
     expect(restore(empty, { items: { "other-app": "z", "monkey-music-keys": "k", "monkey-profiles": 5 } })).toBe(false);

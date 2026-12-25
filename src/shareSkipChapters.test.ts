@@ -1,9 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { listMessage, readList, LIST_PREFIX, MAX_SHARED } from "./shareList";
 import { jumpFrom, loadSegments, type Segments } from "./segments";
 import { chapterTrack } from "./books";
 import { pickNextIndex, type Track } from "./store/player";
 import { sanitizePersisted } from "./store/sanitize";
+
+// Put back even when a check fails, so one failure does not bring down the rest.
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const song = (n: number, extra: Partial<Track> = {}): Track => ({
   id: `video${String(n).padStart(6, "0")}`,
@@ -79,8 +85,6 @@ describe("skipping the talking", () => {
     await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
     loadSegments("video000009");
     expect(fetch).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
   });
 
   it("ignores marks made on a different upload", () => {

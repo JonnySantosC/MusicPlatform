@@ -7,7 +7,7 @@ import { es } from "./es";
 const screens = import.meta.glob("../**/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 /** Names that are the same in every language, and the picker's two-language heading. */
-const SAME = /^(Monkey|Monkey Music|YouTube Music|Internet Archive|exportify\.app|EQ|FX|FX \/ EQ|QR|DJ|AI|Language|Idioma)$/;
+const SAME = /^(\(Ctrl\+B\)|Monkey|Monkey Music|YouTube Music|Internet Archive|exportify\.app|EQ|FX|FX \/ EQ|QR|DJ|AI|Language|Idioma)$/;
 const SHOWN = new Set(["title", "aria-label", "placeholder", "alt", "label", "sub", "confirmLabel", "hint"]);
 
 function untranslated(path: string, source: string) {
@@ -17,11 +17,34 @@ function untranslated(path: string, source: string) {
     const words = text.replace(/&\w+;/g, " ").trim();
     if (/[A-Za-z]{2}/.test(words) && !SAME.test(words)) found.push(`${path}: ${words}`);
   };
+  /** The words an expression can put on screen: not those given to a function, or compared. */
+  const shown = (node: ts.Expression | undefined) => {
+    if (!node) return;
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) check(node.text);
+    else if (ts.isTemplateExpression(node)) {
+      check(node.head.text);
+      node.templateSpans.forEach((span) => {
+        shown(span.expression);
+        check(span.literal.text);
+      });
+    } else if (ts.isParenthesizedExpression(node)) shown(node.expression);
+    else if (ts.isConditionalExpression(node)) [node.whenTrue, node.whenFalse].forEach(shown);
+    else if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind;
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) shown(node.right);
+      else if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken || op === ts.SyntaxKind.PlusToken) {
+        shown(node.left);
+        shown(node.right);
+      }
+    }
+  };
   const visit = (node: ts.Node) => {
     if (ts.isJsxText(node)) check(node.text);
-    if (ts.isJsxAttribute(node) && SHOWN.has(node.name.getText()) && node.initializer && ts.isStringLiteral(node.initializer)) {
-      check(node.initializer.text);
+    if (ts.isJsxAttribute(node) && SHOWN.has(node.name.getText()) && node.initializer) {
+      if (ts.isStringLiteral(node.initializer)) check(node.initializer.text);
+      else if (ts.isJsxExpression(node.initializer)) shown(node.initializer.expression);
     }
+    if (ts.isJsxExpression(node) && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) shown(node.expression);
     ts.forEachChild(node, visit);
   };
   visit(file);

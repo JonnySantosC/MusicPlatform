@@ -520,9 +520,14 @@ class MonkeyServer(
     private fun page(path: String): Response {
         val clean = path.trimStart('/').ifEmpty { "index.html" }
         if (clean.split("/").any { it == ".." }) return error(404, "Not found")
-        val name = if (files.open(clean)?.use { true } == true) clean else if (!clean.contains('.')) "index.html" else return error(404, "Not found")
-        val stream = files.open(name) ?: return error(404, "Not found")
-        val data = stream.use { it.readBytes() }
+        // Opened once: a page of the app (no dot) is served by index.html.
+        var name = clean
+        var stream = files.open(name)
+        if (stream == null && !clean.contains('.')) {
+            name = "index.html"
+            stream = files.open(name)
+        }
+        val data = stream?.use { it.readBytes() } ?: return error(404, "Not found")
         val mime = when (name.substringAfterLast('.')) {
             "html" -> "text/html; charset=utf-8"
             "js" -> "text/javascript; charset=utf-8"

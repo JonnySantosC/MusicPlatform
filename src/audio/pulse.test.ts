@@ -45,6 +45,9 @@ describe("what the background moves to", () => {
 
   it("moves as much for a quiet recording as for a loud one", () => {
     const soft = onThePulse(0.15);
+    const loud = onThePulse(1);
+    expect(Math.abs(soft.loud - loud.loud)).toBeLessThan(0.1);
+    expect(Math.abs(soft.quiet - loud.quiet)).toBeLessThan(0.1);
     expect(soft.loud - soft.quiet).toBeGreaterThan(0.5);
     expect(soft.hits).toBeGreaterThanOrEqual(11);
   });

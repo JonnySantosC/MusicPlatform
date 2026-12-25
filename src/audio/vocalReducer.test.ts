@@ -9,6 +9,12 @@ describe("spotting a mono recording", () => {
     expect(listen(Array(8).fill([0, 0.2])).mono).toBe(true);
   });
 
+  it("stays decided through a silence, until the sides differ", () => {
+    const decided = Array<[number, number]>(8).fill([0, 0.2]);
+    expect(listen([...decided, [0, 0.001]]).mono).toBe(true);
+    expect(listen([...decided, [0.05, 0.2]]).mono).toBe(false);
+  });
+
   it("is not fooled by silence or a stereo song", () => {
     expect(listen(Array(20).fill([0, 0.001])).mono).toBe(false);
     expect(listen([...Array(7).fill([0, 0.2]), [0.05, 0.2], [0, 0.2]]).mono).toBe(false);

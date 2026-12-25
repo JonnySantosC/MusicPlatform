@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 35
         // Always higher than the last build, so it installs as an update.
-        // Minutes since 2020, so two builds in the same hour still differ.
+        // Minutes since 2020, so builds made a minute or more apart differ.
         versionCode = ((System.currentTimeMillis() - 1_577_836_800_000) / 60_000).toInt()
         versionName = "1.0"
     }

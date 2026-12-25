@@ -13,7 +13,7 @@ const show = (id: string): Show => ({ id, title: `Show ${id}`, author: "A", artw
 const store = () => usePlayerStore.getState();
 
 describe("speed for each show", () => {
-  beforeEach(() => usePlayerStore.setState({ playbackRate: 1.25, showSpeeds: {}, currentIndex: 0 }));
+  beforeEach(() => usePlayerStore.setState({ playbackRate: 1.25, showSpeeds: {}, currentIndex: 0, tracks: [] }));
   const episode = episodeTrack(show("1"), { guid: "a", title: "One", date: null, duration: 0, description: "" });
 
   it("keeps a show's speed apart from music's", () => {
