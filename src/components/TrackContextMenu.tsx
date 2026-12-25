@@ -63,6 +63,9 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   const blocked = usePlayerStore((s) => isBlocked(track, s));
   const leftOutOfMixes = usePlayerStore((s) => s.tasteSkips.includes(track.id));
   const computer = useUiStore((s) => Boolean(s.remote?.player));
+  // Followed while the menu is open: the song can change under it.
+  const isPlayingThis = usePlayerStore((s) => s.tracks[s.currentIndex]?.id === track.id);
+  const offlineOnly = usePlayerStore((s) => s.offlineOnly);
   const panel = useRef<HTMLDivElement>(null);
   // Where the keyboard was, to go back there.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -142,7 +145,8 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
   }
 
   function removeFromPlaylist(id: string) {
-    const before = player.playlists.find((p) => p.id === id)?.tracks;
+    // As it is now: songs may have been added since the menu opened.
+    const before = usePlayerStore.getState().playlists.find((p) => p.id === id)?.tracks;
     if (!before) return;
     player.removeTrackFromPlaylist(id, track.id);
     pushUndo(tr("Removed from the playlist"), () => {
@@ -208,15 +212,15 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       )}
       {hasArtist &&
         entry(<User size={14} />, tr("Go to Artist"), () => useUiStore.getState().openArtist(track.artist))}
-      {hasArtist && navigator.onLine && !player.offlineOnly &&
+      {hasArtist && navigator.onLine && !offlineOnly &&
         entry(<Disc3 size={14} />, tr("Go to Album"), () => void goToAlbum(track))}
       {!spoken && entry(<Info size={14} />, tr("Song Info"), () => useUiStore.getState().showInfo(track))}
-      {!spoken && mayBeVideo(track) && !player.offlineOnly &&
+      {!spoken && mayBeVideo(track) && !offlineOnly &&
         entry(<Music2 size={14} />, tr("Song Version..."), () => useUiStore.getState().setSongVersionFor(track))}
       {track.source !== "radio" &&
         entry(<Timer size={14} />, tr("Start and Stop Times..."), () => useUiStore.getState().setTimesFor(track))}
       {entry(<Share2 size={14} />, tr("Share Song"), () => void shareSong(track))}
-      {player.tracks[player.currentIndex]?.id === track.id &&
+      {isPlayingThis &&
         track.source !== "radio" &&
         entry(<Bookmark size={14} />, tr("Bookmark This Moment"), () => bookmarkNow(track.id))}
       {track.source === "youtube" &&

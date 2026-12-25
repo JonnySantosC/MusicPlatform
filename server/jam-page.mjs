@@ -139,7 +139,14 @@ export const JAM_PAGE = `<!doctype html>
     }
   });
 
+  // Every 4 seconds while the Jam answers. Once it stops, less and less
+  // often, down to once a minute, so a page left open does not drain the phone.
+  let misses = 0;
+  let next = 0;
   async function refresh() {
+    clearTimeout(next);
+    // Not while the page is put away: it asks again when looked at.
+    if (document.hidden) return;
     try {
       const res = await fetch(base + "/state");
       if (!res.ok) throw new Error();
@@ -148,12 +155,16 @@ export const JAM_PAGE = `<!doctype html>
         ? state.nowPlaying.title + " - " + state.nowPlaying.artist
         : t("Nothing yet. Add the first song!");
       $("queue").replaceChildren(...state.queue.map((song) => row(song, false)));
+      misses = 0;
     } catch {
+      misses += 1;
       $("now").textContent = t("The Jam has ended.");
     }
+    clearTimeout(next);
+    next = setTimeout(refresh, Math.min(60000, 4000 * 2 ** misses));
   }
+  document.addEventListener("visibilitychange", () => document.hidden || refresh());
   refresh();
-  setInterval(refresh, 4000);
 </script>
 </body>
 </html>`;

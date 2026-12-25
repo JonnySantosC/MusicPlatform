@@ -326,7 +326,7 @@ export function sanitizePersisted(data: unknown) {
     localTracks: list(data.localTracks, toTracks),
     songTrims: record(data.songTrims, toTrims),
     eqBands,
-    eqPreset: str(data.eqPreset),
+    eqPreset: str(data.eqPreset)?.slice(0, MAX_EQ_NAME),
     customEqPresets: list(data.customEqPresets, toEqPresets),
     lyricOffsets: record(data.lyricOffsets, toLyricOffsets),
     showSpeeds: record(data.showSpeeds, (v) =>
@@ -355,7 +355,7 @@ export function sanitizePersisted(data: unknown) {
     visualLyrics: bool(data.visualLyrics),
     recentSearches: list(data.recentSearches, toSearches),
     monoAudio: bool(data.monoAudio),
-    localFolder: str(data.localFolder),
+    localFolder: str(data.localFolder)?.slice(0, 4096),
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),
     showLyrics: bool(data.showLyrics),
@@ -379,7 +379,7 @@ export function sanitizePersisted(data: unknown) {
     iosEffects: bool(data.iosEffects),
     lockLyrics: bool(data.lockLyrics),
     notKept: list(data.notKept, (v) => (v as unknown[]).filter((id): id is string => typeof id === "string").slice(-500)),
-    dataSaver: ["off", "mobile", "always"].includes(data.dataSaver as string) ? (data.dataSaver as "off") : undefined,
+    dataSaver: (["off", "mobile", "always"] as const).find((choice) => choice === data.dataSaver),
   };
 
   return Object.fromEntries(

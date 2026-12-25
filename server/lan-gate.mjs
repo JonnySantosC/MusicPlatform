@@ -32,6 +32,25 @@ export const isLoopbackAddress = (address) => ["127.0.0.1", "::1", "::ffff:127.0
  * Returns a check that answers the request itself when it is not allowed in.
  * With `manifestFile`, a phone that adds Monkey Music to its Home Screen keeps the key.
  */
+const MOST_GUESSERS = 500;
+
+/**
+ * Makes room among those who guessed wrong. Anyone still shut out is kept for
+ * as long as possible, so a crowd of new addresses cannot wipe their count.
+ */
+export function forget(wrong, now, most = MOST_GUESSERS) {
+  const shutOut = (tries) => tries.filter((at) => now - at < 60_000).length >= TRIES_PER_MINUTE;
+  for (const [from, tries] of wrong) {
+    if (wrong.size <= most) return;
+    if (!shutOut(tries)) wrong.delete(from);
+  }
+  // Every one of them is shut out: the oldest goes.
+  for (const from of wrong.keys()) {
+    if (wrong.size <= most) return;
+    wrong.delete(from);
+  }
+}
+
 export function createLanGate(key, { manifestFile } = {}) {
   const wrong = new Map();
   // Compared as bytes: a guess with accents has more bytes than characters.
@@ -90,8 +109,9 @@ export function createLanGate(key, { manifestFile } = {}) {
     }
     if (given !== null || cookie) {
       recent.push(now);
+      wrong.delete(from); // put back at the end: the newest
       wrong.set(from, recent);
-      if (wrong.size > 500) wrong.clear();
+      if (wrong.size > MOST_GUESSERS) forget(wrong, now);
     }
     return refuse(res, 403, "This Monkey Music is locked. Open the full link shown on the computer, under Library.");
   };

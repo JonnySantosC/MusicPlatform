@@ -43,16 +43,15 @@ export function useSwipeDown(onDown: () => void) {
   // bounces the screen and snaps it back before it can fade. Only a listener
   // that is allowed to cancel the touch can stop that.
   const ref = useCallback((el: HTMLElement | null) => {
-    el?.addEventListener(
-      "touchmove",
-      (e) => {
-        const from = start.current;
-        if (!from || e.touches.length !== 1 || !e.cancelable) return;
-        const dy = e.touches[0].clientY - from.y;
-        if (dy >= 0 && dy >= Math.abs(e.touches[0].clientX - from.x)) e.preventDefault();
-      },
-      { passive: false }
-    );
+    if (!el) return;
+    const hold = (e: TouchEvent) => {
+      const from = start.current;
+      if (!from || e.touches.length !== 1 || !e.cancelable) return;
+      const dy = e.touches[0].clientY - from.y;
+      if (dy >= 0 && dy >= Math.abs(e.touches[0].clientX - from.x)) e.preventDefault();
+    };
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => el.removeEventListener("touchmove", hold);
   }, []);
   return {
     ref,

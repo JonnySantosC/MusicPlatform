@@ -2,6 +2,14 @@ package com.monkey.music.server
 
 import java.io.InputStream
 
+/** Makes room in a full cache by dropping what was put in longest ago, and only that. */
+fun <V> MutableMap<String, Pair<Long, V>>.dropOldest(most: Int) {
+    while (size > most) {
+        val oldest = entries.minByOrNull { it.value.first } ?: return
+        remove(oldest.key)
+    }
+}
+
 /** Runs yt-dlp. On the phone this is youtubedl-android. */
 interface Downloader {
     /** Runs yt-dlp and returns what it printed. Throws if it fails. */

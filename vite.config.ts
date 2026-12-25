@@ -21,7 +21,7 @@ function stampServiceWorker(buildId: string): Plugin {
       const assets = fs.readdirSync(assetDir).map((f) => JSON.stringify(`/assets/${f}`));
       const source = fs
         .readFileSync(swFile, "utf8")
-        .replace("__MONKEY_BUILD_ID__", buildId)
+        .replaceAll("__MONKEY_BUILD_ID__", buildId)
         .replace("/*__MONKEY_PRECACHE__*/", assets.join(", "));
       fs.writeFileSync(swFile, source);
     },

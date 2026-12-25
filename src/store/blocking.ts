@@ -17,6 +17,15 @@ export interface BlockList {
 export const artistName = (raw: string) => raw.replace(/\s*-\s*topic$/i, "").trim();
 export const artistKey = (raw: string) => artistName(raw).toLowerCase();
 
+// A block list is replaced, never changed, so its names are worked out once.
+const namesOf = new WeakMap<string[], Set<string>>();
+
+function blockedKeys(artists: string[]): Set<string> {
+  let keys = namesOf.get(artists);
+  if (!keys) namesOf.set(artists, (keys = new Set(artists.map(artistKey))));
+  return keys;
+}
+
 export function isBlocked(
   track: Pick<Track, "id" | "artist">,
   list: BlockList,
@@ -25,6 +34,5 @@ export function isBlocked(
   const song = list.blockedSongs?.[track.id];
   if (song && (song.until === null || song.until > now)) return true;
   if (!list.blockedArtists?.length) return false;
-  const key = artistKey(track.artist);
-  return list.blockedArtists.some((name) => artistKey(name) === key);
+  return blockedKeys(list.blockedArtists).has(artistKey(track.artist));
 }

@@ -1,6 +1,6 @@
 // The Home page. It listens to the player itself, so a like or a new play redraws
 // this page rather than the whole app.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Clock, Heart, Loader2, Pause, Play, Radio, Save, Sparkles } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { HomeShelves } from "./HomeShelves";
@@ -16,26 +16,8 @@ import { getDailyMixes } from "../dailyMixes";
 import { greeting } from "../homeCards";
 import { profileId, readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
+import { useHour } from "../useHour";
 import { tr, locale } from "../i18n";
-
-/** The time, moved on when the hour changes: an app left open says the right greeting. */
-function useHour() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const look = () =>
-      setNow((before) => {
-        const time = new Date();
-        return time.getHours() === before.getHours() && time.toDateString() === before.toDateString() ? before : time;
-      });
-    const timer = window.setInterval(look, 60_000);
-    document.addEventListener("visibilitychange", look);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", look);
-    };
-  }, []);
-  return now;
-}
 
 export function HomePage({ isMobile }: { isMobile: boolean }) {
   const { currentTrack, isPlaying, liked, recentlyPlayed, playCounts, favoriteTracks, queued, glass } = usePlayerStore(
@@ -61,10 +43,13 @@ export function HomePage({ isMobile }: { isMobile: boolean }) {
   // Read again on each visit, so a new name shows; the time moves by itself.
   const now = useHour();
   const hello = useMemo(() => greeting(now, readRegistry().list.find((p) => p.id === profileId)?.name), [now]);
-  // "Made For You": personal daily mixes, the same all day.
+  // "Made For You": personal daily mixes, the same all day and new the next.
+  const today = now.toDateString();
   const dailyMixes = useMemo(
     () => getDailyMixes(playCounts, [...new Set(favoriteTracks.map((t) => t.artist).filter(Boolean))]),
-    [playCounts, favoriteTracks]
+    // The mixes turn over at midnight, so the day is what they are made from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [playCounts, favoriteTracks, today]
   );
 
   async function startRadio(customSeed?: string) {

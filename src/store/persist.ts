@@ -180,21 +180,35 @@ export function keepSaved(store: Store) {
   });
 }
 
+// Looked up again when needed: a damaged copy set aside, and which upload
+// plays in place of which video.
+const SPARE_KEYS = [CORRUPT_KEY, "monkey-song-audio-2"];
+
+/** How much listening history is kept, trying less each time there is no room. */
+const HISTORY_WHEN_FULL = [500, 100, 0];
+
 /**
  * Saves, making room if the storage is full, and returns what was written.
- * Throws if it still cannot.
+ * Only what can be done without is given up, never likes or playlists. Throws if
+ * it still cannot.
  */
-function writeSaved(snapshot: Partial<PlayerState>) {
+export function writeSaved(snapshot: Partial<PlayerState>, storage: Storage = window.localStorage) {
+  const put = (data: Partial<PlayerState>) => {
+    const text = JSON.stringify(data);
+    storage.setItem(PERSIST_KEY, text);
+    return text;
+  };
   try {
-    const text = JSON.stringify(snapshot);
-    window.localStorage.setItem(PERSIST_KEY, text);
-    return text;
+    return put(snapshot);
   } catch {
-    // A set-aside damaged copy first, then the oldest listening history.
-    window.localStorage.removeItem(CORRUPT_KEY);
-    const trimmed = { ...snapshot, playHistory: snapshot.playHistory?.slice(0, 500) };
-    const text = JSON.stringify(trimmed);
-    window.localStorage.setItem(PERSIST_KEY, text);
-    return text;
+    for (const key of SPARE_KEYS) storage.removeItem(key);
   }
+  for (const most of HISTORY_WHEN_FULL) {
+    try {
+      return put({ ...snapshot, playHistory: snapshot.playHistory?.slice(0, most) });
+    } catch {
+      // still no room: give up more of the history
+    }
+  }
+  return put({ ...snapshot, playHistory: [], recentlyPlayed: [], recentSearches: [] });
 }

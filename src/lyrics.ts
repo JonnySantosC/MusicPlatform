@@ -175,7 +175,8 @@ export function useLyrics(track: Track | null): Lyrics {
       }
     };
     // The length is part of the question: give the player a moment to learn it,
-    // so that a song is not asked about twice.
+    // so that a song is usually asked about once. One whose length takes longer
+    // is shown without it, then asked about again with it for a better match.
     const wait = duration ? null : window.setTimeout(() => void load(), 2500);
     if (wait === null) void load();
     return () => {

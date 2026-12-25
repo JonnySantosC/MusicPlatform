@@ -160,9 +160,16 @@ class PlaybackService : Service() {
         return Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, icon), title, pending).build()
     }
 
-    /** Pauses for phone calls and other players. */
+    /**
+     * Pauses for phone calls and other players. Given back on pause and asked
+     * for again on play: once another app has taken it for good, keeping the old
+     * request would have Monkey Music play over that app.
+     */
     private fun updateFocus(playing: Boolean) {
-        if (playing && focus == null) {
+        if (!playing) {
+            focus?.let { audio.abandonAudioFocusRequest(it) }
+            focus = null
+        } else if (focus == null) {
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setOnAudioFocusChangeListener { change ->

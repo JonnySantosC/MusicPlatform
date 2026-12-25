@@ -256,8 +256,8 @@ class Lyrics(private val web: Web, private val downloader: Downloader) {
         )))
         val words = captionTrack(info)?.let { address -> get(address)?.let { captionsToLrc(JSONObject(it)) } }
         val found = JSONObject().put("syncedLyrics", words ?: JSONObject.NULL)
-        if (captioned.size > 100) captioned.clear()
         captioned[id] = System.currentTimeMillis() to found
+        captioned.dropOldest(100)
         return found
     }
 

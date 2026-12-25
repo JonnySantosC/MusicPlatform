@@ -4,7 +4,12 @@
 # limit, and the device log is recorded as it happens, so a dead emulator is
 # reported instead of waited on.
 set -u
-APK="$(ls app/build/outputs/apk/debug/*x86_64*.apk)"
+apks=(app/build/outputs/apk/debug/*x86_64*.apk)
+if [ "${#apks[@]}" -ne 1 ] || [ ! -f "${apks[0]}" ]; then
+  echo "Expected one x86_64 debug APK, found: ${apks[*]}"
+  exit 1
+fi
+APK="${apks[0]}"
 adb() { timeout 120 adb "$@"; }
 
 adb install -r "$APK" || exit 1

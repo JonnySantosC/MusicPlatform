@@ -6,6 +6,7 @@ export function createMonkeyApiMiddleware(options?: {
 }): (req: IncomingMessage, res: ServerResponse, next?: () => void) => Promise<void>;
 export function killAllChildren(): void;
 export function downloaderReady(): Promise<void>;
+export function isDeleted(root: string): boolean;
 export function keepUnpacked(dir: string, options?: unknown): boolean;
 export function installedHere(env?: Record<string, string | undefined>, platform?: string): boolean;
 export function updateYtDlp(run?: unknown): Promise<boolean>;

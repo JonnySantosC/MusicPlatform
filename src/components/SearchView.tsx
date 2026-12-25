@@ -1,5 +1,5 @@
 import { listen, voiceSupported } from "../voice";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Search,
   Loader2,
@@ -39,6 +39,11 @@ const offlineFlags = (list: Track[]) =>
 
 /** Kept outside the page, so leaving it and coming back cannot revive an old one. */
 const newestSearch: { id: number; abort?: AbortController; loadingMore?: boolean } = { id: 0 };
+
+function watchStorage(changed: () => void) {
+  window.addEventListener("storage", changed);
+  return () => window.removeEventListener("storage", changed);
+}
 
 export function SearchView() {
   const { query, source: sourceMode, results, lossless = false, asked = "", next, more = "idle" } = useUiStore((s) => s.search);
@@ -217,7 +222,8 @@ export function SearchView() {
   // With several users the file may be someone else's: only your own list says
   // what you have downloaded.
   const mineOffline = usePlayerStore((s) => s.offlineTracks);
-  const [several] = useState(() => readRegistry().list.length > 1);
+  // Read again when another window adds or removes a user.
+  const several = useSyncExternalStore(watchStorage, () => readRegistry().list.length > 1);
 
   // Downloads are also added and removed elsewhere (a song's menu, Downloads):
   // the computer is asked again which of these it has.

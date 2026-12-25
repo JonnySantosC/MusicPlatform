@@ -5,6 +5,7 @@ import com.monkey.music.server.PHONE_MOST
 import com.monkey.music.server.Song
 import com.monkey.music.server.MediaFile
 import com.monkey.music.server.DeviceMusic
+import com.monkey.music.server.dropOldest
 import com.monkey.music.server.Translator
 import com.monkey.music.server.NewestFirst
 import com.monkey.music.server.isGone
@@ -332,6 +333,16 @@ class ServerTest {
         gate.countDown()
         assertArrayEquals(tone, get("/api/stream/vid00000009").body)
         assertEquals(1, downloader.calls.count { "-o" in it })
+    }
+
+    @Test
+    fun a_full_cache_drops_only_the_oldest() {
+        val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Int>>()
+        for (i in 1..5) {
+            cache["k$i"] = i.toLong() to i
+            cache.dropOldest(3)
+        }
+        assertEquals(setOf("k3", "k4", "k5"), cache.keys.toSet())
     }
 
     @Test

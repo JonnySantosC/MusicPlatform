@@ -8,6 +8,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
 import { tr, trn } from "../i18n";
+import { useHour } from "../useHour";
 
 export function SmartPlaylistsView() {
   const library = usePlayerStore(
@@ -24,7 +25,8 @@ export function SmartPlaylistsView() {
     }))
   );
   const [openId, setOpenId] = useState("on-repeat");
-  const [now] = useState(() => Date.now());
+  // Moves on with the hour, so a page left open over midnight is not yesterday's.
+  const now = useHour().getTime();
 
   const blockedSongs = usePlayerStore((s) => s.blockedSongs);
   const blockedArtists = usePlayerStore((s) => s.blockedArtists);

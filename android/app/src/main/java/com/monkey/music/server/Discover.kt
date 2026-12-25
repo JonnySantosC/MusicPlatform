@@ -197,8 +197,8 @@ class Discover(private val web: Web) {
     private fun <T : Any> cached(key: String, load: () -> T): T {
         cache[key]?.let { (at, value) -> if (System.currentTimeMillis() - at < 15 * 60_000) return value as T }
         val value = load()
-        if (cache.size > 100) cache.clear()
         cache[key] = System.currentTimeMillis() to value
+        cache.dropOldest(100)
         return value
     }
 

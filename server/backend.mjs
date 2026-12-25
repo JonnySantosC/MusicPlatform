@@ -92,12 +92,21 @@ const rootsReady = (async () => {
     const raw = await fsp.readFile(ROOTS_FILE, "utf8");
     const arr = JSON.parse(raw);
     if (Array.isArray(arr)) {
-      arr.forEach((r) => {
-        if (typeof r === "string" && r.trim()) allowedLocalRoots.add(path.resolve(r));
-      });
+      const listed = arr.filter((r) => typeof r === "string" && r.trim()).map((r) => path.resolve(r));
+      const kept = listed.filter((root) => !isDeleted(root));
+      kept.forEach((root) => allowedLocalRoots.add(root));
+      if (kept.length !== listed.length) await saveRoots();
     }
   } catch {}
 })();
+
+/**
+ * A scanned folder that was deleted or renamed. One that is only out of reach
+ * (a USB drive or network folder not connected) is not: its parent is missing too.
+ */
+export function isDeleted(root) {
+  return !fs.existsSync(root) && path.dirname(root) !== root && fs.existsSync(path.dirname(root));
+}
 
 async function saveRoots() {
   try {
@@ -191,7 +200,9 @@ export function updateYtDlp(run = execFile) {
         done(!err);
       })
     );
-  })();
+    // A program that cannot even be started (locked by a virus scanner, say)
+    // is a failed update, not something every later search has to fail on.
+  })().catch(() => false);
   return updating;
 }
 
@@ -206,13 +217,14 @@ export function keepYtDlpFresh(stamp, run) {
     } catch {}
     if (freshening || Date.now() - last < 7 * 24 * 60 * 60 * 1000) return;
     freshening = true;
-    // Remembered only once it has worked: a failure (offline) is tried again.
-    if (await updateYtDlp(run)) {
-      try {
-        fs.writeFileSync(stamp, String(Date.now()));
-      } catch {}
+    try {
+      // Remembered only once it has worked: a failure (offline) is tried again.
+      if (await updateYtDlp(run)) fs.writeFileSync(stamp, String(Date.now()));
+    } catch {
+      // The stamp could not be written: it is simply checked again.
+    } finally {
+      freshening = false;
     }
-    freshening = false;
   };
   check();
   setInterval(check, 6 * 60 * 60 * 1000).unref();

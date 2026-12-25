@@ -128,8 +128,8 @@ function Game() {
       {!round ? (
         <p className="sheet-note">
           {offlineOnly
-            ? tr("Offline Only is on: download at least {CHOICES} different songs to play.", { CHOICES })
-            : tr("Play or like at least {CHOICES} different songs, then come back for a round.", { CHOICES })}
+            ? tr("Offline Only is on: download at least {choices} different songs to play.", { choices: CHOICES })
+            : tr("Play or like at least {choices} different songs, then come back for a round.", { choices: CHOICES })}
         </p>
       ) : (
         <>

@@ -22,6 +22,7 @@ import { Releases } from "./Releases";
 import { buildDrive } from "../dailyDrive";
 import { HOME_CARDS, type HomeCard } from "../homeCards";
 import { tr, trn } from "../i18n";
+import { useHour } from "../useHour";
 
 const SIZES = [["large", tr("Large")], ["compact", tr("Compact")]] as const;
 
@@ -39,7 +40,8 @@ export function HomeShelves() {
     }))
   );
   const pins = usePlayerStore((s) => s.pins);
-  const [now] = useState(() => Date.now());
+  // Moves on with the hour, so a page left open over midnight is not yesterday's.
+  const now = useHour().getTime();
   const [busy, setBusy] = useState(false);
   const flowTune = usePlayerStore((s) => s.flowTune);
   const djOn = useUiStore((s) => s.djOn);

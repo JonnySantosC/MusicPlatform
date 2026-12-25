@@ -264,7 +264,6 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
       return (await feed(id)).episodes.find((e) => e.guid === guid)?.url ?? null;
     },
 
-    /** Streams a radio station or episode through to the player. */
     /** Downloads a file from outside to `target`: all of it, or nothing. */
     async save(address, target, max = 500 * 1024 * 1024) {
       const upstream = await external(address, { headers: HEADERS, signal: AbortSignal.timeout(10 * 60 * 1000) });
@@ -289,6 +288,7 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
       }
     },
 
+    /** Streams a radio station or episode through to the player. */
     async pipe(address, req, res) {
       // Left already, while the address was being looked up: ask for nothing.
       if (res.destroyed) return;

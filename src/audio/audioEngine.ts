@@ -25,7 +25,10 @@ const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 type DeckName = "A" | "B";
 
-/** The bars are not drawn on a phone-sized screen, so they are not worked out. */
+/**
+ * The bars are not drawn on a phone-sized screen, so they are not worked out.
+ * A live list, not a reading taken once: ".matches" follows the window.
+ */
 const phoneWidth = typeof window !== "undefined" ? window.matchMedia?.("(max-width: 899.98px)") : undefined;
 
 class AudioEngine {

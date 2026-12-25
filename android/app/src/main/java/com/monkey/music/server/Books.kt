@@ -44,8 +44,8 @@ class Books(private val web: Web) {
     private fun <T : Any> cached(key: String, life: Long, load: () -> T): T {
         cache[key]?.let { (at, value) -> if (System.currentTimeMillis() - at < life) return value as T }
         val value = load()
-        if (cache.size > 200) cache.clear()
         cache[key] = System.currentTimeMillis() to value
+        cache.dropOldest(200)
         return value
     }
 

@@ -79,10 +79,17 @@ function host(signal: AbortSignal): () => void {
   let sent = { key: "", position: 0, at: 0, playing: false };
   let due: number | null = null;
 
+  // Asked several times a second, so the queue is only read when it has changed.
+  let queue: { tracks: Track[]; at: number; key: string } = { tracks: [], at: -1, key: "" };
+  const comingKey = (s: { tracks: Track[]; currentIndex: number }) => {
+    if (queue.tracks !== s.tracks || queue.at !== s.currentIndex) {
+      queue = { tracks: s.tracks, at: s.currentIndex, key: waitingAfter(s).map((t) => t.id).join("|") };
+    }
+    return queue.key;
+  };
   const keyOf = () => {
     const s = usePlayerStore.getState();
-    const coming = waitingAfter(s).map((t) => t.id);
-    return [s.tracks[s.currentIndex]?.id, s.isPlaying, s.volume, Math.round(s.duration), rateOf(s), mayStart(), ...coming].join("|");
+    return [s.tracks[s.currentIndex]?.id, s.isPlaying, s.volume, Math.round(s.duration), rateOf(s), mayStart(), comingKey(s)].join("|");
   };
 
   const report = () => {

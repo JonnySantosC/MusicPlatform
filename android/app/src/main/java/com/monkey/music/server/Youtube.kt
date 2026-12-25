@@ -197,8 +197,8 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
                 "ytsearch$count:$query", "--flat-playlist", "--dump-single-json", "--no-warnings",
             ))))
         }
-        if (searches.size > 60) searches.clear()
         searches[key] = System.currentTimeMillis() to found
+        searches.dropOldest(60)
         return found
     }
 
