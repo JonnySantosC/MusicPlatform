@@ -101,7 +101,9 @@ and recordings over 15 minutes). Volume follows the side buttons.
   find,
   sort, shuffle and Keep Downloaded in Liked Music; find in Downloads; pick several songs at once to play next, move to a
   playlist or remove; reshuffle what is up next; import from YouTube Music,
-  Spotify CSV, M3U or a text list, export to CSV; pins; undo for removals.
+  Spotify CSV, M3U or a text list, export to CSV; pins; undo for removals. Smart
+  playlists, artist pages, your scanned music, the list of playlists, saved albums
+  and followed artists can be sorted too, and turned round.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
   session; leave a song or a whole playlist out of your mixes (sleep sounds,
   the children's songs) without deleting anything.
@@ -153,9 +155,9 @@ and recordings over 15 minutes). Volume follows the side buttons.
   same song is found and put in its place.
 - **iPhone and iPad:** press and hold a song for its menu.
 - **Compact Mode:** smaller Home boxes, and tighter lists and settings.
-- **Phones:** a floating glass tab bar (with Playlists) that folds into the
-  page you are on while music plays, with the player beside it; press it to
-  open it again. Tap or swipe up on the player for full screen (swipe down to
+- **Phones:** a floating glass tab bar (with Playlists). In a phone browser it
+  folds into the page you are on while music plays, with the player beside it
+  (press it to open it again); in the Android app it stays put. Tap or swipe up on the player for full screen (swipe down to
   leave it). Swipe a song right to
   queue it or left to like it; double-tap the big cover to like. On Android,
   press and hold the app's icon for Search, Liked Music, Playlists and
