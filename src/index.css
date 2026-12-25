@@ -1919,9 +1919,10 @@ body.has-bottom-nav {
   --dock-bottom: max(8px, calc(var(--safe-bottom) - 12px));
   --dock-side: 10px;
 }
-/* Android's navigation bar has buttons in it: stay above all of it. */
+/* The Android app keeps one still dock instead (see "The Android app's dock"). */
 body.has-bottom-nav.android-edge {
-  --dock-bottom: calc(var(--safe-bottom) + 6px);
+  --dock-bottom: var(--safe-bottom);
+  --dock-side: 0px;
 }
 .bottom-nav {
   position: fixed;
@@ -1976,7 +1977,7 @@ body.has-bottom-nav.android-edge {
   border-color: rgba(255, 255, 255, 0.28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.25);
 }
-.has-bottom-nav footer {
+.has-bottom-nav:where(:not(.android-edge)) footer {
   left: calc(var(--dock-side) + var(--safe-left)) !important;
   right: calc(var(--dock-side) + var(--safe-right)) !important;
   bottom: calc(var(--dock-bottom) + 70px) !important;
@@ -1984,12 +1985,12 @@ body.has-bottom-nav.android-edge {
   border-radius: 31px !important;
   padding: 0 12px 0 9px !important;
 }
-.has-bottom-nav footer img {
+.has-bottom-nav:where(:not(.android-edge)) footer img {
   width: 44px !important;
   height: 44px !important;
   border-radius: 50% !important;
 }
-.has-bottom-nav footer .btn-glass {
+.has-bottom-nav:where(:not(.android-edge)) footer .btn-glass {
   border-radius: 50% !important;
 }
 /* A shade behind the glass, so the page under it never competes with the song
@@ -1999,8 +2000,8 @@ body.has-bottom-nav.android-edge {
   background-color: rgba(10, 12, 28, 0.55) !important;
 }
 /* The fold, and back. */
-.has-bottom-nav .bottom-nav,
-.has-bottom-nav footer {
+.has-bottom-nav:where(:not(.android-edge)) .bottom-nav,
+.has-bottom-nav:where(:not(.android-edge)) footer {
   transition:
     width 0.46s cubic-bezier(0.32, 0.72, 0, 1),
     left 0.46s cubic-bezier(0.32, 0.72, 0, 1),
@@ -2423,6 +2424,45 @@ body.immersive .ios-hint {
   }
   .now-playing-disc-stage {
     width: min(210px, 30vw, 56dvh) !important;
+  }
+}
+
+/* ---------- The Android app's dock ---------- */
+/* One dock with the player above it, flush with the edge of the screen, and
+   neither of them moves. */
+.has-bottom-nav.android-edge .bottom-nav {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: calc(60px + var(--safe-bottom));
+  padding: 0 calc(4px + var(--safe-right)) var(--safe-bottom) calc(4px + var(--safe-left));
+  border-radius: 0 !important;
+  border-width: 1px 0 0 !important;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.has-bottom-nav.android-edge footer {
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(60px + var(--safe-bottom)) !important;
+  border-radius: 22px 22px 0 0 !important;
+  border-width: 1px 0 0 !important;
+  padding-left: calc(14px + var(--safe-left)) !important;
+  padding-right: calc(14px + var(--safe-right)) !important;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* The two bars share one line, so the page keeps its height. */
+  .has-bottom-nav.android-edge .bottom-nav {
+    left: 50%;
+    padding-left: 4px;
+  }
+  .has-bottom-nav.android-edge footer {
+    right: 50% !important;
+    bottom: 0 !important;
+    height: calc(60px + var(--safe-bottom)) !important;
+    padding: 0 10px var(--safe-bottom) calc(10px + var(--safe-left)) !important;
+    border-radius: 22px 0 0 0 !important;
   }
 }
 

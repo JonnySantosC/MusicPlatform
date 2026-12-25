@@ -1,6 +1,6 @@
-// Phones: tabs along the bottom, with everything else under "More". While a
-// song plays the tabs fold into the one you are on, beside the player; a press
-// on it brings them all back.
+// Phones: tabs along the bottom, with everything else under "More". In a phone
+// browser, while a song plays the tabs fold into the one you are on, beside the
+// player; a press on it brings them all back. In the Android app they stay put.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Compass, EyeOff, Home, Library, ListMusic, Menu, Search, Settings,
@@ -40,6 +40,7 @@ function useFolded() {
   const sideways = useSyncExternalStore(watchSideways, () => window.matchMedia(SIDEWAYS).matches);
 
   useEffect(() => {
+    if (isAndroidApp()) return;
     const playing = () => {
       const s = usePlayerStore.getState();
       return s.isPlaying && s.tracks.length > 0;
