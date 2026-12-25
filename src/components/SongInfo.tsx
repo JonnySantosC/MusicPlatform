@@ -5,6 +5,7 @@ import { useUiStore } from "../store/ui";
 import { artistName } from "../store/blocking";
 import type { Track } from "../store/player";
 import { Modal } from "./Modal";
+import { SongHistory } from "./SongHistory";
 import { tr, said } from "../i18n";
 
 interface Credits {
@@ -49,6 +50,7 @@ function Sheet({ track }: { track: Track }) {
         <strong>{track.title}</strong>
         <div style={{ opacity: 0.7 }}>{artistName(track.artist)}</div>
       </div>
+      <SongHistory track={track} />
       {!state ? (
         <div className="sheet-status">
           <Loader2 size={15} className="spin" /> {tr("Looking it up...")}

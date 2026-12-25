@@ -113,6 +113,9 @@ export function useShortcuts(setShortcutsOpen: React.Dispatch<React.SetStateActi
         s.cycleRepeat();
       } else if (e.key.toLowerCase() === "s") {
         useUiStore.getState().go("stats");
+      } else if (/^[0-9]$/.test(e.key)) {
+        // 0 is the start, 5 the middle. A live station has no middle.
+        if (s.duration > 0 && s.tracks[s.currentIndex]?.source !== "radio") audioEngine.seek((s.duration * Number(e.key)) / 10);
       } else if (e.key === "Escape") {
         useUiStore.getState().setDrawer(null);
         useUiStore.getState().closeMenu();

@@ -15,13 +15,33 @@ export function totalTime(tracks: { duration?: number }[]) {
   return minutes < 60 ? tr("{n} min", { n: minutes }) : tr("{h} hr {m} min", { h: Math.floor(minutes / 60), m: minutes % 60 });
 }
 
-export type SongSort = "custom" | "title" | "artist" | "duration";
+export type SongSort = "custom" | "title" | "artist" | "duration" | "plays" | "recent";
+
+/** What "Most played" and "Recently played" go by: a number for each song. */
+export function songScores(
+  sort: SongSort,
+  playCounts: Record<string, { count: number }>,
+  history: { id: string; at: number }[]
+): Map<string, number> {
+  const scores = new Map<string, number>();
+  if (sort === "plays") for (const [id, p] of Object.entries(playCounts)) scores.set(id, p.count);
+  if (sort === "recent") for (const { id, at } of history) scores.set(id, Math.max(at, scores.get(id) ?? 0));
+  return scores;
+}
 
 /** The songs matching what was typed, in the chosen order. */
-export function arrange<T extends { title: string; artist: string; duration?: number }>(songs: T[], query: string, sort: SongSort) {
+export function arrange<T extends { id?: string; title: string; artist: string; duration?: number }>(
+  songs: T[],
+  query: string,
+  sort: SongSort,
+  scores?: ReadonlyMap<string, number>
+) {
   const q = query.trim().toLowerCase();
   const found = q ? songs.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q)) : songs;
   if (sort === "custom") return found;
+  const score = (t: T) => scores?.get(t.id ?? "") ?? 0;
+  // Highest first; songs with the same number keep their own order.
+  if (sort === "plays" || sort === "recent") return [...found].sort((a, b) => score(b) - score(a));
   return [...found].sort((a, b) =>
     sort === "duration" ? (a.duration ?? 0) - (b.duration ?? 0) : a[sort].localeCompare(b[sort])
   );

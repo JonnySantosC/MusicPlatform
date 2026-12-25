@@ -7,7 +7,7 @@ import {
 import { shuffleForPlay, usePlayerStore, type Playlist, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isBlocked } from "../store/blocking";
-import { arrange, extraCopies, putBack, totalTime, type SongSort } from "../utils/list";
+import { arrange, extraCopies, putBack, songScores, totalTime, type SongSort } from "../utils/list";
 import { useSelection } from "../useSelection";
 import { BulkBar } from "./BulkBar";
 import { FolderPicker } from "./FolderPicker";
@@ -74,7 +74,9 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const [adding, setAdding] = useState(false);
 
   const tracks = playlist.tracks;
-  const view = arrange(tracks, query, sort);
+  const playCounts = usePlayerStore((s) => s.playCounts);
+  const history = usePlayerStore((s) => s.playHistory);
+  const view = arrange(tracks, query, sort, songScores(sort, playCounts, history));
   const draggable = sort === "custom" && !query.trim() && !pick.selecting;
   const chosen = view.filter((t) => pick.has(t.id));
 
@@ -364,6 +366,8 @@ function Contents({ playlist }: { playlist: Playlist }) {
             <option value="title">{tr("Title")}</option>
             <option value="artist">{tr("Artist")}</option>
             <option value="duration">{tr("Length")}</option>
+            <option value="plays">{tr("Most played")}</option>
+            <option value="recent">{tr("Recently played")}</option>
           </select>
         </div>
       )}

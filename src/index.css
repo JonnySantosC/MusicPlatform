@@ -4222,3 +4222,8 @@ section.home-empty {
 .history-day .section-title {
   margin-bottom: 0;
 }
+
+/* Your history with a song, in Song info. */
+.song-history { display: grid; gap: 4px; font-size: 0.82rem; opacity: 0.9; }
+.song-history-lists { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.song-history-lists button { padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; }

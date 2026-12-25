@@ -219,6 +219,11 @@ export interface PlayerState {
   tasteSkips: string[];
   /** Sleep timer option: pause when the current song finishes. */
   sleepAtTrackEnd: boolean;
+  /** With the above: how many songs are still to finish before pausing. */
+  sleepSongsLeft: number;
+  /** The queue you had before this one, until the app closes. */
+  lastQueue: LastQueue | null;
+  restoreLastQueue: () => void;
 
   /** Saved moments, newest first. */
   bookmarks: Bookmark[];
@@ -232,7 +237,7 @@ export interface PlayerState {
   setDataSaver: (value: DataSaver) => void;
   toggleSkipTalking: () => void;
   toggleSongForVideos: () => void;
-  sleepAfterTrack: () => void;
+  sleepAfterTrack: (songs?: number) => void;
   setCurrentIndex: (index: number) => void;
   setIsPlaying: (playing: boolean) => void;
   setBuffering: (buffering: boolean, text?: string) => void;
@@ -493,6 +498,21 @@ const safeInitialIndex = Math.min(
   Math.max(0, (persisted.tracks?.length ?? 1) - 1)
 );
 
+export interface LastQueue {
+  tracks: Track[];
+  currentIndex: number;
+  progress: number;
+}
+
+/** The queue about to be replaced, kept so it can be brought back. */
+function keepQueue(s: { tracks: Track[]; currentIndex: number; progress: number }, next: Track[]): { lastQueue?: LastQueue } {
+  if (!s.tracks.length) return {};
+  const ids = new Set(next.map((t) => t.id));
+  // Another song of the same list picked is not a new queue.
+  if (ids.size === s.tracks.length && s.tracks.every((t) => ids.has(t.id))) return {};
+  return { lastQueue: { tracks: s.tracks, currentIndex: s.currentIndex, progress: s.progress } };
+}
+
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   tracks: persisted.tracks ?? [],
   currentIndex: safeInitialIndex,
@@ -588,6 +608,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   offlineTracks: persisted.offlineTracks ?? {},
   autoOfflineLikes: persisted.autoOfflineLikes ?? false,
   sleepAtTrackEnd: false,
+  sleepSongsLeft: 0,
+  lastQueue: null,
+  restoreLastQueue: () =>
+    set((s) => {
+      const last = s.lastQueue;
+      if (!last) return s;
+      return {
+        tracks: last.tracks, currentIndex: last.currentIndex, progress: last.progress,
+        isPlaying: true, buffering: true, bufferingText: tr("Loading track..."),
+        queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + 1,
+        // Pressing again goes back to the one being left.
+        lastQueue: null, ...keepQueue(s, last.tracks),
+      };
+    }),
 
   markDownloaded: (track) =>
     set((s) => ({
@@ -614,7 +648,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   toggleSkipTalking: () => set((s) => ({ skipTalking: !s.skipTalking })),
   songForVideos: persisted.songForVideos ?? true,
   toggleSongForVideos: () => set((s) => ({ songForVideos: !s.songForVideos })),
-  sleepAfterTrack: () => set({ sleepAtTrackEnd: true, sleepEndsAt: null }),
+  sleepAfterTrack: (songs = 1) => set({ sleepAtTrackEnd: true, sleepSongsLeft: Math.max(1, Math.round(songs) || 1), sleepEndsAt: null }),
 
   setCurrentIndex: (index) => {
     const tracks = get().tracks;
@@ -715,7 +749,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const startId = list[Math.min(Math.max(0, startIndex), list.length - 1)].id;
     const tracks = uniqueById(list);
     const currentIndex = Math.max(0, tracks.findIndex((t) => t.id === startId));
-    set((s) => ({ tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + (byItself ? 0 : 1) }));
+    set((s) => ({ ...keepQueue(s, tracks), tracks, currentIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + (byItself ? 0 : 1) }));
   },
 
   playNext: (track) => {
@@ -870,7 +904,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   clearQueue: () =>
-    set((s) => ({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, duration: 0, buffering: false, pickEpoch: s.pickEpoch + 1 })),
+    set((s) => ({ ...keepQueue(s, []), tracks: [], currentIndex: 0, isPlaying: false, progress: 0, duration: 0, buffering: false, pickEpoch: s.pickEpoch + 1 })),
 
   toggleFavorite: (track) =>
     set((s) => {
@@ -1109,7 +1143,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const pl = get().playlists.find((p) => p.id === playlistId);
     if (!pl || !pl.tracks.length) return;
     const safeIndex = Math.min(Math.max(0, startIndex), pl.tracks.length - 1);
-    set((s) => ({ tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + 1 }));
+    set((s) => ({ ...keepQueue(s, pl.tracks), tracks: [...pl.tracks], currentIndex: safeIndex, isPlaying: true, progress: 0, buffering: true, bufferingText: tr("Loading track..."), queueEpoch: s.queueEpoch + 1, pickEpoch: s.pickEpoch + 1 }));
   },
 
   setEQBand: (bandIndex, value) =>
@@ -1162,8 +1196,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }),
 
   startSleepTimer: (minutes) =>
-    set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false }),
-  clearSleepTimer: () => set({ sleepEndsAt: null, sleepAtTrackEnd: false }),
+    set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false, sleepSongsLeft: 0 }),
+  clearSleepTimer: () => set({ sleepEndsAt: null, sleepAtTrackEnd: false, sleepSongsLeft: 0 }),
   setSleepFadeSeconds: (sec) => set({ sleepFadeSeconds: Math.max(0, Math.min(20, sec)) }),
   setLocalFolder: (localFolder) => set({ localFolder }),
 

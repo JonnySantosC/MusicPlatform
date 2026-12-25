@@ -17,6 +17,7 @@ const PERSONAL = [
   LIBRARY_KEY, "monkey-music-store", `${LIBRARY_KEY}-unreadable-backup`, "monkey-music-resume",
   "monkey-podcast-progress", "monkey-discover-weekly", "monkey-folders-shut", "monkey-blend-name",
   "monkey-blend-id", "monkey-blend-lists", "monkey-quiz-best", "monkey-books", "monkey-books-kept", "monkey-language",
+  "monkey-alarm-list",
 ];
 
 export interface Profile {

@@ -354,7 +354,9 @@ class AudioEngine {
       }
 
       const state = usePlayerStore.getState();
-      if (state.sleepAtTrackEnd) {
+      if (state.sleepAtTrackEnd && state.sleepSongsLeft > 1) {
+        usePlayerStore.setState({ sleepSongsLeft: state.sleepSongsLeft - 1 });
+      } else if (state.sleepAtTrackEnd) {
         state.clearSleepTimer();
         state.setIsPlaying(false);
         publishAudioLevel(0, 0, 0);

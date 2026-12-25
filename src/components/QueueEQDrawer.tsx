@@ -1,17 +1,7 @@
 import { useState } from "react";
 import { Reorder } from "framer-motion";
 import {
-  X,
-  GripVertical,
-  Trash2,
-  Sliders,
-  ListMusic,
-  Play,
-  Radio,
-  Sparkles,
-  Shuffle,
-  CheckSquare,
-  RefreshCw, ListPlus,
+  X, GripVertical, Trash2, Sliders, ListMusic, Play, Radio, Sparkles, Shuffle, CheckSquare, RefreshCw, ListPlus, History,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { EQ_PRESETS, usePlayerStore } from "../store/player";
@@ -20,7 +10,7 @@ import { pushToast, pushUndo } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
 import { MoreButton } from "./SongActions";
 import { useUiStore } from "../store/ui";
-import { cancelAlarm, setAlarm } from "../alarm";
+import { alarmList, cancelAlarm, setAlarm, setAlarmList } from "../alarm";
 import { songMenu } from "../songMenu";
 import { useSelection } from "../useSelection";
 import { inOrderOf } from "../utils/list";
@@ -106,6 +96,9 @@ export function QueueEQDrawer({
 
   const [presetName, setPresetName] = useState("");
   const alarmAt = useUiStore((s) => s.alarmAt);
+  const hasLastQueue = usePlayerStore((s) => s.lastQueue !== null);
+  const playlists = usePlayerStore((s) => s.playlists);
+  const [wakeTo, setWakeTo] = useState(alarmList);
   const [alarmTime, setAlarmTime] = useState("07:00");
 
   function handleSavePreset(e: React.SyntheticEvent) {
@@ -260,6 +253,24 @@ export function QueueEQDrawer({
               </button>
             )}
 
+            {hasLastQueue && (
+              <button
+                className="btn-glass"
+                style={{ ...miniPillBtn, display: "flex", alignItems: "center", gap: "6px" }}
+                title={tr("Bring back the queue you had before")}
+                onClick={() => {
+                  void audioEngine.unlock();
+                  pick.stop();
+                  usePlayerStore.getState().restoreLastQueue();
+                  // Carry on from where that song was left.
+                  const { progress } = usePlayerStore.getState();
+                  if (progress > 3) audioEngine.seek(progress);
+                }}
+              >
+                <History size={13} /> {tr("Previous queue")}
+              </button>
+            )}
+
             {tracks.length > 0 && (
               <ConfirmButton
                 onConfirm={() => {
@@ -355,6 +366,25 @@ export function QueueEQDrawer({
                 <button className="btn-glass" style={miniPillBtn} onClick={() => setAlarm(alarmTime)}>
                   {tr("Set")}
                 </button>
+              )}
+              {playlists.length > 0 && (
+                <select
+                  className="text-input"
+                  style={{ padding: "3px 8px", fontSize: "0.76rem", maxWidth: "100%" }}
+                  aria-label={tr("Wake up to")}
+                  value={playlists.some((p) => p.id === wakeTo) ? wakeTo : ""}
+                  onChange={(e) => {
+                    setWakeTo(e.target.value);
+                    setAlarmList(e.target.value);
+                  }}
+                >
+                  <option value="">{tr("Wake up to what is queued")}</option>
+                  {playlists.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {tr("Wake up to {name}", { name: p.name })}
+                    </option>
+                  ))}
+                </select>
               )}
             </div>
 

@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { arrange, type SongSort } from "../utils/list";
+import { arrange, songScores, type SongSort } from "../utils/list";
 import { Heart, Play, Shuffle, HardDriveDownload, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore } from "../store/player";
@@ -39,7 +39,12 @@ export function LikedView() {
   const [sort, setSort] = useState<SongSort>("custom");
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
-  const likedTracks = useMemo(() => arrange(allLiked, typed, sort), [allLiked, typed, sort]);
+  const playCounts = usePlayerStore((s) => s.playCounts);
+  const history = usePlayerStore((s) => s.playHistory);
+  const likedTracks = useMemo(
+    () => arrange(allLiked, typed, sort, songScores(sort, playCounts, history)),
+    [allLiked, typed, sort, playCounts, history]
+  );
 
   function playLiked(from: number) {
     void audioEngine.unlock();
@@ -119,6 +124,8 @@ export function LikedView() {
             <option value="title">{tr("Title")}</option>
             <option value="artist">{tr("Artist")}</option>
             <option value="duration">{tr("Length")}</option>
+            <option value="plays">{tr("Most played")}</option>
+            <option value="recent">{tr("Recently played")}</option>
           </select>
         </div>
       )}

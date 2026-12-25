@@ -118,8 +118,17 @@ and recordings over 15 minutes). Volume follows the side buttons.
   Loop part (repeat from one press to the next), the words under your finger
   while you drag the seek bar, the time left in the queue and when it ends,
   synced lyrics with timing adjustment, translation into English or Spanish,
-  share cards, floating mini player, sleep timer, wake-up alarm (if a browser holds its sound back, it starts on your
-  next tap), resume where you left off.
+  share cards, floating mini player, sleep timer (15, 30 or 60 minutes, your own
+  number, the end of the song or after three), wake-up alarm with a playlist of
+  your choice (if a browser holds its sound back, it starts on your next tap),
+  resume where you left off, number keys 0-9 to jump through a song.
+- **Previous queue:** played something else and lost what you had lined up? The
+  button in the queue brings it back, at the same song and place (until the app
+  closes).
+- **You and a song:** Song Info shows how often you have played it, when you
+  last did and which playlists hold it.
+- **Sort by habit:** playlists and Liked Music can be ordered by Most Played or
+  Recently Played.
 - **Keep Downloaded:** switch it on for a playlist and its songs are saved for
   offline, including ones you add later (on Wi-Fi only).
 - **Podcasts:** New Episodes lists the last month of the shows you follow, and

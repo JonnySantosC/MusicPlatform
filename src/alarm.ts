@@ -8,9 +8,29 @@ import { nextAt } from "./picking";
 import { isBlocked } from "./store/blocking";
 import { shuffled } from "./utils/list";
 import { tr } from "./i18n";
+import { scoped } from "./profiles";
 
 const KEY = "monkey-alarm";
+const LIST_KEY = scoped("monkey-alarm-list");
 let timer: number | null = null;
+
+/** The playlist chosen to wake up to, or "" for whatever is queued. */
+export function alarmList(): string {
+  try {
+    return window.localStorage.getItem(LIST_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAlarmList(id: string) {
+  try {
+    if (id) window.localStorage.setItem(LIST_KEY, id);
+    else window.localStorage.removeItem(LIST_KEY);
+  } catch {
+    // storage full: the queue wakes you instead
+  }
+}
 
 /** How long a browser is given to start the sound, or to refuse to. */
 const SETTLE = 2000;
@@ -65,7 +85,11 @@ async function ring() {
   // The quiz and Samples keep the player quiet: an alarm must not be kept quiet.
   useUiStore.getState().setGameOpen(false);
   useUiStore.getState().setSamplesOpen(false);
-  if (usePlayerStore.getState().tracks.length) usePlayerStore.getState().setIsPlaying(true);
+  const state = usePlayerStore.getState();
+  const chosen = state.playlists.find((p) => p.id === alarmList())?.tracks.filter((t) => !isBlocked(t, state));
+  // A playlist that was deleted or emptied falls back to the queue.
+  if (chosen?.length) state.replaceQueueAndPlay(chosen, 0, true);
+  else if (state.tracks.length) state.setIsPlaying(true);
   else {
     await playFlow();
     if (!usePlayerStore.getState().tracks.length) playSaved();

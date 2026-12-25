@@ -9,16 +9,19 @@ import { miniPillBtn } from "./miniPill";
 import { tr } from "../i18n";
 
 export function SleepTimer() {
-  const { sleepEndsAt, sleepAtTrackEnd, sleepAfterTrack, startSleepTimer, clearSleepTimer } = usePlayerStore(
+  const { sleepEndsAt, sleepAtTrackEnd, sleepSongsLeft, sleepAfterTrack, startSleepTimer, clearSleepTimer } = usePlayerStore(
     useShallow((s) => ({
       sleepEndsAt: s.sleepEndsAt,
       sleepAtTrackEnd: s.sleepAtTrackEnd,
+      sleepSongsLeft: s.sleepSongsLeft,
       sleepAfterTrack: s.sleepAfterTrack,
       startSleepTimer: s.startSleepTimer,
       clearSleepTimer: s.clearSleepTimer,
     }))
   );
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [own, setOwn] = useState("");
+  const minutes = Math.round(Number(own));
 
   useEffect(() => {
     if (!sleepEndsAt) return;
@@ -55,7 +58,7 @@ export function SleepTimer() {
       >
         <Moon size={14} /> {tr("Sleep Timer")}{" "}
         {remainingMinutes !== null ? tr("({remainingMinutes}m left)", { remainingMinutes }) : ""}
-        {sleepAtTrackEnd ? tr("(end of song)") : ""}
+        {sleepAtTrackEnd ? (sleepSongsLeft > 1 ? tr("(after {n} songs)", { n: sleepSongsLeft }) : tr("(end of song)")) : ""}
       </div>
       <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
         {[15, 30, 60].map((m) => (
@@ -76,11 +79,47 @@ export function SleepTimer() {
             sleepAfterTrack();
             pushToast(tr("Pausing when this song ends"), "info");
           }}
-          className={`btn-glass ${sleepAtTrackEnd ? "btn-glass-active" : ""}`}
+          className={`btn-glass ${sleepAtTrackEnd && sleepSongsLeft <= 1 ? "btn-glass-active" : ""}`}
           style={miniPillBtn}
         >
           {tr("End of song")}
         </button>
+        <button
+          onClick={() => {
+            sleepAfterTrack(3);
+            pushToast(tr("Pausing after {n} songs", { n: 3 }), "info");
+          }}
+          className="btn-glass"
+          style={miniPillBtn}
+        >
+          {tr("3 songs")}
+        </button>
+        <form
+          style={{ display: "flex", gap: "6px" }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!(minutes >= 1 && minutes <= 600)) return;
+            startSleepTimer(minutes);
+            setOwn("");
+            pushToast(tr("Sleep timer set for {m}m", { m: minutes }), "info");
+          }}
+        >
+          <input
+            type="number"
+            min={1}
+            max={600}
+            inputMode="numeric"
+            className="text-input"
+            style={{ width: "70px", padding: "3px 8px", fontSize: "0.76rem" }}
+            aria-label={tr("Your own number of minutes")}
+            placeholder={tr("min")}
+            value={own}
+            onChange={(e) => setOwn(e.target.value)}
+          />
+          <button type="submit" className="btn-glass" style={miniPillBtn} disabled={!(minutes >= 1 && minutes <= 600)}>
+            {tr("Set")}
+          </button>
+        </form>
         {(sleepEndsAt || sleepAtTrackEnd) && (
           <button
             onClick={clearSleepTimer}

@@ -9,6 +9,7 @@ export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () =
   const keys = [
     [tr("Space"), tr("Play / Pause")],
     ["← / →", tr("Seek -5s / +5s")],
+    ["0 – 9", tr("Jump to that part of the song")],
     ["Shift + ← / →", tr("Previous / Next Track")],
     ["↑ / ↓", tr("Volume Up / Down")],
     ["M", tr("Mute / Unmute")],
