@@ -7,6 +7,8 @@ import { isChapter } from "../offline";
 import { PlaylistFolders } from "./PlaylistFolders";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { Collection } from "./Collection";
+import { arrangePlaylists, PLAYLIST_SORTS, useSorting } from "../sorting";
+import { SortControl } from "./SortControl";
 import { tr, trn } from "../i18n";
 
 const songs = (count: number) => trn(count, "{n} song", "{n} songs");
@@ -20,6 +22,7 @@ export function PlaylistsView() {
   const downloaded = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => !isChapter({ id })).length);
   const chapters = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => isChapter({ id })).length);
   const [name, setName] = useState("");
+  const sort = useSorting("playlists", PLAYLIST_SORTS);
 
   function create(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -58,11 +61,25 @@ export function PlaylistsView() {
         </button>
       </form>
 
+      {playlists.length > 1 && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <SortControl
+            label={tr("Sort playlists")}
+            sort={sort}
+            options={[
+              ["custom", tr("Date created")],
+              ["name", tr("Name")],
+              ["songs", tr("Most songs")],
+            ]}
+          />
+        </div>
+      )}
+
       <div className="playlist-rows">
         {row("liked", tr("Liked Music"), songs(liked), <Heart size={18} />, () => useUiStore.getState().go("liked"))}
         {row("downloaded", tr("Downloaded"), [songs(downloaded), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : ""].filter(Boolean).join(tr(" and ")), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
         <PlaylistFolders
-          playlists={playlists}
+          playlists={arrangePlaylists(playlists, sort.by, sort.reverse)}
           item={(p) => {
             const cover = p.cover ?? p.tracks[0]?.coverUrl;
             return row(p.id, p.name, songs(p.tracks.length), cover ? <img src={cover} alt="" /> : <ListMusic size={18} />, () =>

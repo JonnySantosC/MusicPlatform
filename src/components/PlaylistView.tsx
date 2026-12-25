@@ -7,7 +7,9 @@ import {
 import { shuffleForPlay, usePlayerStore, type Playlist, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { isBlocked } from "../store/blocking";
-import { arrange, extraCopies, putBack, songScores, totalTime, type SongSort } from "../utils/list";
+import { arrange, extraCopies, putBack, songScores, totalTime, turned, type SongSort } from "../utils/list";
+import { useSorting } from "../sorting";
+import { SortControl } from "./SortControl";
 import { useSelection } from "../useSelection";
 import { BulkBar } from "./BulkBar";
 import { FolderPicker } from "./FolderPicker";
@@ -52,6 +54,8 @@ async function sendPlaylist(name: string, tracks: Track[]) {
   }
 }
 
+const SORTS: readonly SongSort[] = ["custom", "title", "artist", "duration", "plays", "recent"];
+
 export function PlaylistView() {
   const playlistId = useUiStore((s) => s.playlistId);
   const playlist = usePlayerStore((s) => s.playlists.find((p) => p.id === playlistId));
@@ -64,7 +68,7 @@ export function PlaylistView() {
 
 function Contents({ playlist }: { playlist: Playlist }) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SongSort>("custom");
+  const sort = useSorting(`playlist:${playlist.id}`, SORTS);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState("");
   const [enhancing, setEnhancing] = useState(false);
@@ -76,8 +80,8 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const tracks = playlist.tracks;
   const playCounts = usePlayerStore((s) => s.playCounts);
   const history = usePlayerStore((s) => s.playHistory);
-  const view = arrange(tracks, query, sort, songScores(sort, playCounts, history));
-  const draggable = sort === "custom" && !query.trim() && !pick.selecting;
+  const view = turned(arrange(tracks, query, sort.by, songScores(sort.by, playCounts, history)), sort.reverse);
+  const draggable = sort.by === "custom" && !sort.reverse && !query.trim() && !pick.selecting;
   const chosen = view.filter((t) => pick.has(t.id));
 
   function removeChosen() {
@@ -356,19 +360,18 @@ function Contents({ playlist }: { playlist: Playlist }) {
             className="text-input"
             style={{ flex: 1, minWidth: "180px" }}
           />
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SongSort)}
-            aria-label={tr("Sort playlist")}
-            className="text-input"
-          >
-            <option value="custom">{tr("My order")}</option>
-            <option value="title">{tr("Title")}</option>
-            <option value="artist">{tr("Artist")}</option>
-            <option value="duration">{tr("Length")}</option>
-            <option value="plays">{tr("Most played")}</option>
-            <option value="recent">{tr("Recently played")}</option>
-          </select>
+          <SortControl
+            label={tr("Sort playlist")}
+            sort={sort}
+            options={[
+              ["custom", tr("My order")],
+              ["title", tr("Title")],
+              ["artist", tr("Artist")],
+              ["duration", tr("Length")],
+              ["plays", tr("Most played")],
+              ["recent", tr("Recently played")],
+            ]}
+          />
         </div>
       )}
 

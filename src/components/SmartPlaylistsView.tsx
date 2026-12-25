@@ -9,6 +9,11 @@ import { pushToast } from "../utils/toast";
 import { TrackRow } from "./TrackRow";
 import { tr, trn } from "../i18n";
 import { useHour } from "../useHour";
+import { arrange, turned } from "../utils/list";
+import { useSorting } from "../sorting";
+import { SortControl } from "./SortControl";
+
+const SORTS = ["custom", "title", "artist", "duration"] as const;
 
 export function SmartPlaylistsView() {
   const library = usePlayerStore(
@@ -35,6 +40,9 @@ export function SmartPlaylistsView() {
     [library, now, blockedSongs, blockedArtists]
   );
   const active = lists.find((l) => l.id === openId) ?? lists[0];
+  // Each list keeps its own choice; what is on screen is what plays and is saved.
+  const sort = useSorting(`smart:${active.id}`, SORTS);
+  const shown = turned(arrange(active.tracks, "", sort.by), sort.reverse);
 
   const play = (list: Track[], start = 0) => {
     void audioEngine.unlock();
@@ -98,15 +106,15 @@ export function SmartPlaylistsView() {
       ) : (
         <>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button onClick={() => play(active.tracks)} style={primaryPill}>
+            <button onClick={() => play(shown)} style={primaryPill}>
               <Play size={15} fill="#0a0a0f" /> {tr("Play")}
             </button>
-            <button onClick={() => play(shuffleForPlay(active.tracks))} className="btn-glass" style={pill}>
+            <button onClick={() => play(shuffleForPlay(shown))} className="btn-glass" style={pill}>
               <Shuffle size={15} /> {tr("Shuffle")}
             </button>
             <button
               onClick={() => {
-                usePlayerStore.getState().createPlaylistWithTracks(active.name, active.tracks);
+                usePlayerStore.getState().createPlaylistWithTracks(active.name, shown);
                 pushToast(tr("Saved \"{name}\" to your playlists", { name: active.name }), "success");
               }}
               className="btn-glass"
@@ -114,10 +122,22 @@ export function SmartPlaylistsView() {
             >
               <Save size={15} /> {tr("Save as Playlist")}
             </button>
+            {shown.length > 1 && (
+              <SortControl
+                label={tr("Sort songs")}
+                sort={sort}
+                options={[
+                  ["custom", tr("List order")],
+                  ["title", tr("Title")],
+                  ["artist", tr("Artist")],
+                  ["duration", tr("Length")],
+                ]}
+              />
+            )}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {active.tracks.map((track, index) => (
-              <TrackRow key={track.id} track={track} onPlay={() => play(active.tracks, index)} />
+            {shown.map((track, index) => (
+              <TrackRow key={track.id} track={track} onPlay={() => play(shown, index)} />
             ))}
           </div>
         </>

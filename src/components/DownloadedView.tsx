@@ -14,7 +14,9 @@ import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { knownTracks, youtubeTrack } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { isChapter, removeOffline } from "../offline";
-import { arrange } from "../utils/list";
+import { arrange, byName, turned } from "../utils/list";
+import { useSorting } from "../sorting";
+import { SortControl } from "./SortControl";
 import { readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
@@ -30,6 +32,8 @@ interface CachedFile {
   modified: number;
 }
 
+
+const SORTS = ["saved", "title", "artist", "duration", "plays", "size"] as const;
 
 export function DownloadedView() {
   const offlineOnly = usePlayerStore((s) => s.offlineOnly);
@@ -122,18 +126,26 @@ export function DownloadedView() {
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
   const found = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
-  const [order, setOrder] = useState<"saved" | "title" | "artist" | "size">("saved");
+  const order = useSorting("downloads", SORTS);
+  const playCounts = library.playCounts;
   // Books stay together at the end, in chapter order.
-  const shown = [
-    ...found
-      .filter((r) => !isChapter(r.track))
-      .sort((a, b) =>
-        order === "saved" ? (b.file.modified ?? 0) - (a.file.modified ?? 0)
-        : order === "size" ? b.file.size - a.file.size
-        : a.track[order].localeCompare(b.track[order])
-      ),
-    ...found.filter((r) => isChapter(r.track)),
-  ];
+  const inOrder = found
+    .filter((r) => !isChapter(r.track))
+    .sort((a, b) => {
+      switch (order.by) {
+        case "saved":
+          return (b.file.modified ?? 0) - (a.file.modified ?? 0);
+        case "size":
+          return b.file.size - a.file.size;
+        case "duration":
+          return (a.track.duration ?? 0) - (b.track.duration ?? 0);
+        case "plays":
+          return (playCounts[b.track.id]?.count ?? 0) - (playCounts[a.track.id]?.count ?? 0);
+        default:
+          return byName(a.track[order.by], b.track[order.by]) || byName(a.track.title, b.track.title);
+      }
+    });
+  const shown = [...turned(inOrder, order.reverse), ...found.filter((r) => isChapter(r.track))];
   const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
   const chapters = rows.filter((r) => isChapter(r.track)).length;
   const songCount = rows.length - chapters;
@@ -250,12 +262,18 @@ export function DownloadedView() {
                 className="text-input"
                 style={{ flex: 1, minWidth: "180px" }}
               />
-              <select className="text-input" value={order} aria-label={tr("Sort Downloads")} onChange={(e) => setOrder(e.target.value as typeof order)}>
-                <option value="saved">{tr("Recently saved")}</option>
-                <option value="title">{tr("Title")}</option>
-                <option value="artist">{tr("Artist")}</option>
-                <option value="size">{tr("Largest first")}</option>
-              </select>
+              <SortControl
+                label={tr("Sort Downloads")}
+                sort={order}
+                options={[
+                  ["saved", tr("Recently saved")],
+                  ["title", tr("Title")],
+                  ["artist", tr("Artist")],
+                  ["duration", tr("Length")],
+                  ["plays", tr("Most played")],
+                  ["size", tr("Largest first")],
+                ]}
+              />
             </div>
           )}
           <div style={{ display: "flex", gap: "8px" }}>

@@ -5,6 +5,8 @@ import {
   PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, TrendingUp, Users, Wand2,
 } from "lucide-react";
 import { PlaylistFolders } from "./PlaylistFolders";
+import { arrangePlaylists, PLAYLIST_SORTS, useSorting } from "../sorting";
+import { SortControl } from "./SortControl";
 import { usePlayerStore, type Playlist } from "../store/player";
 import { useUiStore, type View } from "../store/ui";
 import { isAndroidApp } from "../android";
@@ -25,6 +27,8 @@ export function Sidebar({ onShowShortcuts }: { onShowShortcuts: () => void }) {
   const remote = useUiStore((s) => s.remote !== null);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState("");
+  const sort = useSorting("playlists", PLAYLIST_SORTS);
+  const listed = arrangePlaylists(playlists, sort.by, sort.reverse);
   const { go, openPlaylist, setPaletteOpen } = useUiStore.getState();
 
   function create(e: React.SyntheticEvent) {
@@ -143,9 +147,23 @@ export function Sidebar({ onShowShortcuts }: { onShowShortcuts: () => void }) {
           </form>
         )}
 
+        {playlists.length > 1 && !rail && (
+          <div className="side-sort">
+            <SortControl
+              label={tr("Sort playlists")}
+              sort={sort}
+              options={[
+                ["custom", tr("Date created")],
+                ["name", tr("Name")],
+                ["songs", tr("Most songs")],
+              ]}
+            />
+          </div>
+        )}
+
         <div className="side-list">
           {rail ? (
-            playlists.map((pl) => {
+            listed.map((pl) => {
               const cover = pl.cover ?? pl.tracks[0]?.coverUrl;
               return (
                 <button
@@ -163,7 +181,7 @@ export function Sidebar({ onShowShortcuts }: { onShowShortcuts: () => void }) {
             <div className="side-none">{tr("No playlists yet. Click + above or save from any track.")}</div>
           ) : (
             <PlaylistFolders
-              playlists={playlists}
+              playlists={listed}
               item={(pl) => (
                 <SidePlaylist
                   key={pl.id}

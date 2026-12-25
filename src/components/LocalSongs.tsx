@@ -4,10 +4,14 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { ListPlus, Play, Shuffle, Trash2 } from "lucide-react";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
-import { arrange } from "../utils/list";
+import { arrange, songScores, turned, type SongSort } from "../utils/list";
+import { useSorting } from "../sorting";
+import { SortControl } from "./SortControl";
 import { ConfirmButton } from "./ConfirmButton";
 import { TrackRow } from "./TrackRow";
 import { tr } from "../i18n";
+
+const SORTS: readonly SongSort[] = ["custom", "title", "artist", "duration", "plays", "recent"];
 
 /** How many rows are added at a time: a folder can hold thousands. */
 const STEP = 50;
@@ -17,7 +21,13 @@ export function LocalSongs() {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(8);
   const typed = useDeferredValue(query);
-  const found = useMemo(() => arrange(songs, typed, "custom"), [songs, typed]);
+  const sort = useSorting("local", SORTS);
+  const playCounts = usePlayerStore((s) => s.playCounts);
+  const history = usePlayerStore((s) => s.playHistory);
+  const found = useMemo(
+    () => turned(arrange(songs, typed, sort.by, songScores(sort.by, playCounts, history)), sort.reverse),
+    [songs, typed, sort.by, sort.reverse, playCounts, history]
+  );
   if (!songs.length) return null;
 
   const play = (list: Track[], from: number) => {
@@ -44,14 +54,29 @@ export function LocalSongs() {
           <Trash2 size={14} /> {tr("Forget this list")}
         </ConfirmButton>
       </div>
-      {songs.length > 8 && (
-        <input
-          className="text-input"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label={tr("Find in your music")}
-          placeholder={tr("Find in your music...")}
-        />
+      {songs.length > 1 && (
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <input
+            className="text-input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={tr("Find in your music")}
+            placeholder={tr("Find in your music...")}
+            style={{ flex: 1, minWidth: "180px" }}
+          />
+          <SortControl
+            label={tr("Sort your music")}
+            sort={sort}
+            options={[
+              ["custom", tr("As found")],
+              ["title", tr("Title")],
+              ["artist", tr("Artist")],
+              ["duration", tr("Length")],
+              ["plays", tr("Most played")],
+              ["recent", tr("Recently played")],
+            ]}
+          />
+        </div>
       )}
       {!found.length && <div className="glass-panel notice">{tr('No songs match "{query}".', { query: typed })}</div>}
       {found.slice(0, limit).map((track, index) => (

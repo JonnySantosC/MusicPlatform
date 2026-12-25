@@ -978,6 +978,36 @@ html:has(.now-playing-shell) {
 .text-input option {
   background: #14162a;
 }
+/* A choice of order with its button to turn the list round. */
+.sort-control {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.sort-control select {
+  min-width: 0;
+}
+.sort-flip {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  min-height: 36px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.section-head .section-title {
+  margin-bottom: 0;
+}
 
 .artist-avatar,
 .cover-collage {
@@ -1919,10 +1949,9 @@ body.has-bottom-nav {
   --dock-bottom: max(8px, calc(var(--safe-bottom) - 12px));
   --dock-side: 10px;
 }
-/* The Android app keeps one still dock instead (see "The Android app's dock"). */
+/* Android's navigation bar has buttons in it: stay above all of it. */
 body.has-bottom-nav.android-edge {
-  --dock-bottom: var(--safe-bottom);
-  --dock-side: 0px;
+  --dock-bottom: calc(var(--safe-bottom) + 6px);
 }
 .bottom-nav {
   position: fixed;
@@ -1977,7 +2006,7 @@ body.has-bottom-nav.android-edge {
   border-color: rgba(255, 255, 255, 0.28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.25);
 }
-.has-bottom-nav:where(:not(.android-edge)) footer {
+.has-bottom-nav footer {
   left: calc(var(--dock-side) + var(--safe-left)) !important;
   right: calc(var(--dock-side) + var(--safe-right)) !important;
   bottom: calc(var(--dock-bottom) + 70px) !important;
@@ -1985,12 +2014,12 @@ body.has-bottom-nav.android-edge {
   border-radius: 31px !important;
   padding: 0 12px 0 9px !important;
 }
-.has-bottom-nav:where(:not(.android-edge)) footer img {
+.has-bottom-nav footer img {
   width: 44px !important;
   height: 44px !important;
   border-radius: 50% !important;
 }
-.has-bottom-nav:where(:not(.android-edge)) footer .btn-glass {
+.has-bottom-nav footer .btn-glass {
   border-radius: 50% !important;
 }
 /* A shade behind the glass, so the page under it never competes with the song
@@ -1999,7 +2028,7 @@ body.has-bottom-nav.android-edge {
 .has-bottom-nav .bottom-nav {
   background-color: rgba(10, 12, 28, 0.55) !important;
 }
-/* The fold, and back. */
+/* The fold, and back. The Android app does not fold, so nothing slides there. */
 .has-bottom-nav:where(:not(.android-edge)) .bottom-nav,
 .has-bottom-nav:where(:not(.android-edge)) footer {
   transition:
@@ -2424,45 +2453,6 @@ body.immersive .ios-hint {
   }
   .now-playing-disc-stage {
     width: min(210px, 30vw, 56dvh) !important;
-  }
-}
-
-/* ---------- The Android app's dock ---------- */
-/* One dock with the player above it, flush with the edge of the screen, and
-   neither of them moves. */
-.has-bottom-nav.android-edge .bottom-nav {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: auto;
-  height: calc(60px + var(--safe-bottom));
-  padding: 0 calc(4px + var(--safe-right)) var(--safe-bottom) calc(4px + var(--safe-left));
-  border-radius: 0 !important;
-  border-width: 1px 0 0 !important;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-}
-.has-bottom-nav.android-edge footer {
-  left: 0 !important;
-  right: 0 !important;
-  bottom: calc(60px + var(--safe-bottom)) !important;
-  border-radius: 22px 22px 0 0 !important;
-  border-width: 1px 0 0 !important;
-  padding-left: calc(14px + var(--safe-left)) !important;
-  padding-right: calc(14px + var(--safe-right)) !important;
-}
-@media (orientation: landscape) and (max-height: 520px) {
-  /* The two bars share one line, so the page keeps its height. */
-  .has-bottom-nav.android-edge .bottom-nav {
-    left: 50%;
-    padding-left: 4px;
-  }
-  .has-bottom-nav.android-edge footer {
-    right: 50% !important;
-    bottom: 0 !important;
-    height: calc(60px + var(--safe-bottom)) !important;
-    padding: 0 10px var(--safe-bottom) calc(10px + var(--safe-left)) !important;
-    border-radius: 22px 0 0 0 !important;
   }
 }
 
@@ -3679,6 +3669,20 @@ aside.sidebar.sidebar-rail {
   text-transform: uppercase;
   opacity: 0.68;
   font-weight: 700;
+}
+.side-sort .sort-control {
+  display: flex;
+}
+.side-sort select {
+  flex: 1;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+}
+.side-sort .sort-flip {
+  width: 28px;
+  min-height: 28px;
+  border-radius: 7px;
 }
 .side-playlists-head button.side-add {
   width: 28px;

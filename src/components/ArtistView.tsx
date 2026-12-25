@@ -15,9 +15,14 @@ import { FansAlsoLike } from "./FansAlsoLike";
 import { AlbumGrid } from "./AlbumGrid";
 import { useLoad } from "../useLoad";
 import type { Album } from "../discover";
+import { arrange, turned } from "../utils/list";
+import { useSorting } from "../sorting";
+import { SortControl } from "./SortControl";
 import { tr, trn, said } from "../i18n";
 
 type Found = { key: string; tracks: Track[]; matched: boolean; error: string | null };
+
+const SORTS = ["custom", "title", "duration"] as const;
 
 export function ArtistView() {
   // One mix is being fetched: a second press would only ask for it again.
@@ -80,14 +85,20 @@ export function ArtistView() {
   // Results for the previous artist are ignored while the new ones load.
   const current = found?.key === key ? found : null;
   const mine = new Set(yours.map((t) => t.id));
-  const more = (current?.tracks ?? []).filter((t) => !mine.has(t.id));
-  const everything = [...yours, ...more];
+  const others = (current?.tracks ?? []).filter((t) => !mine.has(t.id));
+  // The artist's picture does not change with the order of the songs.
+  const face = (yours[0] ?? others[0])?.coverUrl;
+  const sort = useSorting("artist", SORTS);
+  const inOrder = (tracks: Track[]) => turned(arrange(tracks, "", sort.by), sort.reverse);
+  const own = inOrder(yours);
+  const more = inOrder(others);
+  const everything = [...own, ...more];
 
   const play = (list: Track[], start = 0) => {
     void audioEngine.unlock();
     const store = usePlayerStore.getState();
     store.replaceQueueAndPlay(list, start);
-    store.rememberPlace({ type: "artist", id: name, name, cover: everything[0]?.coverUrl });
+    store.rememberPlace({ type: "artist", id: name, name, cover: face });
   };
 
   function toggleBlock() {
@@ -117,7 +128,7 @@ export function ArtistView() {
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <header className="glass-panel view-header">
         <div className="artist-avatar">
-          {everything[0]?.coverUrl ? <img src={everything[0].coverUrl} alt="" /> : <User size={40} />}
+          {face ? <img src={face} alt="" /> : <User size={40} />}
         </div>
         <div style={{ flex: 1, minWidth: "200px" }}>
           <div className="eyebrow">{tr("Artist")}</div>
@@ -161,10 +172,24 @@ export function ArtistView() {
         </div>
       )}
 
-      {yours.length > 0 && (
+      {everything.length > 1 && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <SortControl
+            label={tr("Sort songs")}
+            sort={sort}
+            options={[
+              ["custom", tr("List order")],
+              ["title", tr("Title")],
+              ["duration", tr("Length")],
+            ]}
+          />
+        </div>
+      )}
+
+      {own.length > 0 && (
         <section>
           <h2 className="section-title">{tr("In your library")}</h2>
-          {list(yours)}
+          {list(own)}
         </section>
       )}
 

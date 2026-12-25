@@ -29,6 +29,15 @@ export function songScores(
   return scores;
 }
 
+// Letters as a person files them: "é" beside "e", and "Track 2" before "Track 10".
+const alphabet = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** Names in alphabetical order. */
+export const byName = (a: string, b: string) => alphabet.compare(a, b);
+
+/** The list turned round when asked. The one given is left as it was. */
+export const turned = <T>(list: T[], reverse: boolean) => (reverse ? [...list].reverse() : list);
+
 /** The songs matching what was typed, in the chosen order. */
 export function arrange<T extends { id?: string; title: string; artist: string; duration?: number }>(
   songs: T[],
@@ -42,9 +51,9 @@ export function arrange<T extends { id?: string; title: string; artist: string; 
   const score = (t: T) => scores?.get(t.id ?? "") ?? 0;
   // Highest first; songs with the same number keep their own order.
   if (sort === "plays" || sort === "recent") return [...found].sort((a, b) => score(b) - score(a));
-  return [...found].sort((a, b) =>
-    sort === "duration" ? (a.duration ?? 0) - (b.duration ?? 0) : a[sort].localeCompare(b[sort])
-  );
+  if (sort === "duration") return [...found].sort((a, b) => (a.duration ?? 0) - (b.duration ?? 0));
+  // One artist's songs are then in title order.
+  return [...found].sort((a, b) => byName(a[sort], b[sort]) || byName(a.title, b.title));
 }
 
 /** Folders in name order, then the playlists in no folder, each list as it was. */
