@@ -21,7 +21,7 @@ import {
   MAX_BOOKMARKS,
 } from "./sanitize";
 import { loadResume } from "../resume";
-import type { ColorChoice, Intensity, SceneChoice } from "../visualizer/options";
+import type { ColorChoice, Intensity, Scene } from "../visualizer/options";
 import { lighter, type DataSaver } from "../dataSaver";
 import { appleAddress, IOS } from "../platform";
 import { uniqueSongs } from "../sameSong";
@@ -146,8 +146,8 @@ export interface PlayerState {
   hiddenCards: HomeCard[];
   /** The animation behind the app. */
   backgroundStyle: "spiral" | "classic" | "off";
-  visualScene: SceneChoice;
-  visualColor: ColorChoice;
+  visualScene: Scene;
+  visualTint: ColorChoice;
   /** Which way My Flow leans. */
   flowTune: FlowTune;
   setFlowTune: (tune: FlowTune) => void;
@@ -301,7 +301,7 @@ export interface PlayerState {
   toggleHomeCard: (id: HomeCard) => void;
   rememberPlace: (place: Place) => void;
   setBackgroundStyle: (style: "spiral" | "classic" | "off") => void;
-  setVisuals: (patch: Partial<Pick<PlayerState, "visualScene" | "visualColor" | "visualIntensity" | "visualLyrics">>) => void;
+  setVisuals: (patch: Partial<Pick<PlayerState, "visualScene" | "visualTint" | "visualIntensity" | "visualLyrics">>) => void;
   addSearch: (query: string) => void;
   clearSearches: () => void;
   togglePrivateSession: () => void;
@@ -572,8 +572,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   removeBookmark: (id) => set((s) => ({ bookmarks: s.bookmarks.filter((b) => b.id !== id) })),
   tasteSkips: persisted.tasteSkips ?? [],
   backgroundStyle: persisted.backgroundStyle ?? "spiral",
-  visualScene: persisted.visualScene ?? "spiral",
-  visualColor: persisted.visualColor ?? "cover",
+  visualScene: persisted.visualScene ?? "funnel",
+  visualTint: persisted.visualTint ?? "original",
   flowTune: persisted.flowTune ?? "balanced",
   setFlowTune: (flowTune) => set({ flowTune }),
   visualIntensity: persisted.visualIntensity ?? "normal",

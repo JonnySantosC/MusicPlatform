@@ -4,7 +4,6 @@ import { Dynamic3DBackground } from "./components/Dynamic3DBackground";
 import { usePalette } from "./usePalette";
 import { Visualizer } from "./visualizer/Visualizer";
 import { visualizerColors } from "./visualizer/colors";
-import { sceneFor } from "./visualizer/options";
 import { usePlayerStore } from "./store/player";
 
 interface BackgroundProps {
@@ -40,9 +39,8 @@ export function Background({
   // A device without WebGL gets the classic background.
   const [unavailable, setUnavailable] = useState(false);
   const spiral = style === "spiral" && !unavailable;
-  const songId = usePlayerStore((s) => s.tracks[s.currentIndex]?.id ?? "");
-  const sceneChoice = usePlayerStore((s) => s.visualScene);
-  const colorChoice = usePlayerStore((s) => s.visualColor);
+  const scene = usePlayerStore((s) => s.visualScene);
+  const colorChoice = usePlayerStore((s) => s.visualTint);
   const intensity = usePlayerStore((s) => s.visualIntensity);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
@@ -78,7 +76,7 @@ export function Background({
       ) : spiral ? (
         <Visualizer
           colors={tones}
-          scene={sceneFor(sceneChoice, songId)}
+          scene={scene}
           colorChoice={colorChoice}
           intensity={intensity}
           isPlaying={isPlaying}

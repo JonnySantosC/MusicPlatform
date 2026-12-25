@@ -7,14 +7,14 @@ import { usePlayerStore, type Track } from "../store/player";
 import { useActiveLyric, type Lyrics } from "../lyrics";
 import { audioEngine } from "../audio/audioEngine";
 import { artistName } from "../store/blocking";
-import { COLOR_CHOICES, SCENE_CHOICES } from "../visualizer/options";
+import { COLOR_CHOICES, SCENES } from "../visualizer/options";
 import { Choices } from "./Choices";
 import { tr } from "../i18n";
 
 const HIDE_AFTER = 4000;
 
 export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics: Lyrics; onExit: () => void }) {
-  const { isPlaying, setIsPlaying, nextTrack, prevTrack, setVisuals, visualScene, visualColor, visualLyrics } = usePlayerStore(
+  const { isPlaying, setIsPlaying, nextTrack, prevTrack, setVisuals, visualScene, visualTint, visualLyrics } = usePlayerStore(
     useShallow((s) => ({
       isPlaying: s.isPlaying,
       setIsPlaying: s.setIsPlaying,
@@ -22,7 +22,7 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
       prevTrack: s.prevTrack,
       setVisuals: s.setVisuals,
       visualScene: s.visualScene,
-      visualColor: s.visualColor,
+      visualTint: s.visualTint,
       visualLyrics: s.visualLyrics,
     }))
   );
@@ -87,8 +87,8 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
             <X size={14} /> {tr("Show Player")}
           </button>
         </div>
-        <Choices label={tr("Style")} options={SCENE_CHOICES} value={visualScene} onPick={(scene) => setVisuals({ visualScene: scene })} />
-        <Choices label={tr("Colors")} options={COLOR_CHOICES} value={visualColor} onPick={(color) => setVisuals({ visualColor: color })} />
+        <Choices label={tr("Style")} options={SCENES} value={visualScene} onPick={(scene) => setVisuals({ visualScene: scene })} />
+        <Choices label={tr("Colors")} options={COLOR_CHOICES} value={visualTint} onPick={(color) => setVisuals({ visualTint: color })} />
       </div>
     </div>
   );

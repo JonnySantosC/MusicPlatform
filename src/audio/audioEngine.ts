@@ -25,12 +25,6 @@ const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 type DeckName = "A" | "B";
 
-/**
- * The bars are not drawn on a phone-sized screen, so they are not worked out.
- * A live list, not a reading taken once: ".matches" follows the window.
- */
-const phoneWidth = typeof window !== "undefined" ? window.matchMedia?.("(max-width: 899.98px)") : undefined;
-
 class AudioEngine {
   private deckA: HTMLAudioElement;
   private deckB: HTMLAudioElement;
@@ -999,29 +993,24 @@ class AudioEngine {
       const [rms, bassRms] = measure(this.samples, sampleRate);
       const heard = this.pulse.next(rms, bassRms, dt);
 
-      const shouldComputeSpectrum = state.showSpectrum && !phoneWidth?.matches;
+      // Sixteen slices from low to high, for the bars and the background scenes.
+      const minBin = Math.max(1, Math.floor(35 / binHz));
+      const maxBin = Math.min(this.freqData.length - 1, Math.floor(14000 / binHz));
+      const spanRatio = maxBin / minBin;
+      for (let b = 0; b < 16; b++) {
+        const lo = Math.max(minBin, Math.floor(minBin * Math.pow(spanRatio, b / 16)));
+        const hi = Math.min(maxBin, Math.max(lo + 1, Math.floor(minBin * Math.pow(spanRatio, (b + 1) / 16))));
+        let s = 0;
+        for (let i = lo; i <= hi; i++) s += this.freqData[i];
+        const avg = s / Math.max(1, hi - lo + 1) / 255;
+        const trebleComp = 1 + Math.pow(b / 15, 1.1) * 1.45;
+        const target = Math.min(1, avg * trebleComp);
 
-      if (shouldComputeSpectrum) {
-        const minBin = Math.max(1, Math.floor(35 / binHz));
-        const maxBin = Math.min(this.freqData.length - 1, Math.floor(14000 / binHz));
-        const spanRatio = maxBin / minBin;
-        for (let b = 0; b < 16; b++) {
-          const lo = Math.max(minBin, Math.floor(minBin * Math.pow(spanRatio, b / 16)));
-          const hi = Math.min(maxBin, Math.max(lo + 1, Math.floor(minBin * Math.pow(spanRatio, (b + 1) / 16))));
-          let s = 0;
-          for (let i = lo; i <= hi; i++) s += this.freqData[i];
-          const avg = s / Math.max(1, hi - lo + 1) / 255;
-          const trebleComp = 1 + Math.pow(b / 15, 1.1) * 1.45;
-          const target = Math.min(1, avg * trebleComp);
-
-          const prev = this.spectrumSmooth[b] ?? 0;
-          this.spectrumSmooth[b] =
-            target > prev
-              ? prev + (target - prev) * Math.min(1, dt * 24)
-              : prev * Math.exp(-dt * 7.5);
-        }
-      } else {
-        this.spectrumSmooth.fill(0);
+        const prev = this.spectrumSmooth[b] ?? 0;
+        this.spectrumSmooth[b] =
+          target > prev
+            ? prev + (target - prev) * Math.min(1, dt * 24)
+            : prev * Math.exp(-dt * 7.5);
       }
 
       const sens = state.fluidSensitivity ?? 1;

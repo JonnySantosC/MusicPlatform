@@ -27,7 +27,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Choices } from "./Choices";
 import { Users } from "./Users";
 import { AppleSettings } from "./AppleDevice";
-import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
+import { COLOR_CHOICES, INTENSITY_CHOICES, SCENES } from "../visualizer/options";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { tr } from "../i18n";
@@ -123,7 +123,7 @@ export function SettingsView() {
     }))
   );
   const visuals = usePlayerStore(
-    useShallow((s) => ({ visualScene: s.visualScene, visualColor: s.visualColor, visualIntensity: s.visualIntensity }))
+    useShallow((s) => ({ visualScene: s.visualScene, visualTint: s.visualTint, visualIntensity: s.visualIntensity }))
   );
   const setVisuals = usePlayerStore((s) => s.setVisuals);
 
@@ -466,8 +466,8 @@ export function SettingsView() {
           />
           {backgroundStyle === "spiral" && (
             <>
-              <Choices label={tr("Style")} options={SCENE_CHOICES} value={visuals.visualScene} onPick={(visualScene) => setVisuals({ visualScene })} />
-              <Choices label={tr("Colors")} options={COLOR_CHOICES} value={visuals.visualColor} onPick={(visualColor) => setVisuals({ visualColor })} />
+              <Choices label={tr("Style")} options={SCENES} value={visuals.visualScene} onPick={(visualScene) => setVisuals({ visualScene })} />
+              <Choices label={tr("Colors")} options={COLOR_CHOICES} value={visuals.visualTint} onPick={(visualTint) => setVisuals({ visualTint })} />
               <Choices label={tr("Reaction")} options={INTENSITY_CHOICES} value={visuals.visualIntensity} onPick={(visualIntensity) => setVisuals({ visualIntensity })} />
             </>
           )}

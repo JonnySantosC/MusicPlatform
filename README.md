@@ -107,14 +107,14 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
   session; leave a song or a whole playlist out of your mixes (sleep sounds,
   the children's songs) without deleting anything.
-- **Visuals:** a music-reactive background with eight styles (Spiral Light,
-  Aurora, Pulse Rings, Starlight, Neon Bloom, Sound Orb, Ripple Tunnel, Light
-  Dots, or a different one per song), colours from the cover, rainbow, gold or
-  blue, and calm to lively reaction. It is quiet behind the app and bright in
-  full screen. "Visuals Only" (or V) fills the whole screen with the line being
-  sung over it. Settings > Background animation also has the earlier "Classic"
-  look and "Cover Colors", which tints the screen from the cover with nothing
-  moving.
+- **Visuals:** a music-reactive background with eleven styles (Rainbow Rings,
+  Ring Bloom, Soft Beads, Urchin, Wire Hills, Marble Globe, Ribbon Tunnel, Red
+  Rivers, Night Streaks, Neon Streaks and Blue Cascade), each in its own colours
+  or tinted from the cover, rainbow, gold or blue, with calm to lively
+  reaction. It is quiet behind the app and bright in full screen. "Visuals
+  Only" (or V) fills the whole screen with the line being sung over it.
+  Settings > Background animation also has the earlier "Classic" look and
+  "Cover Colors", which tints the screen from the cover with nothing moving.
 - **Listening:** crossfade, silent endings skipped, EQ with your own presets,
   reverb, speed, one-press Slowed + Reverb and Sped Up, mono audio, Sing mode (turns the voice down on stereo songs),
   Loop part (repeat from one press to the next), the words under your finger

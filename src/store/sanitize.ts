@@ -1,5 +1,5 @@
 import { cleanTrim, type Trim } from "../trim";
-import { COLOR_CHOICES, INTENSITY_CHOICES, SCENE_CHOICES } from "../visualizer/options";
+import { COLOR_CHOICES, INTENSITY_CHOICES, SCENES } from "../visualizer/options";
 import { MOST_PLACES, type Place } from "../places";
 import type { Album } from "../discover";
 import { isHomeCard } from "../homeCards";
@@ -348,8 +348,8 @@ export function sanitizePersisted(data: unknown) {
     bookmarks: list(data.bookmarks, toBookmarks),
     tasteSkips: list(data.tasteSkips, (v) => [...new Set((v as unknown[]).filter((id): id is string => typeof id === "string"))].slice(-2000)),
     backgroundStyle: oneOf(data.backgroundStyle, ["spiral", "classic", "off"] as const),
-    visualScene: oneOf(data.visualScene, SCENE_CHOICES.map(([id]) => id)),
-    visualColor: oneOf(data.visualColor, COLOR_CHOICES.map(([id]) => id)),
+    visualScene: oneOf(data.visualScene, SCENES.map(([id]) => id)),
+    visualTint: oneOf(data.visualTint, COLOR_CHOICES.map(([id]) => id)),
     flowTune: oneOf(data.flowTune, ["familiar", "balanced", "discover"] as const),
     visualIntensity: oneOf(data.visualIntensity, INTENSITY_CHOICES.map(([id]) => id)),
     visualLyrics: bool(data.visualLyrics),

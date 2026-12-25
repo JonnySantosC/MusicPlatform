@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import { getAudioLevel, subscribeAudioLevel } from "../monkey-background/renderer/audioLevelBridge";
-import { fragmentFor, VERTEX } from "./shader";
-import { paletteAt, STRENGTH, type ColorChoice, type Intensity, type Scene } from "./options";
-import { judge, startMotion, startPace, step } from "./motion";
+import { paletteAt, SCENES, STRENGTH, type ColorChoice, type Intensity, type Scene } from "./options";
+import { answering, followBands, judge, startMotion, startPace, step } from "./motion";
+import { BUILDERS } from "./scenes";
+import type { Drawer } from "./scenes/kit";
 import type { Color } from "./colors";
 
 interface Props {
@@ -16,38 +17,6 @@ interface Props {
   /** Full screen: brighter, busier and more reactive. */
   full: boolean;
   onUnavailable: () => void;
-}
-
-function createProgram(gl: WebGLRenderingContext, fragment: string) {
-  const program = gl.createProgram()!;
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      console.warn("Visualizer shader:", gl.getShaderInfoLog(shader));
-      gl.deleteShader(shader);
-      gl.deleteProgram(program);
-      return null;
-    }
-    gl.attachShader(program, shader);
-    gl.deleteShader(shader); // freed together with the program
-  }
-  gl.bindAttribLocation(program, 0, "position");
-  gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
-  gl.deleteProgram(program);
-  return null;
-}
-
-const UNIFORMS = ["Resolution", "Center", "Time", "Flow", "Spin", "Level", "Bass", "Beat", "Full", "ColorA", "ColorB"];
-
-interface Ready {
-  program: WebGLProgram;
-  at: Record<string, WebGLUniformLocation | null>;
 }
 
 export function Visualizer(props: Props) {
@@ -64,7 +33,6 @@ export function Visualizer(props: Props) {
     const gl = canvas.getContext("webgl", {
       alpha: false,
       antialias: false,
-      depth: false,
       powerPreference: "low-power",
     });
     if (!gl) {
@@ -73,23 +41,18 @@ export function Visualizer(props: Props) {
     }
 
     // Each scene is built the first time it is shown, then kept.
-    let built = new Map<Scene, Ready | null>();
+    let built = new Map<Scene, Drawer | null>();
     const build = (scene: Scene) => {
-      let ready = built.get(scene);
-      if (ready === undefined) {
-        const program = createProgram(gl, fragmentFor(scene));
-        ready = program ? { program, at: Object.fromEntries(UNIFORMS.map((n) => [n, gl.getUniformLocation(program, `u${n}`)])) } : null;
-        built.set(scene, ready);
+      let drawer = built.get(scene);
+      if (drawer === undefined) {
+        drawer = BUILDERS[scene](gl);
+        built.set(scene, drawer);
       }
-      return ready;
+      return drawer;
     };
     const setUp = () => {
       built = new Map();
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      return Boolean(build("spiral"));
+      return Boolean(build(live.current.scene) ?? build(SCENES[0][0]));
     };
     if (!setUp()) {
       live.current.onUnavailable();
@@ -99,15 +62,9 @@ export function Visualizer(props: Props) {
     const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     // Keeps the audio analysis running while this is on screen.
     const unsubscribe = subscribeAudioLevel(() => {});
-    const pointer = { x: 0, y: 0 };
-    const center = { x: 0, y: 0 };
-    const onPointer = (e: PointerEvent) => {
-      pointer.x = e.clientX / window.innerWidth - 0.5;
-      pointer.y = 0.5 - e.clientY / window.innerHeight;
-    };
-    window.addEventListener("pointermove", onPointer);
 
     let motion = startMotion(live.current.full);
+    const bands = new Float32Array(16);
     const colors = live.current.colors.map((c) => [...c]) as [Color, Color];
     let pace = startPace();
     let frame = 0;
@@ -115,6 +72,9 @@ export function Visualizer(props: Props) {
     let drawn = 0;
     let lost = false;
     let wasFull = live.current.full;
+    let shown = live.current.scene;
+    // A new scene fades in rather than jumping.
+    let fade = 0;
     // Time spent hidden does not count as slowness.
     const onVisible = () => {
       last = performance.now();
@@ -127,10 +87,12 @@ export function Visualizer(props: Props) {
       const { isPlaying, react, full, colors: target, scene, colorChoice, intensity } = live.current;
       // Behind the app 30 frames a second is plenty, and 20 while paused.
       const interval = motion.full > 0.05 || full ? 1000 / 60 : isPlaying ? 1000 / 30 : 1000 / 20;
-      // Opening or closing the full screen makes a few uneven frames: they
-      // must not be taken for a slow computer.
-      if (full !== wasFull) {
+      // Opening or closing the full screen, or a new scene, makes a few uneven
+      // frames: they must not be taken for a slow computer.
+      if (full !== wasFull || scene !== shown) {
+        if (scene !== shown) fade = 0;
         wasFull = full;
+        shown = scene;
         pace = { ...pace, waited: 0, total: 0, frames: 0 };
       }
       if (now - drawn < interval - 3) return;
@@ -145,15 +107,18 @@ export function Visualizer(props: Props) {
       last = now;
       drawn = now;
 
-      motion = step(motion, getAudioLevel(), { dt, full, playing: isPlaying, react, calm, strength: STRENGTH[intensity] });
+      const audio = getAudioLevel();
+      const strength = STRENGTH[intensity];
+      motion = step(motion, audio, { dt, full, playing: isPlaying, react, calm, strength });
+      followBands(bands, calm ? [] : audio.spectrum, motion, { dt, strength: answering(motion, isPlaying, react, strength) });
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       // Sharpness only drops once the picture has settled behind the app:
       // changing it mid-way is a visible jump.
       const large = full || motion.full > 0.02;
-      let scale = dpr * (large ? 0.9 : 0.6) * pace.quality;
+      let scale = dpr * (large ? 0.9 : 0.7) * pace.quality;
       // Large, sharp screens are drawn smaller and stretched.
-      const most = large ? 2.1e6 : 0.9e6;
+      const most = large ? 2.1e6 : 1.1e6;
       scale *= Math.min(1, Math.sqrt(most / (window.innerWidth * window.innerHeight * scale * scale)));
       const width = Math.max(1, Math.round(window.innerWidth * scale));
       const height = Math.max(1, Math.round(window.innerHeight * scale));
@@ -168,30 +133,27 @@ export function Visualizer(props: Props) {
       for (let i = 0; i < 2; i++) {
         for (let c = 0; c < 3; c++) colors[i][c] += (target[i][c] - colors[i][c]) * blend;
       }
-      const [a, b] = paletteAt(colorChoice, colors, motion.time);
 
-      center.x += (pointer.x * 0.07 - center.x) * 0.04;
-      center.y += (pointer.y * 0.07 - center.y) * 0.04;
-
-      const ready = build(scene) ?? build("spiral");
-      if (!ready) return;
-      gl.useProgram(ready.program);
-      const uniforms = ready.at;
-      gl.uniform2f(uniforms.Resolution, width, height);
-      gl.uniform2f(uniforms.Center, center.x, center.y);
-      gl.uniform1f(uniforms.Time, motion.time);
-      gl.uniform1f(uniforms.Flow, motion.flow);
-      gl.uniform1f(uniforms.Spin, motion.spin);
-      gl.uniform1f(uniforms.Level, motion.level);
-      gl.uniform1f(uniforms.Bass, motion.bass);
-      gl.uniform1f(uniforms.Beat, motion.beat);
-      gl.uniform1f(uniforms.Full, motion.full);
-      gl.uniform3f(uniforms.ColorA, a[0], a[1], a[2]);
-      gl.uniform3f(uniforms.ColorB, b[0], b[1], b[2]);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const drawer = build(scene) ?? build(SCENES[0][0]);
+      if (!drawer) return;
+      // Phones draw fewer dots and lines, as does any device that is struggling.
+      const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+      drawer.draw({
+        time: motion.time,
+        level: motion.level,
+        bass: motion.bass,
+        beat: motion.beat,
+        bands,
+        width,
+        height,
+        detail: pace.quality * (small ? 0.75 : 1),
+        full: motion.full,
+        tint: paletteAt(colorChoice, colors, motion.time),
+      });
       // Dimmed behind the app (more so on a phone), clear in full screen.
       const quiet = window.innerWidth < 900 ? 0.3 : 0.4;
-      canvas.style.opacity = (quiet + (1 - quiet) * motion.full).toFixed(3);
+      fade = Math.min(1, fade + dt * 1.8);
+      canvas.style.opacity = ((quiet + (1 - quiet) * motion.full) * fade).toFixed(3);
     };
     frame = requestAnimationFrame(draw);
 
@@ -208,7 +170,6 @@ export function Visualizer(props: Props) {
     return () => {
       cancelAnimationFrame(frame);
       unsubscribe();
-      window.removeEventListener("pointermove", onPointer);
       document.removeEventListener("visibilitychange", onVisible);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
@@ -223,7 +184,7 @@ export function Visualizer(props: Props) {
       className="visualizer-canvas"
       data-scene={props.scene}
       aria-hidden="true"
-      style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh", pointerEvents: "none", opacity: 0.4 }}
+      style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh", pointerEvents: "none", opacity: 0 }}
     />
   );
 }

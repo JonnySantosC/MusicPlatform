@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_COLORS, fromHsl, toHsl, visualizerColors, type Swatch } from "./colors";
-import { judge, startMotion, startPace, step, type Motion, type Pace } from "./motion";
+import { followBands, judge, startMotion, startPace, step, type Motion, type Pace } from "./motion";
 
 const swatch = (r: number, g: number, b: number, population = 100): Swatch => ({ rgb: [r, g, b], population });
 const hue = (c: [number, number, number]) => toHsl(c)[0];
@@ -81,7 +81,7 @@ describe("movement", () => {
     const full = run(startMotion(true), 120, { full: true });
     expect(quiet.bass).toBeGreaterThan(0.2);
     expect(full.bass).toBeGreaterThan(quiet.bass * 1.5);
-    expect(full.flow).toBeGreaterThan(quiet.flow);
+    expect(full.time).toBeGreaterThan(quiet.time);
   });
 
   it("ignores the music when paused or switched off, and calms down on request", () => {
@@ -89,7 +89,29 @@ describe("movement", () => {
       const m = run(startMotion(false), 120, options);
       expect([m.bass, m.beat]).toEqual([0, 0]);
     }
-    expect(run(startMotion(false), 60, { calm: true }).flow).toBeLessThan(run(startMotion(false), 60).flow / 3);
+    expect(run(startMotion(false), 60, { calm: true }).time).toBeLessThan(run(startMotion(false), 60).time / 3);
     expect(run(startMotion(false), 10, {}, { level: NaN, bass: 9, onset: -1 }).level).toBe(0);
+  });
+});
+
+describe("the sound in slices", () => {
+  const moving = { time: 2, level: 0.6, bass: 0.5, beat: 0.2 };
+
+  it("follows the spectrum, quickly up and gently down", () => {
+    const bands = new Float32Array(16);
+    const spectrum = new Array(16).fill(0).map((_, i) => (i === 3 ? 1 : 0.2));
+    for (let i = 0; i < 30; i++) followBands(bands, spectrum, moving, { dt: 1 / 60, strength: 1 });
+    expect(bands[3]).toBeGreaterThan(0.95);
+    expect(bands[8]).toBeCloseTo(0.2, 2);
+    followBands(bands, new Array(16).fill(0.2), moving, { dt: 1 / 60, strength: 1 });
+    expect(bands[3]).toBeGreaterThan(0.8);
+  });
+
+  it("is made from the loudness where there is no spectrum, and is still when quiet", () => {
+    const bands = new Float32Array(16);
+    for (let i = 0; i < 60; i++) followBands(bands, new Array(16).fill(0), moving, { dt: 1 / 60, strength: 1 });
+    expect(Math.min(...bands)).toBeGreaterThan(0.05);
+    for (let i = 0; i < 240; i++) followBands(bands, [], { time: 6, level: 0, bass: 0, beat: 0 }, { dt: 1 / 60, strength: 0 });
+    expect(Math.max(...bands)).toBeLessThan(0.001);
   });
 });
