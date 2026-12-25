@@ -4,7 +4,7 @@ import {
   FolderOpen,
   RefreshCw,
   Loader2,
-  Smartphone,
+  Smartphone, HardDriveDownload,
   Download,
   Upload,
   Sparkles,
@@ -51,6 +51,7 @@ export function LibraryView() {
   const [mixLoading, setMixLoading] = useState(false);
   const [lanUrl, setLanUrl] = useState<string | null>(null);
   const [awayUrl, setAwayUrl] = useState<string | null>(null);
+  const [secureUrl, setSecureUrl] = useState<string | null>(null);
 
   // Only the server knows this computer's Wi-Fi address.
   useEffect(() => {
@@ -59,6 +60,7 @@ export function LibraryView() {
       .then((data) => {
         setLanUrl(data?.lanUrl ?? null);
         setAwayUrl(data?.awayUrl ?? null);
+        setSecureUrl(data?.secureUrl ?? null);
       })
       .catch(() => {});
   }, []);
@@ -222,7 +224,8 @@ export function LibraryView() {
           <div style={{ fontSize: "0.8rem", color: "#6ee7b7" }}>{backupMsg}</div>
         )}
 
-        {!isAndroidApp() && (
+        {/* Not where the Wi-Fi was closed on purpose, with the https address in its place. */}
+        {!isAndroidApp() && !(secureUrl && !lanUrl) && (
         <div
           style={{
             display: "flex",
@@ -239,6 +242,13 @@ export function LibraryView() {
             {lanUrl ?? tr("npm run app:lan")}
           </code>
         </div>
+        )}
+        {!isAndroidApp() && secureUrl && (
+          <div style={{ fontSize: "0.8rem", opacity: 0.92, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <HardDriveDownload size={15} />
+            {tr("iPhone that keeps downloads itself, with Tailscale on: open")}{" "}
+            <code style={{ background: "rgba(0,0,0,0.45)", padding: "2px 8px", borderRadius: "6px", overflowWrap: "anywhere" }}>{secureUrl}</code>
+          </div>
         )}
         {!isAndroidApp() && (lanUrl || awayUrl) && (
           <div style={{ fontSize: "0.8rem", opacity: 0.78, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>

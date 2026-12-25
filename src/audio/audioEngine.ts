@@ -6,6 +6,7 @@ import { audioWanted, onAudioWanted, publishAudioLevel } from "../monkey-backgro
 import { measure, Pulse, shapeAt, type Shape } from "./pulse";
 import { LONGEST_SECONDS, readShape } from "./songShape";
 import { onMobileData } from "../dataSaver";
+import { computerAway } from "../computerAway";
 import { useUiStore } from "../store/ui";
 import { loudness, watchEnding } from "./silence";
 import { pushToast } from "../utils/toast";
@@ -387,7 +388,7 @@ class AudioEngine {
       if (pickNextIndex(state) === null) {
         // The end of a book or an episode is not a call for music.
         if (
-          state.autoplayRadio && !state.offlineOnly && state.tracks.length > 0 &&
+          state.autoplayRadio && !state.offlineOnly && !computerAway() && state.tracks.length > 0 &&
           state.tracks[state.currentIndex]?.source !== "podcast"
         ) {
           const lastTrack = state.tracks[state.currentIndex];
@@ -550,7 +551,7 @@ class AudioEngine {
     if (nextIndex === null) return;
     const nextTrack = state.tracks[nextIndex];
     if (!nextTrack || nextTrack.audioUrl === this.currentLoadedUrl) return;
-    if (state.offlineOnly && !savedHere(state, nextTrack)) return;
+    if ((state.offlineOnly || computerAway()) && !savedHere(state, nextTrack)) return;
     // Spoken words are not laid over one another.
     if (nextTrack.source === "podcast" || state.tracks[state.currentIndex]?.source === "podcast") return;
     if (nextTrack.audioUrl === this.crossfadeSkipUrl) return;
@@ -709,7 +710,7 @@ class AudioEngine {
   private async repairOrSkip() {
     const state = usePlayerStore.getState();
     const track = state.tracks[state.currentIndex];
-    if (!track || track.source !== "youtube" || this.looked.has(track.id) || !navigator.onLine) {
+    if (!track || track.source !== "youtube" || this.looked.has(track.id) || !navigator.onLine || computerAway()) {
       this.skipAfterFailure();
       return;
     }
@@ -1086,7 +1087,8 @@ class AudioEngine {
     }
 
     // Offline Only: a new song that is not on the device is not fetched at all.
-    if (state.offlineOnly && this.currentLoadedUrl !== track.audioUrl && !savedHere(state, track)) {
+    // The same while the computer is out of reach.
+    if ((state.offlineOnly || computerAway()) && this.currentLoadedUrl !== track.audioUrl && !savedHere(state, track)) {
       this.cancelCrossfade();
       this.clearWatchdog();
       this.pauseAllDecks();
@@ -1097,7 +1099,12 @@ class AudioEngine {
       state.setBuffering(false, "");
       if (state.isPlaying) {
         state.setIsPlaying(false);
-        pushToast(tr("Not downloaded. Turn off Offline Only to stream it."), "warn");
+        pushToast(
+          state.offlineOnly
+            ? tr("Not downloaded. Turn off Offline Only to stream it.")
+            : tr("Your computer can't be reached, and this song is not on this device."),
+          "warn"
+        );
       }
       return;
     }
@@ -1197,7 +1204,7 @@ class AudioEngine {
     const next = index === null ? null : state.tracks[index];
     // Live radio is not preloaded: it would start playing from stale audio.
     if (!next?.audioUrl || next.source === "radio") return;
-    if (state.offlineOnly && !savedHere(state, next)) return;
+    if ((state.offlineOnly || computerAway()) && !savedHere(state, next)) return;
     if (next.audioUrl === this.currentLoadedUrl || next.audioUrl === this.standbyLoadedUrl) return;
     const standby = this.standbyDeck;
     try {

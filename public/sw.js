@@ -4,6 +4,10 @@ const BUILD_ID = "__MONKEY_BUILD_ID__";
 const PRECACHE = [/*__MONKEY_PRECACHE__*/];
 
 const CACHE_NAME = `monkey-${BUILD_ID}`;
+// Songs, covers and words kept on this device (src/phoneStore.ts). It outlives updates.
+const PHONE_CACHE = "monkey-phone";
+// The computer itself has its files at hand: nothing is answered for it here.
+const ON_COMPUTER = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 // Without these the app cannot open; the pictures and names are only nice to have.
 const SHELL = ["/index.html"];
 const EXTRAS = ["/manifest.json", "/manifest.es.json", "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"];
@@ -25,7 +29,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== PHONE_CACHE).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
@@ -42,17 +46,141 @@ async function fromCache(key) {
   return (await cache.match(key)) || Response.error();
 }
 
+/**
+ * The network's answer, unless it takes too long or says the server behind the
+ * address is gone: a computer that is off does not refuse, it only never answers.
+ */
+function inTime(network, ms) {
+  return new Promise((resolve, reject) => {
+    const late = setTimeout(() => reject(new Error("no answer")), ms);
+    network.then(
+      (res) => {
+        clearTimeout(late);
+        if (res.status >= 502 && res.status <= 504) reject(new Error("no server"));
+        else resolve(res);
+      },
+      (err) => {
+        clearTimeout(late);
+        reject(err);
+      }
+    );
+  });
+}
+
+/** The newest from the server, or the copy kept here when the server is gone. */
+async function newestOr(request, key) {
+  const network = fetch(request);
+  try {
+    return await inTime(network, 3000);
+  } catch {
+    const cache = await caches.open(CACHE_NAME);
+    // Nothing kept: waiting is better than failing.
+    return (await cache.match(key)) || network;
+  }
+}
+
+/** The part of a song the player asked for. */
+async function stretch(saved, range) {
+  const blob = await saved.blob();
+  const headers = { "Content-Type": saved.headers.get("content-type") || "audio/mp4", "Accept-Ranges": "bytes" };
+  const asked = /^bytes=(\d*)-(\d*)$/.exec(range || "");
+  if (!asked || (!asked[1] && !asked[2])) {
+    return new Response(blob, { status: 200, headers: { ...headers, "Content-Length": String(blob.size) } });
+  }
+  // "bytes=-500" asks for the last 500.
+  const start = asked[1] ? Number(asked[1]) : Math.max(0, blob.size - Number(asked[2]));
+  const end = asked[1] && asked[2] ? Math.min(Number(asked[2]), blob.size - 1) : blob.size - 1;
+  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${blob.size}` } });
+  return new Response(blob.slice(start, end + 1), {
+    status: 206,
+    headers: { ...headers, "Content-Length": String(end - start + 1), "Content-Range": `bytes ${start}-${end}/${blob.size}` },
+  });
+}
+
+const json = (body) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+const kept = async (key) => (await caches.open(PHONE_CACHE)).match(key);
+
+/** A song from this device when it holds it, whatever address the player uses. */
+async function song(request, url, id) {
+  // "as": another upload's audio, played for this one, and saved under it.
+  const as = url.searchParams.get("as");
+  let saved = as ? await kept(`/phone/audio/${as}`) : undefined;
+  if (saved && saved.headers.get("x-from") !== id) saved = undefined;
+  saved = saved || (await kept(`/phone/audio/${id}`));
+  if (!saved) return fetch(request);
+  if (url.searchParams.get("warm")) return json({ warming: false });
+  return stretch(saved, request.headers.get("range"));
+}
+
+/** What the computer has, with what only this device has added. */
+async function downloads(request) {
+  const cache = await caches.open(PHONE_CACHE);
+  const here = [];
+  for (const key of await cache.keys()) {
+    const path = new URL(key.url).pathname;
+    if (!path.startsWith("/phone/audio/")) continue;
+    const saved = await cache.match(key);
+    const id = decodeURIComponent(path.slice("/phone/audio/".length));
+    here.push({ id, fileName: id, size: Number(saved.headers.get("x-bytes")), modified: Number(saved.headers.get("x-saved")) });
+  }
+  const network = fetch(request);
+  try {
+    const res = await inTime(network, 4000);
+    if (!res.ok || !here.length) return res;
+    const { files } = await res.clone().json();
+    const there = new Set(files.map((f) => f.id));
+    return json({ files: [...files, ...here.filter((f) => !there.has(f.id))] });
+  } catch {
+    return here.length ? json({ files: here }) : network;
+  }
+}
+
+/** The computer's answer, or the one kept here when it cannot be asked. */
+async function answerOr(request, key) {
+  const network = fetch(request);
+  try {
+    return await inTime(network, 4000);
+  } catch {
+    return (await kept(key)) || network;
+  }
+}
+
+/** What this device can answer itself; null leaves the request alone. */
+function fromPhone(request, url) {
+  const path = url.pathname;
+  if (path.startsWith("/api/stream/") && path !== "/api/stream/cleanup") {
+    return song(request, url, path.slice("/api/stream/".length));
+  }
+  if (path === "/api/discover/book/play") {
+    return song(request, url, url.searchParams.get("as"));
+  }
+  if (path.startsWith("/api/cover/")) {
+    return kept(path).then((saved) => saved || fetch(request));
+  }
+  if (path === "/api/offline/list") return downloads(request);
+  if (path === "/api/lyrics") {
+    const words = new URLSearchParams({ title: url.searchParams.get("title"), artist: url.searchParams.get("artist") });
+    return answerOr(request, `/api/lyrics?${words}`);
+  }
+  if (path === "/api/lyrics/captions") return answerOr(request, path + url.search);
+  return null;
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/api/")) {
+    const answer = ON_COMPUTER ? null : fromPhone(req, url);
+    if (answer) event.respondWith(answer);
+    return;
+  }
 
   // Page loads: always the newest from the server; cache only when it is off.
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(() => fromCache("/index.html")));
+    event.respondWith(newestOr(req, "/index.html"));
     return;
   }
 
@@ -75,5 +203,5 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Everything else: newest first.
-  event.respondWith(fetch(req).catch(() => fromCache(req)));
+  event.respondWith(newestOr(req, req).catch(() => fromCache(req)));
 });

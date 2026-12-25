@@ -301,7 +301,7 @@ export function SettingsView() {
           <SettingToggle
             icon={<Droplets size={16} />}
             label={tr("Blurred Glass")}
-            sub={tr("Off makes the tab bar and player see-through")}
+            sub={tr("Off makes every glass panel see-through")}
             active={glassBlur}
             onClick={toggleGlassBlur}
           />

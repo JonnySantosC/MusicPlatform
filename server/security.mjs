@@ -43,11 +43,13 @@ export function isTailscaleIPv4(host) {
  * Host header check. Blocks "DNS rebinding", where a hostile domain is pointed
  * at 127.0.0.1 so that its requests look same-origin.
  */
-export function isAllowedHost(hostHeader) {
+export function isAllowedHost(hostHeader, { tailscale = false } = {}) {
   if (!hostHeader) return false;
   const name = hostnameOf(hostHeader);
   return (
-    LOCAL_HOSTNAMES.has(name) || name === "tauri.localhost" || isPrivateIPv4(name) || isTailscaleIPv4(name)
+    LOCAL_HOSTNAMES.has(name) || name === "tauri.localhost" || isPrivateIPv4(name) || isTailscaleIPv4(name) ||
+    // This computer's Tailscale name, only for what Tailscale itself hands in.
+    (tailscale && name.endsWith(".ts.net"))
   );
 }
 
@@ -59,7 +61,7 @@ export function isAllowedOrigin(origin, hostHeader) {
 export function isAllowedRequest(req) {
   const headers = req.headers || {};
   const host = headers.host;
-  if (!isAllowedHost(host)) return false;
+  if (!isAllowedHost(host, { tailscale: Boolean(req.viaTailscale) })) return false;
 
   const origin = headers.origin;
   if (origin) return isAllowedOrigin(origin, host);

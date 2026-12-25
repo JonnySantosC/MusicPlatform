@@ -70,8 +70,12 @@ export function createLanGate(key, { manifestFile } = {}) {
   };
 
   return function blocked(req, res) {
-    const from = req.socket?.remoteAddress;
-    if (isLoopbackAddress(from)) return false;
+    // Tailscale hands its visitors in from this computer itself: they need the
+    // key like any other device, and are told apart by the address it passes on.
+    const from = req.viaTailscale
+      ? String(req.headers["x-forwarded-for"] ?? "tailscale").split(",")[0].trim()
+      : req.socket?.remoteAddress;
+    if (!req.viaTailscale && isLoopbackAddress(from)) return false;
     let url;
     try {
       url = new URL(req.url || "/", "http://monkey");
@@ -101,7 +105,7 @@ export function createLanGate(key, { manifestFile } = {}) {
     if (matches(given)) {
       url.searchParams.delete("key");
       res.statusCode = 302;
-      res.setHeader("Set-Cookie", `monkey_key=${key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
+      res.setHeader("Set-Cookie", `monkey_key=${key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${req.viaTailscale ? "; Secure" : ""}`);
       res.setHeader("Location", `${url.pathname}${url.search}`);
       res.setHeader("Cache-Control", "no-store");
       res.end();

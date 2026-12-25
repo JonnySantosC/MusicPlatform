@@ -1,4 +1,5 @@
 // Settings: who is listening on this device.
+import { dropFromPhone } from "../phoneStore";
 import { useState } from "react";
 import { Lock, Plus, Users as UsersIcon } from "lucide-react";
 import {
@@ -177,6 +178,7 @@ export function Users() {
     setRegistry(readRegistry());
     pushToast(tr("Removed {who}", { who }), "info");
     await Promise.allSettled(files.map((song) => fetch(`/api/offline/delete/${encodeURIComponent(song)}`)));
+    await Promise.allSettled(files.map((song) => dropFromPhone({ id: song })));
   }
 
   return (

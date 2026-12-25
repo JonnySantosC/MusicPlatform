@@ -3,13 +3,15 @@
 // player; a press on it brings them all back. In the Android app they stay put.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  Compass, EyeOff, Home, Library, ListMusic, Menu, Search, Settings,
+  CloudRain, Compass, EyeOff, Home, Library, ListMusic, Menu, Search, Settings,
   Monitor, TrendingUp, Users, Wand2,
 } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore, type View } from "../store/ui";
 import { isAndroidApp } from "../android";
 import { Modal } from "./Modal";
+import { BackgroundSounds } from "./BackgroundSounds";
+import { soundName, useAmbient } from "../ambient";
 import { tr } from "../i18n";
 
 const TABS: [View, string, typeof Home][] = [
@@ -114,6 +116,8 @@ export function BottomNav() {
   const { folded, unfold } = useFolded();
   const view = useUiStore((s) => s.view);
   const [more, setMore] = useState(false);
+  const [sounds, setSounds] = useState(false);
+  const { sound } = useAmbient();
   const privateSession = usePlayerStore((s) => s.privateSession);
   const remote = useUiStore((s) => s.remote !== null);
   const ui = () => useUiStore.getState();
@@ -132,8 +136,18 @@ export function BottomNav() {
   const [last, setLast] = useState<string>("home");
   if (known && known !== last) setLast(known);
   const current = known ?? last;
+  // Folded, Search has its own button on the right, so the one kept on the left
+  // is never a second Search: it is the page you came from.
+  const [other, setOther] = useState<string>("home");
+  if (known && known !== "search" && known !== other) setOther(known);
+  const stays = folded && current === "search" ? other : current;
   // Folded, the one tab left is the page you are on, with its own picture.
   const MoreIcon = folded && page ? page[2] : Menu;
+  // Search, pressed while you are on it, starts typing: an iPhone only brings up
+  // the keyboard when the box is focused during the press itself.
+  const type = () => {
+    if (tab === "search") document.querySelector<HTMLInputElement>("main input[data-search-box]")?.focus({ preventScroll: true });
+  };
   const choose = (run: () => void) => () => {
     setMore(false);
     run();
@@ -147,15 +161,12 @@ export function BottomNav() {
             key={id}
             aria-current={current === id ? "page" : undefined}
             aria-label={label}
-            aria-expanded={folded && current === id ? false : undefined}
+            aria-expanded={folded && stays === id ? false : undefined}
+            data-stays={stays === id || undefined}
             onClick={() => {
               // Folded, the press only opens the bar again.
               if (folded) return unfold();
-              // Search, pressed again, starts typing: an iPhone only brings up
-              // the keyboard when the box is focused during the press itself.
-              if (id === "search" && tab === "search") {
-                document.querySelector<HTMLInputElement>("main input[data-search-box]")?.focus({ preventScroll: true });
-              }
+              if (id === "search") type();
               // The tab you are already on goes back to its top, as on an iPhone.
               if (tab === id) document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
               ui().go(id);
@@ -169,13 +180,29 @@ export function BottomNav() {
           aria-current={current === "more" ? "page" : undefined}
           aria-label={tr("More")}
           aria-haspopup="dialog"
-          aria-expanded={folded && current === "more" ? false : undefined}
+          aria-expanded={folded && stays === "more" ? false : undefined}
+          data-stays={stays === "more" || undefined}
           onClick={() => (folded ? unfold() : setMore(true))}
         >
           <MoreIcon size={20} />
           <span>{tr("More")}</span>
         </button>
       </nav>
+
+      {/* Folded, Search stays in reach on the right, as in Apple Music. */}
+      <button
+        type="button"
+        className="dock-search liquid-glass-ios"
+        aria-label={tr("Search")}
+        aria-current={tab === "search" ? "page" : undefined}
+        onClick={() => {
+          type();
+          ui().go("search");
+          unfold();
+        }}
+      >
+        <Search size={22} />
+      </button>
 
       {more && (
         <Modal title={tr("More")} icon={<Menu size={20} />} className="liquid-glass-ios more-sheet" swipeDown onClose={() => setMore(false)}>
@@ -193,6 +220,16 @@ export function BottomNav() {
             <button className="btn-glass" onClick={choose(() => ui().setPaletteOpen(true))}>
               <Search size={17} /> {tr("Quick Search")}
             </button>
+            {/* Opens in place: rain or noise is chosen without leaving the sheet. */}
+            <button
+              className={`btn-glass ${sound ? "btn-glass-active" : ""}`}
+              aria-expanded={sounds}
+              onClick={() => setSounds((open) => !open)}
+            >
+              <CloudRain size={17} /> {tr("Background sounds")}
+              {sound ? ` · ${soundName(sound)}` : ""}
+            </button>
+            {sounds && <BackgroundSounds />}
             <button
               className={`btn-glass ${privateSession ? "btn-glass-active" : ""}`}
               aria-pressed={privateSession}

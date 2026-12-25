@@ -25,6 +25,7 @@ import type { Backdrop, ColorChoice, Intensity, Scene } from "../visualizer/opti
 import type { LyricSize } from "../lyricSize";
 import { lighter, type DataSaver } from "../dataSaver";
 import { appleAddress, IOS } from "../platform";
+import { computerAway, heldHere } from "../computerAway";
 import { uniqueSongs } from "../sameSong";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 import { tr } from "../i18n";
@@ -391,14 +392,18 @@ type NextState = BlockList & {
   offlineOnly?: boolean;
 };
 
-/** True when the device has no connection at all. */
+/** True when nothing new can be fetched: no connection, or no computer to ask. */
 export const noSignal = () =>
+  computerAway() ||
   (typeof navigator !== "undefined" && navigator.onLine === false) ||
   (typeof window !== "undefined" && window.MonkeyAndroid?.isOnline?.() === false);
 
 /** True when the song plays without fetching anything. */
 export const savedHere = (state: Pick<NextState, "offlineTracks">, track: Track) =>
-  track.source === "local" || Boolean(state.offlineTracks?.[track.id]);
+  // With the computer out of reach, only what this device holds itself.
+  computerAway()
+    ? Boolean(state.offlineTracks?.[track.id]) && heldHere(track.id)
+    : track.source === "local" || Boolean(state.offlineTracks?.[track.id]);
 
 /** Smart shuffle: liked and often-played songs come up more. */
 function pickWeighted(pool: number[], state: NextState) {

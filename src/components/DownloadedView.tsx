@@ -22,6 +22,8 @@ import { TrackRow } from "./TrackRow";
 import { formatSize } from "../utils/size";
 import { deleteAllAndSay } from "../storageActions";
 import { tr, trn } from "../i18n";
+import { keepsPhoneCopies, usePhone } from "../phoneStore";
+import { IOS } from "../platform";
 
 interface CachedFile {
   id: string;
@@ -48,6 +50,7 @@ export function DownloadedView() {
       playHistory: s.playHistory,
     }))
   );
+  const phone = usePhone();
   const [query, setQuery] = useState("");
   const [files, setFiles] = useState<CachedFile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,6 +189,22 @@ export function DownloadedView() {
               size: formatSize(totalBytes),
             })}
           </p>
+          {keepsPhoneCopies() ? (
+            <p role="status" style={{ opacity: 0.9, fontSize: "0.85rem", marginTop: "4px" }}>
+              {phone.copying
+                ? tr("Copying to this device: {done} of {total}. Keep the app open.", phone.copying)
+                : tr("On this device: {done} of {total}. These play with the computer off.", {
+                    done: rows.filter((r) => phone.songs.has(r.file.id)).length,
+                    total: rows.length,
+                  })}
+            </p>
+          ) : (
+            IOS && (
+              <p style={{ opacity: 0.9, fontSize: "0.85rem", marginTop: "4px" }}>
+                {tr("These are saved on the computer. To keep them on this iPhone or iPad, open the https link shown on the computer under Library.")}
+              </p>
+            )
+          )}
         </div>
 
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>

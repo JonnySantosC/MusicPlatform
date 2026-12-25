@@ -2031,15 +2031,54 @@ body.has-bottom-nav.android-edge {
 /* A shade behind the glass, so the page under it never competes with the song
    and the tabs. */
 .has-bottom-nav footer,
-.has-bottom-nav .bottom-nav {
+.has-bottom-nav .bottom-nav,
+.has-bottom-nav .dock-search {
   background-color: rgba(10, 12, 28, 0.55) !important;
 }
-/* See-through glass, for those who like the page to show behind the bars: the
-   same shade, highlights and edges, only without the blur. */
-body.clear-glass .bottom-nav,
-body.clear-glass footer {
+/* See-through glass, for those who like the page to show behind: every pane
+   keeps its shade, highlights and edges, only without the blur. */
+body.clear-glass *,
+body.clear-glass *::before,
+body.clear-glass *::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+/* A sheet full of words lies over a page full of words: see-through, but
+   shaded enough that its own stay readable without the blur. */
+body.clear-glass .queue-drawer,
+body.clear-glass .track-menu,
+body.clear-glass .palette.more-sheet {
+  background-color: rgba(10, 12, 28, 0.8) !important;
+}
+/* Folded, Search sits on its own at the right end of the dock. */
+.has-bottom-nav .dock-search {
+  position: fixed;
+  right: calc(var(--dock-side) + var(--safe-right));
+  bottom: var(--dock-bottom);
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border-radius: 50%;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.6);
+  transition:
+    opacity 0.28s ease,
+    visibility 0.46s,
+    transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);
+}
+body.dock-folded .dock-search {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+body.dock-folded .dock-search:active {
+  transform: scale(0.92);
 }
 /* The fold, and back. The Android app does not fold, so nothing slides there. */
 .has-bottom-nav:where(:not(.android-edge)) .bottom-nav,
@@ -2047,6 +2086,7 @@ body.clear-glass footer {
   transition:
     width 0.46s cubic-bezier(0.32, 0.72, 0, 1),
     left 0.46s cubic-bezier(0.32, 0.72, 0, 1),
+    right 0.46s cubic-bezier(0.32, 0.72, 0, 1),
     bottom 0.46s cubic-bezier(0.32, 0.72, 0, 1) !important;
 }
 .bottom-nav button {
@@ -2067,7 +2107,7 @@ body.clear-glass footer {
 body.dock-folded .bottom-nav {
   width: 62px;
 }
-body.dock-folded .bottom-nav button:not([aria-current="page"]) {
+body.dock-folded .bottom-nav button:not([data-stays]) {
   flex-grow: 0;
   border-width: 0;
   opacity: 0;
@@ -2080,16 +2120,19 @@ body.dock-folded .bottom-nav button span {
 }
 body.dock-folded footer {
   left: calc(var(--dock-side) + var(--safe-left) + 70px) !important;
+  right: calc(var(--dock-side) + var(--safe-right) + 70px) !important;
   bottom: var(--dock-bottom) !important;
 }
-/* Beside the tab there is room for the song and play and next. A tap on the
-   bar still opens full screen, where the queue is. */
+/* Between the two buttons there is room for the song and play. A tap on the
+   bar still opens full screen, where the rest is. */
+body.dock-folded footer .dock-next,
 body.dock-folded footer .dock-extra {
   display: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .has-bottom-nav .bottom-nav,
   .has-bottom-nav footer,
+  .has-bottom-nav .dock-search,
   .bottom-nav button,
   .bottom-nav button span {
     transition: none !important;
@@ -2148,6 +2191,14 @@ body.no-ios-glass .palette.more-sheet {
   margin: 8px 0 -4px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.45);
+}
+/* Its title is the row that opened it. */
+.more-sheet .ambient {
+  flex: none;
+  text-align: left;
+}
+.more-sheet .ambient-title {
+  display: none;
 }
 .more-sheet h2 {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
@@ -2587,7 +2638,8 @@ body.immersive .ios-hint {
    the app itself would switch its frosted glass off until the fade ended. */
 body.immersive .app-layout,
 body.immersive footer,
-body.immersive .bottom-nav {
+body.immersive .bottom-nav,
+body.immersive .dock-search {
   visibility: hidden;
 }
 body.immersive .now-playing-shell {

@@ -24,6 +24,71 @@ browser has its own library; use Library > Export and Import to copy playlists
 across. This needs the `npm` version: the Windows installer's app stays on its
 own computer.
 
+## Downloads kept on the iPhone
+
+An iPhone only lets a web app keep files and open offline from a secure
+`https` address. Tailscale gives your computer one, reachable only by your own
+devices:
+
+1. In the Tailscale admin console, DNS page, turn on MagicDNS and HTTPS
+   Certificates. The certificate lists your computer's name in a public log.
+2. Run `npm run app:lan` on the computer. It asks Tailscale to serve the address.
+3. Open **Library** on the computer and copy the "iPhone that keeps downloads"
+   link into Safari on the iPhone, then add it to the Home Screen.
+
+It is a new address, so it starts with an empty library: use Library > Export on
+the old one and Import on the new. Download while the app is open and on screen;
+songs are copied from the computer to the phone. They play with the computer off.
+Searching and new songs still need the computer. Removing the Home Screen icon
+removes the downloads.
+
+## Who can get in
+
+The https address is never public. To get in by it, all of these must be true:
+
+1. The device is signed in to Tailscale and reaches your computer (traffic is
+   encrypted end to end).
+2. Its Tailscale account is the one your computer uses, or one you have written
+   in `.tailscale-people`.
+3. It has the link with your key.
+
+Traffic from Tailscale Funnel (the public internet) is always refused.
+
+Once your iPhone uses the https address, run `npm run app:private` in place of
+`app:lan` (`npm run app:autostart:private` at sign-in). Then nothing is open on
+your Wi-Fi at all; the plain `http` links stop working, so export anything you
+still want from them first.
+
+Also worth doing, free: turn on two-step sign-in for the account you use with
+Tailscale, and give the computer a name that does not identify you.
+
+To change the key (every link then has to be sent again), delete `.lan-key` and
+start the app again.
+
+## Sharing with someone
+
+1. They install Tailscale and sign in with their own account.
+2. In your Tailscale admin console, Machines, your computer, **Share**, and send
+   them the invitation.
+3. Add the name they sign in with as a line in the file `.tailscale-people` in
+   the Monkey Music folder. Remove the line to shut them out again.
+4. Send them the https link from Library.
+
+A guest can search, listen and download to their own phone. They cannot delete
+what is saved on your computer, see your downloads or music files, or control
+what your computer is playing.
+
+Sharing a machine shows them that whole computer, so limit them to this app. In
+the admin console, Access controls, replace the rule that lets everyone reach
+everything with:
+
+```json
+"grants": [
+  { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+  { "src": ["autogroup:shared"], "dst": ["*"], "ip": ["tcp:443"] }
+]
+```
+
 ## iPhone and iPad
 
 There is no App Store version: Monkey Music runs in Safari from your computer, and
@@ -167,6 +232,13 @@ and recordings over 15 minutes). Volume follows the side buttons.
   the tab bar and player.
 - **Search tab:** press it again to start typing; sending the search puts the
   keyboard away.
+- **iPhone downloads on the phone:** opened over the Tailscale `https` address,
+  a download is also copied into the iPhone's own storage, and the app opens and
+  plays it with the computer off. See "Downloads kept on the iPhone" below.
+- **Folded tab bar:** the page you are on at the left, the player in the middle,
+  Search on the right.
+- **Background sounds:** on a phone they are under More; on a computer, in the
+  queue panel.
 - **Downloads carry on:** a list you download keeps going with the screen locked
   or the app closed. On iPhone and in a browser the computer does it (the songs
   are saved there); the Android app stays awake with a notification.

@@ -10,6 +10,7 @@ import { isBlocked } from "./store/blocking";
 import { keepLyrics } from "./lyrics";
 import { songAudioOf } from "./songAudio";
 import { tr, trn } from "./i18n";
+import { dropFromPhone, keepOnPhone, keepsPhoneCopies } from "./phoneStore";
 
 export const isChapter = (track: { id: string }) => track.id.startsWith("book-");
 
@@ -133,7 +134,8 @@ export async function downloadOffline(track: Track): Promise<boolean> {
       cached: true,
     });
     if (!chapter) words = words.then(() => keepLyrics(track));
-    return true;
+    // An iPhone takes its own copy too, and it is not saved until it has it.
+    return keepsPhoneCopies() ? await keepOnPhone(track) : true;
   } catch {
     return false;
   }
@@ -182,8 +184,12 @@ export async function removeOffline(id: string): Promise<boolean> {
       return true;
     }
     const res = await fetch(`/api/offline/delete/${id}`);
-    if (!res.ok) return false;
+    // Someone this computer is shared with may not delete there: it only goes
+    // from their own device.
+    if (!res.ok && res.status !== 403) return false;
+    const track = usePlayerStore.getState().offlineTracks[id] ?? { id };
     usePlayerStore.getState().unmarkDownloaded(id);
+    await dropFromPhone(track).catch(() => {});
     return true;
   } catch {
     return false;

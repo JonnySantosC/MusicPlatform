@@ -1,6 +1,7 @@
 // Freeing space and starting afresh, from Settings and the Downloaded page.
 import { emptyLibrary, usePlayerStore } from "./store/player";
 import { cancelDownloadMany, forgetQueued, removeOffline } from "./offline";
+import { keepsPhoneCopies } from "./phoneStore";
 import { LIBRARY_KEY, readRegistry, scoped } from "./profiles";
 import { askReset } from "./reset";
 import { saveCopyNow } from "./deviceCopy";
@@ -64,7 +65,9 @@ export async function clearTemporaryFiles(): Promise<{ bytes: number | null }> {
   if (!res.ok && res.status !== 403) throw new Error(String(res.status));
   const bytes = res.ok ? Number((await res.json().catch(() => null))?.bytes ?? 0) : null;
   // The server answers, so the files can be fetched again.
-  if (window.caches) await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
+  // Where the app opens without the computer, its files and songs are not temporary.
+  const keep = (key: string) => keepsPhoneCopies() && key.startsWith("monkey-");
+  if (window.caches) await Promise.all((await caches.keys()).filter((key) => !keep(key)).map((key) => caches.delete(key)));
   return { bytes };
 }
 

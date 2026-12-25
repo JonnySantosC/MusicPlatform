@@ -1,3 +1,4 @@
+import { startPhoneSync } from "./phoneStore";
 import { useCallback, useEffect, useState, useLayoutEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
@@ -131,6 +132,7 @@ export default function App() {
 
   useEffect(() => startAutoOffline(), []);
   useEffect(() => void finishPendingDownloads(), []);
+  useEffect(() => startPhoneSync(), []);
   // With one user, every file saved on this computer is in their downloads.
   useEffect(() => {
     if (readRegistry().list.length <= 1) void adoptDownloads();

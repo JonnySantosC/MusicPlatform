@@ -7,11 +7,14 @@ import { ConfirmButton } from "./ConfirmButton";
 import { pushToast } from "../utils/toast";
 import { formatSize } from "../utils/size";
 import { tr, trn } from "../i18n";
+import { keepsPhoneCopies, usePhone } from "../phoneStore";
 
 export function StorageSettings() {
   const count = usePlayerStore((s) => Object.keys(s.offlineTracks).length);
   const [downloads, setDownloads] = useState<Downloads | null>(null);
   const [busy, setBusy] = useState<"downloads" | "cache" | "reset" | "erase" | null>(null);
+  const phone = usePhone();
+  const phoneBytes = [...phone.songs.values()].reduce((sum, bytes) => sum + bytes, 0);
 
   useEffect(() => {
     let alive = true;
@@ -58,6 +61,9 @@ export function StorageSettings() {
               ? trn(downloads.ids.length, "{n} download, {size}", "{n} downloads, {size}", { size: formatSize(downloads.bytes) })
               : tr("Looking...")}
           </p>
+          {keepsPhoneCopies() && (
+            <p>{trn(phone.songs.size, "{n} song on this device, {size}", "{n} songs on this device, {size}", { size: formatSize(phoneBytes) })}</p>
+          )}
         </div>
         <ConfirmButton
           onConfirm={run("downloads", deleteAllAndSay)}

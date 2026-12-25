@@ -117,7 +117,7 @@ export function QueueEQDrawer({
       role="dialog"
       aria-modal="false"
       aria-label={tr("Queue, Equalizer and Effects")}
-      className={iosLiquidGlass ? "liquid-glass-ios" : "glass-panel"}
+      className={`queue-drawer ${iosLiquidGlass ? "liquid-glass-ios" : "glass-panel"}`}
       style={{
         width: "min(360px, 92vw)",
         maxHeight: "calc(100dvh - 32px)",
@@ -346,7 +346,8 @@ export function QueueEQDrawer({
 
           <SleepTimer />
 
-          <BackgroundSounds />
+          {/* Phones have these under More. */}
+          {!document.body.classList.contains("has-bottom-nav") && <BackgroundSounds />}
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "0.76rem" }}>
               <span style={{ opacity: 0.85 }}>{tr("Wake-up alarm")}</span>

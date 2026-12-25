@@ -5,19 +5,23 @@ import { createMonkeyApiMiddleware, downloaderReady, keepUnpacked, keepYtDlpFres
 import { isAllowedRequest } from "./security.mjs";
 import { createStaticHandler } from "./static.mjs";
 import { createLanGate, loadKey } from "./lan-gate.mjs";
+import { ownerLogin, securePort } from "./tailscale.mjs";
+import { createPeopleCheck, PEOPLE_FILE } from "./people.mjs";
 
 // Any address other devices can reach needs the phone lock, however it was asked for.
 const exposed = Boolean(process.env.HOST) && !["localhost", "127.0.0.1", "::1"].includes(process.env.HOST);
 const LAN = process.env.MONKEY_LAN === "1" || exposed;
+// Phones by way of Tailscale's https address only: nothing listens on the Wi-Fi.
+const PRIVATE = !exposed && process.env.MONKEY_PRIVATE === "1";
 const PORT = Number(process.env.PORT || 4173);
 // "localhost" can mean IPv4 or IPv6, so listen on both.
 const HOSTS = process.env.HOST ? [process.env.HOST] : LAN ? ["0.0.0.0"] : ["127.0.0.1", "::1"];
 
 // Other devices need this to get in; the computer itself does not.
-const lanKey = LAN ? loadKey(path.resolve(process.cwd(), ".lan-key")) : null;
+const lanKey = LAN || PRIVATE ? loadKey(path.resolve(process.cwd(), ".lan-key")) : null;
 const DIST = process.env.MONKEY_DIST || path.resolve(process.cwd(), "dist");
 const lanBlocked = lanKey ? createLanGate(lanKey, { manifestFile: path.join(DIST, "manifest.json") }) : () => false;
-const apiMiddleware = createMonkeyApiMiddleware({ lan: LAN, lanKey });
+const apiMiddleware = createMonkeyApiMiddleware({ lan: LAN, phones: LAN || PRIVATE, lanKey });
 const serveStatic = createStaticHandler(DIST);
 
 function notFound(res) {
@@ -78,6 +82,32 @@ for (const host of HOSTS) {
     listening += 1;
     if (listening === 1) console.log(`[monkey-server] Monkey Music is at http://localhost:${PORT}`);
   });
+}
+
+// Where Tailscale's https address comes in (see tailscale.mjs). Only for this
+// computer to connect to, and only when the key is there to lock it.
+const SECURE_PORT = securePort();
+if (lanKey && SECURE_PORT > 0 && SECURE_PORT !== PORT) {
+  // Whose computer this is, asked again now and then: Tailscale may start late.
+  let owner = null;
+  const askOwner = async () => (owner = (await ownerLogin()) ?? owner);
+  setInterval(askOwner, 30_000).unref();
+  const who = createPeopleCheck({ file: path.resolve(process.cwd(), PEOPLE_FILE), owner: () => owner });
+
+  const secure = http.createServer((req, res) => {
+    req.viaTailscale = true;
+    const visitor = who(req);
+    if (visitor.refuse) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(visitor.refuse);
+      return;
+    }
+    req.monkeyGuest = visitor.as === "guest";
+    onRequest(req, res);
+  });
+  // The app works without it, so a port already in use stops nothing else.
+  secure.on("error", (err) => console.error(`[monkey-server] no https front door on port ${SECURE_PORT}: ${err.message}`));
+  askOwner().finally(() => secure.listen(SECURE_PORT, "127.0.0.1"));
 }
 
 if (process.env.MONKEY_NO_UNPACKED !== "1") keepUnpacked(path.resolve(process.cwd(), ".yt-dlp-fast"));

@@ -8,6 +8,9 @@ import { findInstalled, rememberInstalled } from "../installed";
 import { onHomeScreen } from "../platform";
 import { pushToast } from "../utils/toast";
 import { tr } from "../i18n";
+import { setComputerAway, useComputerAway } from "../computerAway";
+import { keepsPhoneCopies, syncPhone } from "../phoneStore";
+import { finishPendingDownloads } from "../offline";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,6 +32,8 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     useState<BeforeInstallPromptEvent | null>(null);
   const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
   const [serverDown, setServerDown] = useState(false);
+  // Said at once on a device with its own songs: what plays has just changed.
+  const away = useComputerAway();
   // Unknown until both have answered: the button must not flash up and vanish.
   const [hereAlready, setHereAlready] = useState<boolean | null>(null);
   const [onComputer, setOnComputer] = useState<boolean | null>(null);
@@ -157,16 +162,26 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
   useEffect(() => {
     let failures = 0;
     let stopped = false;
+    let gone = false;
+    // A device with its own copies of songs plays those while this is so.
+    const reached = (yes: boolean) => {
+      if (!keepsPhoneCopies() || stopped) return;
+      setComputerAway(!yes);
+      if (yes && gone) void finishPendingDownloads().then(syncPhone);
+      gone = !yes;
+    };
 
     const ping = async () => {
       try {
         const res = await fetch("/api/health", { signal: AbortSignal.timeout(4000) });
         if (!res.ok) throw new Error("unhealthy");
         failures = 0;
+        reached(true);
         const body = await res.json().catch(() => null);
         if (!stopped) setOnComputer(body?.installed === true);
       } catch {
         failures += 1;
+        reached(false);
       }
       if (!stopped) setServerDown(failures >= 2);
     };
@@ -175,7 +190,11 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     const early = window.setTimeout(ping, 3000);
     const timer = window.setInterval(ping, 15_000);
     window.addEventListener("focus", ping);
+    // A phone does not always say "focus" when the app is opened again.
+    const shown = () => document.visibilityState === "visible" && void ping();
+    document.addEventListener("visibilitychange", shown);
     return () => {
+      document.removeEventListener("visibilitychange", shown);
       stopped = true;
       window.clearTimeout(early);
       window.clearInterval(timer);
@@ -193,7 +212,7 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
   }
 
   const offerInstall = deferredPrompt !== null && hereAlready === false && onComputer === false;
-  if (!slot || (!offerInstall && !applyUpdate && !offline && !serverDown)) return null;
+  if (!slot || (!offerInstall && !applyUpdate && !offline && !serverDown && !away)) return null;
 
   // In the page itself, above its title: floating, these covered the buttons
   // in the top corner.
@@ -215,9 +234,12 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
         </button>
       )}
 
-      {serverDown && (
+      {(serverDown || away) && (
         <div className="liquid-glass-ios" role="status" style={{ ...pill, color: "#ff9aab" }}>
-          <ServerOff size={14} /> {tr("Monkey Music server is not running — run “npm run app”")}
+          <ServerOff size={14} />{" "}
+          {keepsPhoneCopies()
+            ? tr("Computer not reachable — your downloads still play")
+            : tr("Monkey Music server is not running — run “npm run app”")}
         </div>
       )}
 

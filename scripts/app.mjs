@@ -4,12 +4,14 @@
 //   node scripts/app.mjs --no-build   just start the server (used at Windows startup)
 //   node scripts/app.mjs --no-open    do not open a browser window
 //   node scripts/app.mjs --lan        also allow phones on the same Wi-Fi
+//   node scripts/app.mjs --private    allow phones by Tailscale's https address only
 //   node scripts/app.mjs --stop       stop the server
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { setUpSecureAddress } from "../server/tailscale.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = new Set(process.argv.slice(2));
@@ -137,7 +139,12 @@ async function startServer() {
     detached: true,
     windowsHide: true,
     stdio: ["ignore", log, log],
-    env: { ...process.env, PORT: String(PORT), MONKEY_LAN: args.has("--lan") ? "1" : "0" },
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      MONKEY_LAN: args.has("--lan") && !args.has("--private") ? "1" : "0",
+      MONKEY_PRIVATE: args.has("--private") ? "1" : "0",
+    },
   });
   child.unref();
   fs.closeSync(log);
@@ -154,6 +161,20 @@ async function startServer() {
   } catch {}
   const tail = fs.readFileSync(LOG_FILE, "utf8").split("\n").slice(-15).join("\n");
   fail(`The server did not start. Last log lines:\n${tail}`);
+}
+
+/** The https address an iPhone needs to keep songs itself. */
+async function offerSecureAddress() {
+  const { address, why, detail } = await setUpSecureAddress();
+  if (address) {
+    console.log(`[monkey] iPhone with downloads on the phone: open the ${address} link shown under Library.`);
+  } else if (why === "refused") {
+    console.log(`[monkey] Tailscale did not set up the https address:\n${detail}`);
+  } else if (why === "full") {
+    console.log("[monkey] Tailscale already serves other things on all its https ports, so none was added.");
+  } else if (why === "off") {
+    console.log("[monkey] Turn Tailscale on to get the https address for your iPhone, then run this again.");
+  }
 }
 
 function openBrowser() {
@@ -179,6 +200,12 @@ if (args.has("--stop")) {
   console.log(`\n[monkey] Monkey Music is running at ${APP_URL}`);
   console.log("[monkey] The browser and the installed app now show the same version.");
   console.log('[monkey] You can close this window. Stop it any time with "npm run app:stop".');
-  if (args.has("--lan")) console.log("[monkey] Phone address: see Library > Phone on same Wi-Fi.");
+  if (args.has("--private")) {
+    console.log("[monkey] Private: nothing is open on the Wi-Fi. Phones come in by the https address only.");
+    await offerSecureAddress();
+  } else if (args.has("--lan")) {
+    console.log("[monkey] Phone address: see Library > Phone on same Wi-Fi.");
+    await offerSecureAddress();
+  }
   if (!args.has("--no-open")) openBrowser();
 }

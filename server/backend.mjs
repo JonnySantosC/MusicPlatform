@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { execFile, spawn } from "node:child_process";
 import { isAllowedRequest } from "./security.mjs";
 import { awayAddress, lanAddress } from "./net.mjs";
+import { secureAddress } from "./tailscale.mjs";
 import { createConnect } from "./connect.mjs";
 import { createJam, readJson } from "./jam.mjs";
 import { archiveQuality, localQuality, pickArchiveFile } from "./quality.mjs";
@@ -841,6 +842,8 @@ export function installedHere(env = process.env, platform = process.platform) {
 }
 
 function isLoopback(req) {
+  // Handed in by Tailscale: another device, though it arrives from this one.
+  if (req.viaTailscale) return false;
   const addr = req.socket?.remoteAddress || "";
   return (
     addr === "127.0.0.1" ||
@@ -972,7 +975,7 @@ function sendError(res, status, publicMessage, err) {
   sendJson(res, status, { error: publicMessage });
 }
 
-export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1", lanKey = null } = {}) {
+export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1", phones = lan, lanKey = null } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
   const connect = createConnect();
   const credits = createMusicBrainz();
@@ -999,6 +1002,20 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
       }
       await rootsReady;
 
+      // Someone this computer is shared with may listen and download. They do
+      // not delete what is saved here, read its files or work its player.
+      if (req.monkeyGuest) {
+        if (url.pathname === "/api/offline/list") { sendJson(res, 200, { files: [] }); return; }
+        if (
+          url.pathname.startsWith("/api/offline/delete/") ||
+          url.pathname.startsWith("/api/local/") ||
+          url.pathname.startsWith("/api/connect/")
+        ) {
+          sendError(res, 403, "Only the owner of this computer can do that.");
+          return;
+        }
+      }
+
       if (url.pathname === "/api/health") {
         // Another device on the Wi-Fi has not installed anything by this.
         sendJson(res, 200, { ok: true, service: "monkey-music-api", pid: process.pid, installed: isLoopback(req) && installedHere() });
@@ -1023,7 +1040,10 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         const away = lan ? awayAddress() : null;
         // The key is only ever shown on this computer.
         const key = lanKey && isLoopback(req) ? `/?key=${lanKey}` : "";
+        const secure = phones ? await secureAddress() : null;
         sendJson(res, 200, {
+          // The https one: an iPhone opened there keeps its downloads itself.
+          secureUrl: secure ? `${secure}${key}` : null,
           lanUrl: ip ? `http://${ip}:${req.socket.localPort}${key}` : null,
           // The same, from anywhere, for your own devices signed in to Tailscale.
           awayUrl: away ? `http://${away}:${req.socket.localPort}${key}` : null,

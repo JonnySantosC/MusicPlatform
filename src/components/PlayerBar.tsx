@@ -341,7 +341,7 @@ export function PlayerBar({
               >
                 {isPlaying ? <Pause size={16} /> : <Play size={16} />}
               </button>
-              <button onClick={nextTrack} className="btn-glass" style={iconBtnStyle} aria-label={tr("Next track")}>
+              <button onClick={nextTrack} className="btn-glass dock-next" style={iconBtnStyle} aria-label={tr("Next track")}>
                 <SkipForward size={16} />
               </button>
             </div>
