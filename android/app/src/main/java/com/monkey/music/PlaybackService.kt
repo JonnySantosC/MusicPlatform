@@ -12,8 +12,6 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -31,12 +29,14 @@ import kotlin.concurrent.thread
 /**
  * Keeps music playing with the screen off and provides the lock screen and
  * notification controls. The sound itself comes from the web view.
+ *
+ * It must not ask Android for audio focus. The web view asks for it itself, and
+ * pauses for calls and other players. A second request from here takes the focus
+ * from the web view, which then pauses the song that was just started.
  */
 class PlaybackService : Service() {
     private lateinit var session: MediaSession
-    private lateinit var audio: AudioManager
     private var wakeLock: PowerManager.WakeLock? = null
-    private var focus: AudioFocusRequest? = null
     private var artwork: Bitmap? = null
     private var artworkFor = ""
     private val main = Handler(Looper.getMainLooper())
@@ -52,7 +52,6 @@ class PlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = true
-        audio = getSystemService(AUDIO_SERVICE) as AudioManager
         val channel = NotificationChannel(CHANNEL, Words.of(this).getString(R.string.channel_playback), NotificationManager.IMPORTANCE_LOW)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         session = MediaSession(this, "Monkey").apply {
@@ -87,7 +86,6 @@ class PlaybackService : Service() {
     /** Draws the notification from the latest state the web app reported. */
     private fun show() {
         val state = now
-        updateFocus(state.playing)
         if (state.playing) wakeLock?.acquire(6 * 60 * 60 * 1000L) else wakeLock?.release()
         loadArtwork(state.cover)
 
@@ -160,26 +158,6 @@ class PlaybackService : Service() {
         return Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, icon), title, pending).build()
     }
 
-    /**
-     * Pauses for phone calls and other players. Given back on pause and asked
-     * for again on play: once another app has taken it for good, keeping the old
-     * request would have Monkey Music play over that app.
-     */
-    private fun updateFocus(playing: Boolean) {
-        if (!playing) {
-            focus?.let { audio.abandonAudioFocusRequest(it) }
-            focus = null
-        } else if (focus == null) {
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setOnAudioFocusChangeListener { change ->
-                    if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) command("pause")
-                }
-                .build()
-            if (audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = request
-        }
-    }
-
     private fun loadArtwork(path: String) {
         if (path == artworkFor) return
         artworkFor = path
@@ -224,7 +202,6 @@ class PlaybackService : Service() {
         running = false
         main.removeCallbacksAndMessages(null)
         unregisterReceiver(unplugged)
-        focus?.let { audio.abandonAudioFocusRequest(it) }
         wakeLock?.release()
         session.release()
         super.onDestroy()

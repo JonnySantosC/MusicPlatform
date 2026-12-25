@@ -191,6 +191,22 @@ class AudioEngine {
     return true;
   }
 
+  /**
+   * The Android web view pauses a song by itself when a call comes in or another
+   * app plays. The buttons must then say paused, so that one tap starts it again.
+   */
+  private noticeStopped(name: DeckName, el: HTMLAudioElement) {
+    if (!window.MonkeyAndroid) return;
+    const source = el.src;
+    window.setTimeout(() => {
+      // Our own pauses have long been followed by the state, a new song or the other deck.
+      if (name !== this.activeDeckName || el.src !== source) return;
+      if (!el.paused || el.ended || el.error || el.readyState < 2) return;
+      const state = usePlayerStore.getState();
+      if (state.isPlaying) state.setIsPlaying(false);
+    }, 500);
+  }
+
   private createDeck(name: DeckName): HTMLAudioElement {
     const el = new Audio();
     el.crossOrigin = "anonymous";
@@ -205,6 +221,7 @@ class AudioEngine {
 
     el.addEventListener("pause", () => {
       if (name === this.activeDeckName && this.pendingSeek === null) this.rememberPosition(el);
+      this.noticeStopped(name, el);
     });
 
     el.addEventListener("loadedmetadata", () => {
