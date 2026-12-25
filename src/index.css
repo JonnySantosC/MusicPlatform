@@ -4388,3 +4388,77 @@ section.home-empty {
 .song-history { display: grid; gap: 4px; font-size: 0.82rem; opacity: 0.9; }
 .song-history-lists { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .song-history-lists button { padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; }
+
+/* Asked on the computer, over whatever is open, while a new device waits. */
+.device-prompt {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: 16px;
+  z-index: 10000;
+  width: min(320px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 20px;
+  background-color: rgba(10, 12, 28, 0.9) !important;
+  color: #fff;
+  text-align: center;
+}
+.device-prompt strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.device-prompt p {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.device-prompt b {
+  display: block;
+  font-size: 2.4rem;
+  letter-spacing: 8px;
+  margin: 6px 0 12px;
+}
+.device-prompt > div {
+  display: flex;
+  gap: 10px;
+}
+.device-prompt button,
+.device-list button {
+  flex: 1;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  cursor: pointer;
+}
+.device-prompt button.yes {
+  background: #fff;
+  color: #0b0c1a;
+  font-weight: 600;
+}
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.device-list strong,
+.device-list > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.device-list span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-list small {
+  display: block;
+  opacity: 0.65;
+}
+.device-list button {
+  flex: none;
+  padding: 4px 12px;
+}

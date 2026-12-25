@@ -32,6 +32,8 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     useState<BeforeInstallPromptEvent | null>(null);
   const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
   const [serverDown, setServerDown] = useState(false);
+  // The computer answers, but will not let this device in.
+  const [refused, setRefused] = useState<{ code: string } | null>(null);
   // Said at once on a device with its own songs: what plays has just changed.
   const away = useComputerAway();
   // Unknown until both have answered: the button must not flash up and vanish.
@@ -174,6 +176,7 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     const ping = async () => {
       try {
         const res = await fetch("/api/health", { signal: AbortSignal.timeout(4000) });
+        if (!stopped) setRefused(res.status === 403 ? { code: res.headers.get("x-monkey-code") ?? "" } : null);
         if (!res.ok) throw new Error("unhealthy");
         failures = 0;
         reached(true);
@@ -238,7 +241,11 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
         <div className="liquid-glass-ios" role="status" style={{ ...pill, color: "#ff9aab" }}>
           <ServerOff size={14} />{" "}
           {keepsPhoneCopies()
-            ? tr("Computer not reachable — your downloads still play")
+            ? refused
+              ? refused.code
+                ? tr("Approve this device on the computer, code {code} — your downloads still play", { code: refused.code })
+                : tr("The computer has not let this device in — your downloads still play")
+              : tr("Computer not reachable — your downloads still play")
             : tr("Monkey Music server is not running — run “npm run app”")}
         </div>
       )}

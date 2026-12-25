@@ -1,3 +1,4 @@
+import { ApprovedDevices } from "./Devices";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -250,6 +251,7 @@ export function LibraryView() {
             <code style={{ background: "rgba(0,0,0,0.45)", padding: "2px 8px", borderRadius: "6px", overflowWrap: "anywhere" }}>{secureUrl}</code>
           </div>
         )}
+        <ApprovedDevices />
         {!isAndroidApp() && (lanUrl || awayUrl) && (
           <div style={{ fontSize: "0.8rem", opacity: 0.78, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <Globe size={15} />
@@ -276,7 +278,7 @@ export function LibraryView() {
           <input
             value={localFolder}
             onChange={(e) => setLocalFolder(e.target.value)}
-            placeholder={tr("e.g. C:\\Users\\crypt\\Music")}
+            placeholder={tr("e.g. C:\\Users\\You\\Music")}
             style={{
               flex: 1,
               minWidth: "220px",

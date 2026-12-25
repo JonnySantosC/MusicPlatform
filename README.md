@@ -39,8 +39,14 @@ devices:
 It is a new address, so it starts with an empty library: use Library > Export on
 the old one and Import on the new. Download while the app is open and on screen;
 songs are copied from the computer to the phone. They play with the computer off.
-Searching and new songs still need the computer. Removing the Home Screen icon
-removes the downloads.
+Each phone keeps its own library and downloads: deleting on one phone, or on
+the computer, leaves the others as they are. Searching and new songs still need
+the computer.
+
+Songs leave a phone only when you delete them in the app (one, all, a user, or
+Settings reset) or remove the Home Screen icon. iOS could also clear them if the
+phone ran critically short of space; the app asks it not to. If the computer is
+renamed its address changes, and the new address starts empty.
 
 ## Who can get in
 
@@ -51,6 +57,9 @@ The https address is never public. To get in by it, all of these must be true:
 2. Its Tailscale account is the one your computer uses, or one you have written
    in `.tailscale-people`.
 3. It has the link with your key.
+4. You have approved that device on the computer. A new device shows a 4-digit
+   code, and the computer asks whether to let it in. Library lists the approved
+   devices, each with **Remove**: a lost or sold phone is shut out at once.
 
 Traffic from Tailscale Funnel (the public internet) is always refused.
 
@@ -72,10 +81,11 @@ start the app again.
    them the invitation.
 3. Add the name they sign in with as a line in the file `.tailscale-people` in
    the Monkey Music folder. Remove the line to shut them out again.
-4. Send them the https link from Library.
+4. Send them the https link from Library, and approve their phone when the
+   computer asks.
 
 A guest can search, listen and download to their own phone. They cannot delete
-what is saved on your computer, see your downloads or music files, or control
+what is saved on your computer (no phone can), see your downloads or music files, or control
 what your computer is playing.
 
 Sharing a machine shows them that whole computer, so limit them to this app. In

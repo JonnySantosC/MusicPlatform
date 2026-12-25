@@ -1,4 +1,4 @@
-import { startPhoneSync } from "./phoneStore";
+import { keepsPhoneCopies, startPhoneSync } from "./phoneStore";
 import { useCallback, useEffect, useState, useLayoutEffect } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
@@ -42,6 +42,7 @@ import { artistName } from "./store/blocking";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
+import { DevicePrompt } from "./components/Devices";
 import { startAutoOffline, adoptDownloads, downloadOffline, removeOffline, finishPendingDownloads } from "./offline";
 import { readRegistry } from "./profiles";
 import { usePlayerStore } from "./store/player";
@@ -139,7 +140,8 @@ export default function App() {
   }, []);
   useEffect(() => void resumeJam(), []);
   useEffect(() => startAndroidBridge(), []);
-  useEffect(() => startSongAudio({ save: downloadOffline, remove: removeOffline }), []);
+  // On a device with its own copies, nothing is deleted unless you delete it.
+  useEffect(() => startSongAudio({ save: downloadOffline, remove: keepsPhoneCopies() ? async () => true : removeOffline }), []);
   useEffect(() => startScrobbling(), []);
   useEffect(() => startConnect(), []);
   useEffect(() => restoreAlarm(), []);
@@ -248,6 +250,7 @@ export default function App() {
       <ShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <PwaManager slot={statusSlot} />
+      <DevicePrompt />
       <LockScreenLyrics />
       {!miniPlayerMode && <HomeScreenHint />}
       {isMobile && !miniPlayerMode && <BottomNav />}

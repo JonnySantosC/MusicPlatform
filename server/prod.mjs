@@ -4,9 +4,10 @@ import path from "node:path";
 import { createMonkeyApiMiddleware, downloaderReady, keepUnpacked, keepYtDlpFresh, killAllChildren } from "./backend.mjs";
 import { isAllowedRequest } from "./security.mjs";
 import { createStaticHandler } from "./static.mjs";
-import { createLanGate, loadKey } from "./lan-gate.mjs";
+import { createLanGate, loadKey, OPEN_FILES } from "./lan-gate.mjs";
 import { ownerLogin, securePort } from "./tailscale.mjs";
 import { createPeopleCheck, PEOPLE_FILE } from "./people.mjs";
+import { createDevices, DEVICES_FILE, waitingPage } from "./devices.mjs";
 
 // Any address other devices can reach needs the phone lock, however it was asked for.
 const exposed = Boolean(process.env.HOST) && !["localhost", "127.0.0.1", "::1"].includes(process.env.HOST);
@@ -21,7 +22,9 @@ const HOSTS = process.env.HOST ? [process.env.HOST] : LAN ? ["0.0.0.0"] : ["127.
 const lanKey = LAN || PRIVATE ? loadKey(path.resolve(process.cwd(), ".lan-key")) : null;
 const DIST = process.env.MONKEY_DIST || path.resolve(process.cwd(), "dist");
 const lanBlocked = lanKey ? createLanGate(lanKey, { manifestFile: path.join(DIST, "manifest.json") }) : () => false;
-const apiMiddleware = createMonkeyApiMiddleware({ lan: LAN, phones: LAN || PRIVATE, lanKey });
+// Who has been approved to come in by the https address.
+const devices = lanKey ? createDevices({ file: path.resolve(process.cwd(), DEVICES_FILE) }) : null;
+const apiMiddleware = createMonkeyApiMiddleware({ lan: LAN, phones: LAN || PRIVATE, lanKey, devices });
 const serveStatic = createStaticHandler(DIST);
 
 function notFound(res) {
@@ -30,9 +33,33 @@ function notFound(res) {
   res.end("Not found");
 }
 
+/** Answers a device that has not been approved on the computer yet. */
+function unapproved(req, res) {
+  const { pathname } = new URL(req.url || "/", "http://monkey");
+  // The icons and the app's name are needed to add it to a Home Screen, and hold nothing.
+  if (OPEN_FILES.has(pathname)) return false;
+  const opening = req.headers["sec-fetch-mode"] === "navigate" || pathname === "/";
+  const answer = devices.check(req, opening || pathname === "/api/health");
+  if (answer.setCookie) res.setHeader("Set-Cookie", answer.setCookie);
+  if (answer.ok) return false;
+  res.statusCode = 403;
+  res.setHeader("Cache-Control", "no-store");
+  if (answer.code) res.setHeader("X-Monkey-Code", answer.code);
+  if (opening) {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
+    res.end(waitingPage(answer.code, /^es\b/i.test(req.headers["accept-language"] ?? "")));
+  } else {
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.end("This device has not been approved on the computer.");
+  }
+  return true;
+}
+
 async function handle(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (lanBlocked(req, res)) return;
+  if (req.viaTailscale && unapproved(req, res)) return;
   const origin = req.headers.origin;
 
   // CORS is only granted to Monkey Music's own pages (Tauri uses a different origin).

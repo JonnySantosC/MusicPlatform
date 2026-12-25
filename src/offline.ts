@@ -161,6 +161,8 @@ export function downloadedByOthers(except: string = profileId): Set<string> {
  * first one's, so that each list afterwards can show only its own.
  */
 export async function adoptDownloads() {
+  // A device with its own copies has only what it downloaded itself.
+  if (keepsPhoneCopies()) return;
   try {
     const res = await fetch("/api/offline/list");
     const data = await res.json();
@@ -177,6 +179,14 @@ export async function adoptDownloads() {
 
 export async function removeOffline(id: string): Promise<boolean> {
   forget(new Set([id]));
+  // A phone with its own copies deletes only its own, with or without the
+  // computer: what is saved there, and on other phones, stays.
+  if (keepsPhoneCopies()) {
+    const track = usePlayerStore.getState().offlineTracks[id] ?? { id };
+    usePlayerStore.getState().unmarkDownloaded(id);
+    if (!downloadedByOthers().has(id)) await dropFromPhone(track).catch(() => {});
+    return true;
+  }
   try {
     // Someone else here still has it: only take it off your own list.
     if (downloadedByOthers().has(id)) {
@@ -184,12 +194,8 @@ export async function removeOffline(id: string): Promise<boolean> {
       return true;
     }
     const res = await fetch(`/api/offline/delete/${id}`);
-    // Someone this computer is shared with may not delete there: it only goes
-    // from their own device.
-    if (!res.ok && res.status !== 403) return false;
-    const track = usePlayerStore.getState().offlineTracks[id] ?? { id };
+    if (!res.ok) return false;
     usePlayerStore.getState().unmarkDownloaded(id);
-    await dropFromPhone(track).catch(() => {});
     return true;
   } catch {
     return false;

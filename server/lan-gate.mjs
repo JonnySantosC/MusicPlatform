@@ -12,7 +12,7 @@ const TRIES_PER_MINUTE = 20;
 /** Needed to add the page to a phone's home screen; they hold no data. */
 /** The same page about the app, in each language. */
 const MANIFESTS = new Set(["/manifest.json", "/manifest.es.json"]);
-const OPEN = new Set([...MANIFESTS, "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"]);
+export const OPEN_FILES = new Set([...MANIFESTS, "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"]);
 
 export function loadKey(file) {
   try {
@@ -95,7 +95,7 @@ export function createLanGate(key, { manifestFile } = {}) {
         return true;
       } catch {}
     }
-    if (matches(cookie) || OPEN.has(url.pathname)) return false;
+    if (matches(cookie) || OPEN_FILES.has(url.pathname)) return false;
 
     const now = Date.now();
     const recent = (wrong.get(from) ?? []).filter((at) => now - at < 60_000);

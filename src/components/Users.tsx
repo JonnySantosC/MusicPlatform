@@ -1,5 +1,5 @@
 // Settings: who is listening on this device.
-import { dropFromPhone } from "../phoneStore";
+import { dropFromPhone, keepsPhoneCopies } from "../phoneStore";
 import { useState } from "react";
 import { Lock, Plus, Users as UsersIcon } from "lucide-react";
 import {
@@ -177,8 +177,10 @@ export function Users() {
     removeProfile(id);
     setRegistry(readRegistry());
     pushToast(tr("Removed {who}", { who }), "info");
-    await Promise.allSettled(files.map((song) => fetch(`/api/offline/delete/${encodeURIComponent(song)}`)));
-    await Promise.allSettled(files.map((song) => dropFromPhone({ id: song })));
+    // A device with its own copies deletes those, never the computer's.
+    await Promise.allSettled(
+      files.map((song) => (keepsPhoneCopies() ? dropFromPhone({ id: song }) : fetch(`/api/offline/delete/${encodeURIComponent(song)}`)))
+    );
   }
 
   return (

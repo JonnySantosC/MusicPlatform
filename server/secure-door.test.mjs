@@ -71,15 +71,15 @@ const freePort = () =>
     });
   });
 
-const ask = (port, pathname, headers = {}) =>
+const ask = (port, pathname, headers = {}, send) =>
   new Promise((resolve, reject) => {
-    http
-      .get({ host: "127.0.0.1", port, path: pathname, headers }, (res) => {
-        let body = "";
-        res.on("data", (d) => (body += d));
-        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body }));
-      })
-      .on("error", reject);
+    const req = http.request({ host: "127.0.0.1", port, path: pathname, method: send ? "POST" : "GET", headers }, (res) => {
+      let body = "";
+      res.on("data", (d) => (body += d));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on("error", reject);
+    req.end(send);
   });
 
 // The stand-in "tailscale" is a script, which Windows cannot run as a command.
@@ -87,6 +87,26 @@ describe.skipIf(process.platform === "win32")("the door Tailscale comes in by", 
   let dir, child, port, secure, key;
   const name = "den.tail1.ts.net";
   const from = (who = "100.101.102.103", login = "owner@example.com") => ({ host: name, "x-forwarded-for": who, "tailscale-user-login": login });
+
+  /** What the computer itself asks and decides. */
+  const computer = async (action = "", id) => {
+    const res = await ask(
+      port,
+      `/api/devices${action && `/${action}`}`,
+      { host: `localhost:${port}`, ...(id && { "content-type": "application/json" }) },
+      id && JSON.stringify({ id })
+    );
+    return { status: res.status, ...JSON.parse(res.body) };
+  };
+  /** Opens the app on a device, approves it, and gives back its cookies. */
+  const approved = async (who, login) => {
+    const cookie = `monkey_key=${key}`;
+    const first = await ask(secure, "/", { ...from(who, login), cookie });
+    const [device] = first.headers["set-cookie"][0].split(";");
+    const list = await computer();
+    await computer("approve", list.waiting.at(-1).id);
+    return { ...from(who, login), cookie: `${cookie}; ${device}` };
+  };
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "monkey-door-"));
@@ -129,8 +149,43 @@ describe.skipIf(process.platform === "win32")("the door Tailscale comes in by", 
     expect(let_in.headers["set-cookie"][0]).toContain("; Secure");
   });
 
+  it("waits for the computer to approve each new device", async () => {
+    const cookie = `monkey_key=${key}`;
+    const page = await ask(secure, "/", { ...from(), cookie, "user-agent": "Mozilla/5.0 (iPhone)", "accept-language": "es-MX" });
+    expect(page.status).toBe(403);
+    const code = page.headers["x-monkey-code"];
+    expect(code).toMatch(/^\d{4}$/);
+    expect(page.body).toContain(`<b>${code}</b>`);
+    expect(page.body).toContain("Falta tu aprobación");
+    const set = page.headers["set-cookie"][0];
+    expect(set).toContain("HttpOnly; Secure");
+    const mine = `${cookie}; ${set.split(";")[0]}`;
+    // Waiting: nothing else is given, and asking again adds no second request.
+    expect((await ask(secure, "/api/offline/list", { ...from(), cookie: mine })).status).toBe(403);
+    expect((await ask(secure, "/", { ...from(), cookie: mine })).headers["x-monkey-code"]).toBe(code);
+    const { waiting } = await computer();
+    expect(waiting.map((d) => [d.name, d.code, d.login])).toEqual([["iPhone", code, "owner@example.com"]]);
+    // The secret itself is nowhere on the computer.
+    const saved = fs.readFileSync(path.join(dir, ".devices.json"), "utf8");
+    expect(saved).not.toContain(set.split(";")[0].split("=")[1]);
+    expect(JSON.stringify(waiting)).not.toContain("hash");
+
+    // A phone cannot approve itself.
+    expect((await ask(secure, "/api/devices", { ...from(), cookie: mine })).status).toBe(403);
+    expect((await computer("approve", waiting[0].id)).approved).toHaveLength(1);
+    expect((await ask(secure, "/api/health", { ...from(), cookie: mine })).status).toBe(200);
+    expect((await ask(secure, "/api/devices", { ...from(), cookie: mine })).status).toBe(403);
+    // Copied to someone else's account, the same cookies open nothing.
+    expect((await ask(secure, "/api/health", { ...from("100.1.1.2", "sis@example.com"), cookie: mine })).status).toBe(403);
+
+    // Removed: shut out at once.
+    expect((await computer("remove", waiting[0].id)).approved).toEqual([]);
+    expect((await ask(secure, "/api/health", { ...from(), cookie: mine })).status).toBe(403);
+    expect((await computer("approve", "nothing")).status).toBe(404);
+  });
+
   it("never gives what only the computer itself may do", async () => {
-    const headers = { ...from(), cookie: `monkey_key=${key}` };
+    const headers = await approved();
     const health = await ask(secure, "/api/health", headers);
     expect(health.status).toBe(200);
     expect(JSON.parse(health.body).installed).toBe(false);
@@ -147,7 +202,8 @@ describe.skipIf(process.platform === "win32")("the door Tailscale comes in by", 
       expect([login, res.status]).toEqual([login, 403]);
     }
     expect((await ask(secure, "/api/health", { ...from("100.1.1.1", "stranger@example.com"), cookie })).body).toContain(".tailscale-people");
-    expect((await ask(secure, "/api/health", { ...from("100.1.1.2", "sis@example.com"), cookie })).status).toBe(200);
+    const sis = await approved("100.1.1.2", "sis@example.com");
+    expect((await ask(secure, "/api/health", sis)).status).toBe(200);
     // Listed, but without the key.
     expect((await ask(secure, "/api/health", from("100.1.1.2", "sis@example.com"))).status).toBe(403);
   });
@@ -158,12 +214,15 @@ describe.skipIf(process.platform === "win32")("the door Tailscale comes in by", 
   });
 
   it("lets a guest listen, not delete or look through the computer", async () => {
-    const sis = { ...from("100.1.1.2", "sis@example.com"), cookie: `monkey_key=${key}` };
+    const sis = await approved("100.1.1.2", "sis@example.com");
     expect(JSON.parse((await ask(secure, "/api/offline/list", sis)).body)).toEqual({ files: [] });
     for (const only of ["/api/offline/delete/vid00000001", "/api/local/stream?path=/etc/passwd", "/api/connect/state", "/api/device/save"]) {
       expect([only, (await ask(secure, only, sis)).status]).toEqual([only, 403]);
     }
     expect((await ask(secure, "/api/cached/batch?ids=vid00000001", sis)).status).toBe(200);
+    // Not the owner's own phone either: what is saved here is deleted here.
+    const mine = await approved();
+    expect((await ask(secure, "/api/offline/delete/vid00000001", mine)).status).toBe(403);
   });
 
   it("shuts one guesser out without shutting out the others", async () => {

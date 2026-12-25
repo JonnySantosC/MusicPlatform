@@ -975,7 +975,7 @@ function sendError(res, status, publicMessage, err) {
   sendJson(res, status, { error: publicMessage });
 }
 
-export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1", phones = lan, lanKey = null } = {}) {
+export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1", phones = lan, lanKey = null, devices = null } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
   const connect = createConnect();
   const credits = createMusicBrainz();
@@ -1007,13 +1007,35 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
       if (req.monkeyGuest) {
         if (url.pathname === "/api/offline/list") { sendJson(res, 200, { files: [] }); return; }
         if (
-          url.pathname.startsWith("/api/offline/delete/") ||
           url.pathname.startsWith("/api/local/") ||
           url.pathname.startsWith("/api/connect/")
         ) {
           sendError(res, 403, "Only the owner of this computer can do that.");
           return;
         }
+      }
+
+      // A phone with its own copies deletes only those: nothing that comes in by
+      // the https address removes what is saved here.
+      if (req.viaTailscale && url.pathname.startsWith("/api/offline/delete/")) {
+        sendError(res, 403, "Delete it on the computer.");
+        return;
+      }
+
+      // Which devices may come in: seen and decided at the computer only.
+      if (url.pathname === "/api/devices" || url.pathname.startsWith("/api/devices/")) {
+        if (!isLoopback(req)) { sendError(res, 403, "Only this computer says who may connect."); return; }
+        const action = url.pathname.slice("/api/devices/".length);
+        if (action === "") { sendJson(res, 200, devices ? devices.show() : { waiting: [], approved: [] }); return; }
+        if (req.method !== "POST" || !devices || (action !== "approve" && action !== "remove")) {
+          sendError(res, 404, "Not found");
+          return;
+        }
+        const body = await readJson(req, 2000).catch(() => null);
+        const done = typeof body?.id === "string" && devices[action](body.id);
+        if (done) sendJson(res, 200, devices.show());
+        else sendError(res, 404, "No such device.");
+        return;
       }
 
       if (url.pathname === "/api/health") {

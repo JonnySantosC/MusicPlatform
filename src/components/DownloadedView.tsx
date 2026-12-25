@@ -59,6 +59,11 @@ export function DownloadedView() {
   /** Which request is the newest: an older answer arriving late is ignored. */
   const asked = useRef(0);
   async function loadList() {
+    // A device with its own copies lists those, whatever the computer has.
+    if (keepsPhoneCopies()) {
+      setLoading(false);
+      return;
+    }
     const mine = ++asked.current;
     setLoading(true);
     setError(null);
@@ -88,7 +93,9 @@ export function DownloadedView() {
     const known = knownTracks(library);
     // With several users, each sees what they downloaded themselves.
     const shared = readRegistry().list.length > 1;
-    const mine = shared ? files.filter((file) => library.offlineTracks[file.id]) : files;
+    const mine = keepsPhoneCopies()
+      ? Object.keys(library.offlineTracks).map((id, i) => ({ id, fileName: id, size: phone.songs.get(id) ?? 0, modified: i }))
+      : shared ? files.filter((file) => library.offlineTracks[file.id]) : files;
     const all = mine.map((file) => ({
       file,
       track: {
@@ -103,7 +110,7 @@ export function DownloadedView() {
         .filter((r) => isChapter(r.track))
         .sort((a, b) => byBook.compare(a.track.artist, b.track.artist) || byBook.compare(a.track.title, b.track.title)),
     ];
-  }, [files, library]);
+  }, [files, library, phone.songs]);
 
   async function handleDelete(id: string) {
     if (await removeOffline(id)) {

@@ -1260,6 +1260,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       // of the two. Settings the file does not mention stay as they are.
       // Backups made before scanned music was listed keep the list as it is.
       const patch: Partial<PlayerState> = { ...emptyLibrary(), localTracks: get().localTracks, ...found };
+      // What is already downloaded here stays listed: a restore deletes no song.
+      if (found.offlineTracks) patch.offlineTracks = { ...found.offlineTracks, ...get().offlineTracks };
       const tracks = patch.tracks ?? get().tracks;
       const index = patch.currentIndex ?? get().currentIndex;
       patch.currentIndex = Math.min(Math.max(0, index), Math.max(0, tracks.length - 1));

@@ -1,7 +1,7 @@
 // Freeing space and starting afresh, from Settings and the Downloaded page.
 import { emptyLibrary, usePlayerStore } from "./store/player";
 import { cancelDownloadMany, forgetQueued, removeOffline } from "./offline";
-import { keepsPhoneCopies } from "./phoneStore";
+import { keepsPhoneCopies, loadPhoneList, phoneSize } from "./phoneStore";
 import { LIBRARY_KEY, readRegistry, scoped } from "./profiles";
 import { askReset } from "./reset";
 import { saveCopyNow } from "./deviceCopy";
@@ -16,6 +16,11 @@ export interface Downloads {
 /** This user's downloads, and the room they take. */
 export async function myDownloads(): Promise<Downloads> {
   const mine = new Set(Object.keys(usePlayerStore.getState().offlineTracks));
+  // A device with its own copies counts only those.
+  if (keepsPhoneCopies()) {
+    await loadPhoneList();
+    return { ids: [...mine], bytes: [...mine].reduce((sum, id) => sum + phoneSize(id), 0) };
+  }
   const sizes = new Map<string, number>();
   try {
     const res = await fetch("/api/offline/list");

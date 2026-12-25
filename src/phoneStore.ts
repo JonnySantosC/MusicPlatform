@@ -53,6 +53,7 @@ const subscribe = (changed: () => void) => {
 
 export const usePhone = () => useSyncExternalStore(subscribe, () => state, () => state);
 export const onPhone = (id: string) => state.songs.has(id);
+export const phoneSize = (id: string) => state.songs.get(id) ?? 0;
 setHeldCheck(onPhone);
 
 function note(id: string, bytes: number | null) {
@@ -126,13 +127,10 @@ async function copy(track: Track): Promise<boolean> {
   const from = songAudioOf(track) ?? "";
   if (state.songs.has(track.id) && madeFrom.get(track.id) === from) return true;
   const cache = await caches.open(PHONE_CACHE);
-  // An older copy (the video, before the song took its place) would be handed
-  // straight back by the service worker.
-  if (state.songs.has(track.id)) {
-    await cache.delete(audioKey(track.id));
-    note(track.id, null);
-  }
-  const res = await fetch(songAddress(track.audioUrl), { cache: "no-store" });
+  // "fresh": from the computer, not the older copy kept here (a video, before
+  // its song took its place). That one stays until the new one is stored.
+  const address = songAddress(track.audioUrl);
+  const res = await fetch(`${address}${address.includes("?") ? "&" : "?"}fresh=1`, { cache: "no-store" });
   if (res.status !== 200) return false;
   const told = Number(res.headers.get("content-length") ?? 0);
   const blob = await res.blob();

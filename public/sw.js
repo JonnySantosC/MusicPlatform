@@ -47,8 +47,9 @@ async function fromCache(key) {
 }
 
 /**
- * The network's answer, unless it takes too long or says the server behind the
- * address is gone: a computer that is off does not refuse, it only never answers.
+ * The network's answer, unless it takes too long, says the server behind the
+ * address is gone (a computer that is off only never answers), or will not let
+ * this device in: what is kept here still opens and plays.
  */
 function inTime(network, ms) {
   return new Promise((resolve, reject) => {
@@ -56,7 +57,7 @@ function inTime(network, ms) {
     network.then(
       (res) => {
         clearTimeout(late);
-        if (res.status >= 502 && res.status <= 504) reject(new Error("no server"));
+        if (res.status === 403 || (res.status >= 502 && res.status <= 504)) reject(new Error("no answer for us"));
         else resolve(res);
       },
       (err) => {
@@ -102,6 +103,8 @@ const kept = async (key) => (await caches.open(PHONE_CACHE)).match(key);
 
 /** A song from this device when it holds it, whatever address the player uses. */
 async function song(request, url, id) {
+  // "fresh": a new copy is being taken.
+  if (url.searchParams.get("fresh")) return fetch(request);
   // "as": another upload's audio, played for this one, and saved under it.
   const as = url.searchParams.get("as");
   let saved = as ? await kept(`/phone/audio/${as}`) : undefined;
@@ -110,29 +113,6 @@ async function song(request, url, id) {
   if (!saved) return fetch(request);
   if (url.searchParams.get("warm")) return json({ warming: false });
   return stretch(saved, request.headers.get("range"));
-}
-
-/** What the computer has, with what only this device has added. */
-async function downloads(request) {
-  const cache = await caches.open(PHONE_CACHE);
-  const here = [];
-  for (const key of await cache.keys()) {
-    const path = new URL(key.url).pathname;
-    if (!path.startsWith("/phone/audio/")) continue;
-    const saved = await cache.match(key);
-    const id = decodeURIComponent(path.slice("/phone/audio/".length));
-    here.push({ id, fileName: id, size: Number(saved.headers.get("x-bytes")), modified: Number(saved.headers.get("x-saved")) });
-  }
-  const network = fetch(request);
-  try {
-    const res = await inTime(network, 4000);
-    if (!res.ok || !here.length) return res;
-    const { files } = await res.clone().json();
-    const there = new Set(files.map((f) => f.id));
-    return json({ files: [...files, ...here.filter((f) => !there.has(f.id))] });
-  } catch {
-    return here.length ? json({ files: here }) : network;
-  }
 }
 
 /** The computer's answer, or the one kept here when it cannot be asked. */
@@ -157,7 +137,6 @@ function fromPhone(request, url) {
   if (path.startsWith("/api/cover/")) {
     return kept(path).then((saved) => saved || fetch(request));
   }
-  if (path === "/api/offline/list") return downloads(request);
   if (path === "/api/lyrics") {
     const words = new URLSearchParams({ title: url.searchParams.get("title"), artist: url.searchParams.get("artist") });
     return answerOr(request, `/api/lyrics?${words}`);

@@ -29,3 +29,5 @@ android/screenshot.png
 android/.kotlin
 .lan-key
 .tailscale-people
+.devices.json
+.devices.json.new
