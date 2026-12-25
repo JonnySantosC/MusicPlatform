@@ -117,7 +117,7 @@ export function SleepTimer() {
             onChange={(e) => setOwn(e.target.value)}
           />
           <button type="submit" className="btn-glass" style={miniPillBtn} disabled={!(minutes >= 1 && minutes <= 600)}>
-            {tr("Set")}
+            {tr("Start")}
           </button>
         </form>
         {(sleepEndsAt || sleepAtTrackEnd) && (
