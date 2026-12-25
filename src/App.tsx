@@ -41,9 +41,10 @@ import { artistName } from "./store/blocking";
 import { TrackContextMenu } from "./components/TrackContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
-import { startAutoOffline, adoptDownloads, downloadOffline, removeOffline } from "./offline";
+import { startAutoOffline, adoptDownloads, downloadOffline, removeOffline, finishPendingDownloads } from "./offline";
 import { readRegistry } from "./profiles";
 import { usePlayerStore } from "./store/player";
+import { LYRIC_SCALE } from "./lyricSize";
 import { tr } from "./i18n";
 import { pushToast } from "./utils/toast";
 import { audioEngine } from "./audio/audioEngine";
@@ -52,8 +53,8 @@ export default function App() {
   // Only what the frame around the pages shows: likes, playlists and play counts
   // are listened to by the parts that draw them.
   const {
-    currentTrack, isPlaying, enableBeat, fluidSensitivity, backgroundStyle, compactMode,
-    miniPlayerMode, glassClarity, iosLiquidGlass,
+    currentTrack, isPlaying, enableBeat, fluidSensitivity, backgroundStyle, compactMode, lyricSize,
+    miniPlayerMode, glassClarity, iosLiquidGlass, glassBlur,
   } = usePlayerStore(
     useShallow((s) => ({
       currentTrack: s.tracks[s.currentIndex] ?? null,
@@ -61,10 +62,12 @@ export default function App() {
       enableBeat: s.enableBeat,
       fluidSensitivity: s.fluidSensitivity,
       backgroundStyle: s.backgroundStyle,
+      lyricSize: s.lyricSize,
       compactMode: s.compactMode,
       miniPlayerMode: s.miniPlayerMode,
       glassClarity: s.glassClarity,
       iosLiquidGlass: s.iosLiquidGlass,
+      glassBlur: s.glassBlur,
     }))
   );
 
@@ -92,6 +95,7 @@ export default function App() {
     root.style.setProperty("--glass-sat", `${sat.toFixed(0)}%`);
 
     document.body.classList.toggle("no-ios-glass", iosLiquidGlass === false);
+    document.body.classList.toggle("clear-glass", glassBlur === false);
     document.body.classList.toggle("compact-mode", Boolean(compactMode));
     document.body.classList.toggle("ios", IOS);
     document.body.classList.toggle("ios-direct", audioEngine.direct);
@@ -99,7 +103,8 @@ export default function App() {
       "--fluid-sensitivity",
       String(fluidSensitivity ?? 1)
     );
-  }, [glassClarity, iosLiquidGlass, compactMode, fluidSensitivity]);
+    root.style.setProperty("--lyric-scale", String(LYRIC_SCALE[lyricSize]));
+  }, [glassClarity, iosLiquidGlass, glassBlur, compactMode, fluidSensitivity, lyricSize]);
 
   useEffect(() => (IOS ? startLongPress() : undefined), []);
 
@@ -125,6 +130,7 @@ export default function App() {
   }, []);
 
   useEffect(() => startAutoOffline(), []);
+  useEffect(() => void finishPendingDownloads(), []);
   // With one user, every file saved on this computer is in their downloads.
   useEffect(() => {
     if (readRegistry().list.length <= 1) void adoptDownloads();

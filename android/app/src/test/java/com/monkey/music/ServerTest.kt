@@ -336,6 +336,20 @@ class ServerTest {
     }
 
     @Test
+    fun a_list_is_saved_without_being_asked_for_song_by_song() {
+        val answer = get("/api/offline/queue", post = """{"add":[{"id":"vid00000001"},{"id":"vid00000002"},{"id":"../bad"}]}""")
+        assertEquals(200, answer.status)
+        assertEquals(2, answer.json().getInt("queued"))
+        var waited = 0
+        fun saved() = get("/api/cached/batch?ids=vid00000001,vid00000002").json().getJSONObject("results")
+        while (!(saved().getBoolean("vid00000001") && saved().getBoolean("vid00000002")) && waited++ < 50) Thread.sleep(100)
+        assertTrue(saved().getBoolean("vid00000001"))
+        assertTrue(saved().getBoolean("vid00000002"))
+        assertEquals(400, get("/api/offline/queue", post = "nonsense").status)
+        assertEquals(405, get("/api/offline/queue").status)
+    }
+
+    @Test
     fun a_full_cache_drops_only_the_oldest() {
         val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Int>>()
         for (i in 1..5) {

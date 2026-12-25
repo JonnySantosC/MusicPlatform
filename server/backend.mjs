@@ -317,6 +317,62 @@ function oneAtATime(id, job) {
   return next;
 }
 
+/** Saves a song to keep. "audio" is the song's own upload, saved under the video's name. */
+async function saveForOffline(id, audio) {
+  const from = SAFE_ID_RE.test(audio ?? "") ? audio : id;
+  const dest = await oneAtATime(id, async () => {
+    // One being fetched to play is waited for, not fetched twice.
+    await downloadPromises.get(`${STREAM_DIR}:${from}`)?.catch(() => {});
+    let tempFile = await findInDirAsync(STREAM_DIR, from);
+    if (!tempFile && from !== id) tempFile = await downloadToDir(from, STREAM_DIR, 120000);
+    let saved;
+    if (tempFile) {
+      await ensureDir(OFFLINE_DIR);
+      // A copy of the video saved before is replaced.
+      const before = await findInDirAsync(OFFLINE_DIR, id);
+      if (before && from !== id) await fsp.unlink(before).catch(() => {});
+      saved = path.join(OFFLINE_DIR, id + path.extname(tempFile));
+      // Under another name until it is all there: a half-written file must never play.
+      const part = `${saved}.saving`;
+      try {
+        await fsp.copyFile(tempFile, part);
+        await fsp.rename(part, saved);
+      } finally {
+        await fsp.rm(part, { force: true });
+      }
+    } else {
+      saved = await downloadToDir(id, OFFLINE_DIR, 120000);
+    }
+    if (from !== id) await fsp.writeFile(path.join(OFFLINE_DIR, `${id}.from`), from);
+    return saved;
+  });
+  await saveOfflineCover(id);
+  return dest;
+}
+
+/*
+ * Songs still to be saved. A phone hands over the whole list and may then lock
+ * or leave the app: this goes on without it.
+ */
+const QUEUE_MOST = 2000;
+const offlineQueue = new Map();
+let queueRunning = false;
+
+async function runOfflineQueue() {
+  if (queueRunning) return;
+  queueRunning = true;
+  try {
+    while (offlineQueue.size) {
+      const [id, audio] = offlineQueue.entries().next().value;
+      // One that fails is left to the next time it is asked for.
+      await saveForOffline(id, audio).catch(() => {});
+      offlineQueue.delete(id);
+    }
+  } finally {
+    queueRunning = false;
+  }
+}
+
 async function cleanupPartialFiles(dir, id) {
   try {
     const entries = await fsp.readdir(dir);
@@ -1262,6 +1318,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
 
       if (url.pathname.startsWith("/api/offline/delete/")) {
         const id = url.pathname.replace("/api/offline/delete/", "");
+        offlineQueue.delete(id);
         if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid offline id"); return; }
         try {
           await ensureDir(OFFLINE_DIR);
@@ -1284,6 +1341,28 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         return;
       }
 
+      if (url.pathname === "/api/offline/queue") {
+        if (req.method !== "POST") { sendError(res, 405, "Use POST."); return; }
+        const body = await readJson(req, 200000).catch(() => null);
+        if (!body) { sendError(res, 400, "Nothing to save."); return; }
+        for (const id of Array.isArray(body.drop) ? body.drop : []) offlineQueue.delete(id);
+        const add = Array.isArray(body.add) ? body.add : [];
+        const disk = add.length ? await fsp.statfs(path.dirname(OFFLINE_DIR)).catch(() => null) : null;
+        if (!isLoopback(req) && disk && disk.bavail * disk.bsize < 2 * 1024 ** 3) {
+          sendError(res, 507, "This computer is low on space.");
+          return;
+        }
+        for (const song of add) {
+          if (offlineQueue.size >= QUEUE_MOST) break;
+          if (typeof song?.id === "string" && SAFE_ID_RE.test(song.id)) {
+            offlineQueue.set(song.id, typeof song.audio === "string" ? song.audio : "");
+          }
+        }
+        void runOfflineQueue();
+        sendJson(res, 200, { queued: offlineQueue.size });
+        return;
+      }
+
       if (url.pathname.startsWith("/api/offline/download/")) {
         const id = url.pathname.replace("/api/offline/download/", "");
         if (!SAFE_ID_RE.test(id)) { sendError(res, 400, "Invalid offline id"); return; }
@@ -1294,36 +1373,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
             sendError(res, 507, "This computer is low on space.");
             return;
           }
-          // "audio": the song's own upload, saved under the video's name.
-          const audio = url.searchParams.get("audio") || "";
-          const from = SAFE_ID_RE.test(audio) ? audio : id;
-          const dest = await oneAtATime(id, async () => {
-            // One being fetched to play is waited for, not fetched twice.
-            await downloadPromises.get(`${STREAM_DIR}:${from}`)?.catch(() => {});
-            let tempFile = await findInDirAsync(STREAM_DIR, from);
-            if (!tempFile && from !== id) tempFile = await downloadToDir(from, STREAM_DIR, 120000);
-            let saved;
-            if (tempFile) {
-              await ensureDir(OFFLINE_DIR);
-              // A copy of the video saved before is replaced.
-              const before = await findInDirAsync(OFFLINE_DIR, id);
-              if (before && from !== id) await fsp.unlink(before).catch(() => {});
-              saved = path.join(OFFLINE_DIR, id + path.extname(tempFile));
-              // Under another name until it is all there: a half-written file must never play.
-              const part = `${saved}.saving`;
-              try {
-                await fsp.copyFile(tempFile, part);
-                await fsp.rename(part, saved);
-              } finally {
-                await fsp.rm(part, { force: true });
-              }
-            } else {
-              saved = await downloadToDir(id, OFFLINE_DIR, 120000);
-            }
-            if (from !== id) await fsp.writeFile(path.join(OFFLINE_DIR, `${id}.from`), from);
-            return saved;
-          });
-          await saveOfflineCover(id);
+          const dest = await saveForOffline(id, url.searchParams.get("audio") || "");
           const st = await fsp.stat(dest);
           sendJson(res, 200, { id, size: st.size });
         } catch (err) {

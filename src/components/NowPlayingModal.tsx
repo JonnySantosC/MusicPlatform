@@ -553,6 +553,18 @@ export function NowPlayingModal({
                 </button>
               )}
               {currentTrack && currentTrack.source !== "radio" && <LoopButton track={currentTrack} />}
+              {/* Songs only: talk, books and radio have no words to show. */}
+              {currentTrack && !spoken && currentTrack.source !== "radio" && (
+                <button
+                  onClick={() => usePlayerStore.getState().toggleShowLyrics()}
+                  className={`btn-glass ${lyricsColumnOn ? "btn-glass-active" : ""}`}
+                  aria-pressed={lyricsColumnOn}
+                  title={tr("Show or hide the lyrics (Y)")}
+                  style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "0.7rem", fontWeight: 700 }}
+                >
+                  {tr("Lyrics")}
+                </button>
+              )}
             </div>
           </div>
 

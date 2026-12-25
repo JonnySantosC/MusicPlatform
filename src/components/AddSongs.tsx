@@ -9,6 +9,7 @@ import { libraryMatches } from "../libraryMatches";
 import { fetchWithin } from "../utils/apiFetch";
 import { useOnline } from "../useOnline";
 import { tr, said } from "../i18n";
+import { putKeyboardAway } from "../utils/keyboard";
 
 type Found = { asked: string; songs: Track[]; error: string | null; busy: boolean };
 
@@ -42,6 +43,7 @@ export function AddSongs({ playlist }: { playlist: Playlist }) {
     e.preventDefault();
     const asked = query.trim();
     if (!asked || !canSearch) return;
+    putKeyboardAway();
     asking.current?.abort();
     const abort = new AbortController();
     asking.current = abort;

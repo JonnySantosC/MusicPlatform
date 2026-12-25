@@ -1,7 +1,7 @@
 // Phones: tabs along the bottom, with everything else under "More". In a phone
 // browser, while a song plays the tabs fold into the one you are on, beside the
 // player; a press on it brings them all back. In the Android app they stay put.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Compass, EyeOff, Home, Library, ListMusic, Menu, Search, Settings,
   Monitor, TrendingUp, Users, Wand2,
@@ -38,6 +38,7 @@ const watchSideways = (changed: () => void) => {
 function useFolded() {
   const [folded, setFolded] = useState(false);
   const sideways = useSyncExternalStore(watchSideways, () => window.matchMedia(SIDEWAYS).matches);
+  const hold = useRef(() => {});
 
   useEffect(() => {
     if (isAndroidApp()) return;
@@ -48,17 +49,37 @@ function useFolded() {
     let from = 0;
     // A page that opens where it was left has not been scrolled by anyone.
     let settling = 0;
+    // Opened by a press while the page was still gliding: that glide must not
+    // fold it again. Held until the page stops, or is taken hold of once more.
+    let held = false;
+    let still: ReturnType<typeof setTimeout> | undefined;
+    const untilStill = () => {
+      clearTimeout(still);
+      still = setTimeout(() => (held = false), 250);
+    };
+    hold.current = () => {
+      held = true;
+      untilStill();
+    };
+    const onTouch = (e: Event) => {
+      if ((e.target as Element).closest?.("main")) held = false;
+    };
     const onScroll = (e: Event) => {
       const page = e.target as HTMLElement;
       if (page.tagName !== "MAIN") return;
       const top = page.scrollTop;
-      if (Date.now() < settling || top < from) from = top;
+      if (held) {
+        from = top;
+        untilStill();
+      } else if (Date.now() < settling || top < from) from = top;
       else if (top - from > 40) {
         from = top;
         if (playing()) setFolded(true);
       }
     };
     document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("touchstart", onTouch, { capture: true, passive: true });
+    document.addEventListener("wheel", onTouch, { capture: true, passive: true });
     const player = usePlayerStore.subscribe((s, before) => {
       if (!s.tracks.length) setFolded(false);
       else if (s.isPlaying && !before.isPlaying) setFolded(true);
@@ -68,6 +89,9 @@ function useFolded() {
     });
     return () => {
       document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("touchstart", onTouch, true);
+      document.removeEventListener("wheel", onTouch, true);
+      clearTimeout(still);
       player();
       pages();
     };
@@ -79,7 +103,11 @@ function useFolded() {
     return () => document.body.classList.remove("dock-folded");
   }, [on]);
 
-  return { folded: on, unfold: () => setFolded(false) };
+  const unfold = () => {
+    hold.current();
+    setFolded(false);
+  };
+  return { folded: on, unfold };
 }
 
 export function BottomNav() {
@@ -123,6 +151,11 @@ export function BottomNav() {
             onClick={() => {
               // Folded, the press only opens the bar again.
               if (folded) return unfold();
+              // Search, pressed again, starts typing: an iPhone only brings up
+              // the keyboard when the box is focused during the press itself.
+              if (id === "search" && tab === "search") {
+                document.querySelector<HTMLInputElement>("main input[data-search-box]")?.focus({ preventScroll: true });
+              }
               // The tab you are already on goes back to its top, as on an iPhone.
               if (tab === id) document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
               ui().go(id);
@@ -145,7 +178,7 @@ export function BottomNav() {
       </nav>
 
       {more && (
-        <Modal title={tr("More")} icon={<Menu size={20} />} onClose={() => setMore(false)}>
+        <Modal title={tr("More")} icon={<Menu size={20} />} className="liquid-glass-ios more-sheet" swipeDown onClose={() => setMore(false)}>
           <div className="more-list">
             {remote && (
               <button className="btn-glass" onClick={choose(() => ui().setRemoteOpen(true))}>

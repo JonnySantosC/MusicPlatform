@@ -4,6 +4,7 @@ import { Dynamic3DBackground } from "./components/Dynamic3DBackground";
 import { usePalette } from "./usePalette";
 import { Visualizer } from "./visualizer/Visualizer";
 import { visualizerColors } from "./visualizer/colors";
+import { BEHIND } from "./visualizer/options";
 import { usePlayerStore } from "./store/player";
 
 interface BackgroundProps {
@@ -42,6 +43,7 @@ export function Background({
   const scene = usePlayerStore((s) => s.visualScene);
   const colorChoice = usePlayerStore((s) => s.visualTint);
   const intensity = usePlayerStore((s) => s.visualIntensity);
+  const backdrop = usePlayerStore((s) => s.visualBackdrop);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -79,6 +81,7 @@ export function Background({
           scene={scene}
           colorChoice={colorChoice}
           intensity={intensity}
+          behind={BEHIND[backdrop]}
           isPlaying={isPlaying}
           react={enableBeat}
           full={full}

@@ -16,6 +16,7 @@ import { NewEpisodes } from "./NewEpisodes";
 import { useReleases } from "../useReleases";
 import { artistKey } from "../store/blocking";
 import { tr, locale } from "../i18n";
+import { putKeyboardAway } from "../utils/keyboard";
 
 const TABS: [DiscoverTab, string][] = [
   ["charts", tr("Charts")],
@@ -168,6 +169,7 @@ function SearchBox({ placeholder, onSearch }: { placeholder: string; onSearch: (
       style={{ display: "flex", gap: "8px" }}
       onSubmit={(e) => {
         e.preventDefault();
+        putKeyboardAway();
         onSearch(text.trim());
       }}
     >
@@ -175,6 +177,7 @@ function SearchBox({ placeholder, onSearch }: { placeholder: string; onSearch: (
         className="text-input"
         style={{ flex: 1, minWidth: 0 }}
         value={text}
+        enterKeyHint="search"
         onChange={(e) => setText(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}

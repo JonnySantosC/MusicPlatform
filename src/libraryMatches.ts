@@ -3,7 +3,7 @@ import type { Playlist, Track } from "./store/player";
 import { artistKey, artistName } from "./store/blocking";
 
 /** Without accents or capitals, so "beyonce" finds "Beyoncé". */
-const loose = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+export const loose = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Each song's text is made ready once, not again for every letter typed. */
 const ready = new WeakMap<Track, { all: string; title: string; artist: string }>();

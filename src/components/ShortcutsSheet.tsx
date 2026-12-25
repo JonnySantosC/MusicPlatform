@@ -20,6 +20,7 @@ export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () =
     ["Q", tr("Toggle Queue Drawer")],
     ["E", tr("Toggle Equalizer")],
     ["X", tr("Toggle Shuffle")],
+    ["Y", tr("Show or hide the lyrics")],
     ["B", tr("Bookmark this moment")],
     ["R", tr("Cycle Repeat (Off / All / One)")],
     ["S", tr("Your Sound Stats")],

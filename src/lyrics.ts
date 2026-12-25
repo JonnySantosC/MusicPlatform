@@ -127,7 +127,9 @@ export async function keepLyrics(track: Track): Promise<void> {
 
 /** The lyrics of a song: empty while loading or when there are none. */
 export function useLyrics(track: Track | null): Lyrics {
-  const id = track?.id ?? "";
+  // With lyrics switched off there are none anywhere, and none are fetched.
+  const on = usePlayerStore((s) => s.showLyrics);
+  const id = on ? (track?.id ?? "") : "";
   const title = track?.title ?? "";
   const artist = track?.artist ?? "";
   const source = track?.source;

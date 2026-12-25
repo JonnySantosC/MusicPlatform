@@ -33,6 +33,15 @@ export type Scene = (typeof SCENES)[number][0];
 export type ColorChoice = (typeof COLOR_CHOICES)[number][0];
 export type Intensity = (typeof INTENSITY_CHOICES)[number][0];
 
+/** How much of the animation shows while it sits behind the app: a multiple of the quiet look. */
+export const BACKDROP_CHOICES = [
+  ["soft", tr("Soft")],
+  ["medium", tr("Medium")],
+  ["bright", tr("Bright")],
+] as const;
+export type Backdrop = (typeof BACKDROP_CHOICES)[number][0];
+export const BEHIND: Record<Backdrop, number> = { soft: 1, medium: 1.6, bright: 2.3 };
+
 /** How strongly each setting reacts to the music. */
 export const STRENGTH: Record<Intensity, number> = { calm: 0.55, normal: 1, lively: 1.5 };
 

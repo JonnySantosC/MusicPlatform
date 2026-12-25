@@ -1,7 +1,7 @@
 // Top of Home: pinned favourites, what is made for you, then Quick Picks.
 import { stillWanted } from "../stillWanted";
 import { useMemo, useState } from "react";
-import { Blend, Car, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, SlidersHorizontal, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
+import { Blend, Car, Compass, GalleryVerticalEnd, Gamepad2, Infinity as InfinityIcon, ListMusic, Loader2, Mic, Play, Shuffle, Sparkles, Sunrise, User, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { useUiStore } from "../store/ui";
@@ -20,11 +20,10 @@ import { Choices } from "./Choices";
 import { JumpBackIn } from "./JumpBackIn";
 import { Releases } from "./Releases";
 import { buildDrive } from "../dailyDrive";
-import { HOME_CARDS, type HomeCard } from "../homeCards";
+import type { HomeCard } from "../homeCards";
 import { tr, trn } from "../i18n";
 import { useHour } from "../useHour";
 
-const SIZES = [["large", tr("Large")], ["compact", tr("Compact")]] as const;
 
 export function HomeShelves() {
   const library = usePlayerStore(
@@ -103,8 +102,6 @@ export function HomeShelves() {
     return quickPicks(library, now, Infinity).filter(allowed).slice(0, 12);
   }, [library, now, offlineOnly, blockedSongs, blockedArtists]);
   const hidden = usePlayerStore((s) => s.hiddenCards);
-  const compact = usePlayerStore((s) => s.compactMode);
-  const [editing, setEditing] = useState(false);
   // Which boxes there is something to put in.
   const available: Record<HomeCard, boolean> = {
     picks: picks.length >= 4,
@@ -149,35 +146,7 @@ export function HomeShelves() {
 
       <div className="shelf-head">
         <span className="eyebrow">{tr("For you")}</span>
-        <button className="btn-glass pill" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-          <SlidersHorizontal size={14} /> {editing ? tr("Done") : tr("Customize")}
-        </button>
       </div>
-      {editing && (
-        <div className="glass-panel home-edit" role="group" aria-label={tr("Customize Home")}>
-          <Choices
-            label={tr("Box size")}
-            options={SIZES}
-            value={compact ? "compact" : "large"}
-            onPick={(size) => {
-              if ((size === "compact") !== compact) usePlayerStore.getState().toggleCompactMode();
-            }}
-          />
-          <div className="pill-row" role="group" aria-label={tr("Boxes shown")} style={{ alignItems: "center", fontSize: "0.84rem" }}>
-            <span>{tr("Show")}</span>
-            {HOME_CARDS.filter(([id]) => available[id]).map(([id, name]) => (
-              <button
-                key={id}
-                className={`btn-glass pill ${hidden.includes(id) ? "" : "btn-glass-active"}`}
-                aria-pressed={!hidden.includes(id)}
-                onClick={() => usePlayerStore.getState().toggleHomeCard(id)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className="mix-cards">
         {shows("flow") && (

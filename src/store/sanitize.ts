@@ -1,5 +1,6 @@
 import { cleanTrim, type Trim } from "../trim";
-import { COLOR_CHOICES, INTENSITY_CHOICES, SCENES } from "../visualizer/options";
+import { BACKDROP_CHOICES, COLOR_CHOICES, INTENSITY_CHOICES, SCENES } from "../visualizer/options";
+import { LYRIC_SIZES } from "../lyricSize";
 import { MOST_PLACES, type Place } from "../places";
 import type { Album } from "../discover";
 import { isHomeCard } from "../homeCards";
@@ -359,7 +360,10 @@ export function sanitizePersisted(data: unknown) {
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),
     showLyrics: bool(data.showLyrics),
+    lyricSize: oneOf(data.lyricSize, LYRIC_SIZES.map(([id]) => id)),
+    visualBackdrop: oneOf(data.visualBackdrop, BACKDROP_CHOICES.map(([id]) => id)),
     iosLiquidGlass: bool(data.iosLiquidGlass),
+    glassBlur: bool(data.glassBlur),
     glassClarity: num(data.glassClarity, 0, 100),
     compactMode: bool(data.compactMode),
     showTimeLeft: bool(data.showTimeLeft),

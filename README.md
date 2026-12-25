@@ -85,9 +85,9 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Replay:** Smart Playlists keeps a list of your most played songs for each of
   the last six months.
 - **Time left:** press the song length at the end of a seek bar.
-- **Your Home:** **Customize** picks which boxes show and their size. **Compact
-  Mode** (there, or in Settings) turns them into small squares on a phone and a
-  computer.
+- **Your Home:** **Settings > Customize Home Screen** picks which boxes show and
+  their size. **Compact Mode** (there, or lower in Settings) turns them into small
+  squares on a phone and a computer.
 - **Samples:** swipe through thirty-second clips of songs you do not have; like,
   save or play the whole one.
 - **Discover:** top charts by country, new releases from artists you play,
@@ -111,7 +111,8 @@ and recordings over 15 minutes). Volume follows the side buttons.
   Ring Bloom, Soft Beads, Urchin, Wire Hills, Marble Globe, Ribbon Tunnel, Red
   Rivers, Night Streaks, Neon Streaks and Blue Cascade), each in its own colours
   or tinted from the cover, rainbow, gold or blue, with calm to lively
-  reaction. It is quiet behind the app and bright in full screen. "Visuals
+  reaction. It is quiet behind the app (Soft, Medium or Bright, your choice) and
+  bright in full screen. "Visuals
   Only" (or V) fills the whole screen with the line being sung over it.
   Settings > Background animation also has the earlier "Classic" look and
   "Cover Colors", which tints the screen from the cover with nothing moving.
@@ -155,13 +156,20 @@ and recordings over 15 minutes). Volume follows the side buttons.
   same song is found and put in its place.
 - **iPhone and iPad:** press and hold a song for its menu.
 - **Compact Mode:** smaller Home boxes, and tighter lists and settings.
-- **Phones:** a floating glass tab bar (with Playlists). In a phone browser it
-  folds into the page you are on while music plays, with the player beside it
-  (press it to open it again); in the Android app it stays put. Tap or swipe up on the player for full screen (swipe down to
-  leave it). Swipe a song right to
-  queue it or left to like it; double-tap the big cover to like. On Android,
-  press and hold the app's icon for Search, Liked Music, Playlists and
-  Discover.
+- **Phones:** a floating glass tab bar (with Playlists), and a glass "More" sheet
+  that a swipe down closes. In a phone browser the bar folds into the page you
+  are on while music plays, with the player beside it (press it to open it
+  again); in the Android app it stays put. Tap or swipe up on the player for full
+  screen (swipe down to leave it). Swipe a song right to queue it or left to like
+  it; double-tap the big cover to like. On Android, press and hold the app's icon
+  for Search, Liked Music, Playlists and Discover.
+- **See-through glass:** Settings > Blurred Glass off shows the page sharp behind
+  the tab bar and player.
+- **Search tab:** press it again to start typing; sending the search puts the
+  keyboard away.
+- **Downloads carry on:** a list you download keeps going with the screen locked
+  or the app closed. On iPhone and in a browser the computer does it (the songs
+  are saved there); the Android app stays awake with a notification.
 - **Quick ways in:** paste a YouTube link into search to play it; on Android,
   Share from YouTube to Monkey Music; right-click the installed app's icon for Search,
   Liked Music, Library and Discover.
@@ -200,8 +208,12 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Downloads in order:** by when they were saved, title, artist or size.
 - **Skip 15 / 30 seconds:** on podcasts and audiobooks the shuffle and repeat
   buttons become back 15 and forward 30, on the lock screen too.
+- **Lyrics on or off:** the Lyrics button in full screen (or Y, or Settings >
+  Song Lyrics) hides the words everywhere and stops fetching them. Settings >
+  Lyrics size makes them small, normal or large.
 - **Instrumental breaks:** synced lyrics show three dots filling up while there
   is no singing.
+- **Find a playlist:** with more than six, Add to Playlist has a search box.
 - **Duplicates:** a playlist that holds the same song twice says so and removes
   the extra copies (live versions and remixes are left alone).
 - **Car mode:** very large buttons, swipe to skip, screen stays on.

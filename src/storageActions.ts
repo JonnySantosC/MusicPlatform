@@ -1,6 +1,6 @@
 // Freeing space and starting afresh, from Settings and the Downloaded page.
 import { emptyLibrary, usePlayerStore } from "./store/player";
-import { cancelDownloadMany, removeOffline } from "./offline";
+import { cancelDownloadMany, forgetQueued, removeOffline } from "./offline";
 import { LIBRARY_KEY, readRegistry, scoped } from "./profiles";
 import { askReset } from "./reset";
 import { saveCopyNow } from "./deviceCopy";
@@ -34,6 +34,7 @@ export async function myDownloads(): Promise<Downloads> {
 /** Removes every download of this user. Says how many could not be removed. */
 export async function deleteAllDownloads(): Promise<{ removed: number; failed: number }> {
   cancelDownloadMany();
+  forgetQueued();
   // Left on, the automatic settings would fetch it all again straight away.
   usePlayerStore.setState((s) => ({
     autoOfflineLikes: false,

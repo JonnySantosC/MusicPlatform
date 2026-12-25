@@ -12,6 +12,8 @@ interface Props {
   scene: Scene;
   colorChoice: ColorChoice;
   intensity: Intensity;
+  /** How much more than usual it shows behind the app. 1 is the quiet look. */
+  behind: number;
   isPlaying: boolean;
   react: boolean;
   /** Full screen: brighter, busier and more reactive. */
@@ -84,7 +86,7 @@ export function Visualizer(props: Props) {
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       if (lost) return;
-      const { isPlaying, react, full, colors: target, scene, colorChoice, intensity } = live.current;
+      const { isPlaying, react, full, colors: target, scene, colorChoice, intensity, behind } = live.current;
       // Behind the app 30 frames a second is plenty, and 20 while paused.
       const interval = motion.full > 0.05 || full ? 1000 / 60 : isPlaying ? 1000 / 30 : 1000 / 20;
       // Opening or closing the full screen, or a new scene, makes a few uneven
@@ -151,7 +153,7 @@ export function Visualizer(props: Props) {
         tint: paletteAt(colorChoice, colors, motion.time),
       });
       // Dimmed behind the app (more so on a phone), clear in full screen.
-      const quiet = window.innerWidth < 900 ? 0.3 : 0.4;
+      const quiet = Math.min(0.95, (window.innerWidth < 900 ? 0.3 : 0.4) * behind);
       fade = Math.min(1, fade + dt * 1.8);
       canvas.style.opacity = ((quiet + (1 - quiet) * motion.full) * fade).toFixed(3);
     };

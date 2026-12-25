@@ -23,7 +23,8 @@ class MonkeyApp : Application() {
      */
     val server: MonkeyServer by lazy {
         val web = WebFiles { path -> runCatching { assets.open("www/$path") }.getOrNull() }
-        MonkeyServer(PORT, filesDir, web, downloader, device, token).apply { start(60_000, true) }
+        MonkeyServer(PORT, filesDir, web, downloader, device, token, onSaving = { left -> DownloadService.report(this, left) })
+            .apply { start(60_000, true) }
     }
 
     companion object {

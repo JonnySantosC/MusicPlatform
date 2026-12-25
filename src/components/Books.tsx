@@ -10,6 +10,7 @@ import { bookCover, chapterTrack, forgetBook, keepBook, keptBooks, openBooks, ty
 import { cancelDownloadMany, downloadMany } from "../offline";
 import { LoadState } from "./LoadState";
 import { language as appLanguage, tr } from "../i18n";
+import { putKeyboardAway } from "../utils/keyboard";
 
 const LANGUAGES: [string, string][] = [["en", tr("English")], ["es", "Español"]];
 
@@ -61,6 +62,7 @@ export function Books() {
         style={{ display: "flex", gap: "8px" }}
         onSubmit={(e) => {
           e.preventDefault();
+          putKeyboardAway();
           setQ(text.trim());
         }}
       >
@@ -68,6 +70,7 @@ export function Books() {
           className="text-input"
           style={{ flex: 1, minWidth: 0 }}
           value={text}
+          enterKeyHint="search"
           onChange={(e) => setText(e.target.value)}
           placeholder={tr("Search by title or author")}
           aria-label={tr("Search audiobooks")}

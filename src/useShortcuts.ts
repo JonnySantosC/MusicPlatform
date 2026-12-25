@@ -105,6 +105,8 @@ export function useShortcuts(setShortcutsOpen: React.Dispatch<React.SetStateActi
         useUiStore.getState().toggleDrawer("eq");
       } else if (e.key.toLowerCase() === "q") {
         useUiStore.getState().toggleDrawer("queue");
+      } else if (e.key.toLowerCase() === "y") {
+        s.toggleShowLyrics();
       } else if (e.key.toLowerCase() === "x") {
         s.toggleShuffle();
       } else if (e.key.toLowerCase() === "b") {

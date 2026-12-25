@@ -1,3 +1,4 @@
+import { HomeCustomize } from "./HomeCustomize";
 import { LanguagePicker } from "./LanguagePicker";
 import { StorageSettings } from "./StorageSettings";
 import {
@@ -9,6 +10,7 @@ import {
   Radio,
   GlassWater,
   LayoutGrid,
+  Droplets,
   Gauge,
   RefreshCw,
   Moon,
@@ -27,7 +29,8 @@ import { useShallow } from "zustand/react/shallow";
 import { Choices } from "./Choices";
 import { Users } from "./Users";
 import { AppleSettings } from "./AppleDevice";
-import { COLOR_CHOICES, INTENSITY_CHOICES, SCENES } from "../visualizer/options";
+import { COLOR_CHOICES, BACKDROP_CHOICES, INTENSITY_CHOICES, SCENES } from "../visualizer/options";
+import { LYRIC_SIZES } from "../lyricSize";
 import { usePlayerStore } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { tr } from "../i18n";
@@ -36,7 +39,11 @@ export function SettingsView() {
   const {
     showSpectrum,
     showLyrics,
+    lyricSize,
+    setLyricSize,
     iosLiquidGlass,
+    glassBlur,
+    toggleGlassBlur,
     glassClarity,
     compactMode,
     enableBeat,
@@ -80,7 +87,11 @@ export function SettingsView() {
     useShallow((s) => ({
       showSpectrum: s.showSpectrum,
       showLyrics: s.showLyrics,
+      lyricSize: s.lyricSize,
+      setLyricSize: s.setLyricSize,
       iosLiquidGlass: s.iosLiquidGlass,
+      glassBlur: s.glassBlur,
+      toggleGlassBlur: s.toggleGlassBlur,
       glassClarity: s.glassClarity,
       compactMode: s.compactMode,
       enableBeat: s.enableBeat,
@@ -123,7 +134,7 @@ export function SettingsView() {
     }))
   );
   const visuals = usePlayerStore(
-    useShallow((s) => ({ visualScene: s.visualScene, visualTint: s.visualTint, visualIntensity: s.visualIntensity }))
+    useShallow((s) => ({ visualScene: s.visualScene, visualTint: s.visualTint, visualIntensity: s.visualIntensity, visualBackdrop: s.visualBackdrop }))
   );
   const setVisuals = usePlayerStore((s) => s.setVisuals);
 
@@ -157,6 +168,8 @@ export function SettingsView() {
       <LanguagePicker />
 
       <Users />
+
+      <HomeCustomize />
 
       <OnTheGo />
       <AppleSettings />
@@ -286,6 +299,13 @@ export function SettingsView() {
             onClick={toggleIosLiquidGlass}
           />
           <SettingToggle
+            icon={<Droplets size={16} />}
+            label={tr("Blurred Glass")}
+            sub={tr("Off makes the tab bar and player see-through")}
+            active={glassBlur}
+            onClick={toggleGlassBlur}
+          />
+          <SettingToggle
             icon={<LayoutGrid size={16} />}
             label={tr("Compact Mode")}
             sub={tr("Small Home boxes, and tighter lists and settings everywhere")}
@@ -368,8 +388,8 @@ export function SettingsView() {
           />
           <SettingToggle
             icon={<Mic2 size={16} />}
-            label={tr("Lyrics Column in Fullscreen")}
-            sub={tr("Auto-scrolls with singing; hides column when off")}
+            label={tr("Song Lyrics")}
+            sub={tr("The words in full screen, under the seek bar and on the lock screen")}
             active={showLyrics}
             onClick={toggleShowLyrics}
           />
@@ -464,11 +484,13 @@ export function SettingsView() {
             value={backgroundStyle}
             onPick={setBackgroundStyle}
           />
+          {showLyrics && <Choices label={tr("Lyrics size")} options={LYRIC_SIZES} value={lyricSize} onPick={setLyricSize} />}
           {backgroundStyle === "spiral" && (
             <>
               <Choices label={tr("Style")} options={SCENES} value={visuals.visualScene} onPick={(visualScene) => setVisuals({ visualScene })} />
               <Choices label={tr("Colors")} options={COLOR_CHOICES} value={visuals.visualTint} onPick={(visualTint) => setVisuals({ visualTint })} />
               <Choices label={tr("Reaction")} options={INTENSITY_CHOICES} value={visuals.visualIntensity} onPick={(visualIntensity) => setVisuals({ visualIntensity })} />
+              <Choices label={tr("Behind the app")} options={BACKDROP_CHOICES} value={visuals.visualBackdrop} onPick={(visualBackdrop) => setVisuals({ visualBackdrop })} />
             </>
           )}
 

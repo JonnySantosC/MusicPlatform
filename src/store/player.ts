@@ -21,7 +21,8 @@ import {
   MAX_BOOKMARKS,
 } from "./sanitize";
 import { loadResume } from "../resume";
-import type { ColorChoice, Intensity, Scene } from "../visualizer/options";
+import type { Backdrop, ColorChoice, Intensity, Scene } from "../visualizer/options";
+import type { LyricSize } from "../lyricSize";
 import { lighter, type DataSaver } from "../dataSaver";
 import { appleAddress, IOS } from "../platform";
 import { uniqueSongs } from "../sameSong";
@@ -175,7 +176,12 @@ export interface PlayerState {
   offlineOnly: boolean;
   showSpectrum: boolean;
   showLyrics: boolean;
+  lyricSize: LyricSize;
+  /** How much of the animation shows behind the app. */
+  visualBackdrop: Backdrop;
   iosLiquidGlass: boolean;
+  /** Off leaves the tab bar and player see-through instead of frosted. */
+  glassBlur: boolean;
   glassClarity: number;
   compactMode: boolean;
   /** The seek bars show what is left of a song in place of its length. */
@@ -301,7 +307,7 @@ export interface PlayerState {
   toggleHomeCard: (id: HomeCard) => void;
   rememberPlace: (place: Place) => void;
   setBackgroundStyle: (style: "spiral" | "classic" | "off") => void;
-  setVisuals: (patch: Partial<Pick<PlayerState, "visualScene" | "visualTint" | "visualIntensity" | "visualLyrics">>) => void;
+  setVisuals: (patch: Partial<Pick<PlayerState, "visualScene" | "visualTint" | "visualIntensity" | "visualLyrics" | "visualBackdrop">>) => void;
   addSearch: (query: string) => void;
   clearSearches: () => void;
   togglePrivateSession: () => void;
@@ -340,6 +346,8 @@ export interface PlayerState {
   importData: (json: string) => boolean;
   toggleShowSpectrum: () => void;
   toggleShowLyrics: () => void;
+  setLyricSize: (lyricSize: LyricSize) => void;
+  toggleGlassBlur: () => void;
   toggleIosLiquidGlass: () => void;
   setGlassClarity: (v: number) => void;
   toggleCompactMode: () => void;
@@ -590,7 +598,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   offlineOnly: persisted.offlineOnly ?? false,
   showSpectrum: persisted.showSpectrum ?? true,
   showLyrics: persisted.showLyrics ?? true,
+  lyricSize: persisted.lyricSize ?? "normal",
+  visualBackdrop: persisted.visualBackdrop ?? "soft",
   iosLiquidGlass: persisted.iosLiquidGlass ?? true,
+  glassBlur: persisted.glassBlur ?? true,
   glassClarity: persisted.glassClarity ?? 78,
   compactMode: persisted.compactMode ?? false,
   showTimeLeft: persisted.showTimeLeft ?? false,
@@ -1256,7 +1267,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   toggleShowSpectrum: () => set((s) => ({ showSpectrum: !s.showSpectrum })),
   toggleShowLyrics: () => set((s) => ({ showLyrics: !s.showLyrics })),
+  setLyricSize: (lyricSize) => set({ lyricSize }),
   toggleIosLiquidGlass: () => set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
+  toggleGlassBlur: () => set((s) => ({ glassBlur: !s.glassBlur })),
   setGlassClarity: (v) => set({ glassClarity: Math.max(0, Math.min(100, v)) }),
   toggleCompactMode: () => set((s) => ({ compactMode: !s.compactMode })),
   toggleTimeLeft: () => set((s) => ({ showTimeLeft: !s.showTimeLeft })),

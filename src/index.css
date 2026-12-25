@@ -585,7 +585,7 @@ html:has(.now-playing-shell) {
   display: none;
 }
 .lyric-line {
-  font-size: clamp(0.95rem, 1.15vw, 1.22rem);
+  font-size: calc(clamp(0.95rem, 1.15vw, 1.22rem) * var(--lyric-scale, 1));
   font-weight: 500;
   color: rgba(255, 255, 255, 0.42);
   line-height: 1.35;
@@ -643,7 +643,7 @@ html:has(.now-playing-shell) {
 }
 
 .lyric-line.active {
-  font-size: clamp(1.15rem, 1.6vw, 1.65rem);
+  font-size: calc(clamp(1.15rem, 1.6vw, 1.65rem) * var(--lyric-scale, 1));
   font-weight: 800;
   color: #ffffff;
 }
@@ -1303,6 +1303,12 @@ html:has(.now-playing-shell) {
   gap: 12px;
   padding: 14px;
   border-radius: 18px;
+}
+.home-edit .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
 }
 .mix-cards {
   display: grid;
@@ -2028,6 +2034,13 @@ body.has-bottom-nav.android-edge {
 .has-bottom-nav .bottom-nav {
   background-color: rgba(10, 12, 28, 0.55) !important;
 }
+/* See-through glass, for those who like the page to show behind the bars: the
+   same shade, highlights and edges, only without the blur. */
+body.clear-glass .bottom-nav,
+body.clear-glass footer {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 /* The fold, and back. The Android app does not fold, so nothing slides there. */
 .has-bottom-nav:where(:not(.android-edge)) .bottom-nav,
 .has-bottom-nav:where(:not(.android-edge)) footer {
@@ -2105,6 +2118,58 @@ body.dock-folded footer .dock-extra {
   color: white;
   font-size: 0.92rem;
   text-align: left;
+}
+/* "More" is one more drop of the same glass as the bar it opens from: the page
+   shows through it, blurred, instead of a solid panel. */
+.palette-backdrop.light {
+  background: rgba(0, 0, 0, 0.22);
+}
+.palette.more-sheet {
+  background:
+    radial-gradient(130% 70% at 10% 0%, rgba(255, 255, 255, 0.22), transparent 48%),
+    radial-gradient(100% 60% at 90% 100%, rgba(160, 200, 255, 0.18), transparent 55%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.08) 100%),
+    /* The same shade as the bar, so the page under it never competes. */
+    rgba(10, 12, 28, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 34px;
+}
+body.no-ios-glass .palette.more-sheet {
+  background: rgba(24, 27, 46, 0.9);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+/* The little handle that says the sheet can be swiped away. */
+.more-sheet::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 36px;
+  height: 5px;
+  margin: 8px 0 -4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.more-sheet h2 {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+.more-sheet .sheet-close {
+  border-radius: 50%;
+}
+.more-sheet .more-list button {
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 25px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.more-sheet .more-list button:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.1));
+}
+.more-sheet .more-list button.btn-glass-active {
+  background: linear-gradient(180deg, rgba(190, 170, 255, 0.5), rgba(130, 110, 230, 0.3));
+  border-color: rgba(255, 255, 255, 0.42);
 }
 @media (max-width: 620px) {
   /* Phones: a slim header, and everything below it in one scrolling column. */
@@ -2585,7 +2650,7 @@ body.immersive .now-playing-shell.visuals-only {
   pointer-events: none;
 }
 .visuals-line {
-  font-size: clamp(1.4rem, 3.6vw, 3rem);
+  font-size: calc(clamp(1.4rem, 3.6vw, 3rem) * var(--lyric-scale, 1));
   font-weight: 800;
   line-height: 1.25;
   animation: visuals-line 0.35s ease;

@@ -1,10 +1,17 @@
 import { flushSync } from "react-dom";
+import { IOS } from "./platform";
 
 type Transition = { ready: Promise<void>; finished: Promise<void>; skipTransition: () => void };
 type WithTransitions = { startViewTransition?: (update: () => void) => Transition };
 
-/** Whether the browser can cross-fade between two screens by itself. */
+/**
+ * Whether the browser can cross-fade between two screens by itself. Not on
+ * iPhones and iPads: their fade is a still picture with no blur in it, so every
+ * frosted bar went clear for a moment on each tab. There screens change at once,
+ * as in Apple's own apps.
+ */
 export const canCrossfade = () =>
+  !IOS &&
   typeof document !== "undefined" &&
   Boolean((document as unknown as WithTransitions).startViewTransition) &&
   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;

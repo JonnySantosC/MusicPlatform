@@ -8,6 +8,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import kotlin.concurrent.thread
 
 /**
  * Monkey Music's API and web app inside the phone, on 127.0.0.1 only. Other apps on
@@ -15,6 +16,8 @@ import java.io.InputStream
  * cookie that only Monkey Music's own web view has.
  */
 /** Search results come a page at a time, up to this many in all. */
+private const val QUEUE_MOST = 2000
+private const val QUEUE_BYTES = 200_000
 private const val SEARCH_PAGE = 20
 private const val SEARCH_MOST = 100
 private const val ARCHIVE_PAGES = 6
@@ -46,6 +49,8 @@ class MonkeyServer(
     private val token: String?,
     private val web: Web = UrlWeb(),
     private val streams: Streams = SafeStreams(),
+    /** Told how many songs are still to be saved, so the phone can stay awake for them. */
+    private val onSaving: (Int) -> Unit = {},
 ) : NanoHTTPD("127.0.0.1", port) {
     private val discover = Discover(web)
     val youtube = Youtube(downloader, dataDir)
@@ -173,28 +178,15 @@ class MonkeyServer(
                     .map { JSONObject().put("id", it.nameWithoutExtension).put("fileName", it.name).put("size", it.length()).put("modified", it.lastModified()) }
                 json(JSONObject().put("files", JSONArray(list)))
             }
+            route == "offline/queue" -> queueOffline(session)
             route.startsWith("offline/download/") -> {
                 val song = id("offline/download/")
-                // "audio": the song's own upload, saved under the video's name.
-                val audio = query("audio").takeIf { SAFE_ID.matches(it) && it != song }
-                // One save of a song at a time: two at once would undo each other's work.
-                val saved = synchronized(saving.getOrPut(song) { Any() }) {
-                    if (audio != null) {
-                        val source = youtube.underWay(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
-                        youtube.offlineDir.mkdirs()
-                        CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
-                        File(youtube.offlineDir, "$song.from").writeText(audio)
-                        keep(source, File(youtube.offlineDir, "$song.${source.extension}"))
-                    } else youtube.find(youtube.offlineDir, song) ?: youtube.underWay(youtube.streamDir, song)?.let {
-                        youtube.offlineDir.mkdirs()
-                        keep(it, File(youtube.offlineDir, it.name))
-                    } ?: youtube.fetch(song, youtube.offlineDir)
-                }
-                saveCover(song)
+                val saved = saveForOffline(song, query("audio"))
                 json(JSONObject().put("id", song).put("size", saved.length()))
             }
             route.startsWith("offline/delete/") -> {
                 val song = id("offline/delete/")
+                synchronized(queue) { queue.remove(song) }
                 var deleted = false
                 CACHE_EXTENSIONS.forEach { if (File(youtube.offlineDir, "$song.$it").delete()) deleted = true }
                 coverFile(song).delete()
@@ -431,6 +423,83 @@ class MonkeyServer(
     }
 
     private val saving = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    /** Saves a song to keep. "audio" is the song's own upload, saved under the video's name. */
+    private fun saveForOffline(song: String, asked: String): File {
+        val audio = asked.takeIf { SAFE_ID.matches(it) && it != song }
+        // One save of a song at a time: two at once would undo each other's work.
+        val saved = synchronized(saving.getOrPut(song) { Any() }) {
+            if (audio != null) {
+                val source = youtube.underWay(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
+                youtube.offlineDir.mkdirs()
+                CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
+                File(youtube.offlineDir, "$song.from").writeText(audio)
+                keep(source, File(youtube.offlineDir, "$song.${source.extension}"))
+            } else youtube.find(youtube.offlineDir, song) ?: youtube.underWay(youtube.streamDir, song)?.let {
+                youtube.offlineDir.mkdirs()
+                keep(it, File(youtube.offlineDir, it.name))
+            } ?: youtube.fetch(song, youtube.offlineDir)
+        }
+        saveCover(song)
+        return saved
+    }
+
+    // Songs still to be saved, in the order asked. The app hands over the whole
+    // list, so that it goes on with the screen off or the app left.
+    private val queue = LinkedHashMap<String, String>()
+    private var queueRunning = false
+
+    private fun queueOffline(session: IHTTPSession): Response {
+        if (session.method != Method.POST) throw ApiError(405, "Use POST.")
+        val body = body(session, QUEUE_BYTES) ?: throw ApiError(400, "Nothing to save.")
+        val drop = body.optJSONArray("drop") ?: JSONArray()
+        val add = body.optJSONArray("add") ?: JSONArray()
+        val left = synchronized(queue) {
+            for (i in 0 until drop.length()) queue.remove(drop.optString(i))
+            for (i in 0 until add.length()) {
+                val song = add.optJSONObject(i) ?: continue
+                val id = song.optString("id")
+                if (queue.size < QUEUE_MOST && SAFE_ID.matches(id)) queue[id] = song.optString("audio")
+            }
+            if (queue.isNotEmpty() && !queueRunning) {
+                queueRunning = true
+                thread(isDaemon = true) { runQueue() }
+            }
+            queue.size
+        }
+        onSaving(left)
+        return json(JSONObject().put("queued", left))
+    }
+
+    private fun runQueue() {
+        while (true) {
+            val next = synchronized(queue) {
+                queue.entries.firstOrNull()?.let { it.key to it.value }.also { if (it == null) queueRunning = false }
+            } ?: break
+            // One that fails is left to the next time it is asked for.
+            runCatching { saveForOffline(next.first, next.second) }
+                .onFailure { System.err.println("monkey: could not save ${next.first}: $it") }
+            val left = synchronized(queue) {
+                queue.remove(next.first)
+                queue.size
+            }
+            onSaving(left)
+        }
+    }
+
+    /** A posted JSON body, read byte for byte: the library's own parser assumes ASCII. */
+    private fun body(session: IHTTPSession, most: Int): JSONObject? {
+        val length = session.headers["content-length"]?.toIntOrNull() ?: 0
+        if (length !in 1..most) return null
+        val data = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val count = session.inputStream.read(data, read, length - read)
+            if (count < 0) break
+            read += count
+        }
+        return runCatching { JSONObject(String(data, 0, read, Charsets.UTF_8)) }.getOrNull()
+    }
 
     /** Copies under another name first: a half-written file must never play. */
     private fun keep(source: File, target: File): File {

@@ -5,6 +5,7 @@ import { X, Plus, Check, ListMusic } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
 import { tr } from "../i18n";
+import { loose } from "../libraryMatches";
 
 interface Props {
   track: Track;
@@ -26,6 +27,10 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
     }))
   );
   const [name, setName] = useState("");
+  // With many playlists, typing part of a name beats scrolling for it.
+  const [find, setFind] = useState("");
+  const many = playlists.length > 6;
+  const shown = many && find.trim() ? playlists.filter((pl) => loose(pl.name).includes(loose(find.trim()))) : playlists;
   const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel);
 
@@ -184,6 +189,17 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
           </button>
         </form>
 
+        {many && (
+          <input
+            type="search"
+            className="text-input"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            placeholder={tr("Find a playlist")}
+            aria-label={tr("Find a playlist")}
+          />
+        )}
+
         <div
           style={{
             display: "flex",
@@ -197,8 +213,10 @@ export function PlaylistPickerModal({ track, onClose }: Props) {
             <div style={{ fontSize: "0.84rem", opacity: 0.65 }}>
               {tr("No playlists yet. Create one above to add this song.")}
             </div>
+          ) : shown.length === 0 ? (
+            <div style={{ fontSize: "0.84rem", opacity: 0.65 }}>{tr("No playlist has that name.")}</div>
           ) : (
-            playlists.map((pl) => {
+            shown.map((pl) => {
               const inPl = pl.tracks.some((t) => t.id === track.id);
               return (
                 <button

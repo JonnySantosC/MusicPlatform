@@ -14,7 +14,7 @@ import { tr } from "../i18n";
 const HIDE_AFTER = 4000;
 
 export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics: Lyrics; onExit: () => void }) {
-  const { isPlaying, setIsPlaying, nextTrack, prevTrack, setVisuals, visualScene, visualTint, visualLyrics } = usePlayerStore(
+  const { isPlaying, setIsPlaying, nextTrack, prevTrack, setVisuals, visualScene, visualTint, visualLyrics, showLyrics, toggleShowLyrics } = usePlayerStore(
     useShallow((s) => ({
       isPlaying: s.isPlaying,
       setIsPlaying: s.setIsPlaying,
@@ -24,6 +24,8 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
       visualScene: s.visualScene,
       visualTint: s.visualTint,
       visualLyrics: s.visualLyrics,
+      showLyrics: s.showLyrics,
+      toggleShowLyrics: s.toggleShowLyrics,
     }))
   );
   const [controls, setControls] = useState(true);
@@ -80,7 +82,16 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
           <button className="btn-glass visuals-round" aria-label={tr("Next track")} onClick={nextTrack}>
             <SkipForward size={16} />
           </button>
-          <button className={`btn-glass pill ${visualLyrics ? "btn-glass-active" : ""}`} aria-pressed={visualLyrics} onClick={() => setVisuals({ visualLyrics: !visualLyrics })}>
+          {/* The words are on only when lyrics are on at all. */}
+          <button
+            className={`btn-glass pill ${showLyrics && visualLyrics ? "btn-glass-active" : ""}`}
+            aria-pressed={showLyrics && visualLyrics}
+            onClick={() => {
+              const on = !(showLyrics && visualLyrics);
+              setVisuals({ visualLyrics: on });
+              if (on && !showLyrics) toggleShowLyrics();
+            }}
+          >
             {tr("Lyrics")}
           </button>
           <button className="btn-glass pill" onClick={onExit}>

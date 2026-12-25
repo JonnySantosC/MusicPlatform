@@ -22,6 +22,7 @@ import { LibraryMatches } from "./LibraryMatches";
 import { SearchRow, type RowActions } from "./SearchRow";
 import { warm } from "../warm";
 import { tr, trn, said } from "../i18n";
+import { putKeyboardAway } from "../utils/keyboard";
 
 type DurationFilter =
   | "all"
@@ -67,6 +68,7 @@ export function SearchView() {
   async function runSearch(raw: string) {
     const q = raw.trim();
     if (!q) return;
+    putKeyboardAway();
     // Only the newest search may show its answer.
     const mine = newestSearch.id + 1;
     newestSearch.id = mine;
@@ -340,6 +342,9 @@ export function SearchView() {
         >
           <Search size={18} style={{ opacity: 0.75 }} />
           <input
+            // The Search tab, pressed a second time, starts typing here.
+            data-search-box=""
+            enterKeyHint="search"
             value={query}
             onChange={(e) => {
               if (hearing) stopHearing();

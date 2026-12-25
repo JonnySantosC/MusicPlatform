@@ -16,10 +16,108 @@ export const isChapter = (track: { id: string }) => track.id.startsWith("book-")
 // One song's words at a time, behind the downloading.
 let words: Promise<void> = Promise.resolve();
 
+/** An iPhone cuts a request off when the app is left: ask again once it is back. */
+async function fetchThroughSleep(url: string): Promise<Response> {
+  for (let tries = 0; ; tries++) {
+    let left = typeof document !== "undefined" && document.visibilityState === "hidden";
+    const watch = () => {
+      if (document.visibilityState === "hidden") left = true;
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", watch);
+    try {
+      return await fetch(url);
+    } catch (err) {
+      if (!left || tries >= 3) throw err;
+      await new Promise<void>((back) => {
+        const check = () => {
+          if (document.visibilityState === "hidden") return;
+          document.removeEventListener("visibilitychange", check);
+          back();
+        };
+        document.addEventListener("visibilitychange", check);
+        check();
+      });
+    } finally {
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", watch);
+    }
+  }
+}
+
+// What has been asked for and not yet written down as saved. Kept, because a
+// phone may close an app it has not seen for a while, in the middle of a list.
+const PENDING_KEY = "monkey-pending-downloads";
+
+function pending(): Track[] {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(scoped(PENDING_KEY, profileId)) ?? "[]");
+    return Array.isArray(list) ? list.filter((t) => typeof t?.id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function setPending(list: Track[]) {
+  try {
+    if (list.length) window.localStorage.setItem(scoped(PENDING_KEY, profileId), JSON.stringify(list));
+    else window.localStorage.removeItem(scoped(PENDING_KEY, profileId));
+  } catch {
+    // Storage is full: the list is then only known while the app stays open.
+  }
+}
+
+const forget = (ids: Set<string>) => setPending(pending().filter((t) => !ids.has(t.id)));
+
+function tellQueue(body: { add?: { id: string; audio?: string }[]; drop?: string[] }) {
+  // An older server has no queue: the songs are then saved one request at a time.
+  return fetch("/api/offline/queue", { method: "POST", body: JSON.stringify(body) }).catch(() => undefined);
+}
+
+// Handed over by the automatic settings: taken back if they are switched off.
+const handed = new Set<string>();
+
+function takeBackAutomatic() {
+  if (handed.size) void tellQueue({ drop: [...handed] });
+  handed.clear();
+}
+
+/** Nothing more is to be saved: for "delete all downloads". */
+export function forgetQueued() {
+  const ids = pending().map((t) => t.id);
+  if (ids.length) void tellQueue({ drop: ids });
+  setPending([]);
+  takeBackAutomatic();
+}
+
+/**
+ * Hands a whole list to the server, which goes on saving it with this screen
+ * off or the app left. Books are fetched one request at a time, as before.
+ */
+function keepSaving(tracks: Track[]) {
+  const songs = tracks.filter((t) => !isChapter(t));
+  if (songs.length) void tellQueue({ add: songs.map((t) => ({ id: t.id, audio: songAudioOf(t) || undefined })) });
+}
+
+/** After the app was closed part way through a list: writes down what got saved, and asks for the rest. */
+export async function finishPendingDownloads() {
+  const waiting = pending();
+  if (!waiting.length) return;
+  try {
+    const onDisk = await alreadyDownloaded(waiting.map((t) => t.id));
+    const state = usePlayerStore.getState();
+    for (const track of waiting) {
+      if (onDisk.has(track.id)) state.markDownloaded({ ...track, cached: true });
+    }
+    forget(onDisk);
+    keepSaving(pending());
+  } catch {
+    // The server is not reachable: next time.
+  }
+}
+
 export async function downloadOffline(track: Track): Promise<boolean> {
   try {
     const chapter = isChapter(track);
-    const res = await fetch(
+    const res = await fetchThroughSleep(
       chapter
         ? track.audioUrl.replace("/book/play?", "/book/save?")
         : // Playing the song in place of its video, that is what is saved.
@@ -76,6 +174,7 @@ export async function adoptDownloads() {
 }
 
 export async function removeOffline(id: string): Promise<boolean> {
+  forget(new Set([id]));
   try {
     // Someone else here still has it: only take it off your own list.
     if (downloadedByOthers().has(id)) {
@@ -167,6 +266,12 @@ export function startAutoOffline(): () => void {
           if (onDisk.has(track.id)) usePlayerStore.getState().markDownloaded({ ...track, cached: true });
         }
         let saved = 0;
+        // Not on a phone running its own server: it must stop the moment Wi-Fi does.
+        if (!window.MonkeyAndroid) {
+          const coming = want.filter((t) => !onDisk.has(t.id));
+          coming.forEach((t) => handed.add(t.id));
+          keepSaving(coming);
+        }
         for (const track of want.filter((t) => !onDisk.has(t.id))) {
           if (!may()) break;
           if (!wanted().some((t) => t.id === track.id)) continue;
@@ -188,6 +293,8 @@ export function startAutoOffline(): () => void {
       (state.smartDownloads && !prev.smartDownloads) ||
       keptCount(state.playlists) > keptCount(prev.playlists);
     if (switchedOn) failed.clear();
+    const s = usePlayerStore.getState();
+    if (!s.autoOfflineLikes && !s.smartDownloads && !keptCount(s.playlists)) takeBackAutomatic();
     if (
       switchedOn ||
       (state.autoOfflineLikes && state.favorites !== prev.favorites) ||
@@ -218,10 +325,14 @@ export function startAutoOffline(): () => void {
 }
 
 let activeJob = 0;
+let jobSongs: string[] = [];
 
 /** Stops after the songs that are downloading now. */
 export function cancelDownloadMany() {
   activeJob = 0;
+  if (jobSongs.length) void tellQueue({ drop: jobSongs });
+  forget(new Set(jobSongs));
+  jobSongs = [];
   useUiStore.getState().setDownloadJob(null);
 }
 
@@ -243,14 +354,19 @@ export async function downloadMany(key: string, tracks: Track[]) {
   let next = 0;
   const show = () => useUiStore.getState().setDownloadJob({ key, done, total: todo.length, failed });
   show();
+  jobSongs = todo.filter((t) => !isChapter(t)).map((t) => t.id);
+  setPending([...pending().filter((t) => !jobSongs.includes(t.id)), ...todo.filter((t) => !isChapter(t))]);
+  keepSaving(todo);
   // A few side by side: most of the wait for each is not the download itself.
   // A phone fetches fewer, so playing something never waits behind them.
   const atOnce = Math.min(window.MonkeyAndroid ? 2 : 3, todo.length);
   await Promise.all(
     Array.from({ length: atOnce }, async () => {
       while (next < todo.length && activeJob === job) {
-        const ok = await downloadOffline(todo[next++]);
+        const track = todo[next++];
+        const ok = await downloadOffline(track);
         if (activeJob !== job) return; // cancelled
+        forget(new Set([track.id]));
         if (!ok) failed += 1;
         done += 1;
         show();
