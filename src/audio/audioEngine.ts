@@ -9,7 +9,7 @@ import { onMobileData } from "../dataSaver";
 import { computerAway } from "../computerAway";
 import { useUiStore } from "../store/ui";
 import { loudness, watchEnding } from "./silence";
-import { pushToast } from "../utils/toast";
+import { dismissToast, pushToast } from "../utils/toast";
 import { loadResume, saveResume } from "../resume";
 import { createVocalReducer } from "./vocalReducer";
 import { repairSong } from "../repair";
@@ -81,6 +81,7 @@ class AudioEngine {
   private resumeSavedAt = 0;
   private ducked = false;
   private sleepRatio = 1;
+  private sleepWarning: { of: number; toast: number } | null = null;
   private fadeRatio = 1;
   private fadeTimer: number | null = null;
   /** Where the stream last broke off, until it has played on past that. */
@@ -356,6 +357,7 @@ class AudioEngine {
           if (state.sleepEndsAt && now < state.sleepEndsAt) {
             const remainingMs = state.sleepEndsAt - now;
             const fadeMs = (state.sleepFadeSeconds || 0) * 1000;
+            if (remainingMs <= 60_000 && this.sleepWarning?.of !== state.sleepEndsAt) this.warnOfSleep(state.sleepEndsAt, remainingMs);
             if (fadeMs > 0 && remainingMs <= fadeMs) {
               this.sleepRatio = Math.max(0.001, remainingMs / fadeMs);
               this.setVolume(state.volume);
@@ -1345,6 +1347,19 @@ class AudioEngine {
     this.setVolume(usePlayerStore.getState().volume);
   }
 
+  /** A minute before the timer stops the music, an offer of more time. */
+  private warnOfSleep(endsAt: number, left: number) {
+    const add = () => usePlayerStore.getState().extendSleepTimer(15);
+    const toast = pushToast(tr("The music stops in a minute"), "info", { label: tr("+15 min"), run: add }, left);
+    this.sleepWarning = { of: endsAt, toast };
+  }
+
+  /** The offer goes when the timer it was about does. */
+  public endSleepWarning() {
+    if (this.sleepWarning) dismissToast(this.sleepWarning.toast);
+    this.sleepWarning = null;
+  }
+
   public endSleepFade() {
     this.sleepRatio = 1;
     this.setVolume(usePlayerStore.getState().volume);
@@ -1440,7 +1455,10 @@ let prevStore = usePlayerStore.getState();
 usePlayerStore.subscribe((state) => {
   if (state.volume !== prevStore.volume) audioEngine.setVolume(state.volume);
   // Cancelling or changing a sleep timer mid fade-out brings the volume back.
-  if (prevStore.sleepEndsAt && state.sleepEndsAt !== prevStore.sleepEndsAt) audioEngine.endSleepFade();
+  if (prevStore.sleepEndsAt && state.sleepEndsAt !== prevStore.sleepEndsAt) {
+    audioEngine.endSleepFade();
+    audioEngine.endSleepWarning();
+  }
   if (state.eqBands !== prevStore.eqBands) audioEngine.setEQ(state.eqBands);
   if (state.singMode !== prevStore.singMode) audioEngine.setSingMode(state.singMode);
   if (state.monoAudio !== prevStore.monoAudio) audioEngine.setMono(state.monoAudio);

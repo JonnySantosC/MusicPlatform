@@ -9,13 +9,14 @@ import { miniPillBtn } from "./miniPill";
 import { tr } from "../i18n";
 
 export function SleepTimer() {
-  const { sleepEndsAt, sleepAtTrackEnd, sleepSongsLeft, sleepAfterTrack, startSleepTimer, clearSleepTimer } = usePlayerStore(
+  const { sleepEndsAt, sleepAtTrackEnd, sleepSongsLeft, sleepAfterTrack, startSleepTimer, extendSleepTimer, clearSleepTimer } = usePlayerStore(
     useShallow((s) => ({
       sleepEndsAt: s.sleepEndsAt,
       sleepAtTrackEnd: s.sleepAtTrackEnd,
       sleepSongsLeft: s.sleepSongsLeft,
       sleepAfterTrack: s.sleepAfterTrack,
       startSleepTimer: s.startSleepTimer,
+      extendSleepTimer: s.extendSleepTimer,
       clearSleepTimer: s.clearSleepTimer,
     }))
   );
@@ -120,6 +121,11 @@ export function SleepTimer() {
             {tr("Start")}
           </button>
         </form>
+        {sleepEndsAt && (
+          <button onClick={() => extendSleepTimer(15)} className="btn-glass" style={miniPillBtn}>
+            {tr("+15 min")}
+          </button>
+        )}
         {(sleepEndsAt || sleepAtTrackEnd) && (
           <button
             onClick={clearSleepTimer}

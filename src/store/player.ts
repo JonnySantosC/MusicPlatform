@@ -336,6 +336,8 @@ export interface PlayerState {
   /** Which of the found lyrics to show for a song. */
   setLyricVersion: (trackId: string, versionId: string) => void;
   startSleepTimer: (minutes: number) => void;
+  /** More time on a running timer. */
+  extendSleepTimer: (minutes: number) => void;
   clearSleepTimer: () => void;
   setSleepFadeSeconds: (sec: number) => void;
   setLocalFolder: (folder: string) => void;
@@ -1270,6 +1272,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   startSleepTimer: (minutes) =>
     set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false, sleepSongsLeft: 0 }),
+  extendSleepTimer: (minutes) => set((s) => (s.sleepEndsAt ? { sleepEndsAt: Math.max(Date.now(), s.sleepEndsAt) + minutes * 60000 } : {})),
   clearSleepTimer: () => set({ sleepEndsAt: null, sleepAtTrackEnd: false, sleepSongsLeft: 0 }),
   setSleepFadeSeconds: (sec) => set({ sleepFadeSeconds: Math.max(0, Math.min(20, sec)) }),
   setLocalFolder: (localFolder) => set({ localFolder }),

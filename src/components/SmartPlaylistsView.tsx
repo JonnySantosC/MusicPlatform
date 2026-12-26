@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Play, Shuffle, Save, Wand2 } from "lucide-react";
+import { Download, Loader2, Play, Shuffle, Save, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { smartPlaylists } from "../store/library";
@@ -12,6 +12,8 @@ import { useHour } from "../useHour";
 import { arrange, turned } from "../utils/list";
 import { useSorting } from "../sorting";
 import { SortControl } from "./SortControl";
+import { useUiStore } from "../store/ui";
+import { cancelDownloadMany, downloadMany, isSpoken } from "../offline";
 
 const SORTS = ["custom", "title", "artist", "duration"] as const;
 
@@ -43,6 +45,9 @@ export function SmartPlaylistsView() {
   // Each list keeps its own choice; what is on screen is what plays and is saved.
   const sort = useSorting(`smart:${active.id}`, SORTS);
   const shown = turned(arrange(active.tracks, "", sort.by), sort.reverse);
+  const job = useUiStore((s) => (s.downloadJob?.key === `smart:${active.id}` ? s.downloadJob : null));
+  // Radio and files already on the computer have nothing to download.
+  const canKeep = shown.some((t) => t.source === "youtube" || isSpoken(t));
 
   const play = (list: Track[], start = 0) => {
     void audioEngine.unlock();
@@ -122,6 +127,17 @@ export function SmartPlaylistsView() {
             >
               <Save size={15} /> {tr("Save as Playlist")}
             </button>
+            {job ? (
+              <button className="btn-glass" style={pill} onClick={cancelDownloadMany}>
+                <Loader2 size={15} className="spin" /> {tr("Downloading {n} of {total} · Stop", { n: job.done + 1, total: job.total })}
+              </button>
+            ) : (
+              canKeep && (
+                <button className="btn-glass" style={pill} onClick={() => void downloadMany(`smart:${active.id}`, shown)}>
+                  <Download size={15} /> {tr("Download All")}
+                </button>
+              )
+            )}
             {shown.length > 1 && (
               <SortControl
                 label={tr("Sort songs")}

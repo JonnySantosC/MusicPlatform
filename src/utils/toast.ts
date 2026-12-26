@@ -26,13 +26,14 @@ export function dismissToast(id: number) {
 export function pushToast(
   text: string,
   tone: ToastMessage["tone"] = "info",
-  action?: ToastMessage["action"]
+  action?: ToastMessage["action"],
+  // Leave time to reach an Undo button.
+  stays = action ? 6000 : 2600
 ) {
   const item: ToastMessage = { id: nextId++, text: said(text), tone, action };
   toasts = [...toasts.slice(-3), item];
   emit();
-  // Leave time to reach an Undo button.
-  window.setTimeout(() => dismissToast(item.id), action ? 6000 : 2600);
+  window.setTimeout(() => dismissToast(item.id), stays);
   return item.id;
 }
 
