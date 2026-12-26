@@ -21,6 +21,7 @@ import {
   MAX_BOOKMARKS,
 } from "./sanitize";
 import { loadResume } from "../resume";
+import { MOST_LISTS, type SmartList } from "../smartRules";
 import type { Backdrop, ColorChoice, Intensity, Scene } from "../visualizer/options";
 import type { LyricSize } from "../lyricSize";
 import { lighter, type DataSaver } from "../dataSaver";
@@ -139,6 +140,8 @@ export interface PlayerState {
   eqPreset: string;
   pins: Pin[];
   followedShows: FollowedShow[];
+  /** Smart Playlists made from the listener's own rules. */
+  smartLists: SmartList[];
   /** Artists whose new releases are wanted, the last followed last. */
   followedArtists: string[];
   savedAlbums: Album[];
@@ -311,6 +314,9 @@ export interface PlayerState {
   /** Pins or unpins. Returns false when there is no room for another. */
   togglePin: (pin: Pin) => boolean;
   toggleFollow: (show: FollowedShow) => void;
+  /** Adds a list, or changes the one with its id. */
+  saveSmartList: (list: SmartList) => void;
+  removeSmartList: (id: string) => void;
   toggleFollowArtist: (name: string) => void;
   toggleSavedAlbum: (album: Album) => void;
   toggleHomeCard: (id: HomeCard) => void;
@@ -375,7 +381,7 @@ export interface PlayerState {
 export const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
   recentlyPlayed: [], localTracks: [], songTrims: {}, customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
-  followedShows: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
+  followedShows: [], smartLists: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
 /** What was kept under one song's id, now under another's. */
@@ -612,6 +618,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   blockedArtists: persisted.blockedArtists ?? [],
   pins: persisted.pins ?? [],
   followedShows: persisted.followedShows ?? [],
+  smartLists: persisted.smartLists ?? [],
   followedArtists: persisted.followedArtists ?? [],
   savedAlbums: persisted.savedAlbums ?? [],
   recentPlaces: persisted.recentPlaces ?? [],
@@ -1028,6 +1035,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
   setVisuals: (patch) => set(patch),
   setBackgroundStyle: (backgroundStyle) => set({ backgroundStyle }),
+  saveSmartList: (list) =>
+    set((s) => ({
+      smartLists: s.smartLists.some((l) => l.id === list.id)
+        ? s.smartLists.map((l) => (l.id === list.id ? list : l))
+        : [...s.smartLists, list].slice(-MOST_LISTS),
+    })),
+  removeSmartList: (id) => set((s) => ({ smartLists: s.smartLists.filter((l) => l.id !== id) })),
   toggleFollow: (show) =>
     set((s) => ({
       followedShows: s.followedShows.some((f) => f.id === show.id)

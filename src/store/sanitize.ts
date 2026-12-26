@@ -10,6 +10,7 @@ import { isCover } from "../cover";
 import { artistKey, type BlockedSong } from "./blocking";
 import type { Bookmark, EQPreset, FollowedShow, Pin, PlayHistoryEntry, Playlist, Track } from "./player";
 import { tr } from "../i18n";
+import { FIELDS, LIMITS, MOST_LISTS, MOST_RULES, OPS, ORDERS, STARTS, type Field, type SmartList, type SmartRule } from "../smartRules";
 
 export const REMOVED_DEMO_IDS = new Set(["sample-1mb", "sample-3mb", "sample-10mb"]);
 export const MAX_HISTORY = 3000;
@@ -250,6 +251,36 @@ function toShows(v: unknown): FollowedShow[] {
   ).slice(-100);
 }
 
+function toRules(v: unknown): SmartRule[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter(isObj)
+    .filter((r) => FIELDS.includes(r.field as Field) && (OPS[r.field as Field] as readonly string[]).includes(r.op as string))
+    .map((r) => ({
+      field: r.field as Field,
+      op: r.op as string,
+      value: typeof r.value === "string" ? r.value.slice(0, 100) : (num(r.value, 0, 100_000) ?? STARTS[r.field as Field]),
+    }))
+    .slice(0, MOST_RULES);
+}
+
+function toSmartLists(v: unknown): SmartList[] {
+  if (!Array.isArray(v)) return [];
+  return uniqueById(
+    v
+      .filter(isObj)
+      .filter((l) => typeof l.id === "string" && l.id.startsWith("my-") && typeof l.name === "string")
+      .map((l) => ({
+        id: l.id as string,
+        name: name(l.name, "Untitled").slice(0, 100),
+        match: l.match === "any" ? ("any" as const) : ("all" as const),
+        rules: toRules(l.rules),
+        order: oneOf(l.order, ORDERS) ?? "most",
+        limit: LIMITS.find((n) => n === l.limit) ?? 50,
+      }))
+  ).slice(-MOST_LISTS);
+}
+
 const PLACE_TYPES: Place["type"][] = ["playlist", "liked", "album", "artist", "mood"];
 
 function toAlbums(v: unknown): Album[] {
@@ -342,6 +373,7 @@ export function sanitizePersisted(data: unknown) {
     blockedArtists: list(data.blockedArtists, toArtists),
     pins: list(data.pins, toPins),
     followedShows: list(data.followedShows, toShows),
+    smartLists: list(data.smartLists, toSmartLists),
     followedArtists: list(data.followedArtists, (v) => toArtists(v).slice(-200)),
     savedAlbums: list(data.savedAlbums, toAlbums),
     recentPlaces: list(data.recentPlaces, toPlaces),

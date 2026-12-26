@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Download, Loader2, Play, Shuffle, Save, Wand2 } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Download, Loader2, Pencil, Play, Plus, Shuffle, Save, Trash2, Wand2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { smartPlaylists } from "../store/library";
@@ -14,6 +14,9 @@ import { useSorting } from "../sorting";
 import { SortControl } from "./SortControl";
 import { useUiStore } from "../store/ui";
 import { cancelDownloadMany, downloadMany, isSpoken } from "../offline";
+import { describeRules, newSmartList, songsFor, type SmartList } from "../smartRules";
+import { ConfirmButton } from "./ConfirmButton";
+import { SmartListEditor } from "./SmartListEditor";
 
 const SORTS = ["custom", "title", "artist", "duration"] as const;
 
@@ -37,11 +40,21 @@ export function SmartPlaylistsView() {
 
   const blockedSongs = usePlayerStore((s) => s.blockedSongs);
   const blockedArtists = usePlayerStore((s) => s.blockedArtists);
+  const allowed = useCallback((t: Track) => !isBlocked(t, { blockedSongs, blockedArtists }), [blockedSongs, blockedArtists]);
+  const smartLists = usePlayerStore((s) => s.smartLists);
+  /** The list being written, when the editor is open. */
+  const [editing, setEditing] = useState<SmartList | null>(null);
+  const countSongs = useCallback((list: SmartList) => songsFor(list, library, now, allowed).length, [library, now, allowed]);
+  // The listener's own lists first, then the ones that come with the app.
   const lists = useMemo(
-    () => smartPlaylists(library, now, (t) => !isBlocked(t, { blockedSongs, blockedArtists })),
-    [library, now, blockedSongs, blockedArtists]
+    () => [
+      ...smartLists.map((list) => ({ id: list.id, name: list.name, description: describeRules(list), tracks: songsFor(list, library, now, allowed) })),
+      ...smartPlaylists(library, now, allowed),
+    ],
+    [smartLists, library, now, allowed]
   );
-  const active = lists.find((l) => l.id === openId) ?? lists[0];
+  const active = lists.find((l) => l.id === openId) ?? lists.find((l) => l.id === "on-repeat")!;
+  const own = smartLists.find((l) => l.id === active.id);
   // Each list keeps its own choice; what is on screen is what plays and is saved.
   const sort = useSorting(`smart:${active.id}`, SORTS);
   const shown = turned(arrange(active.tracks, "", sort.by), sort.reverse);
@@ -53,6 +66,17 @@ export function SmartPlaylistsView() {
     void audioEngine.unlock();
     usePlayerStore.getState().replaceQueueAndPlay(list, start);
   };
+
+  const manage = own && (
+    <>
+      <button className="btn-glass" style={pill} onClick={() => setEditing(own)}>
+        <Pencil size={15} /> {tr("Edit")}
+      </button>
+      <ConfirmButton className="btn-glass" style={pill} onConfirm={() => usePlayerStore.getState().removeSmartList(own.id)}>
+        <Trash2 size={15} /> {tr("Delete")}
+      </ConfirmButton>
+    </>
+  );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
@@ -71,6 +95,9 @@ export function SmartPlaylistsView() {
         <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
           {tr("These update themselves from what you play and like.")}
         </p>
+        <button className="btn-glass" style={{ ...pill, marginTop: "10px" }} onClick={() => setEditing(newSmartList())}>
+          <Plus size={15} /> {tr("New Smart Playlist")}
+        </button>
       </header>
 
       <div
@@ -105,9 +132,12 @@ export function SmartPlaylistsView() {
       </div>
 
       {active.tracks.length === 0 ? (
-        <div className="glass-panel" style={{ padding: "24px", borderRadius: "18px", opacity: 0.75 }}>
-          {tr("Nothing here yet. Play and like a few songs and this list fills itself.")}
-        </div>
+        <>
+          {manage && <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>{manage}</div>}
+          <div className="glass-panel" style={{ padding: "24px", borderRadius: "18px", opacity: 0.75 }}>
+            {own ? tr("No songs fit these rules yet.") : tr("Nothing here yet. Play and like a few songs and this list fills itself.")}
+          </div>
+        </>
       ) : (
         <>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -150,6 +180,7 @@ export function SmartPlaylistsView() {
                 ]}
               />
             )}
+            {manage}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {shown.map((track, index) => (
@@ -157,6 +188,20 @@ export function SmartPlaylistsView() {
             ))}
           </div>
         </>
+      )}
+
+      {editing && (
+        <SmartListEditor
+          initial={editing}
+          editing={smartLists.some((l) => l.id === editing.id)}
+          countSongs={countSongs}
+          onSave={(list) => {
+            usePlayerStore.getState().saveSmartList(list);
+            setOpenId(list.id);
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   );

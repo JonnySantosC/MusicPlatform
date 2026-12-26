@@ -840,6 +840,94 @@ html:has(.now-playing-shell) {
   text-overflow: ellipsis;
 }
 /* The chapter being heard, under the song's name in full screen. */
+/* The window where a Smart Playlist's rules are picked. */
+.smart-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.smart-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.smart-field > span {
+  font-size: 0.76rem;
+  opacity: 0.7;
+}
+.smart-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+}
+.smart-rule select {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+.smart-rule .smart-value {
+  flex: 2 1 130px;
+  min-width: 0;
+}
+.smart-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.smart-remove {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  border-radius: 10px;
+}
+.smart-add {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.smart-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.smart-row > label {
+  flex: 1 1 150px;
+}
+.smart-end {
+  justify-content: flex-end;
+}
+.smart-end button {
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.smart-save {
+  border: none;
+  background: #ffffff;
+  color: #0a0a0f;
+}
+/* Boxes all round, and text large enough that a phone does not zoom in on it. */
+.sheet .smart-editor :is(input, select).text-input {
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 1rem;
+}
+.sheet .smart-number input.text-input {
+  width: 84px;
+}
+
 .chapter-pill {
   display: inline-flex;
   align-items: center;
