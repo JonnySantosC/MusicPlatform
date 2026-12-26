@@ -483,6 +483,7 @@ export const es = {
   "To use your phone on the same Wi-Fi, start with ": "Para usar tu teléfono en el mismo Wi-Fi, inicia con ",
   "npm run app:lan": "npm run app:lan",
   "Away from home, with Tailscale on: open": "Fuera de casa, con Tailscale activado: abre",
+  "This computer will not go to sleep while a phone is using it. Keep a laptop open and plugged in.": "Esta computadora no se suspenderá mientras un teléfono la esté usando. Deja la laptop abierta y enchufada.",
   "To reach this computer away from home, add the free Tailscale app here and on your phone, then reload.": "Para conectarte a esta computadora fuera de casa, instala la app gratuita Tailscale aquí y en tu teléfono, y luego recarga.",
   "Music on this phone": "Música en este teléfono",
   "Local Music Folder (MP3 / FLAC / M4A / WAV)": "Carpeta de música local (MP3 / FLAC / M4A / WAV)",

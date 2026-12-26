@@ -1,17 +1,7 @@
 import { ApprovedDevices } from "./Devices";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import {
-  FolderOpen,
-  RefreshCw,
-  Loader2,
-  Smartphone, HardDriveDownload,
-  Download,
-  Upload,
-  Sparkles,
-  TrendingUp,
-  Globe,
-} from "lucide-react";
+import { FolderOpen, RefreshCw, Loader2, Smartphone, HardDriveDownload, Download, Upload, Sparkles, TrendingUp, Globe, Coffee } from "lucide-react";
 import { saveBlob } from "../utils/save";
 import { isAndroidApp } from "../android";
 import { usePlayerStore, type Track } from "../store/player";
@@ -53,6 +43,7 @@ export function LibraryView() {
   const [lanUrl, setLanUrl] = useState<string | null>(null);
   const [awayUrl, setAwayUrl] = useState<string | null>(null);
   const [secureUrl, setSecureUrl] = useState<string | null>(null);
+  const [staysAwake, setStaysAwake] = useState(false);
 
   // Only the server knows this computer's Wi-Fi address.
   useEffect(() => {
@@ -62,6 +53,7 @@ export function LibraryView() {
         setLanUrl(data?.lanUrl ?? null);
         setAwayUrl(data?.awayUrl ?? null);
         setSecureUrl(data?.secureUrl ?? null);
+        setStaysAwake(data?.staysAwake === true);
       })
       .catch(() => {});
   }, []);
@@ -249,6 +241,12 @@ export function LibraryView() {
             <HardDriveDownload size={15} />
             {tr("iPhone that keeps downloads itself, with Tailscale on: open")}{" "}
             <code style={{ background: "rgba(0,0,0,0.45)", padding: "2px 8px", borderRadius: "6px", overflowWrap: "anywhere" }}>{secureUrl}</code>
+          </div>
+        )}
+        {staysAwake && (lanUrl || secureUrl) && (
+          <div style={{ fontSize: "0.8rem", opacity: 0.78, display: "flex", alignItems: "center", gap: "8px" }}>
+            <Coffee size={15} style={{ flexShrink: 0 }} />
+            {tr("This computer will not go to sleep while a phone is using it. Keep a laptop open and plugged in.")}
           </div>
         )}
         <ApprovedDevices />

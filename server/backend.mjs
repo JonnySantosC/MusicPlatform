@@ -18,6 +18,7 @@ import { findConcerts } from "./concerts.mjs";
 import { captionsToLrc, captionTrack, choose, lookups, songFrom } from "./lyrics.mjs";
 import { createDiscover, episodeExtension, episodeId } from "./discover.mjs";
 import { videoChapters } from "./chapters.mjs";
+import { createKeepAwake } from "./awake.mjs";
 import { createDeviceSave } from "./device-save.mjs";
 import { BOOK_ID, createBooks } from "./books.mjs";
 import { createSegments } from "./segments.mjs";
@@ -1019,7 +1020,7 @@ function sendError(res, status, publicMessage, err) {
   sendJson(res, status, { error: publicMessage });
 }
 
-export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1", phones = lan, lanKey = null, devices = null } = {}) {
+export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1", phones = lan, lanKey = null, devices = null, awake = createKeepAwake() } = {}) {
   const jam = createJam({ search: (q) => ytDlpSearch(q, 8) });
   const connect = createConnect();
   const credits = createMusicBrainz();
@@ -1059,6 +1060,9 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
       }
       await rootsReady;
 
+      // While a phone is using this computer, it does not go to sleep.
+      if (!isLoopback(req)) awake.touch(res);
+
       // Someone this computer is shared with may listen and download. They do
       // not delete what is saved here, read its files or work its player.
       if (req.monkeyGuest) {
@@ -1095,6 +1099,12 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         return;
       }
 
+      // A phone that is still playing says so now and then (see above).
+      if (url.pathname === "/api/awake") {
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
       if (url.pathname === "/api/health") {
         // Another device on the Wi-Fi has not installed anything by this.
         sendJson(res, 200, { ok: true, service: "monkey-music-api", pid: process.pid, installed: isLoopback(req) && installedHere() });
@@ -1126,6 +1136,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           lanUrl: ip ? `http://${ip}:${req.socket.localPort}${key}` : null,
           // The same, from anywhere, for your own devices signed in to Tailscale.
           awayUrl: away ? `http://${away}:${req.socket.localPort}${key}` : null,
+          staysAwake: Boolean(awake.able),
         });
         return;
       }

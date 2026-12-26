@@ -23,6 +23,7 @@ import { songAudioOf } from "../songAudio";
 import { warm } from "../warm";
 import { isSpoken } from "../spoken";
 import { playSound } from "../ambient";
+import { stillListening } from "../stillListening";
 import { tr } from "../i18n";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -348,6 +349,7 @@ class AudioEngine {
 
       // Checked here, not in the animation loop, so it also works in the background.
       if (isActive) this.sleepAtChapterEnd(state, cur);
+      if (isActive) stillListening();
       if (isActive) this.keepToTimes(el, cur, dur);
       if (isActive) this.skipSilentEnding(el, cur, dur);
       if (isActive) this.skipTalking(el, cur, dur);
