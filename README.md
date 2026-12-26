@@ -182,9 +182,9 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Control:** "Don't play this song or artist" and 30-day snooze; private
   session; leave a song or a whole playlist out of your mixes (sleep sounds,
   the children's songs) without deleting anything.
-- **Visuals:** a music-reactive background with eleven styles (Rainbow Rings,
-  Ring Bloom, Soft Beads, Urchin, Wire Hills, Marble Globe, Ribbon Tunnel, Red
-  Rivers, Night Streaks, Neon Streaks and Blue Cascade), each in its own colours
+- **Visuals:** a music-reactive background with ten styles (Rainbow Rings,
+  Ring Bloom, Soft Beads, Urchin, Ribbon Tunnel, Red Rivers, Night Streaks,
+  Neon Streaks, Blue Cascade and Bubbles), each in its own colours
   or tinted from the cover, rainbow, gold or blue, with calm to lively
   reaction. It is quiet behind the app (Soft, Medium or Bright, your choice) and
   bright in full screen. "Visuals
@@ -195,10 +195,13 @@ and recordings over 15 minutes). Volume follows the side buttons.
   reverb, speed, one-press Slowed + Reverb and Sped Up, mono audio, Sing mode (turns the voice down on stereo songs),
   Loop part (repeat from one press to the next), the words under your finger
   while you drag the seek bar, the time left in the queue and when it ends,
-  synced lyrics with timing adjustment, translation into English or Spanish,
+  synced lyrics with timing adjustment, the words of the line lighting up as it
+  is sung (Settings > Word-by-word lyrics; the pace is worked out from the
+  line's timing), translation into English or Spanish,
   share cards, floating mini player, sleep timer (15, 30 or 60 minutes, your own
   number, the end of the song or after three), wake-up alarm with a playlist of
   your choice (if a browser holds its sound back, it starts on your next tap),
+  a minute's warning with **+15 min** before the sleep timer stops the music,
   resume where you left off, number keys 0-9 to jump through a song.
 - **Quick to start:** a song plays while it is still downloading, the top search
   result is fetched before you press it (not on mobile data; the switch is
@@ -212,15 +215,17 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Sort by habit:** playlists and Liked Music can be ordered by Most Played or
   Recently Played.
 - **Keep Downloaded:** switch it on for a playlist and its songs are saved for
-  offline, including ones you add later (on Wi-Fi only).
+  offline, including ones you add later (on Wi-Fi only). Smart Playlists have
+  **Download All**.
 - **Podcasts:** New Episodes lists the last month of the shows you follow, and
   each show and audiobook remembers its own speed, apart from your music.
+  The button beside an episode downloads it, to play with no signal.
 - **Song instead of the music video** (on unless you switch it off in
   Settings): a video that runs longer than its song plays the song's own audio
   upload, so there is no talking and the lyrics line up. If the app cannot tell,
   or picks wrong, **Song Version...** in a song's menu (or under the lyrics)
   lets you choose.
-- **Background sounds** (in the queue): rain, ocean waves, brown or white noise,
+- **Background sounds** (in the queue, or under More on a phone): rain, ocean waves, brown or white noise,
   made on the device, alone or under the music; the sleep timer ends them.
 - **Storage and reset** (Settings): delete all downloads, clear temporary files,
   reset Home and recommendations (likes and playlists stay), or erase everything.
