@@ -74,6 +74,8 @@ class ServerTest {
         if ("feeds.example" in url) {
             val xml = """<rss><channel><title>Show</title><item><title>Ep</title><guid>g 1</guid><enclosure url="https://cdn.example/1.mp3"/></item></channel></rss>"""
             Upstream(200, emptyMap(), xml.byteInputStream())
+        } else if ("cdn.example" in url && !headers.containsKey("Range")) {
+            Upstream(200, mapOf("content-type" to "audio/mpeg"), "audio".repeat(400).byteInputStream())
         } else if ("/download/tale_1/" in url) {
             Upstream(200, mapOf("content-type" to "audio/mpeg", "content-length" to "${tone.size}"), tone.inputStream())
         } else {
