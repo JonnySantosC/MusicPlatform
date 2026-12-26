@@ -16,6 +16,13 @@ export function setHeldCheck(check: (id: string) => boolean) {
   holds = check;
 }
 
+// Whether this device surely has no copy of a song. Unknown counts as "no".
+let lacks: (id: string) => boolean = () => false;
+export const surelyNotHere = (id: string) => lacks(id);
+export function setLacksCheck(check: (id: string) => boolean) {
+  lacks = check;
+}
+
 export function setComputerAway(next: boolean) {
   if (next === away) return;
   away = next;

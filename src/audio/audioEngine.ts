@@ -20,6 +20,7 @@ import { noteBook } from "../books";
 import { jumpFrom, loadSegments, segmentsOf } from "../segments";
 import { trimJump } from "../trim";
 import { songAudioOf } from "../songAudio";
+import { warm } from "../warm";
 import { tr } from "../i18n";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -135,7 +136,8 @@ class AudioEngine {
     const bless = () => {
       document.removeEventListener("touchend", bless, true);
       document.removeEventListener("click", bless, true);
-      for (const deck of [this.deckA, this.deckB]) {
+      // Played straight, there is only ever one player (see preloadNext).
+      for (const deck of this.direct ? [this.deckA] : [this.deckA, this.deckB]) {
         // Loading a player that holds a song would lose its place.
         if (deck.paused && !deck.src) deck.load();
       }
@@ -193,11 +195,12 @@ class AudioEngine {
   }
 
   /**
-   * The Android web view pauses a song by itself when a call comes in or another
-   * app plays. The buttons must then say paused, so that one tap starts it again.
+   * Phones pause a song by themselves when a call comes in, another app plays or
+   * the earphones come out. The buttons must then say paused, so that one tap
+   * starts it again.
    */
   private noticeStopped(name: DeckName, el: HTMLAudioElement) {
-    if (!window.MonkeyAndroid) return;
+    if (!window.MonkeyAndroid && !IOS) return;
     const source = el.src;
     window.setTimeout(() => {
       // Our own pauses have long been followed by the state, a new song or the other deck.
@@ -255,6 +258,12 @@ class AudioEngine {
 
     el.addEventListener("playing", () => {
       if (name === this.activeDeckName) {
+        // A phone can start a song again by itself, after a call: follow it.
+        if ((IOS || window.MonkeyAndroid) && !el.paused && !usePlayerStore.getState().isPlaying) {
+          usePlayerStore.getState().setIsPlaying(true);
+        }
+        // The lock screen shows what the player is really doing.
+        this.lockScreen.playing(!el.paused);
         this.clearWatchdog();
         this.broken = null;
         if (!this.failedAt) this.retryCount = 0;
@@ -1199,6 +1208,10 @@ class AudioEngine {
     if (!state.preloadNext || this.crossfadeActive || state.repeat === "one") return;
     const index = upNextIndex(state);
     const next = index === null ? null : state.tracks[index];
+    // Played straight (iPhone), a second player holding the next song is taken
+    // for the one playing: the lock screen and earphone taps then go wrong. The
+    // computer fetches the song ahead instead.
+    if (this.direct) return warm(next ?? undefined);
     // Live radio is not preloaded: it would start playing from stale audio.
     if (!next?.audioUrl || next.source === "radio") return;
     if ((state.offlineOnly || computerAway()) && !savedHere(state, next)) return;

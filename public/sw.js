@@ -134,6 +134,9 @@ async function answerOr(request, key) {
 /** What this device can answer itself; null leaves the request alone. */
 function fromPhone(request, url) {
   const path = url.pathname;
+  // A song the app knows is not kept here goes straight to the computer. An
+  // iPhone can stop a song that passes through here once the app is put away.
+  if (url.searchParams.get("live")) return null;
   if (path.startsWith("/api/stream/") && path !== "/api/stream/cleanup") {
     return song(request, url, path.slice("/api/stream/".length));
   }

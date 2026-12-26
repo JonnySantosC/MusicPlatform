@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { songAddress, usePlayerStore, type Track } from "./store/player";
 import { songAudioOf } from "./songAudio";
 import { onMobileData } from "./dataSaver";
-import { computerAway, setHeldCheck } from "./computerAway";
+import { computerAway, setHeldCheck, setLacksCheck } from "./computerAway";
 import { pushToast } from "./utils/toast";
 import { tr } from "./i18n";
 
@@ -56,6 +56,10 @@ export const onPhone = (id: string) => state.songs.has(id);
 export const phoneSize = (id: string) => state.songs.get(id) ?? 0;
 setHeldCheck(onPhone);
 
+/** True once what is kept here has been read. */
+let listRead = false;
+setLacksCheck((id) => listRead && keepsPhoneCopies() && !state.songs.has(id));
+
 function note(id: string, bytes: number | null) {
   const songs = new Map(state.songs);
   if (bytes === null) songs.delete(id);
@@ -89,6 +93,7 @@ export function loadPhoneList(): Promise<void> {
       madeFrom.set(id, saved.headers.get("x-from") ?? "");
     }
     update({ songs });
+    listRead = true;
   })().catch(() => {
     loaded = null;
   });

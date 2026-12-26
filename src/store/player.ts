@@ -25,7 +25,7 @@ import type { Backdrop, ColorChoice, Intensity, Scene } from "../visualizer/opti
 import type { LyricSize } from "../lyricSize";
 import { lighter, type DataSaver } from "../dataSaver";
 import { appleAddress, HANDHELD, IOS } from "../platform";
-import { computerAway, heldHere } from "../computerAway";
+import { computerAway, heldHere, surelyNotHere } from "../computerAway";
 import { uniqueSongs } from "../sameSong";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
 import { tr } from "../i18n";
@@ -492,7 +492,22 @@ export function upNextIndex(state: NextState): number | null {
 /** Where to fetch a song from: the small version when data is being saved. */
 export function songAddress(url: string): string {
   const address = lighter(url, usePlayerStore.getState().dataSaver);
-  return IOS ? appleAddress(address) : address;
+  return straightThrough(IOS ? appleAddress(address) : address);
+}
+
+/**
+ * A song with no copy on this device is marked so that the service worker
+ * leaves it alone: passed through it, an iPhone can cut the music off once the
+ * app is in the background.
+ */
+export function straightThrough(address: string): string {
+  const [path, query = ""] = address.split("?");
+  const asked = new URLSearchParams(query);
+  const as = asked.get("as");
+  const id = path.startsWith("/api/stream/") ? path.slice("/api/stream/".length) : path === "/api/discover/book/play" ? as : null;
+  if (!id || id === "cleanup") return address;
+  if (!surelyNotHere(decodeURIComponent(id)) || (as && !surelyNotHere(as))) return address;
+  return `${address}${query ? "&" : "?"}live=1`;
 }
 
 /** For the Shuffle buttons: what you have just been hearing goes last. */

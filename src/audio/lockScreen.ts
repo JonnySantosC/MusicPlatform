@@ -35,6 +35,10 @@ export class LockScreen {
         if (typeof d.seekTime === "number") controls.seek(d.seekTime);
       });
     } catch {}
+    // Some headsets and cars say "stop". Not every browser knows the word.
+    try {
+      navigator.mediaSession.setActionHandler("stop", () => controls.pause());
+    } catch {}
   }
 
   /** Says what is playing. */
