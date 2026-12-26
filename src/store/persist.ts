@@ -21,7 +21,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "iosLiquidGlass", "glassBlur", "glassClarity", "compactMode", "sidebarCollapsed", "showTimeLeft",
   "playbackRate", "pitchFollows", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
-  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "smartLists", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
+  "blockedSongs", "blockedArtists", "pins", "recentSearches", "monoAudio", "followedShows", "autoEpisodes", "autoSaved", "smartLists", "followedArtists", "savedAlbums", "recentPlaces", "hiddenCards", "backgroundStyle",
   "visualScene", "visualTint", "visualIntensity", "visualLyrics", "flowTune",
   "tasteSkips", "smartDownloads", "notKept", "dataSaver", "skipTalking", "songForVideos", "iosEffects", "lockLyrics",
 ];

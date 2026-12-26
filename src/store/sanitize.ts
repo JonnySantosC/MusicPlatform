@@ -231,6 +231,9 @@ function toPins(v: unknown): Pin[] {
   return uniqueById(pins.map((p) => ({ type: p.type, id: p.id }))).slice(0, MAX_PINS);
 }
 
+/** Each id once, of the kind asked for. */
+const ids = (v: unknown, like: RegExp) => [...new Set((v as unknown[]).filter((id): id is string => typeof id === "string" && id.length <= 200 && like.test(id)))];
+
 const toSearches = (v: unknown) =>
   [...new Set((v as unknown[]).filter((q): q is string => typeof q === "string" && q.trim() !== ""))]
     .map((q) => q.slice(0, 100))
@@ -374,6 +377,8 @@ export function sanitizePersisted(data: unknown) {
     pins: list(data.pins, toPins),
     followedShows: list(data.followedShows, toShows),
     smartLists: list(data.smartLists, toSmartLists),
+    autoEpisodes: list(data.autoEpisodes, (v) => ids(v, /./).slice(-100)),
+    autoSaved: list(data.autoSaved, (v) => ids(v, /^pod-/).slice(-500)),
     followedArtists: list(data.followedArtists, (v) => toArtists(v).slice(-200)),
     savedAlbums: list(data.savedAlbums, toAlbums),
     recentPlaces: list(data.recentPlaces, toPlaces),

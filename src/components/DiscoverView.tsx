@@ -1,6 +1,8 @@
 // Charts, new releases, internet radio, podcasts and audiobooks.
 import { useState } from "react";
-import { Check, ChevronLeft, Play, Plus, Radio, Search, Shuffle } from "lucide-react";
+import { Check, ChevronLeft, Play, Plus, Radio, Search, Shuffle, Download } from "lucide-react";
+import { KEEP } from "../autoEpisodes";
+import { pushToast } from "../utils/toast";
 import { useUiStore, type DiscoverTab } from "../store/ui";
 import { usePlayerStore, type Track } from "../store/player";
 import { topArtists } from "../store/library";
@@ -257,6 +259,25 @@ function FollowButton({ show }: { show: Show }) {
   );
 }
 
+/** For a followed show: its newest episodes are saved without being asked. */
+function AutoDownloadButton({ show }: { show: Show }) {
+  const followed = usePlayerStore((s) => s.followedShows.some((f) => f.id === show.id));
+  const on = usePlayerStore((s) => s.autoEpisodes.includes(show.id));
+  if (!followed) return null;
+  return (
+    <button
+      className={`btn-glass pill ${on ? "btn-glass-active" : ""}`}
+      aria-pressed={on}
+      onClick={() => {
+        usePlayerStore.getState().toggleAutoEpisodes(show.id);
+        if (!on) pushToast(tr("The newest {n} episodes download by themselves, and finished ones are cleared away.", { n: KEEP }), "info");
+      }}
+    >
+      <Download size={14} /> {on ? tr("Auto-download on") : tr("Auto-download")}
+    </button>
+  );
+}
+
 function ShowGrid({ shows }: { shows: Show[] }) {
   return (
     <div className="album-grid">
@@ -323,7 +344,10 @@ function Episodes({ id }: { id: string }) {
               <div style={{ fontSize: "0.82rem", opacity: 0.75 }}>{show.author}</div>
               <p style={{ fontSize: "0.8rem", opacity: 0.65, marginTop: "6px" }}>{show.description.slice(0, 240)}</p>
             </div>
-            <FollowButton show={summary} />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              <FollowButton show={summary} />
+              <AutoDownloadButton show={summary} />
+            </div>
           </header>
           <ul className="song-list">
             {show.episodes.slice(0, limit).map((episode) => {

@@ -44,6 +44,7 @@ import { ToastHost } from "./components/ToastHost";
 import { PwaManager } from "./components/PwaManager";
 import { DevicePrompt } from "./components/Devices";
 import { startAutoOffline, adoptDownloads, downloadOffline, removeOffline, finishPendingDownloads } from "./offline";
+import { startAutoEpisodes } from "./autoEpisodes";
 import { readRegistry } from "./profiles";
 import { usePlayerStore } from "./store/player";
 import { LYRIC_SCALE } from "./lyricSize";
@@ -134,6 +135,7 @@ export default function App() {
   useEffect(() => startAutoOffline(), []);
   useEffect(() => void finishPendingDownloads(), []);
   useEffect(() => startPhoneSync(), []);
+  useEffect(() => startAutoEpisodes(), []);
   // With one user, every file saved on this computer is in their downloads.
   useEffect(() => {
     if (readRegistry().list.length <= 1) void adoptDownloads();

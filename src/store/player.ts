@@ -140,6 +140,10 @@ export interface PlayerState {
   eqPreset: string;
   pins: Pin[];
   followedShows: FollowedShow[];
+  /** Followed shows whose newest episodes download themselves. */
+  autoEpisodes: string[];
+  /** The episodes that did, which may be cleared away again. */
+  autoSaved: string[];
   /** Smart Playlists made from the listener's own rules. */
   smartLists: SmartList[];
   /** Artists whose new releases are wanted, the last followed last. */
@@ -314,6 +318,9 @@ export interface PlayerState {
   /** Pins or unpins. Returns false when there is no room for another. */
   togglePin: (pin: Pin) => boolean;
   toggleFollow: (show: FollowedShow) => void;
+  toggleAutoEpisodes: (showId: string) => void;
+  noteAutoSaved: (id: string) => void;
+  forgetAutoSaved: (id: string) => void;
   /** Adds a list, or changes the one with its id. */
   saveSmartList: (list: SmartList) => void;
   removeSmartList: (id: string) => void;
@@ -381,7 +388,7 @@ export interface PlayerState {
 export const emptyLibrary = (): Partial<PlayerState> => ({
   favorites: [], favoriteTracks: [], playlists: [], playCounts: {}, playHistory: [],
   recentlyPlayed: [], localTracks: [], songTrims: {}, customEqPresets: [], blockedSongs: {}, blockedArtists: [], pins: [],
-  followedShows: [], smartLists: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
+  followedShows: [], autoEpisodes: [], autoSaved: [], smartLists: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
 /** What was kept under one song's id, now under another's. */
@@ -619,6 +626,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   pins: persisted.pins ?? [],
   followedShows: persisted.followedShows ?? [],
   smartLists: persisted.smartLists ?? [],
+  autoEpisodes: persisted.autoEpisodes ?? [],
+  autoSaved: persisted.autoSaved ?? [],
   followedArtists: persisted.followedArtists ?? [],
   savedAlbums: persisted.savedAlbums ?? [],
   recentPlaces: persisted.recentPlaces ?? [],
@@ -1042,12 +1051,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         : [...s.smartLists, list].slice(-MOST_LISTS),
     })),
   removeSmartList: (id) => set((s) => ({ smartLists: s.smartLists.filter((l) => l.id !== id) })),
-  toggleFollow: (show) =>
+  toggleAutoEpisodes: (showId) =>
+    set((s) =>
+      s.autoEpisodes.includes(showId)
+        ? // Its episodes stay, as ordinary downloads.
+          { autoEpisodes: s.autoEpisodes.filter((id) => id !== showId), autoSaved: s.autoSaved.filter((id) => !id.startsWith(`pod-${showId}-`)) }
+        : { autoEpisodes: [...s.autoEpisodes, showId].slice(-100) }
+    ),
+  noteAutoSaved: (id) => set((s) => ({ autoSaved: [...s.autoSaved.filter((x) => x !== id), id].slice(-500) })),
+  forgetAutoSaved: (id) => set((s) => ({ autoSaved: s.autoSaved.filter((x) => x !== id) })),
+  toggleFollow: (show) => {
+    const followed = get().followedShows.some((f) => f.id === show.id);
+    if (followed && get().autoEpisodes.includes(show.id)) get().toggleAutoEpisodes(show.id);
     set((s) => ({
-      followedShows: s.followedShows.some((f) => f.id === show.id)
-        ? s.followedShows.filter((f) => f.id !== show.id)
-        : [...s.followedShows, show].slice(-100),
-    })),
+      followedShows: followed ? s.followedShows.filter((f) => f.id !== show.id) : [...s.followedShows, show].slice(-100),
+    }));
+  },
   toggleFollowArtist: (artist) =>
     set((s) => {
       const key = artistKey(artist);

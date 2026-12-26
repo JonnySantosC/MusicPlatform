@@ -45,6 +45,8 @@ export async function deleteAllDownloads(): Promise<{ removed: number; failed: n
   usePlayerStore.setState((s) => ({
     autoOfflineLikes: false,
     smartDownloads: false,
+    autoEpisodes: [],
+    autoSaved: [],
     playlists: s.playlists.map((p) => (p.keep ? { ...p, keep: false } : p)),
   }));
   const { ids } = await myDownloads();
