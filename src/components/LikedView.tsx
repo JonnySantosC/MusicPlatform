@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { arrange, songScores, type SongSort } from "../utils/list";
+import { arrange, ROWS, songScores, type SongSort } from "../utils/list";
+import { MoreRows } from "./MoreRows";
 import { Heart, Play, Shuffle, HardDriveDownload, Trash2, ListPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore } from "../store/player";
@@ -42,6 +43,8 @@ export function LikedView() {
   // Its first songs are fetched ahead, to start at once when pressed.
   useEffect(() => warmFirst(usePlayerStore.getState().favoriteTracks), []);
   const [query, setQuery] = useState("");
+  // Only this many are drawn at once; all of them still play.
+  const [limit, setLimit] = useState(ROWS);
   const [sort, setSort] = useState<SongSort>("custom");
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
@@ -148,7 +151,7 @@ export function LikedView() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {!likedTracks.length && <div className="glass-panel notice">{tr('No liked songs match "{query}".', { query })}</div>}
-          {likedTracks.map((track, idx) => (
+          {likedTracks.slice(0, limit).map((track, idx) => (
             <div
               key={track.id}
               className="glass-panel track-row"
@@ -238,6 +241,7 @@ export function LikedView() {
               <MoreButton track={track} />
             </div>
           ))}
+          {likedTracks.length > limit && <MoreRows onMore={() => setLimit((n) => n + ROWS)} />}
         </div>
       )}
     </div>

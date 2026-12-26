@@ -116,3 +116,6 @@ export function extraCopies<T extends { title: string; artist: string; duration?
     return false;
   });
 }
+
+/** How many rows of a long list are drawn at first, and added each time after. */
+export const ROWS = 100;

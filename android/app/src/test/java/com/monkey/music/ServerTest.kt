@@ -1,5 +1,6 @@
 package com.monkey.music
 
+import com.monkey.music.server.Gates
 import com.monkey.music.server.MonkeyServer
 import com.monkey.music.server.PHONE_MOST
 import com.monkey.music.server.Song
@@ -275,6 +276,8 @@ class ServerTest {
         val policy = connection.getHeaderField("Content-Security-Policy")
         assertTrue(policy.contains("script-src 'self';"))
         assertTrue(policy.contains("frame-ancestors 'none'"))
+        // Pictures only from this app or over https.
+        assertTrue(policy.contains("img-src 'self' data: blob: https:;"))
         assertEquals("nosniff", connection.getHeaderField("X-Content-Type-Options"))
         connection.disconnect()
     }
@@ -614,4 +617,30 @@ class ServerTest {
         assertEquals("Band" to "Tune", splitArtist("Uploader", "Band - Tune (Lyrics)"))
         assertEquals("Band" to "Tune", splitArtist("Band - Topic", "Tune"))
     }
+
+    @Test
+    fun aSongIsHandledOneAtATimeAndThenForgotten() {
+        val gates = Gates()
+        val inside = java.util.concurrent.atomic.AtomicInteger()
+        val most = java.util.concurrent.atomic.AtomicInteger()
+        val threads = List(8) {
+            Thread {
+                repeat(25) {
+                    gates.alone("one") {
+                        most.accumulateAndGet(inside.incrementAndGet()) { a, b -> maxOf(a, b) }
+                        Thread.yield()
+                        inside.decrementAndGet()
+                    }
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        assertEquals(1, most.get())
+        assertEquals(0, gates.size)
+        // A failure inside lets the name go as well.
+        runCatching { gates.alone("two") { error("broken") } }
+        assertEquals(0, gates.size)
+    }
+
 }

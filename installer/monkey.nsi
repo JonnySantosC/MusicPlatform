@@ -35,8 +35,10 @@ LangString StillOpen ${LANG_SPANISH} "Monkey Music sigue abierto. Ciérralo (o r
 ; fight over the same port. Its downloads folder is left alone.
 !macro RemoveOldName
   StrCpy $0 "$LOCALAPPDATA\Programs\AuraMusic"
-  IfFileExists "$0\app\start.mjs" 0 +2
+  IfFileExists "$0\app\start.mjs" 0 old_stopped
     nsExec::Exec /TIMEOUT=20000 '"$0\runtime\node.exe" "$0\app\start.mjs" --stop'
+    Pop $1
+  old_stopped:
   RMDir /r "$0\app"
   RMDir /r "$0\runtime"
   RMDir /r "$0\bin"
@@ -45,6 +47,8 @@ LangString StillOpen ${LANG_SPANISH} "Monkey Music sigue abierto. Ciérralo (o r
   RMDir "$0"
   Delete "$DESKTOP\Aura Music.lnk"
   RMDir /r "$SMPROGRAMS\Aura Music"
+  ; Started with Windows under the old name, from a copy of the code.
+  Delete "$SMSTARTUP\Aura Music Server.lnk"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AuraMusic"
 !macroend
 

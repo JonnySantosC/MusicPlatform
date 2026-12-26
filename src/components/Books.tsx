@@ -152,8 +152,10 @@ function OneBook({ id }: { id: string }) {
   usePlayerStore((s) => (s.tracks[s.currentIndex]?.source === "podcast" ? Math.floor(s.progress / 15) : 0));
   const playing = usePlayerStore((s) => s.tracks[s.currentIndex]?.id);
   const progress = loadProgress();
+  // Read once for this drawing: each reading goes through every kept chapter.
+  const kept = keptBooks();
   // With no signal, the kept copy of the chapter list is used.
-  const book = result.data ?? keptBooks().find((b) => b.id === id);
+  const book = result.data ?? kept.find((b) => b.id === id);
   const chapters =
     book?.chapters.map((c) => {
       const track = chapterTrack(book, c);
@@ -177,7 +179,7 @@ function OneBook({ id }: { id: string }) {
         <>
           <header className="glass-panel view-header">
             <div className="cover-collage">
-              <img src={coverOf(keptBooks(), book.id, book.artwork)} alt="" />
+              <img src={coverOf(kept, book.id, book.artwork)} alt="" />
             </div>
             <div style={{ flex: 1, minWidth: "200px" }}>
               <div className="eyebrow">{tr("Audiobook")}</div>

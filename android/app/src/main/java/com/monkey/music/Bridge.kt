@@ -90,16 +90,20 @@ class Bridge(private val activity: MainActivity) {
                     voice = null
                     activity.spoken() // the music comes back up
                 } else {
-                    // The page turns the music back up when the line is over.
-                    voice?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String?) {}
-                        override fun onDone(utteranceId: String?) = activity.spoken()
+                    // Posted: should this answer come before the line below has
+                    // kept the voice, it is there by the time this runs.
+                    activity.window.decorView.post {
+                        // The page turns the music back up when the line is over.
+                        voice?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                            override fun onStart(utteranceId: String?) {}
+                            override fun onDone(utteranceId: String?) = activity.spoken()
 
-                        @Deprecated("Still required by the class")
-                        override fun onError(utteranceId: String?) = activity.spoken()
-                    })
-                    voice?.language = Words.voice(activity)
-                    voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
+                            @Deprecated("Still required by the class")
+                            override fun onError(utteranceId: String?) = activity.spoken()
+                        })
+                        voice?.language = Words.voice(activity)
+                        voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
+                    }
                 }
             }
             if (failed) made.shutdown() else voice = made

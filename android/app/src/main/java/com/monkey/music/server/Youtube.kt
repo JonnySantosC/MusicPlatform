@@ -188,7 +188,7 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
     private val searches = ConcurrentHashMap<String, Pair<Long, List<JSONObject>>>()
     private val searchSlots = Semaphore(3)
     private val downloadSlots = NewestFirst(3)
-    private val locks = ConcurrentHashMap<String, Any>()
+    private val locks = Gates()
     private val downloads = ConcurrentHashMap<String, Download>()
 
     fun search(query: String, count: Int = 12): List<JSONObject> {
@@ -332,8 +332,8 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
             return it
         }
         // Two requests for the same song share one download.
-        synchronized(locks.getOrPut("${dir.name}/$id") { Any() }) {
-            find(dir, id)?.let { return it }
+        return locks.alone("${dir.name}/$id") {
+            find(dir, id)?.let { return@alone it }
             dir.mkdirs()
             downloadSlots.run {
                 val args = (if (download != null) ANNOUNCE else emptyList()) + listOf(
@@ -354,7 +354,7 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
             if (dir == streamDir || dir == lightDir) prune(dir, keep = 60)
             // Videos are large: only the last few are kept.
             if (dir == videoDir) prune(dir, keep = 4)
-            return find(dir, id) ?: throw IllegalStateException("Download produced no file")
+            find(dir, id) ?: throw IllegalStateException("Download produced no file")
         }
     }
 

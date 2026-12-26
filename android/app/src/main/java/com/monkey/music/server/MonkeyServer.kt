@@ -28,7 +28,7 @@ private const val DEVICE_COPY_MOST = 12 * 1024 * 1024
 private val PAGE_HEADERS = mapOf(
     "Content-Security-Policy" to listOf(
         "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: https: http:", "media-src 'self' data: blob: https:", "font-src 'self' data:",
+        "img-src 'self' data: blob: https:", "media-src 'self' data: blob: https:", "font-src 'self' data:",
         "connect-src 'self' data: blob: https:",
         "worker-src 'self' blob:", "manifest-src 'self'", "object-src 'none'", "frame-src 'none'",
         "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'",
@@ -426,13 +426,13 @@ class MonkeyServer(
         return json(JSONObject().put("ok", true))
     }
 
-    private val saving = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    private val saving = Gates()
 
     /** Saves a song to keep. "audio" is the song's own upload, saved under the video's name. */
     private fun saveForOffline(song: String, asked: String): File {
         val audio = asked.takeIf { SAFE_ID.matches(it) && it != song }
         // One save of a song at a time: two at once would undo each other's work.
-        val saved = synchronized(saving.getOrPut(song) { Any() }) {
+        val saved = saving.alone(song) {
             if (audio != null) {
                 val source = youtube.underWay(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
                 youtube.offlineDir.mkdirs()

@@ -11,6 +11,10 @@ const known = new Map<string, Segments>();
 const asked = new Set<string>();
 /** When a video's parts could not be fetched. */
 const failed = new Map<string, number>();
+/** The oldest goes: a tab left open for weeks must not keep every video. */
+const trimmed = (list: Map<string, unknown>) => {
+  if (list.size > MOST) list.delete(list.keys().next().value!);
+};
 const RETRY_AFTER = 5 * 60 * 1000;
 const MOST = 300;
 
@@ -25,11 +29,14 @@ export function loadSegments(id: string) {
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error("segments"))))
     .then((data) => {
       known.set(id, { duration: Number(data.duration) || 0, parts: data.parts ?? [] });
-      // The oldest goes: a tab left open for weeks must not keep every video.
-      if (known.size > MOST) known.delete(known.keys().next().value!);
+      failed.delete(id);
+      trimmed(known);
     })
     // Not reachable: left a while before asking again.
-    .catch(() => failed.set(id, Date.now()))
+    .catch(() => {
+      failed.set(id, Date.now());
+      trimmed(failed);
+    })
     .finally(() => asked.delete(id));
 }
 

@@ -86,9 +86,18 @@ async function newestOr(request, key) {
   }
 }
 
+// The song last read, so that each jump within it is not another read of the
+// whole file. "x-saved" changes when a copy is taken again.
+let lastRead = null;
+function contents(saved, key) {
+  const stamp = `${key} ${saved.headers.get("x-saved")}`;
+  if (lastRead?.stamp !== stamp) lastRead = { stamp, blob: saved.blob() };
+  return lastRead.blob;
+}
+
 /** The part of a song the player asked for. */
-async function stretch(saved, range) {
-  const blob = await saved.blob();
+async function stretch(saved, key, range) {
+  const blob = await contents(saved, key);
   const headers = { "Content-Type": saved.headers.get("content-type") || "audio/mp4", "Accept-Ranges": "bytes" };
   const asked = /^bytes=(\d*)-(\d*)$/.exec(range || "");
   if (!asked || (!asked[1] && !asked[2])) {
@@ -113,12 +122,16 @@ async function song(request, url, id) {
   if (url.searchParams.get("fresh")) return fetch(request);
   // "as": another upload's audio, played for this one, and saved under it.
   const as = url.searchParams.get("as");
-  let saved = as ? await kept(`/phone/audio/${as}`) : undefined;
+  let key = `/phone/audio/${as}`;
+  let saved = as ? await kept(key) : undefined;
   if (saved && saved.headers.get("x-from") !== id) saved = undefined;
-  saved = saved || (await kept(`/phone/audio/${id}`));
+  if (!saved) {
+    key = `/phone/audio/${id}`;
+    saved = await kept(key);
+  }
   if (!saved) return fetch(request);
   if (url.searchParams.get("warm")) return json({ warming: false });
-  return stretch(saved, request.headers.get("range"));
+  return stretch(saved, key, request.headers.get("range"));
 }
 
 /** The computer's answer, or the one kept here when it cannot be asked. */
@@ -127,7 +140,8 @@ async function answerOr(request, key) {
   try {
     return await inTime(network, 4000);
   } catch {
-    return (await kept(key)) || network;
+    // Nothing kept: a late answer will still do, and none at all is said plainly.
+    return (await kept(key)) || network.catch(() => new Response(null, { status: 504 }));
   }
 }
 

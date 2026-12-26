@@ -911,6 +911,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const tracks = swap(s.tracks);
       const current = s.tracks[s.currentIndex]?.id;
       const at = tracks.findIndex((t) => t.id === (current === oldId ? next.id : current));
+      // Where a song starts and ends, and how its words are nudged, hold for
+      // the other copy only when it is as long, so the same recording.
+      const lost = [s.tracks, s.favoriteTracks, s.recentlyPlayed, ...s.playlists.map((p) => p.tracks)]
+        .flat()
+        .find((t) => t.id === oldId);
+      const sameTiming = Boolean(lost?.duration && next.duration) && Math.abs(lost!.duration! - next.duration!) <= 2;
       return {
         tracks,
         currentIndex: at >= 0 ? at : s.currentIndex,
@@ -930,6 +936,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         playCounts: movedCounts(s.playCounts, oldId, next.id),
         blockedSongs: movedKey(s.blockedSongs, oldId, next.id),
         lyricVersions: movedKey(s.lyricVersions, oldId, next.id),
+        ...(sameTiming && {
+          songTrims: movedKey(s.songTrims, oldId, next.id),
+          lyricOffsets: movedKey(s.lyricOffsets, oldId, next.id),
+        }),
       };
     }),
 

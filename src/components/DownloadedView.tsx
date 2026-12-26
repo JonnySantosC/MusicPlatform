@@ -14,7 +14,8 @@ import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { knownTracks, youtubeTrack } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
 import { isChapter, removeOffline } from "../offline";
-import { arrange } from "../utils/list";
+import { arrange, ROWS } from "../utils/list";
+import { MoreRows } from "./MoreRows";
 import { readRegistry } from "../profiles";
 import { pushToast } from "../utils/toast";
 import { ConfirmButton } from "./ConfirmButton";
@@ -132,6 +133,8 @@ export function DownloadedView() {
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
   const [order, setOrder] = useState<"saved" | "title" | "artist" | "size">("saved");
+  // Only this many are drawn at once; all of them still play.
+  const [limit, setLimit] = useState(ROWS);
   // Books stay together at the end, in chapter order.
   const shown = useMemo(() => {
     const found = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
@@ -309,7 +312,7 @@ export function DownloadedView() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {!shown.length && <div className="glass-panel notice">{tr('No downloads match "{query}".', { query })}</div>}
-            {shown.map(({ file, track }) => (
+            {shown.slice(0, limit).map(({ file, track }) => (
               <TrackRow
                 key={file.fileName}
                 track={track}
@@ -328,6 +331,7 @@ export function DownloadedView() {
                 </ConfirmButton>
               </TrackRow>
             ))}
+            {shown.length > limit && <MoreRows onMore={() => setLimit((n) => n + ROWS)} />}
           </div>
         </>
       )}

@@ -16,6 +16,7 @@ class YtDlp(private val context: Context) : Downloader {
     // An update replaces the yt-dlp file, so it must not overlap a run.
     private val files = ReentrantReadWriteLock()
     private val updating = AtomicBoolean(false)
+    @Volatile private var lastRun = 0L
 
     private val ready by lazy {
         YoutubeDL.getInstance().init(context)
@@ -36,6 +37,7 @@ class YtDlp(private val context: Context) : Downloader {
             return files.read { YoutubeDL.getInstance().execute(request, null) { _, _, line -> onLine(line) }.out }
         } finally {
             Log.i(TAG, "yt-dlp done in ${System.currentTimeMillis() - started} ms")
+            lastRun = System.currentTimeMillis()
             // Afterwards, so the first search is not kept waiting.
             update()
         }
@@ -47,6 +49,9 @@ class YtDlp(private val context: Context) : Downloader {
         if (System.currentTimeMillis() - prefs.getLong("updated", 0) < WEEK) return
         if (!updating.compareAndSet(false, true)) return // once per app start
         thread(isDaemon = true) {
+            // Fetching the new one keeps every other run waiting, so it is left
+            // until nothing has been searched or fetched for a while.
+            while (System.currentTimeMillis() - lastRun < QUIET) Thread.sleep(QUIET / 4)
             runCatching { files.write { YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE) } }
                 .onSuccess {
                     prefs.edit().putLong("updated", System.currentTimeMillis()).apply()
@@ -59,5 +64,6 @@ class YtDlp(private val context: Context) : Downloader {
     private companion object {
         const val TAG = "Monkey"
         const val WEEK = 7L * 24 * 60 * 60 * 1000
+        const val QUIET = 60_000L
     }
 }
