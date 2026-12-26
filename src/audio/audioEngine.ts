@@ -560,7 +560,8 @@ class AudioEngine {
 
   private maybeStartCrossfade(fadeSec: number) {
     const state = usePlayerStore.getState();
-    if (state.repeat === "one" || state.sleepAtTrackEnd) return;
+    // Sleeping at a chapter's end comes before this song is over: nothing follows.
+    if (state.repeat === "one" || state.sleepAtTrackEnd || state.sleepChapter) return;
     if (state.tracks.length <= 1) return;
 
     const nextIndex = upNextIndex(state);
