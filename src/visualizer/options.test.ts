@@ -4,7 +4,7 @@ import { BUILDERS } from "./scenes";
 
 describe("the choices", () => {
   it("has a scene to build for every name on the list", () => {
-    expect(SCENES).toHaveLength(11);
+    expect(SCENES).toHaveLength(10);
     expect(Object.keys(BUILDERS).sort()).toEqual(SCENES.map(([id]) => id).sort());
   });
 

@@ -177,8 +177,10 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
     };
 
     const ping = async () => {
+      let answered = false;
       try {
         const res = await fetch("/api/health", { signal: AbortSignal.timeout(4000) });
+        answered = true;
         if (!stopped) setRefused(res.status === 403 ? { code: res.headers.get("x-monkey-code") ?? "" } : null);
         if (!res.ok) throw new Error("unhealthy");
         failures = 0;
@@ -186,6 +188,8 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
         const body = await res.json().catch(() => null);
         if (!stopped) setOnComputer(body?.installed === true);
       } catch {
+        // Not reached at all: what the computer said last time no longer holds.
+        if (!answered && !stopped) setRefused(null);
         failures += 1;
         reached(false);
       }

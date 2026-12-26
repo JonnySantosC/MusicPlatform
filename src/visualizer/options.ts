@@ -7,13 +7,12 @@ export const SCENES = [
   ["lotus", tr("Ring Bloom")],
   ["beads", tr("Soft Beads")],
   ["urchin", tr("Urchin")],
-  ["hills", tr("Wire Hills")],
-  ["marble", tr("Marble Globe")],
   ["tunnel", tr("Ribbon Tunnel")],
   ["embers", tr("Red Rivers")],
   ["night", tr("Night Streaks")],
   ["neon", tr("Neon Streaks")],
   ["cascade", tr("Blue Cascade")],
+  ["bubbles", tr("Bubbles")],
 ] as const;
 
 export const COLOR_CHOICES = [

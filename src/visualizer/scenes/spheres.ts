@@ -1,4 +1,4 @@
-// Two round things: a ball bristling with spikes, and a marbled globe.
+// A ball bristling with spikes.
 import {
   BANDS, buffer, clear, COMMON, facing, feed, lens, NOISE, program, shared, SHARP, view, type Build, type Frame,
 } from "./kit";
@@ -27,7 +27,6 @@ function ball(rows: number, columns: number) {
   return { points, order };
 }
 
-const front = facing([0, 0, 5], [0, 0, 0]);
 const near = facing([0, 0, 3.4], [0, 0, 0]);
 
 // ---- the bristling ball ----
@@ -180,139 +179,6 @@ export const urchin: Build = (gl) => {
       feed(gl, spikes, [4]);
       gl.drawArrays(gl.TRIANGLES, 0, Math.round(count * Math.max(0.45, frame.detail)) * 3);
       gl.disable(gl.DEPTH_TEST);
-    },
-  };
-};
-
-// ---- the marbled globe ----
-
-// A see-through ball of fine mesh. Circles of colour, one of them the dark of
-// the background, open from a point and swallow the ball, or close in on one.
-const GLOBE =
-  COMMON +
-  NOISE +
-  `
-attribute vec3 aDir;
-uniform mat4 uView;
-uniform float uTime;
-uniform float uClock;
-uniform float uLevel;
-uniform float uBeat;
-varying vec3 vObject;
-varying vec3 vNormal;
-varying float vBump;
-void main() {
-  // A few round caps push out of the skin when the music is strong.
-  float lump = smoothstep(0.68, 0.74, noise(aDir * 2.1 + vec3(uClock * 0.16, -uClock * 0.12, uClock * 0.09)));
-  float bump = lump * smoothstep(0.1, 0.55, uLevel + uBeat * 0.3);
-  vBump = bump;
-  float r = 1.0 + 0.085 * bump + 0.012 * uBeat;
-  float a = uClock * 0.12;
-  vec3 dir = vec3(aDir.x * cos(a) + aDir.z * sin(a), aDir.y, -aDir.x * sin(a) + aDir.z * cos(a));
-  vObject = aDir;
-  vNormal = dir;
-  gl_Position = uView * vec4(dir * r, 1.0);
-}
-`;
-
-const MARBLE =
-  SHARP +
-  COMMON +
-  NOISE +
-  `
-varying vec3 vObject;
-varying vec3 vNormal;
-varying float vBump;
-uniform float uTime;
-uniform float uLevel;
-uniform float uMood;
-uniform float uFace;
-uniform float uFine;
-
-const vec3 DARK = vec3(0.03, 0.0, 0.17);
-
-// The colours take turns; the background's dark is one of them.
-vec3 turnOf(float n) {
-  float k = mod(n, 7.0);
-  if (k < 0.5) return vec3(0.78, 0.1, 0.62);
-  if (k < 1.5) return vec3(0.1, 0.92, 0.95);
-  if (k < 2.5) return DARK;
-  if (k < 3.5) return vec3(1.0, 0.25, 0.82);
-  if (k < 4.5) return vec3(1.0, 0.93, 0.5);
-  if (k < 5.5) return DARK;
-  return vec3(0.5, 0.16, 0.85);
-}
-
-void main() {
-  vec3 p = normalize(vObject);
-  // A slight waver keeps the circles from looking drawn with a compass.
-  float waver = (noise(p * 2.6 + uTime * 0.12) - 0.5) * 0.3;
-  float now = uTime * 0.34;
-  float first = floor(now);
-  vec3 color = turnOf(first - 4.0);
-  float rim = 0.0;
-  for (int i = 3; i >= 0; i--) {
-    float born = first - float(i);
-    float age = clamp((now - born) / 4.0, 0.0, 1.0);
-    vec3 centre = normalize(vec3(sin(born * 12.9) , sin(born * 4.1 + 1.0) * 0.8, cos(born * 7.7)));
-    float away = acos(clamp(dot(p, centre), -1.0, 1.0)) + waver;
-    // Every other circle closes in on its centre instead of opening from it.
-    float shrinks = mod(born, 2.0);
-    float reach = shrinks < 0.5 ? age * 3.45 : (1.0 - age) * 3.45 - 0.2;
-    float inside = shrinks < 0.5 ? smoothstep(0.015, -0.015, away - reach) : smoothstep(-0.015, 0.015, away - reach);
-    color = mix(color, turnOf(born), inside);
-    // Thin rings of light ride the edge of each circle.
-    float edge = away - reach;
-    rim = mix(rim, 0.0, inside * 0.7) + (exp(-edge * edge * 900.0) + 0.6 * exp(-(edge + 0.11) * (edge + 0.11) * 1800.0)) * step(0.02, age) * step(age, 0.98);
-  }
-  float loud = smoothstep(0.06, 0.55, uMood);
-  float dark = 1.0 - smoothstep(0.2, 0.4, max(color.r, max(color.g, color.b)));
-  color = mix(color, DARK, (1.0 - loud) * 0.45);
-  color *= mix(0.5 + 0.2 * (1.0 - dark), 1.08, loud);
-  color += vec3(0.55, 0.95, 1.0) * rim * (0.2 + 0.55 * loud);
-  color = mix(color, vec3(1.0, 0.9, 0.55), smoothstep(0.35, 0.9, vBump));
-
-  // The weave: fine threads round and down the ball, with small gaps between.
-  float across = atan(p.z, p.x) * uFine / 6.2831853;
-  float along = asin(clamp(p.y, -1.0, 1.0)) * uFine / 6.2831853;
-  float thread = max(smoothstep(0.24, 0.4, abs(fract(across) - 0.5)), smoothstep(0.24, 0.4, abs(fract(along) - 0.5)));
-  float alpha = mix(0.56, 0.97, thread);
-  alpha = max(alpha, smoothstep(0.35, 0.9, vBump));
-  // The far side shows faintly through the near one.
-  float limb = 1.0 - abs(vNormal.z);
-  color *= mix(1.0 - 0.3 * limb * limb, 1.0, loud);
-  color += vec3(0.3, 0.06, 0.34) * limb * limb * limb * (0.5 + 0.5 * uLevel);
-  if (uFace < 0.5) alpha *= 0.55;
-  gl_FragColor = vec4(tinted(color, fract(first * 0.31)) * alpha, alpha);
-}
-`;
-
-export const globe: Build = (gl) => {
-  const made = program(gl, GLOBE, MARBLE, ["aDir"]);
-  if (!made) return null;
-  const shell = ball(120, 240);
-  const points = buffer(gl, shell.points);
-  const order = buffer(gl, shell.order, true);
-  return {
-    draw(frame: Frame) {
-      clear(gl, [0.02, 0, 0.157]);
-      const tan = lens(2 * Math.atan(1 / (5 * 0.68)) * (180 / Math.PI), frame, 0.75);
-      shared(gl, made, frame);
-      gl.uniformMatrix4fv(made.at("uView"), false, view(tan, frame.width / frame.height, front.eye, front.right, front.up, front.back));
-      // Fewer threads on a small screen, so that they stay a mesh and not a blur.
-      gl.uniform1f(made.at("uFine"), Math.round(Math.min(420, Math.max(180, frame.height * 0.52))));
-      feed(gl, points, [3]);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, order);
-      // The far half first and the near half over it, each seen through its gaps.
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.enable(gl.CULL_FACE);
-      for (const near of [false, true]) {
-        gl.cullFace(near ? gl.BACK : gl.FRONT);
-        gl.uniform1f(made.at("uFace"), near ? 1 : 0);
-        gl.drawElements(gl.TRIANGLES, shell.order.length, gl.UNSIGNED_SHORT, 0);
-      }
-      gl.disable(gl.CULL_FACE);
     },
   };
 };

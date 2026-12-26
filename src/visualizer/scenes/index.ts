@@ -1,10 +1,10 @@
 // Every scene by name, with the numbers that make it look as it does.
 import type { Scene } from "../options";
+import { bubbles } from "./bubbles";
 import { falls } from "./falls";
 import { facing, type Build } from "./kit";
 import { rings, softRings } from "./rings";
-import { globe, urchin } from "./spheres";
-import { terrain } from "./terrain";
+import { urchin } from "./spheres";
 import { tunnel } from "./tunnel";
 
 export const BUILDERS: Record<Scene, Build> = {
@@ -19,9 +19,8 @@ export const BUILDERS: Record<Scene, Build> = {
   ),
   beads: softRings(25, 84, { axes: facing([0, 82, 92], [0, -5, 0]), fov: 75, need: 0.85, turn: 0.04 }),
   urchin,
-  hills: terrain,
-  marble: globe,
   tunnel,
+  bubbles,
   embers: falls({ trails: 700, width: 1190, wall: 700, bend: 1, meander: 25, speed: 0.07, thick: 1.1, head: 0, colours: 2, roll: 0, aside: 0, fan: 0 }),
   // Calm and slow, the sides coming up with the music.
   night: falls({ trails: 420, width: 330, wall: 420, bend: 200, meander: 0, speed: 0.045, thick: 2.5, head: 0, colours: 0, roll: 0, aside: 0, fan: 1.3 }),

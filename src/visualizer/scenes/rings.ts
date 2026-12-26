@@ -8,7 +8,7 @@ import { stars } from "./stars";
 interface Style {
   /**
    * "funnel" keeps yellow in the middle, greens between and blues and purples
-   * outside, shaking mostly at the edges. "bloom" flows, and its outer rings
+   * outside; its dots shake to the beat, more the further out. "bloom" flows, and its outer rings
    * break into dots with the music.
    */
   kind: "funnel" | "bloom";
@@ -75,7 +75,7 @@ void main() {
 
   // The funnel's heart turns on itself: a tumbling oval.
   float heart = (1.0 - uBloom) * (1.0 - smoothstep(0.03, 0.28, out01));
-  radius *= 1.0 + heart * 0.4 * cos(2.0 * (angle - uClock * 1.1 - i * 0.22));
+  radius *= 1.0 + heart * 0.4 * cos(2.0 * (angle - uClock * 0.3 - i * 0.22));
 
   // The sound, written round the ring. In the funnel the middle barely shakes,
   // the rings between a little, and the outer ones the most.
@@ -84,7 +84,7 @@ void main() {
     + 0.5 * sin(angle * 21.0 - t * 2.3 + i * 0.9) * band(out01 * 15.0 + 5.0);
   float shake = mix(smoothstep(0.05, 0.85, out01) * smoothstep(0.05, 0.85, out01) * 1.25, 0.35 + out01, uBloom);
   float y = uRipple * (0.07 * sin(angle * 9.0 + t + i) + fine * (0.35 + 1.1 * uMood)) * shake;
-  y += heart * radius * 0.5 * sin(angle - uClock * 1.5 - i * 0.3);
+  y += heart * radius * 0.5 * sin(angle - uClock * 0.4 - i * 0.3);
   // The deeper twist: long waves that grow ring by ring and turn as they go.
   float slow = 0.65 * sin(angle * 2.0 + i * uTwist * 0.5 + t * 0.6)
     + 0.35 * sin(angle * 3.0 - i * uTwist * 0.28 - t * 0.85);
@@ -96,6 +96,13 @@ void main() {
   y -= uWave * tongue * i * out01 * out01 * (1.5 + 3.8 * uMood);
 
   vec3 at = vec3(cos(angle) * radius, y, sin(angle) * radius);
+  // Every dot of the funnel trembles with the music, each in its own way:
+  // hardly at all in the middle, more in the rings between, most at the edge.
+  float reach = (1.0 - uBloom) * (0.1 + 0.9 * smoothstep(0.05, 0.75, out01));
+  float jolt = reach * (0.75 * uBeat + 0.3 * uBass + 0.15 * uLevel);
+  float own = aDot.z * 6.2831853;
+  float quick = uClock * 40.0;
+  at += jolt * vec3(3.6 * sin(quick + own * 7.0), 5.0 * sin(quick * 1.17 + own * 13.0), 3.6 * sin(quick * 0.91 + own * 3.0));
   vec4 p = uView * vec4(at, 1.0);
   float depth = max(p.w, 0.001);
   // The bowed lens: what is off centre is pushed further out.
@@ -116,7 +123,7 @@ void main() {
   float light = 0.5 + 0.1 * uMood + 0.06 * heard + 0.12 * (1.0 - uBloom) * smoothstep(0.34, 0.6, out01);
   vec3 color = hsl(fract(hue), 1.0, light);
   vColor = tinted(color, fract(out01 * 2.0));
-  // The funnel pulses with each beat, by light and size: its dots do not move for it.
+  // The funnel also pulses with each beat, by light and size.
   float glow = mix(0.52 + 0.3 * smoothstep(0.0, 0.45, uMood) + 0.4 * uBeat, 0.62 + 0.55 * smoothstep(0.0, 0.4, uMood), uBloom);
   vAlpha = clamp(size, 0.55, 1.0) * glow * smoothstep(1.0, 6.0, depth) * mix(1.0, keep, dots);
 }
