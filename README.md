@@ -18,7 +18,12 @@ personal use. It links your own devices privately, without opening your router.
 2. On the computer, run `npm run app:lan`. Allow it if Windows asks.
 3. Open Library there and copy the "Away from home" link to the phone.
 
-The computer has to stay on and awake (Windows Settings > System > Power). Run
+The computer has to be on. A sleeping computer cannot be woken from a phone, so
+for listening any time, set it never to sleep when plugged in (Windows Settings >
+System > Power). While a phone is using it, Monkey Music also keeps it from going
+to sleep by itself, until ten minutes after the phone stops (Windows and Mac;
+closing a laptop's lid still puts it to sleep; `MONKEY_NO_AWAKE=1` turns this
+off). Run
 `npm run app:autostart:lan` once so it is ready again after a restart. The phone's
 browser has its own library; use Library > Export and Import to copy playlists
 across. This needs the `npm` version: the Windows installer's app stays on its
@@ -159,6 +164,11 @@ and recordings over 15 minutes). Volume follows the side buttons.
   what you have been playing and liking; one press plays.
 - **Replay:** Smart Playlists keeps a list of your most played songs for each of
   the last six months.
+- **Your own Smart Playlists:** **New Smart Playlist** picks songs by your rules
+  (artist, title, liked, downloaded, times played, last played, length), all of
+  them or any one, in the order you choose; the list keeps itself up to date.
+- **Chapters:** long videos, mixes and podcast episodes that have them show the
+  current one under the title in full screen; press it to jump to another.
 - **Time left:** press the song length at the end of a seek bar.
 - **Your Home:** **Settings > Customize Home Screen** picks which boxes show and
   their size. **Compact Mode** (there, or lower in Settings) turns them into small
@@ -199,7 +209,7 @@ and recordings over 15 minutes). Volume follows the side buttons.
   is sung (Settings > Word-by-word lyrics; the pace is worked out from the
   line's timing), translation into English or Spanish,
   share cards, floating mini player, sleep timer (15, 30 or 60 minutes, your own
-  number, the end of the song or after three), wake-up alarm with a playlist of
+  number, the end of the song or chapter, or after three songs), wake-up alarm with a playlist of
   your choice (if a browser holds its sound back, it starts on your next tap),
   a minute's warning with **+15 min** before the sleep timer stops the music,
   resume where you left off, number keys 0-9 to jump through a song.
@@ -220,6 +230,9 @@ and recordings over 15 minutes). Volume follows the side buttons.
 - **Podcasts:** New Episodes lists the last month of the shows you follow, and
   each show and audiobook remembers its own speed, apart from your music.
   The button beside an episode downloads it, to play with no signal.
+  **Auto-download** on a followed show keeps its three newest unheard episodes
+  saved and clears the finished ones it saved. It waits out mobile data where the
+  phone says it is on it (an iPhone does not say).
 - **Song instead of the music video** (on unless you switch it off in
   Settings): a video that runs longer than its song plays the song's own audio
   upload, so there is no talking and the lyrics line up. If the app cannot tell,

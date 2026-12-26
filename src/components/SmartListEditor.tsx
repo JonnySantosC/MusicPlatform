@@ -1,5 +1,6 @@
 // The window where a Smart Playlist's rules are picked.
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus, Wand2, X } from "lucide-react";
 import { Modal } from "./Modal";
 import { FIELDS, LIMITS, MOST_RULES, OPS, ORDERS, STARTS, type Field, type SmartList, type SmartOrder, type SmartRule } from "../smartRules";
@@ -61,7 +62,8 @@ export function SmartListEditor({
   const change = (patch: Partial<SmartList>) => setDraft((d) => ({ ...d, ...patch }));
   const setRule = (index: number, patch: Partial<SmartRule>) => change({ rules: draft.rules.map((r, i) => (i === index ? { ...r, ...patch } : r)) });
 
-  return (
+  // Drawn over the whole app: inside the page, a phone's bars would cover it.
+  return createPortal(
     <Modal title={editing ? tr("Edit Smart Playlist") : tr("New Smart Playlist")} icon={<Wand2 size={20} />} onClose={onClose}>
       <form
         className="smart-editor"
@@ -87,52 +89,54 @@ export function SmartListEditor({
 
         {draft.rules.map((rule, index) => (
           <div key={index} className="smart-rule">
-            <select
-              className="text-input"
-              aria-label={tr("What to look at")}
-              value={rule.field}
-              onChange={(e) => {
-                const field = e.target.value as Field;
-                setRule(index, { field, op: OPS[field][0], value: STARTS[field] });
-              }}
-            >
-              {FIELDS.map((f) => (
-                <option key={f} value={f}>
-                  {fieldName(f)}
-                </option>
-              ))}
-            </select>
-            <select className="text-input" aria-label={tr("How it must compare")} value={rule.op} onChange={(e) => setRule(index, { op: e.target.value })}>
-              {OPS[rule.field].map((op) => (
-                <option key={op} value={op}>
-                  {opName(rule.field, op)}
-                </option>
-              ))}
-            </select>
-            {(rule.field === "artist" || rule.field === "title") && (
-              <input
-                className="text-input smart-value"
-                aria-label={fieldName(rule.field)}
-                value={rule.value}
-                maxLength={100}
-                onChange={(e) => setRule(index, { value: e.target.value })}
-              />
-            )}
-            {(rule.field === "plays" || rule.field === "length" || (rule.field === "played" && rule.op !== "never")) && (
-              <span className="smart-number">
+            <div className="smart-fields">
+              <select
+                className="text-input"
+                aria-label={tr("What to look at")}
+                value={rule.field}
+                onChange={(e) => {
+                  const field = e.target.value as Field;
+                  setRule(index, { field, op: OPS[field][0], value: STARTS[field] });
+                }}
+              >
+                {FIELDS.map((f) => (
+                  <option key={f} value={f}>
+                    {fieldName(f)}
+                  </option>
+                ))}
+              </select>
+              <select className="text-input" aria-label={tr("How it must compare")} value={rule.op} onChange={(e) => setRule(index, { op: e.target.value })}>
+                {OPS[rule.field].map((op) => (
+                  <option key={op} value={op}>
+                    {opName(rule.field, op)}
+                  </option>
+                ))}
+              </select>
+              {(rule.field === "artist" || rule.field === "title") && (
                 <input
-                  className="text-input"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={100000}
-                  aria-label={`${fieldName(rule.field)} (${unitName(rule.field)})`}
+                  className="text-input smart-value"
+                  aria-label={fieldName(rule.field)}
                   value={rule.value}
-                  onChange={(e) => setRule(index, { value: e.target.value === "" ? "" : Number(e.target.value) })}
+                  maxLength={100}
+                  onChange={(e) => setRule(index, { value: e.target.value })}
                 />
-                <span>{unitName(rule.field)}</span>
-              </span>
-            )}
+              )}
+              {(rule.field === "plays" || rule.field === "length" || (rule.field === "played" && rule.op !== "never")) && (
+                <span className="smart-number">
+                  <input
+                    className="text-input"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100000}
+                    aria-label={`${fieldName(rule.field)} (${unitName(rule.field)})`}
+                    value={rule.value}
+                    onChange={(e) => setRule(index, { value: e.target.value === "" ? "" : Number(e.target.value) })}
+                  />
+                  <span>{unitName(rule.field)}</span>
+                </span>
+              )}
+            </div>
             <button type="button" className="btn-glass smart-remove" aria-label={tr("Remove rule")} title={tr("Remove rule")} onClick={() => change({ rules: draft.rules.filter((_, i) => i !== index) })}>
               <X size={14} />
             </button>
@@ -180,6 +184,7 @@ export function SmartListEditor({
           </button>
         </div>
       </form>
-    </Modal>
+    </Modal>,
+    document.body
   );
 }

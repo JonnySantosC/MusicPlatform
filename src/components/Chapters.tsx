@@ -30,7 +30,11 @@ export function ChapterPill({ track }: { track: Track }) {
 function ChapterList({ chapters, current, onClose }: { chapters: Chapter[]; current: number; onClose: () => void }) {
   const playing = useRef<HTMLButtonElement>(null);
   // The one being heard is in view, however far down the list it is.
-  useEffect(() => playing.current?.scrollIntoView({ block: "nearest" }), []);
+  // Braces matter: newer browsers return a promise here, which React would take
+  // for the effect's tidying up and fail on.
+  useEffect(() => {
+    playing.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const go = (chapter: Chapter) => {
     void audioEngine.unlock();

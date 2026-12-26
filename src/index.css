@@ -858,16 +858,24 @@ html:has(.now-playing-shell) {
 }
 .smart-rule {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 8px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
 }
-.smart-rule select {
-  flex: 1 1 110px;
+.smart-fields {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+}
+/* As wide as its longest choice, so no word is cut off; a row wraps when it must. */
+.smart-rule select {
+  flex: 1 1 auto;
+  max-width: 100%;
 }
 .smart-rule .smart-value {
   flex: 2 1 130px;
@@ -881,9 +889,9 @@ html:has(.now-playing-shell) {
 .smart-remove {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
-  margin-left: auto;
   border-radius: 10px;
 }
 .smart-add {
@@ -900,7 +908,7 @@ html:has(.now-playing-shell) {
   gap: 10px;
 }
 .smart-row > label {
-  flex: 1 1 150px;
+  flex: 1 1 auto;
 }
 .smart-end {
   justify-content: flex-end;
