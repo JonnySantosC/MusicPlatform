@@ -70,7 +70,7 @@ class Bridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun setLanguage(language: String) {
         Words.choose(activity.applicationContext, language)
-        activity.runOnUiThread { NowWidget.refresh(activity.applicationContext, null) }
+        activity.runOnUiThread { NowWidget.refresh(activity.applicationContext, PlaybackService.cover) }
     }
 
     @JavascriptInterface
@@ -82,8 +82,14 @@ class Bridge(private val activity: MainActivity) {
                 engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
                 return@runOnUiThread
             }
-            voice = TextToSpeech(activity.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
+            var failed = false // it can fail before the line below has kept it
+            val made = TextToSpeech(activity.applicationContext) { status ->
+                if (status != TextToSpeech.SUCCESS) {
+                    failed = true
+                    voice?.shutdown()
+                    voice = null
+                    activity.spoken() // the music comes back up
+                } else {
                     // The page turns the music back up when the line is over.
                     voice?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {}
@@ -96,6 +102,7 @@ class Bridge(private val activity: MainActivity) {
                     voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dj")
                 }
             }
+            if (failed) made.shutdown() else voice = made
         }
     }
 
@@ -131,6 +138,8 @@ class Bridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun saveFile(name: String, mime: String, base64: String): Boolean {
         val safe = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80)
+        // Before Android 10 it can only go in the app's own folder.
+        var folder: File? = null
         val saved = runCatching {
             val data = Base64.decode(base64, Base64.DEFAULT)
             if (Build.VERSION.SDK_INT >= 29) {
@@ -142,13 +151,18 @@ class Bridge(private val activity: MainActivity) {
                 val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!
                 resolver.openOutputStream(uri)!!.use { it.write(data) }
             } else {
-                val folder = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!
-                File(folder, safe).writeBytes(data)
+                val own = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!
+                File(own, safe).writeBytes(data)
+                folder = own
             }
         }.isSuccess
         activity.runOnUiThread {
             val words = Words.of(activity)
-            val message = if (saved) words.getString(R.string.saved_to_downloads, safe) else words.getString(R.string.could_not_save)
+            val message = when {
+                !saved -> words.getString(R.string.could_not_save)
+                folder != null -> words.getString(R.string.saved_to_folder, File(folder, safe).absolutePath)
+                else -> words.getString(R.string.saved_to_downloads, safe)
+            }
             Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
         }
         return saved

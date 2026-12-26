@@ -64,7 +64,10 @@ export function HomeShelves() {
   // The same songs the game would use, so the card never leads to "not enough".
   const blockedSongs = usePlayerStore((s) => s.blockedSongs);
   const blockedArtists = usePlayerStore((s) => s.blockedArtists);
-  const quizzable = quizPool(known.filter((t) => !isBlocked(t, { blockedSongs, blockedArtists }))).length >= CHOICES;
+  const quizzable = useMemo(
+    () => quizPool(known.filter((t) => !isBlocked(t, { blockedSongs, blockedArtists }))).length >= CHOICES,
+    [known, blockedSongs, blockedArtists]
+  );
 
   const shelf = pins.flatMap((pin) => {
     if (pin.type === "playlist") {

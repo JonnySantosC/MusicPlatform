@@ -11,6 +11,9 @@ export function isIOS(
 
 export const IOS = isIOS();
 
+/** A phone or tablet: its own side buttons set how loud it is. */
+export const HANDHELD = IOS || /Android/i.test(globalThis.navigator?.userAgent ?? "");
+
 /** Opened from the Home Screen, without the browser around it. */
 export function onHomeScreen(): boolean {
   if (typeof window === "undefined") return false;

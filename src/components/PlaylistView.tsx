@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
   Plus, Download, EyeOff, FileDown, GripVertical, HardDriveDownload, ListMusic, ListPlus, Loader2, Pencil, Play,
@@ -79,7 +79,7 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const tracks = playlist.tracks;
   const playCounts = usePlayerStore((s) => s.playCounts);
   const history = usePlayerStore((s) => s.playHistory);
-  const view = arrange(tracks, query, sort, songScores(sort, playCounts, history));
+  const view = useMemo(() => arrange(tracks, query, sort, songScores(sort, playCounts, history)), [tracks, query, sort, playCounts, history]);
   const draggable = sort === "custom" && !query.trim() && !pick.selecting;
   const chosen = view.filter((t) => pick.has(t.id));
 
@@ -95,10 +95,11 @@ function Contents({ playlist }: { playlist: Playlist }) {
   const downloadable = tracks.filter((t) => t.source === "youtube");
   const saved = downloadable.filter((t) => offlineTracks[t.id]).length;
   const allDownloaded = downloadable.length > 0 && saved === downloadable.length;
-  const covers = [...new Set(tracks.map((t) => t.coverUrl).filter(Boolean))].slice(0, 4);
+  const covers = useMemo(() => [...new Set(tracks.map((t) => t.coverUrl).filter(Boolean))].slice(0, 4), [tracks]);
   const tint = useCoverTint(playlist.cover ?? covers[0]);
   const length = totalTime(tracks);
-  const twice = extraCopies(tracks);
+  // Pattern matching over every title: only when the songs change.
+  const twice = useMemo(() => extraCopies(tracks), [tracks]);
 
   function removeCopies() {
     const ids = new Set(twice.map((t) => t.id));
@@ -278,9 +279,9 @@ function Contents({ playlist }: { playlist: Playlist }) {
             <EyeOff size={15} /> {playlist.noTaste ? tr("Left out of mixes") : tr("Leave out of mixes")}
           </button>
           {job ? (
-            <button className="btn-glass pill btn-glass-active" onClick={cancelDownloadMany}>
+            <button className="btn-glass pill btn-glass-active" onClick={cancelDownloadMany} aria-label={`${tr("Stop downloading")} ${job.done}/${job.total}`}>
               <Loader2 size={15} className="spin" /> {job.done}/{job.total}
-              <X size={14} aria-label={tr("Stop downloading")} />
+              <X size={14} aria-hidden="true" />
             </button>
           ) : (
             <button

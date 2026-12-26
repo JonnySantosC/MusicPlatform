@@ -1,6 +1,6 @@
 // Saving the library on this device, and keeping two open windows in step.
 import type { PlayerState, Track, usePlayerStore } from "./player";
-import { merge, same } from "./merge";
+import { merge, mergeCounts, same } from "./merge";
 import { sanitizePersisted } from "./sanitize";
 import { LIBRARY_KEY, scoped, stillHere } from "../profiles";
 import { pushToast } from "../utils/toast";
@@ -50,7 +50,7 @@ export function changesFromOtherWindow(
   const patch: Record<string, unknown> = {};
   for (const key of PERSIST_KEYS) {
     if (PER_WINDOW_KEYS.includes(key) || saved[key] === undefined) continue;
-    const value = merge(base[key], current[key], saved[key]);
+    const value = (key === "playCounts" ? mergeCounts : merge)(base[key], current[key], saved[key]);
     if (!same(value, current[key])) patch[key] = value;
   }
   return Object.keys(patch).length ? (patch as Partial<PlayerState>) : null;
@@ -110,11 +110,18 @@ export function keepSaved(store: Store) {
 
   const takeFromDisk = (raw: string) => {
     const patch = changesFromOtherWindow(raw, store.getState(), base);
-    if (!patch) return;
-    applyingOtherWindow = true;
-    store.setState(patch);
-    applyingOtherWindow = false;
-    latestState = store.getState();
+    if (patch) {
+      applyingOtherWindow = true;
+      store.setState(patch);
+      applyingOtherWindow = false;
+      latestState = store.getState();
+    }
+    // Taken in now: what both agree on, so nothing of it is counted twice.
+    try {
+      base = { ...base, ...(sanitizePersisted(JSON.parse(raw)) as Partial<PlayerState>) };
+    } catch {
+      // a damaged save: the next write replaces it
+    }
   };
 
   const writeNow = () => {
@@ -161,12 +168,6 @@ export function keepSaved(store: Store) {
   window.addEventListener("storage", (event) => {
     if (event.key !== PERSIST_KEY || !event.newValue) return;
     takeFromDisk(event.newValue);
-    try {
-      const onDisk = sanitizePersisted(JSON.parse(event.newValue)) as Partial<PlayerState>;
-      base = { ...base, ...onDisk };
-    } catch {
-      // a damaged save: the next write replaces it
-    }
   });
 
   window.addEventListener("beforeunload", writeNow);

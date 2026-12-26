@@ -77,3 +77,22 @@ export function merge(base: unknown, ours: unknown, theirs: unknown): unknown {
   }
   return ours; // both changed one value: keep what this window shows
 }
+
+/**
+ * Play counts are numbers that only go up: plays in both windows since they last
+ * agreed are added together, where merge() alone would keep one window's.
+ */
+export function mergeCounts(base: unknown, ours: unknown, theirs: unknown): unknown {
+  const out = merge(base, ours, theirs);
+  if (!isRecord(out) || !isRecord(ours) || !isRecord(theirs)) return out;
+  const count = (of: unknown) => (isRecord(of) && typeof of.count === "number" ? of.count : 0);
+  let added: Record<string, unknown> | null = null;
+  for (const [id, mine] of Object.entries(ours)) {
+    const before = count(isRecord(base) ? base[id] : null);
+    const other = count(theirs[id]);
+    if (!out[id] || count(mine) <= before || other <= before) continue;
+    added ??= { ...out };
+    added[id] = { ...(out[id] as object), count: count(mine) + other - before };
+  }
+  return added ?? out;
+}

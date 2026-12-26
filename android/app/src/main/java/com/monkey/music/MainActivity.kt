@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +41,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         current = this
+        // The side buttons set the music's loudness here, also while it is paused:
+        // the app has no volume bar of its own.
+        volumeControlStream = AudioManager.STREAM_MUSIC
         val app = application as MonkeyApp
         try {
             app.server
@@ -295,7 +299,15 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (current === this) current = null
+        if (current === this) {
+            current = null
+            // The sound lives in this screen's page: without it the notification's
+            // buttons would do nothing.
+            stopService(Intent(this, PlaybackService::class.java))
+        }
+        // The page is still waiting for a file that was never picked.
+        picking?.onReceiveValue(null)
+        picking = null
         if (::bridge.isInitialized) bridge.close()
         web?.destroy()
         web = null

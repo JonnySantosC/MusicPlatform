@@ -133,16 +133,18 @@ const applyMeshDistortion = (
 };
 
 const getBrightness = (canvas: HTMLCanvasElement) => {
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  // The average of the whole picture, read from a tiny copy of it.
+  const side = 8;
+  const copy = document.createElement("canvas");
+  copy.width = side;
+  copy.height = side;
+  const ctx = copy.getContext("2d", { willReadFrequently: true });
   if (!ctx) return 0.5;
-
-  const centerX = Math.floor(canvas.width / 2);
-  const centerY = Math.floor(canvas.height / 2);
-  const pixel = ctx.getImageData(centerX, centerY, 1, 1).data;
-  const r = pixel[0] / 255;
-  const g = pixel[1] / 255;
-  const b = pixel[2] / 255;
-  return 0.299 * r + 0.587 * g + 0.114 * b;
+  ctx.drawImage(canvas, 0, 0, side, side);
+  const data = ctx.getImageData(0, 0, side, side).data;
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  return sum / (side * side) / 255;
 };
 
 const applyBrightnessMask = (canvas: HTMLCanvasElement) => {
@@ -228,10 +230,9 @@ export const createFlowingLayers = async (
   const normalized = normalizeColors(colors);
   const layers: FlowingLayer[] = [];
 
+  // Every layer shows the same picture: it is worked out once.
+  const processed = processBitmap(await createBaseTexture(normalized, coverUrl));
   for (let i = 0; i < count; i++) {
-    const baseCanvas = await createBaseTexture(normalized, coverUrl);
-    const processed = processBitmap(baseCanvas);
-
     layers.push({
       image: processed,
       startX: Math.sin(i * 1.7) * 0.06,

@@ -2254,6 +2254,47 @@ body.no-ios-glass .palette.more-sheet {
     display: none !important;
   }
 }
+
+/* An upright phone with the words showing: everything fits one screen, and the
+   words take what is left right under the buttons. The cover gives way first. */
+@media (max-width: 620px) and (orientation: portrait) {
+  .now-playing-center:not(.no-lyrics) {
+    padding-top: 10px;
+    padding-bottom: 0;
+    gap: 10px;
+  }
+  .now-playing-center:not(.no-lyrics) .fs-info {
+    gap: 10px !important;
+  }
+  .now-playing-center:not(.no-lyrics) .now-playing-disc-stage {
+    width: clamp(118px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 545px), min(250px, 66vw)) !important;
+  }
+  .now-playing-center:not(.no-lyrics) .now-playing-lyrics {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 190px;
+  }
+  /* A short box keeps more of its lines readable. */
+  .now-playing-center .lyrics-scroll {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+  }
+}
+@media (max-width: 620px) and (orientation: portrait) and (max-height: 700px) {
+  .now-playing-center:not(.no-lyrics) {
+    padding-top: 4px;
+    gap: 6px;
+  }
+  .now-playing-center:not(.no-lyrics) .fs-info {
+    gap: 6px !important;
+  }
+  .now-playing-center:not(.no-lyrics) .now-playing-disc-stage {
+    width: clamp(92px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 530px), min(250px, 66vw)) !important;
+  }
+  .now-playing-center:not(.no-lyrics) .now-playing-lyrics {
+    min-height: 150px;
+  }
+}
 .has-bottom-nav .toast-item {
   transform: translateY(calc(-68px - var(--dock-bottom)));
 }
@@ -2668,12 +2709,12 @@ body.immersive .now-playing-shell.visuals-only {
   align-items: center;
   gap: 14px;
   /* The top is left for the song's name. */
-  padding: calc(env(safe-area-inset-top, 0px) + 84px) clamp(12px, 4vw, 48px) calc(env(safe-area-inset-bottom, 0px) + 22px);
+  padding: calc(var(--safe-top) + 84px) clamp(12px, 4vw, 48px) calc(var(--safe-bottom) + 22px);
   text-align: center;
 }
 .visuals-title {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 20px);
+  top: calc(var(--safe-top) + 20px);
   left: 16px;
   right: 16px;
   display: flex;
@@ -2764,7 +2805,7 @@ body.immersive .now-playing-shell.visuals-only {
 @media (max-width: 600px), (max-height: 600px) {
   .visuals-overlay {
     gap: 10px;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 68px);
+    padding-top: calc(var(--safe-top) + 68px);
   }
   .visuals-controls {
     gap: 7px;
@@ -2794,11 +2835,11 @@ body.immersive .now-playing-shell.visuals-only {
   }
   .visuals-overlay {
     gap: 6px;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 58px);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    padding-top: calc(var(--safe-top) + 58px);
+    padding-bottom: calc(var(--safe-bottom) + 10px);
   }
   .visuals-title {
-    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    top: calc(var(--safe-top) + 10px);
   }
 }
 /* The smallest phones held sideways. */
@@ -4463,7 +4504,7 @@ section.home-empty {
 /* Asked on the computer, over whatever is open, while a new device waits. */
 .device-prompt {
   position: fixed;
-  top: calc(16px + env(safe-area-inset-top, 0px));
+  top: calc(16px + var(--safe-top));
   right: 16px;
   z-index: 10000;
   width: min(320px, calc(100vw - 32px));

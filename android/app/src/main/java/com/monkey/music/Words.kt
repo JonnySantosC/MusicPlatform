@@ -20,11 +20,18 @@ object Words {
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().putString(KEY, language).apply()
     }
 
+    /** The last one made, and what it was made for. */
+    @Volatile
+    private var made: Pair<String, Context>? = null
+
     fun of(context: Context): Context {
         val language = chosen(context) ?: return context
-        val config = Configuration(context.resources.configuration)
+        val app = context.applicationContext
+        val key = "$language ${app.resources.configuration.hashCode()}"
+        made?.let { (kept, words) -> if (kept == key) return words }
+        val config = Configuration(app.resources.configuration)
         config.setLocale(Locale.forLanguageTag(language))
-        return context.createConfigurationContext(config)
+        return app.createConfigurationContext(config).also { made = key to it }
     }
 
     /** The voice the DJ speaks with. */

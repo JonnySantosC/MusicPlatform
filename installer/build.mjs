@@ -61,7 +61,9 @@ fs.copyFileSync(path.join(root, "installer", "start.mjs"), path.join(app, "start
 
 // The server needs a few libraries; everything else is already inside dist.
 const libraries = ["music-metadata", "fast-xml-parser"];
-const version = `1.0.${Math.floor(Date.now() / 1000 / 60 / 60)}`;
+// The app's own version, then the hour it was built, so each build is newer.
+const [major, minor] = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version.split(".");
+const version = `${major}.${minor}.${Math.floor(Date.now() / 1000 / 60 / 60)}`;
 const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
 const { manifest, lockfile } = cutLockfile(lock, libraries, { name: "monkey-music-app", version });
 fs.writeFileSync(path.join(app, "package.json"), JSON.stringify(manifest, null, 2));

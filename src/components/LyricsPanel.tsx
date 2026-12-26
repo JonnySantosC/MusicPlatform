@@ -33,9 +33,16 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
     const child = active < 0 ? undefined : (box.children[active] as HTMLElement | undefined);
     if (!child) return;
     // Move only the lyrics: scrollIntoView would also scroll the whole player.
-    const outer = box.getBoundingClientRect();
-    const line = child.getBoundingClientRect();
-    box.scrollTo({ top: box.scrollTop + (line.top - outer.top) - (outer.height - line.height) / 2, behavior: "smooth" });
+    const center = () => {
+      const outer = box.getBoundingClientRect();
+      const line = child.getBoundingClientRect();
+      box.scrollTo({ top: box.scrollTop + (line.top - outer.top) - (outer.height - line.height) / 2, behavior: "smooth" });
+    };
+    center();
+    // Once more when the letters have finished changing size: the line before
+    // shrinks, and may go from two rows back to one.
+    const settled = window.setTimeout(center, 240);
+    return () => window.clearTimeout(settled);
   }, [active, translated]);
 
   // New words start from the top.

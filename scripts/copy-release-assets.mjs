@@ -1,7 +1,8 @@
 ﻿import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = process.cwd();
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const srcDir = path.join(root, "src-tauri", "binaries");
 const outDir = path.join(root, "src-tauri", "target", "release");
 const outBinDir = path.join(outDir, "bin");

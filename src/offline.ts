@@ -177,19 +177,20 @@ export async function adoptDownloads() {
   }
 }
 
-export async function removeOffline(id: string): Promise<boolean> {
+/** `others` is for removing many at once, so it is read only once. */
+export async function removeOffline(id: string, others?: Set<string>): Promise<boolean> {
   forget(new Set([id]));
   // A phone with its own copies deletes only its own, with or without the
   // computer: what is saved there, and on other phones, stays.
   if (keepsPhoneCopies()) {
     const track = usePlayerStore.getState().offlineTracks[id] ?? { id };
     usePlayerStore.getState().unmarkDownloaded(id);
-    if (!downloadedByOthers().has(id)) await dropFromPhone(track).catch(() => {});
+    if (!(others ?? downloadedByOthers()).has(id)) await dropFromPhone(track).catch(() => {});
     return true;
   }
   try {
     // Someone else here still has it: only take it off your own list.
-    if (downloadedByOthers().has(id)) {
+    if ((others ?? downloadedByOthers()).has(id)) {
       usePlayerStore.getState().unmarkDownloaded(id);
       return true;
     }
@@ -222,8 +223,9 @@ function wanted(): Track[] {
   const list = new Map<string, Track>();
   const notKept = new Set(state.notKept);
   if (state.autoOfflineLikes) {
+    const liked = new Set(state.favorites);
     for (const t of state.favoriteTracks) {
-      if (t.source === "youtube" && state.favorites.includes(t.id)) list.set(t.id, t);
+      if (t.source === "youtube" && liked.has(t.id)) list.set(t.id, t);
     }
   }
   if (state.smartDownloads) {
@@ -238,6 +240,18 @@ function wanted(): Track[] {
     }
   }
   return [...list.values()];
+}
+
+/**
+ * The ids of wanted(), worked out again only when something it reads has
+ * changed: it is asked before every song of a long download.
+ */
+let asked: { from: unknown[]; ids: Set<string> } | null = null;
+function stillWanted(id: string): boolean {
+  const s = usePlayerStore.getState();
+  const from = [s.favorites, s.favoriteTracks, s.playlists, s.notKept, s.playCounts, s.blockedSongs, s.blockedArtists, s.autoOfflineLikes, s.smartDownloads];
+  if (!asked || from.some((value, i) => value !== asked!.from[i])) asked = { from, ids: new Set(wanted().map((t) => t.id)) };
+  return asked.ids.has(id);
 }
 
 const keptCount = (playlists: Playlist[]) => playlists.filter((p) => p.keep).length;
@@ -286,7 +300,7 @@ export function startAutoOffline(): () => void {
         }
         for (const track of want.filter((t) => !onDisk.has(t.id))) {
           if (!may()) break;
-          if (!wanted().some((t) => t.id === track.id)) continue;
+          if (!stillWanted(track.id)) continue;
           if (await downloadOffline(track)) saved += 1;
           else failed.add(track.id);
         }

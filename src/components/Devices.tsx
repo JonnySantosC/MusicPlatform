@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ShieldCheck, Smartphone } from "lucide-react";
 import { locale, tr } from "../i18n";
@@ -18,7 +18,6 @@ interface List {
 }
 
 const NONE: List = { waiting: [], approved: [] };
-const CHANGED = "monkey-devices";
 
 /** Only the computer's own screen is told; anywhere else the answer is no. */
 const onThisComputer = () => ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) && !window.MonkeyAndroid;
@@ -36,31 +35,39 @@ async function ask(action = "", id?: string): Promise<List | null> {
   }
 }
 
+// One look at the list for every place that shows it: the prompt and the page.
+let current: List = NONE;
+const shown = new Set<() => void>();
+let timer = 0;
+
+function put(list: List) {
+  current = list;
+  shown.forEach((redraw) => redraw());
+}
+
+async function look() {
+  window.clearTimeout(timer);
+  const found = await ask();
+  if (found) put(found);
+  // Cleared again: two looks at once must leave one timer, not two.
+  window.clearTimeout(timer);
+  if (shown.size) timer = window.setTimeout(look, 4000);
+}
+
+function watch(redraw: () => void) {
+  shown.add(redraw);
+  if (shown.size === 1 && onThisComputer()) void look();
+  return () => {
+    shown.delete(redraw);
+    if (!shown.size) window.clearTimeout(timer);
+  };
+}
+
 function useDevices() {
-  const [list, setList] = useState<List>(NONE);
-  useEffect(() => {
-    if (!onThisComputer()) return;
-    let stopped = false;
-    let timer = 0;
-    const look = async () => {
-      window.clearTimeout(timer);
-      const found = await ask();
-      if (stopped) return;
-      if (found) setList(found);
-      timer = window.setTimeout(look, 4000);
-    };
-    void look();
-    window.addEventListener(CHANGED, look);
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      window.removeEventListener(CHANGED, look);
-    };
-  }, []);
+  const list = useSyncExternalStore(watch, () => current);
   const decide = async (action: "approve" | "remove", id: string) => {
     const found = await ask(action, id);
-    if (found) setList(found);
-    window.dispatchEvent(new Event(CHANGED));
+    if (found) put(found);
   };
   return { list, decide };
 }

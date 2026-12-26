@@ -17,19 +17,20 @@ const LANGUAGES: [string, string][] = [["en", tr("English")], ["es", "Español"]
 const open = (id: string | null) => useUiStore.getState().openDiscover("books", id);
 
 /** The picture kept on the device with a downloaded chapter, else the online one. */
-function coverOf(id: string, online: string) {
-  const kept = keptBooks().find((b) => b.id === id);
+function coverOf(books: FullBook[], id: string, online: string) {
+  const kept = books.find((b) => b.id === id);
   const saved = usePlayerStore.getState().offlineTracks;
   const chapter = kept?.chapters.map((c) => chapterTrack(kept, c).id).find((c) => saved[c]);
   return chapter ? `/api/cover/${chapter}` : online;
 }
 
 function BookGrid({ books }: { books: Book[] }) {
+  const kept = keptBooks();
   return (
     <div className="album-grid">
       {books.map((book) => (
         <button key={book.id} className="btn-glass album-card" onClick={() => open(book.id)}>
-          <img src={coverOf(book.id, book.artwork)} alt="" loading="lazy" />
+          <img src={coverOf(kept, book.id, book.artwork)} alt="" loading="lazy" />
           <span className="ellipsis" style={{ fontWeight: 700 }}>{book.title}</span>
           <span className="ellipsis" style={{ fontSize: "0.74rem", opacity: 0.7 }}>
             {[book.author, book.runtime].filter(Boolean).join(" · ")}
@@ -46,9 +47,16 @@ export function Books() {
   const [q, setQ] = useState("");
   const [language, setLanguage] = useState<string>(appLanguage);
   const [mine, setMine] = useState(openBooks);
+  // Read again on coming back from a book: the one just played is now first.
+  const [seen, setSeen] = useState(bookId);
+  if (seen !== bookId) {
+    setSeen(bookId);
+    if (!bookId) setMine(openBooks());
+  }
   const saved = usePlayerStore((s) => s.offlineTracks);
+  const kept = keptBooks();
   // Books with at least one chapter downloaded.
-  const onDevice = keptBooks().filter((b) => b.chapters.some((c) => saved[chapterTrack(b, c).id]));
+  const onDevice = kept.filter((b) => b.chapters.some((c) => saved[chapterTrack(b, c).id]));
   const result = useLoad<{ books: Book[] }>(
     bookId ? null : `/api/discover/books?q=${encodeURIComponent(q)}&language=${language}`
   );
@@ -99,7 +107,7 @@ export function Books() {
             {mine.slice(0, 6).map((book) => (
               <li key={book.id} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                 <button className="btn-glass song-row name-row" style={{ flex: 1, minWidth: 0 }} onClick={() => open(book.id)}>
-                  <img src={coverOf(book.id, bookCover(book.id))} alt="" loading="lazy" className="row-cover" />
+                  <img src={coverOf(kept, book.id, bookCover(book.id))} alt="" loading="lazy" className="row-cover" />
                   <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                     <span className="ellipsis" style={{ display: "block", fontWeight: 700 }}>{book.title}</span>
                     <span className="ellipsis" style={{ display: "block", fontSize: "0.76rem", opacity: 0.7 }}>{book.chapter}</span>
@@ -169,7 +177,7 @@ function OneBook({ id }: { id: string }) {
         <>
           <header className="glass-panel view-header">
             <div className="cover-collage">
-              <img src={coverOf(book.id, book.artwork)} alt="" />
+              <img src={coverOf(keptBooks(), book.id, book.artwork)} alt="" />
             </div>
             <div style={{ flex: 1, minWidth: "200px" }}>
               <div className="eyebrow">{tr("Audiobook")}</div>

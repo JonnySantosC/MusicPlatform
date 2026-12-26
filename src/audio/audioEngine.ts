@@ -1380,6 +1380,7 @@ class AudioEngine {
     if (this.pendingSeek === null) this.rememberPosition(this.activeDeck);
     this.clearWatchdog();
     this.cancelCrossfade();
+    window.clearTimeout(this.seekTimer);
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;

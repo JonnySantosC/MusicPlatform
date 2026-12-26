@@ -7,7 +7,7 @@ const CACHE_NAME = `monkey-${BUILD_ID}`;
 // Songs, covers and words kept on this device (src/phoneStore.ts). It outlives updates.
 const PHONE_CACHE = "monkey-phone";
 // The computer itself has its files at hand: nothing is answered for it here.
-const ON_COMPUTER = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
+const ON_COMPUTER = ["localhost", "127.0.0.1", "[::1]", "tauri.localhost"].includes(self.location.hostname);
 // Without these the app cannot open; the pictures and names are only nice to have.
 const SHELL = ["/index.html"];
 const EXTRAS = ["/manifest.json", "/manifest.es.json", "/icon-192.png", "/apple-touch-icon.png", "/icon-512.png", "/icon-maskable-512.png"];
@@ -72,7 +72,13 @@ function inTime(network, ms) {
 async function newestOr(request, key) {
   const network = fetch(request);
   try {
-    return await inTime(network, 3000);
+    const res = await inTime(network, 3000);
+    // A server that answers but cannot give the app: the copy kept here will do.
+    if (res.status >= 500 || (res.status === 404 && request.mode === "navigate")) {
+      const saved = await (await caches.open(CACHE_NAME)).match(key);
+      if (saved) return saved;
+    }
+    return res;
   } catch {
     const cache = await caches.open(CACHE_NAME);
     // Nothing kept: waiting is better than failing.

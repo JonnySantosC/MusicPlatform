@@ -1,5 +1,6 @@
 {
   "name": "Monkey Music",
+  "lang": "en",
   "short_name": "Monkey Music",
   "description": "Private online/offline music player with 3D beat-reactive visuals",
   "id": "/",

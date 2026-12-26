@@ -18,7 +18,7 @@ interface Drag {
 }
 
 let drag: Drag | null = null;
-let swipedAt = 0;
+let swiped: { el: Element; at: number } | null = null;
 
 export function queueBySwipe(track: Track) {
   const store = usePlayerStore.getState();
@@ -94,7 +94,7 @@ export function rowSwipe(track: Track, off = false) {
       const done = drag;
       settle();
       if (!done?.sideways) return;
-      swipedAt = Date.now();
+      swiped = { el: done.el, at: Date.now() };
       if (Math.abs(done.dx) < FAR) return;
       if (done.dx > 0) queueBySwipe(track);
       else likeBySwipe(track);
@@ -102,7 +102,7 @@ export function rowSwipe(track: Track, off = false) {
     onTouchCancel: settle,
     // The finger lifting after a swipe is not a tap on the song.
     onClickCapture: (e: React.MouseEvent) => {
-      if (Date.now() - swipedAt > 400) return;
+      if (swiped?.el !== e.currentTarget || Date.now() - swiped.at > 400) return;
       e.preventDefault();
       e.stopPropagation();
     },

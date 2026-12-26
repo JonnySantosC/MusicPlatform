@@ -6,7 +6,7 @@ import { useUiStore } from "../store/ui";
 import { isAndroidApp } from "../android";
 import { findInstalled, rememberInstalled } from "../installed";
 import { onHomeScreen } from "../platform";
-import { pushToast } from "../utils/toast";
+import { dismissToast, pushToast } from "../utils/toast";
 import { tr } from "../i18n";
 import { setComputerAway, useComputerAway } from "../computerAway";
 import { keepsPhoneCopies, syncPhone } from "../phoneStore";
@@ -54,13 +54,16 @@ export function PwaManager({ slot }: { slot: HTMLElement | null }) {
       setDeferredPrompt(null);
       pushToast(tr("Monkey Music installed!"), "success");
     };
+    let toldOffline = 0;
     const onOnline = () => {
       setOffline(false);
+      // No longer true: two messages would also reach down over the controls.
+      dismissToast(toldOffline);
       pushToast(tr("Back online"), "success");
     };
     const onOffline = () => {
       setOffline(true);
-      pushToast(tr("Offline mode — downloaded music still works"), "warn");
+      toldOffline = pushToast(tr("Offline mode — downloaded music still works"), "warn");
     };
 
     void findInstalled(onHomeScreen()).then(setHereAlready);

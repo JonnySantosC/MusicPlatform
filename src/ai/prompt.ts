@@ -29,10 +29,13 @@ const has = (text: string, word: string) =>
   new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u").test(text);
 
 export function parsePrompt(prompt: string, favouriteArtists: string[] = []): ParsedPrompt {
-  let text = prompt.toLowerCase().trim().slice(0, 300);
+  // "hip-hop" and "hip hop" are one genre.
+  const whole = prompt.toLowerCase().trim().slice(0, 300).replace(/hip-hop/g, "hip hop");
+  let text = whole;
 
   const exclude: string[] = [];
-  text = text.replace(/\b(?:no|without|except)\s+([\p{L}\d&' -]+?)(?=,|\.|;|$| but | and )/gu, (_, what) => {
+  // After "by" or "like", "no" is part of a name: "songs by No Doubt".
+  text = text.replace(/(?<!\b(?:by|like|similar to) )\b(?:no|without|except)\s+([\p{L}\d&' -]+?)(?=,|\.|;|$| but | and )/gu, (_, what) => {
     exclude.push(what.trim());
     return " ";
   });
@@ -65,5 +68,11 @@ export function parsePrompt(prompt: string, favouriteArtists: string[] = []): Pa
   // Nothing recognised: search for the words themselves.
   const rest = text.replace(/\b(songs?|music|playlist|some|me|a|an|the|for|of|make|give|with)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!queries.length && rest) queries.push(`${rest} songs`, rest);
+  // Nothing at all beside what was to be left out: it was a name, "No Doubt".
+  if (!queries.length && exclude.length) {
+    const name = whole.replace(/\b(songs?|music|playlist|some|me|make|give)\b/g, " ").replace(/\s+/g, " ").trim();
+    exclude.length = 0;
+    if (name) queries.push(`${name} songs`, name);
+  }
   return { queries: [...new Set(queries)].slice(0, 6), exclude, count };
 }

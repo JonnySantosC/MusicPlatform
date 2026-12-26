@@ -16,7 +16,14 @@ if ($Remove) {
     return
 }
 
-$node = (Get-Command node).Source
+$found = Get-Command node -ErrorAction SilentlyContinue
+if (-not $found) {
+    Write-Host "Node.js was not found. Install it from https://nodejs.org, then run this again."
+    # A window opened just for this would close before it could be read.
+    if (-not $env:npm_lifecycle_event) { Read-Host "Press Enter to close" }
+    exit 1
+}
+$node = $found.Source
 $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($link)
 # conhost --headless runs the command without showing a console window.

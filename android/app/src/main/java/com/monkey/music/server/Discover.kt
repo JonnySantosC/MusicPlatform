@@ -54,7 +54,8 @@ fun isPublic(address: InetAddress): Boolean {
 }
 
 /** Android only lets the app talk plain HTTP to itself. */
-private fun secure(url: URL) = if (url.protocol == "http") URL("https", url.host, url.port, url.file) else url
+private fun secure(url: URL) =
+    if (url.protocol == "http") URL("https", url.host, if (url.port == 80) -1 else url.port, url.file) else url
 
 /** Never lets an outside address lead back into this phone or the home network. */
 class SafeStreams(

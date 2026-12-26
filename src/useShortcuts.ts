@@ -5,6 +5,9 @@ import { bookmarkNow } from "./bookmarks";
 import { usePlayerStore } from "./store/player";
 import { useUiStore } from "./store/ui";
 
+/** What M brings back. */
+let beforeMute = 0.8;
+
 /**
  * Is a window open over the app? Asked of the page itself, so it holds for
  * every window there is, including the ones only one component knows about.
@@ -97,7 +100,8 @@ export function useShortcuts(setShortcutsOpen: React.Dispatch<React.SetStateActi
         const track = s.tracks[s.currentIndex];
         if (track) s.toggleFavorite(track);
       } else if (e.key.toLowerCase() === "m") {
-        s.setVolume(s.volume > 0 ? 0 : 0.8);
+        if (s.volume > 0) beforeMute = s.volume;
+        s.setVolume(s.volume > 0 ? 0 : beforeMute);
       } else if (e.key.toLowerCase() === "f") {
         const open = useUiStore.getState().nowPlayingOpen;
         if (open || s.tracks[s.currentIndex]) useUiStore.getState().setNowPlayingOpen(!open);

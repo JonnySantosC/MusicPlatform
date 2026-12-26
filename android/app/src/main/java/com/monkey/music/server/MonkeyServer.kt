@@ -127,9 +127,13 @@ class MonkeyServer(
             }
             route == "stream/cleanup" -> {
                 var bytes = 0L
-                youtube.streamDir.listFiles()?.forEach { file ->
-                    val size = file.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
-                    if (file.deleteRecursively()) bytes += size
+                youtube.streamDir.walkBottomUp().filter { it != youtube.streamDir }.forEach { file ->
+                    if (!file.isFile) {
+                        file.delete() // only goes once empty
+                    } else if (!youtube.stillArriving(file)) {
+                        val size = file.length()
+                        if (file.delete()) bytes += size
+                    }
                 }
                 json(JSONObject().put("ok", true).put("bytes", bytes))
             }
@@ -433,9 +437,14 @@ class MonkeyServer(
                 val source = youtube.underWay(youtube.streamDir, audio) ?: youtube.fetch(audio, youtube.streamDir)
                 youtube.offlineDir.mkdirs()
                 CACHE_EXTENSIONS.forEach { File(youtube.offlineDir, "$song.$it").delete() }
-                File(youtube.offlineDir, "$song.from").writeText(audio)
+                File(youtube.offlineDir, "$song.from").delete()
+                // Marked only once the copy is there.
                 keep(source, File(youtube.offlineDir, "$song.${source.extension}"))
-            } else youtube.find(youtube.offlineDir, song) ?: youtube.underWay(youtube.streamDir, song)?.let {
+                    .also { File(youtube.offlineDir, "$song.from").writeText(audio) }
+            } else youtube.find(youtube.offlineDir, song) ?: run {
+                File(youtube.offlineDir, "$song.from").delete() // this is the video itself
+                null
+            } ?: youtube.underWay(youtube.streamDir, song)?.let {
                 youtube.offlineDir.mkdirs()
                 keep(it, File(youtube.offlineDir, it.name))
             } ?: youtube.fetch(song, youtube.offlineDir)

@@ -59,18 +59,29 @@ const RAW_IMAGE_CACHE_LIMIT = 50 * 1024 * 1024;
 const rawImageCache = createSizeLimitedLRU(RAW_IMAGE_CACHE_LIMIT);
 
 
+const fetching = new Map<string, Promise<Blob>>();
+
 export const fetchImageBlobWithCache = async (url: string): Promise<Blob> => {
   const cached = rawImageCache.get(url);
   if (cached) {
     return cached;
   }
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch image: ${response.status}`);
+  // Two that ask at once share one download.
+  let pending = fetching.get(url);
+  if (!pending) {
+    pending = fetch(url)
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Failed to fetch image: ${response.status}`);
+        }
+        const blob = await response.blob();
+        rawImageCache.set(url, blob);
+        return blob;
+      })
+      .finally(() => fetching.delete(url));
+    fetching.set(url, pending);
   }
-  const blob = await response.blob();
-  rawImageCache.set(url, blob);
-  return blob;
+  return pending;
 };
 
 export const loadImageElementWithCache = async (url: string): Promise<HTMLImageElement> => {

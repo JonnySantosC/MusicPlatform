@@ -1,4 +1,5 @@
 // The albums you saved and the artists you follow.
+import { useMemo } from "react";
 import { User } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
@@ -32,8 +33,17 @@ export function Collection() {
   );
   const albumSort = useSorting("albums", ALBUM_SORTS);
   const artistSort = useSorting("artists", ARTIST_SORTS);
+  // The first song of each artist gives the picture: one pass, not one per artist.
+  const pictures = useMemo(() => {
+    const found = new Map<string, string | undefined>();
+    if (!artists.length) return found;
+    for (const t of knownTracks(library).values()) {
+      const key = artistKey(t.artist);
+      if (!found.has(key)) found.set(key, t.coverUrl);
+    }
+    return found;
+  }, [library, artists.length]);
   if (!albums.length && !artists.length) return null;
-  const known = artists.length ? [...knownTracks(library).values()] : [];
   // Saved last, shown first.
   const by = albumSort.by;
   const shownAlbums = turned(
@@ -80,7 +90,7 @@ export function Collection() {
           </div>
           <div className="pin-row">
             {shownArtists.map((name) => {
-              const cover = known.find((t) => artistKey(t.artist) === artistKey(name))?.coverUrl;
+              const cover = pictures.get(artistKey(name));
               return (
                 <button key={name} className="btn-glass pin-card" onClick={() => useUiStore.getState().openArtist(name)}>
                   <span className="pin-cover pin-cover-round">{cover ? <img src={cover} alt="" /> : <User size={18} />}</span>

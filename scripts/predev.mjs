@@ -1,8 +1,9 @@
 import { execSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const projectRoot = process.cwd();
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sidecar = path.join(
   projectRoot,
   "src-tauri",
@@ -22,7 +23,8 @@ if (process.platform === "win32") {
   run('taskkill /F /IM "monkey-music.exe" /T');
   run('taskkill /F /IM "monkey-server-x86_64-pc-windows-msvc.exe" /T');
 
-  // 2. Free port 5173 only if something is actually listening
+  // 2. A dev server this project left behind is ended. Anything else on port
+  // 5173 is left alone: it is named instead.
   try {
     const out = spawnSync("netstat", ["-ano"], {
       encoding: "utf8",
@@ -41,7 +43,14 @@ if (process.platform === "win32") {
       }
     }
     for (const pid of pids) {
-      run(`taskkill /F /PID ${pid} /T`);
+      if (!/^\d+$/.test(pid)) continue;
+      const asked = spawnSync(
+        "powershell",
+        ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`],
+        { encoding: "utf8", windowsHide: true }
+      ).stdout;
+      if ((asked || "").toLowerCase().includes(projectRoot.toLowerCase())) run(`taskkill /F /PID ${pid} /T`);
+      else console.warn(`[predev] Port 5173 is in use by another program (process ${pid}). Close it and try again.`);
     }
   } catch {}
 }

@@ -39,6 +39,9 @@ class PlaybackService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var artwork: Bitmap? = null
     private var artworkFor = ""
+    /** What the media session and the notification last showed. */
+    private var described: Any? = null
+    private var drawn: Any? = null
     private val main = Handler(Looper.getMainLooper())
     private var gone = false
 
@@ -88,15 +91,22 @@ class PlaybackService : Service() {
         val state = now
         if (state.playing) wakeLock?.acquire(6 * 60 * 60 * 1000L) else wakeLock?.release()
         loadArtwork(state.cover)
+        cover = artwork
 
-        session.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, state.title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, state.artist)
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, (state.duration * 1000).toLong())
-                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
-                .build(),
-        )
+        // The app reports every few seconds, mostly with only a new position.
+        val picture = System.identityHashCode(artwork)
+        val details = listOf(state.title, state.artist, state.duration, picture)
+        if (details != described) {
+            described = details
+            session.setMetadata(
+                MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, state.title)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, state.artist)
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, (state.duration * 1000).toLong())
+                    .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
+                    .build(),
+            )
+        }
         val playback = PlaybackState.Builder()
             .setActions(
                 PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
@@ -115,6 +125,10 @@ class PlaybackService : Service() {
                 .addCustomAction(PlaybackState.CustomAction.Builder(FORWARD, words.getString(R.string.forward_30), android.R.drawable.ic_media_ff).build())
         }
         session.setPlaybackState(playback.build())
+
+        val look = listOf(state.title, state.artist, state.playing, state.spoken, picture, words.resources.configuration.locales[0])
+        if (look == drawn) return
+        drawn = look
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -200,6 +214,7 @@ class PlaybackService : Service() {
     override fun onDestroy() {
         gone = true
         running = false
+        cover = null
         main.removeCallbacksAndMessages(null)
         unregisterReceiver(unplugged)
         wakeLock?.release()
@@ -238,5 +253,10 @@ class PlaybackService : Service() {
 
         @Volatile
         var now = NowPlaying()
+
+        /** The picture of what is playing, for the widget. */
+        @Volatile
+        var cover: Bitmap? = null
+            private set
     }
 }

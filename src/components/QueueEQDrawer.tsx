@@ -16,6 +16,9 @@ import { useSelection } from "../useSelection";
 import { inOrderOf } from "../utils/list";
 import { BulkBar } from "./BulkBar";
 import { BackgroundSounds } from "./BackgroundSounds";
+import { PlaybackExtras } from "./PlaybackExtras";
+import { usePhone } from "../usePhone";
+import { useBodyClass } from "../useBodyClass";
 import { SleepTimer } from "./SleepTimer";
 import { miniPillBtn } from "./miniPill";
 import { tr, locale, said } from "../i18n";
@@ -36,6 +39,8 @@ export function QueueEQDrawer({
   onClose,
 }: QueueEQDrawerProps) {
   const pick = useSelection();
+  const phone = usePhone();
+  const bottomNav = useBodyClass("has-bottom-nav");
   const {
     tracks,
     currentIndex,
@@ -94,6 +99,7 @@ export function QueueEQDrawer({
     }))
   );
 
+  const currentTrack = tracks[currentIndex];
   const [presetName, setPresetName] = useState("");
   const alarmAt = useUiStore((s) => s.alarmAt);
   const hasLastQueue = usePlayerStore((s) => s.lastQueue !== null);
@@ -160,6 +166,9 @@ export function QueueEQDrawer({
           <X size={15} />
         </button>
       </div>
+
+      {/* Above the note about EQ and effects: these always work. */}
+      {tab === "fx" && phone && currentTrack && <PlaybackExtras />}
 
       {audioEngine.direct && tab !== "queue" && (
         <p role="note" style={{ fontSize: "0.76rem", opacity: 0.8, margin: 0 }}>
@@ -347,7 +356,7 @@ export function QueueEQDrawer({
           <SleepTimer />
 
           {/* Phones have these under More. */}
-          {!document.body.classList.contains("has-bottom-nav") && <BackgroundSounds />}
+          {!bottomNav && <BackgroundSounds />}
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "0.76rem" }}>
               <span style={{ opacity: 0.85 }}>{tr("Wake-up alarm")}</span>
@@ -689,6 +698,9 @@ export function QueueEQDrawer({
             flexDirection: "column",
             gap: "16px",
             padding: "6px 2px",
+            // A short screen scrolls here instead of running off the bottom.
+            minHeight: 0,
+            overflowY: "auto",
           }}
         >
           <VibeButtons />

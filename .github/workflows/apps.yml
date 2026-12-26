@@ -1,6 +1,8 @@
 name: Apps
 on:
   push:
+    branches: [main]
+    paths-ignore: ["**/*.md"]
   workflow_dispatch:
 
 # The build only reads the code.
@@ -25,12 +27,41 @@ jobs:
           cache: npm
       - run: sudo apt-get update && sudo apt-get install -y nsis
       - run: npm ci
+      # Node and yt-dlp are fetched again only when a new one is out. The build
+      # checks their published checksums either way.
+      - name: Which downloads are current
+        id: current
+        run: |
+          lists=$( (curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt; curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS) | sha256sum | cut -c1-16)
+          echo "key=$lists" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: release/cache
+          key: installer-downloads-${{ steps.current.outputs.key }}
       - run: npm run installer
       - uses: actions/upload-artifact@v4
         with:
           name: MonkeyMusic-Windows
           path: release/MonkeyMusic-Setup.exe
           if-no-files-found: error
+
+  # The desktop (Tauri) app is only compiled: this catches code that no longer
+  # builds. The programs it carries are stood in for by empty files.
+  desktop-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stand-ins for the bundled programs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force src-tauri/binaries, dist | Out-Null
+          foreach ($file in "monkey-server-x86_64-pc-windows-msvc.exe", "yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe") {
+            New-Item -ItemType File -Force "src-tauri/binaries/$file" | Out-Null
+          }
+          Set-Content dist/index.html "<!doctype html>"
+      - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
 
   # Installs, runs and removes it on real Windows.
   windows-test:
@@ -111,7 +142,10 @@ jobs:
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait
           Start-Sleep -Seconds 2
           if (Test-Path "$dir\app") { throw "program files left behind" }
-          try { Invoke-RestMethod http://127.0.0.1:5173/api/health -TimeoutSec 3; throw "server still running" } catch [System.Net.Http.HttpRequestException] {}
+          # A refusal and a timeout both mean it is gone.
+          $up = $false
+          try { Invoke-RestMethod http://127.0.0.1:5173/api/health -TimeoutSec 3; $up = $true } catch {}
+          if ($up) { throw "server still running" }
 
   # Builds the phone app. With your signing key stored as repository secrets
   # (MONKEY_KEYSTORE_BASE64, MONKEY_KEYSTORE_PASSWORD) the APK installs as an

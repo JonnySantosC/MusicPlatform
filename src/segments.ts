@@ -12,6 +12,7 @@ const asked = new Set<string>();
 /** When a video's parts could not be fetched. */
 const failed = new Map<string, number>();
 const RETRY_AFTER = 5 * 60 * 1000;
+const MOST = 300;
 
 /** Asks once for a video's parts. They are used as soon as they arrive. */
 export function loadSegments(id: string) {
@@ -22,7 +23,11 @@ export function loadSegments(id: string) {
   // One that never answers would otherwise never be asked again.
   fetchWithin(30_000, `/api/segments/${id}`)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error("segments"))))
-    .then((data) => known.set(id, { duration: Number(data.duration) || 0, parts: data.parts ?? [] }))
+    .then((data) => {
+      known.set(id, { duration: Number(data.duration) || 0, parts: data.parts ?? [] });
+      // The oldest goes: a tab left open for weeks must not keep every video.
+      if (known.size > MOST) known.delete(known.keys().next().value!);
+    })
     // Not reachable: left a while before asking again.
     .catch(() => failed.set(id, Date.now()))
     .finally(() => asked.delete(id));

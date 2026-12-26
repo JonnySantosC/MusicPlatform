@@ -24,7 +24,7 @@ import { loadResume } from "../resume";
 import type { Backdrop, ColorChoice, Intensity, Scene } from "../visualizer/options";
 import type { LyricSize } from "../lyricSize";
 import { lighter, type DataSaver } from "../dataSaver";
-import { appleAddress, IOS } from "../platform";
+import { appleAddress, HANDHELD, IOS } from "../platform";
 import { computerAway, heldHere } from "../computerAway";
 import { uniqueSongs } from "../sameSong";
 import { artistKey, artistName, isBlocked, type BlockedSong, type BlockList } from "./blocking";
@@ -367,6 +367,20 @@ export const emptyLibrary = (): Partial<PlayerState> => ({
   followedShows: [], followedArtists: [], savedAlbums: [], recentPlaces: [], showSpeeds: {}, lyricOffsets: {}, lyricVersions: {}, recentSearches: [], tasteSkips: [], bookmarks: [],
 });
 
+/** What was kept under one song's id, now under another's. */
+function movedKey<T>(map: Record<string, T>, from: string, to: string): Record<string, T> {
+  if (!(from in map)) return map;
+  const { [from]: kept, ...rest } = map;
+  return { ...rest, [to]: rest[to] ?? kept };
+}
+
+/** The plays of both uploads are plays of the one song. */
+function movedCounts(counts: PlayerState["playCounts"], from: string, to: string): PlayerState["playCounts"] {
+  if (!(from in counts)) return counts;
+  const { [from]: old, ...rest } = counts;
+  return { ...rest, [to]: { ...old, count: old.count + (rest[to]?.count ?? 0) } };
+}
+
 /**
  * How soon the same song again counts as the same listen: under a minute, and
  * less for very short tracks, which can really be heard twice in that time.
@@ -535,7 +549,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   // Where you left off in the song that was loaded.
   progress: loadResume(persisted.tracks?.[safeInitialIndex]?.id),
   duration: 0,
-  volume: persisted.volume ?? 0.8,
+  // A phone has no volume bar here, so nothing may leave it turned down.
+  volume: HANDHELD ? 1 : (persisted.volume ?? 0.8),
   enableBeat: persisted.enableBeat ?? true,
   fluidSensitivity: persisted.fluidSensitivity ?? 1,
   normalizeAudio: persisted.normalizeAudio ?? true,
@@ -683,7 +698,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setBuffering: (buffering, text = "") => set({ buffering, bufferingText: text }),
   setProgress: (progress) => set({ progress }),
   setDuration: (duration) => set({ duration }),
-  setVolume: (volume) => set({ volume }),
+  setVolume: (volume) => set({ volume: HANDHELD ? 1 : volume }),
   toggleBeat: () => set((s) => ({ enableBeat: !s.enableBeat })),
   setFluidSensitivity: (fluidSensitivity) =>
     set({ fluidSensitivity: Math.max(0.4, Math.min(2.2, fluidSensitivity)) }),
@@ -810,7 +825,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   removeFromQueue: (index) => {
     const tracks = [...get().tracks];
     if (tracks.length <= 1) {
-      set({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, buffering: false });
+      set((s) => ({ tracks: [], currentIndex: 0, isPlaying: false, progress: 0, duration: 0, buffering: false, pickEpoch: s.pickEpoch + 1 }));
       return;
     }
     const { currentIndex, repeat, isPlaying } = get();
@@ -865,6 +880,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       progress: 0,
       isPlaying: isPlaying && kept.length > 0 && (!atEnd || repeat === "all"),
       buffering: false,
+      ...(!kept.length && { duration: 0, pickEpoch: get().pickEpoch + 1 }),
     });
   },
 
@@ -890,6 +906,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         favoriteTracks: swap(s.favoriteTracks),
         favorites: s.favorites.includes(oldId) ? [...new Set(s.favorites.map((id) => (id === oldId ? next.id : id)))] : s.favorites,
         recentlyPlayed: swap(s.recentlyPlayed),
+        bookmarks: s.bookmarks.some((b) => b.track.id === oldId)
+          ? s.bookmarks.map((b) => (b.track.id === oldId ? { ...b, track: next } : b))
+          : s.bookmarks,
+        playHistory: s.playHistory.some((h) => h.id === oldId)
+          ? s.playHistory.map((h) => (h.id === oldId ? { ...h, id: next.id } : h))
+          : s.playHistory,
+        playCounts: movedCounts(s.playCounts, oldId, next.id),
+        blockedSongs: movedKey(s.blockedSongs, oldId, next.id),
+        lyricVersions: movedKey(s.lyricVersions, oldId, next.id),
       };
     }),
 
@@ -939,7 +964,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }),
 
   togglePin: (pin) => {
-    const { pins } = get();
+    // A deleted playlist keeps its pin (undo brings both back) until the room is needed.
+    const { playlists } = get();
+    const pins = get().pins.filter((p) => p.type !== "playlist" || p.id === pin.id || playlists.some((l) => l.id === p.id));
     const without = pins.filter((p) => !(p.type === pin.type && p.id === pin.id));
     if (without.length < pins.length) set({ pins: without });
     else if (pins.length >= MAX_PINS) return false;

@@ -112,6 +112,7 @@ internal const val VIDEO = "bestvideo[ext=mp4][vcodec^=avc1][height<=480]/best[e
 
 /** What yt-dlp is asked to say just before it starts writing. As server/arriving.mjs. */
 private val ANNOUNCE = listOf("--print", "before_dl:MONKEY %(filesize)s %(ext)s %(protocol)s", "--no-simulate")
+private val PARTIAL = Regex("\\.(part|ytdl)(-|$)")
 private val SAID = Regex("^MONKEY (\\d+) webm https?\\s*$")
 
 /** The size of what is coming, when it can be sent on as it arrives. */
@@ -310,6 +311,11 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
             runCatching { arriving(next.id, next.dir, next.format) }
         }
     }
+
+    /** A file that is still being fetched, so it must not be cleared away. */
+    fun stillArriving(file: File): Boolean =
+        downloads.containsKey("${file.parentFile?.name}/${file.name.substringBefore('.')}") ||
+            (PARTIAL.containsMatchIn(file.name) && System.currentTimeMillis() - file.lastModified() < 10 * 60_000)
 
     /** Waits for a download of this song under way, if there is one. */
     fun underWay(dir: File, id: String): File? {

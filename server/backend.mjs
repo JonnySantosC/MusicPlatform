@@ -179,6 +179,7 @@ function checkJsRuntime() {
 
 // While yt-dlp replaces itself, nothing else may start it.
 let updating = Promise.resolve();
+let underWay = null;
 
 /** Waits until yt-dlp can be started: not being updated, and looked over. */
 export async function downloaderReady() {
@@ -188,7 +189,8 @@ export async function downloaderReady() {
 
 /** Lets the runs in progress finish, updates yt-dlp, then lets new ones start. */
 export function updateYtDlp(run = execFile) {
-  updating = (async () => {
+  if (underWay) return underWay;
+  underWay = updating = (async () => {
     while (activeChildren.size) await new Promise((r) => setTimeout(r, 500));
     return new Promise((done) =>
       // The unpacked copy cannot update itself; it is fetched anew instead.
@@ -203,7 +205,9 @@ export function updateYtDlp(run = execFile) {
     );
     // A program that cannot even be started (locked by a virus scanner, say)
     // is a failed update, not something every later search has to fail on.
-  })().catch(() => false);
+  })()
+    .catch(() => false)
+    .finally(() => (underWay = null));
   return updating;
 }
 
@@ -364,10 +368,11 @@ async function runOfflineQueue() {
   queueRunning = true;
   try {
     while (offlineQueue.size) {
-      const [id, audio] = offlineQueue.entries().next().value;
+      const [id, wanted] = offlineQueue.entries().next().value;
       // One that fails is left to the next time it is asked for.
-      await saveForOffline(id, audio).catch(() => {});
-      offlineQueue.delete(id);
+      await saveForOffline(id, wanted.audio).catch(() => {});
+      // Asked for again while it was being saved: that request has its turn too.
+      if (offlineQueue.get(id) === wanted) offlineQueue.delete(id);
     }
   } finally {
     queueRunning = false;
@@ -405,6 +410,9 @@ async function pruneStreamCache(dir = STREAM_DIR, maxFiles = 150, maxBytes = 102
       const p = path.join(dir, e.name);
       try {
         const st = await fsp.stat(p);
+        // A download still arriving is left alone. One abandoned by a crash
+        // stops changing, and goes like any other file.
+        if (/\.(part|ytdl)(-|$)/.test(e.name) && Date.now() - st.mtimeMs < 10 * 60_000) continue;
         files.push({ p, mtime: st.mtimeMs, size: st.size });
       } catch {}
     }
@@ -1427,7 +1435,7 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         for (const song of add) {
           if (offlineQueue.size >= QUEUE_MOST) break;
           if (typeof song?.id === "string" && SAFE_ID_RE.test(song.id)) {
-            offlineQueue.set(song.id, typeof song.audio === "string" ? song.audio : "");
+            offlineQueue.set(song.id, { audio: typeof song.audio === "string" ? song.audio : "" });
           }
         }
         void runOfflineQueue();

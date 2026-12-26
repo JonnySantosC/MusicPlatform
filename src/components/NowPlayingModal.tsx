@@ -26,11 +26,9 @@ import { ArtistLink, Quality } from "./SongActions";
 import { useLyrics } from "../lyrics";
 import { MusicVideo, SongOrVideo } from "./MusicVideo";
 import { SkipBy } from "./SkipBy";
-import { bookmarkNow } from "../bookmarks";
-import { rateOf } from "../speed";
 import { LyricsPanel } from "./LyricsPanel";
 import { FullSeek } from "./SeekBar";
-import { LoopButton } from "./LoopButton";
+import { PlaybackExtras } from "./PlaybackExtras";
 import { FluidSlider, VolumePill } from "./PlayerSliders";
 import { VisualsOverlay } from "./VisualsOverlay";
 import { useVisualsOnly } from "../useVisualsOnly";
@@ -41,6 +39,8 @@ import { useUiStore } from "../store/ui";
 import { useOnline } from "../useOnline";
 import { pushToast } from "../utils/toast";
 import { PlaylistPickerModal } from "./PlaylistPickerModal";
+import { HANDHELD } from "../platform";
+import { usePhone } from "../usePhone";
 import { SpectrumVisualizer } from "./SpectrumVisualizer";
 import { tr } from "../i18n";
 
@@ -62,12 +62,10 @@ export function NowPlayingModal({
     shuffle,
     repeat,
     favorites,
-    playbackRate,
     spectrumBarsOn,
     lyricsColumnOn,
     compactMode,
     setIsPlaying,
-    setPlaybackRate,
     toggleFavorite,
     nextTrack,
     prevTrack,
@@ -81,12 +79,10 @@ export function NowPlayingModal({
       shuffle: s.shuffle,
       repeat: s.repeat,
       favorites: s.favorites,
-      playbackRate: rateOf(s),
       spectrumBarsOn: s.showSpectrum,
       lyricsColumnOn: s.showLyrics,
       compactMode: s.compactMode,
       setIsPlaying: s.setIsPlaying,
-      setPlaybackRate: s.setPlaybackRate,
       toggleFavorite: s.toggleFavorite,
       nextTrack: s.nextTrack,
       prevTrack: s.prevTrack,
@@ -102,6 +98,7 @@ export function NowPlayingModal({
 
   const lyrics = useLyrics(currentTrack);
   const online = useOnline();
+  const phone = usePhone();
   // Videos come from the computer: none with Offline Only on.
   const hasVideo = usePlayerStore((s) => !s.offlineOnly) && Boolean(currentTrack && (!currentTrack.source || currentTrack.source === "youtube"));
   const showVideo = useUiStore((s) => s.videoOn) && hasVideo;
@@ -371,6 +368,7 @@ export function NowPlayingModal({
           </div>
 
           <div
+            className="fs-info"
             style={{
               position: "relative",
               zIndex: 3,
@@ -509,63 +507,11 @@ export function NowPlayingModal({
               </div>
             </div>
 
-            <VolumePill />
+            {/* A phone's own buttons set the loudness. */}
+            {!HANDHELD && <VolumePill />}
 
-            {/* Playback speed (Apple Music / podcast style) */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "6px",
-                flexWrap: "wrap",
-              }}
-            >
-              {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
-                <button
-                  key={rate}
-                  onClick={() => setPlaybackRate(rate)}
-                  className={`btn-glass ${
-                    playbackRate === rate ? "btn-glass-active" : ""
-                  }`}
-                  aria-label={tr("Playback speed {rate}x", { rate })}
-                  title={currentTrack?.source === "podcast" ? tr("Speed, remembered for this show or book") : tr("Playback speed")}
-                  style={{
-                    padding: "4px 10px",
-                    borderRadius: "999px",
-                    fontSize: "0.7rem",
-                    fontWeight: 700,
-                    fontVariantNumeric: "tabular-nums",
-                    opacity: playbackRate === rate ? 1 : 0.72,
-                  }}
-                >
-                  {rate === 1 ? "1×" : `${rate}×`}
-                </button>
-              ))}
-              {currentTrack && currentTrack.source !== "radio" && (
-                <button
-                  onClick={bookmarkNow}
-                  className="btn-glass"
-                  title={tr("Save this moment (B). You will find it in Library.")}
-                  style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "0.7rem", fontWeight: 700 }}
-                >
-                  {tr("Bookmark")}
-                </button>
-              )}
-              {currentTrack && currentTrack.source !== "radio" && <LoopButton track={currentTrack} />}
-              {/* Songs only: talk, books and radio have no words to show. */}
-              {currentTrack && !spoken && currentTrack.source !== "radio" && (
-                <button
-                  onClick={() => usePlayerStore.getState().toggleShowLyrics()}
-                  className={`btn-glass ${lyricsColumnOn ? "btn-glass-active" : ""}`}
-                  aria-pressed={lyricsColumnOn}
-                  title={tr("Show or hide the lyrics (Y)")}
-                  style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "0.7rem", fontWeight: 700 }}
-                >
-                  {tr("Lyrics")}
-                </button>
-              )}
-            </div>
+            {/* On a phone these are in the FX panel. */}
+            {!phone && <PlaybackExtras />}
           </div>
 
           {showLyrics && currentTrack && <LyricsPanel key={currentTrack.id} track={currentTrack} lyrics={lyrics} />}

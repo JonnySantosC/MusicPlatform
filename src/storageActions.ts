@@ -1,6 +1,6 @@
 // Freeing space and starting afresh, from Settings and the Downloaded page.
 import { emptyLibrary, usePlayerStore } from "./store/player";
-import { cancelDownloadMany, forgetQueued, removeOffline } from "./offline";
+import { cancelDownloadMany, downloadedByOthers, forgetQueued, removeOffline } from "./offline";
 import { keepsPhoneCopies, loadPhoneList, phoneSize } from "./phoneStore";
 import { LIBRARY_KEY, readRegistry, scoped } from "./profiles";
 import { askReset } from "./reset";
@@ -48,8 +48,10 @@ export async function deleteAllDownloads(): Promise<{ removed: number; failed: n
     playlists: s.playlists.map((p) => (p.keep ? { ...p, keep: false } : p)),
   }));
   const { ids } = await myDownloads();
+  // Every other user's library is read once, not once for each file.
+  const others = downloadedByOthers();
   let failed = 0;
-  for (const id of ids) if (!(await removeOffline(id))) failed += 1;
+  for (const id of ids) if (!(await removeOffline(id, others))) failed += 1;
   return { removed: ids.length - failed, failed };
 }
 

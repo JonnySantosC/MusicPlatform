@@ -32,12 +32,13 @@ export class UIBackgroundRender extends BaseBackgroundRender {
 
     if (!this.ctx) return;
 
-    if (this.dirty || (!this.isPaused && this.shouldRender(now))) {
-      this.renderCallback(this.ctx, now);
-      this.dirty = false;
-    }
-
+    // Asked for first: a frame that fails must not be the last one.
     if (!this.isPaused) this.rafId = window.requestAnimationFrame(this.tick);
+
+    if (this.dirty || (!this.isPaused && this.shouldRender(now))) {
+      this.dirty = false;
+      this.renderCallback(this.ctx, now);
+    }
   };
 
   invalidate() {

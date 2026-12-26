@@ -77,6 +77,7 @@ export function Visualizer(props: Props) {
     let shown = live.current.scene;
     // A new scene fades in rather than jumping.
     let fade = 0;
+    let painted = "";
     // Time spent hidden does not count as slowness.
     const onVisible = () => {
       last = performance.now();
@@ -157,16 +158,22 @@ export function Visualizer(props: Props) {
       // Dimmed behind the app (more so on a phone), clear in full screen.
       const quiet = Math.min(0.95, (window.innerWidth < 900 ? 0.3 : 0.4) * behind);
       fade = Math.min(1, fade + dt * 1.8);
-      canvas.style.opacity = ((quiet + (1 - quiet) * motion.full) * fade).toFixed(3);
+      const opacity = ((quiet + (1 - quiet) * motion.full) * fade).toFixed(3);
+      if (opacity !== painted) canvas.style.opacity = painted = opacity;
     };
     frame = requestAnimationFrame(draw);
 
     const onLost = (e: Event) => {
       e.preventDefault();
       lost = true;
+      cancelAnimationFrame(frame);
     };
     const onRestored = () => {
       lost = !setUp();
+      if (lost) return;
+      cancelAnimationFrame(frame);
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
     };
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);

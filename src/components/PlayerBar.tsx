@@ -30,6 +30,7 @@ import { ArtistLink, Quality } from "./SongActions";
 import { songMenu } from "../songMenu";
 import { MoreButton } from "./SongActions";
 import { tr } from "../i18n";
+import { HANDHELD } from "../platform";
 
 interface PlayerBarProps {
   onExpand: () => void;
@@ -392,19 +393,21 @@ export function PlayerBar({
             >
               <Activity size={14} /> <span className="beat-word">{tr("Beat")}</span>
             </button>
-            <div className="player-bar-extra volume-control" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <Volume2 size={17} style={{ opacity: 0.85 }} />
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={volume}
-                aria-label={tr("Volume")}
-                onChange={(e) => setVolume(Number(e.target.value))}
-                style={{ width: "clamp(54px, 4.8vw, 92px)" }}
-              />
-            </div>
+            {!HANDHELD && (
+              <div className="player-bar-extra volume-control" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <Volume2 size={17} style={{ opacity: 0.85 }} />
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={volume}
+                  aria-label={tr("Volume")}
+                  onChange={(e) => setVolume(Number(e.target.value))}
+                  style={{ width: "clamp(54px, 4.8vw, 92px)" }}
+                />
+              </div>
+            )}
             <button
               onClick={onExpand}
               className="btn-glass dock-extra"

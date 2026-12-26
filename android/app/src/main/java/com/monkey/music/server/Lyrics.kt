@@ -211,7 +211,7 @@ fun captionsToLrc(data: JSONObject): String? {
 }
 
 class Lyrics(private val web: Web, private val downloader: Downloader) {
-    private val pool = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
+    private val pool = Executors.newFixedThreadPool(8) { Thread(it).apply { isDaemon = true } }
     /** Kept for an hour: captions can be added or corrected. */
     private val captioned = ConcurrentHashMap<String, Pair<Long, JSONObject>>()
 

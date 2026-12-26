@@ -19,6 +19,9 @@ const desktopGradientDefaults = [
 ];
 
 const FLOW_SPEED = 0.8;
+/** How much smaller the plain fallback draws its layers before stretching them. */
+const SHRINK = 4;
+const BLUR = 35;
 
 const calculateTransform = (layer: FlowingLayer, elapsed: number) => {
   const progress =
@@ -55,6 +58,7 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
     UIBackgroundRender | WebWorkerBackgroundRender | null
   >(null);
   const layersRef = useRef<FlowingLayer[]>([]);
+  const smallRef = useRef<HTMLCanvasElement | null>(null);
   const isPlayingRef = useRef(isPlaying);
   const beatRef = useRef(enableBeat);
   /** The animation's own clock, which only runs while music does. */
@@ -149,27 +153,39 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
         return;
       }
 
+      const small = (smallRef.current ??= document.createElement("canvas"));
+      const w = Math.ceil(width / SHRINK);
+      const h = Math.ceil(height / SHRINK);
+      if (small.width !== w || small.height !== h) {
+        small.width = w;
+        small.height = h;
+      }
+      const sctx = small.getContext("2d");
+      if (!sctx) return;
+      sctx.fillStyle = "#000";
+      sctx.fillRect(0, 0, w, h);
       layersRef.current.forEach((layer, index) => {
         const transform = calculateTransform(layer, elapsed * FLOW_SPEED);
-        ctx.save();
-        ctx.translate(width / 2, height / 2);
-        ctx.rotate(transform.rotation);
-        ctx.scale(transform.scale, transform.scale);
-        ctx.translate(width * transform.x, height * transform.y);
-        ctx.globalCompositeOperation = "screen";
-        ctx.globalAlpha = 0.5 + index * 0.05;
-        ctx.filter = "blur(35px)";
-        const drawWidth = width * 1.5;
-        const drawHeight = height * 1.5;
-        ctx.drawImage(
+        sctx.save();
+        sctx.translate(w / 2, h / 2);
+        sctx.rotate(transform.rotation);
+        sctx.scale(transform.scale, transform.scale);
+        sctx.translate(w * transform.x, h * transform.y);
+        sctx.globalCompositeOperation = "screen";
+        sctx.globalAlpha = 0.5 + index * 0.05;
+        sctx.filter = `blur(${BLUR / SHRINK}px)`;
+        const drawWidth = w * 1.5;
+        const drawHeight = h * 1.5;
+        sctx.drawImage(
           layer.image,
           -drawWidth / 2,
           -drawHeight / 2,
           drawWidth,
           drawHeight,
         );
-        ctx.restore();
+        sctx.restore();
       });
+      ctx.drawImage(small, 0, 0, width, height);
     },
     [loading],
   );
@@ -265,7 +281,8 @@ const FluidBackground: React.FC<FluidBackgroundProps> = ({
     const renderCallback = drawnLayout
       ? renderMobileFrame
       : renderGradientFrame;
-    const uiRenderer = new UIBackgroundRender(canvas, renderCallback);
+    // The drift is slow: 30 frames a second is plenty.
+    const uiRenderer = new UIBackgroundRender(canvas, renderCallback, 30);
     uiRenderer.resize(window.innerWidth, window.innerHeight);
     // The desktop gradient never moves: it is drawn once per change.
     uiRenderer.setPaused(!drawnLayout || !activeRef.current || !isPlayingRef.current);

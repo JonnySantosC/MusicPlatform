@@ -48,14 +48,23 @@ export function restore(storage: Storage, copy: unknown): boolean {
   return put;
 }
 
-let sent = "";
+/** What the copy last took in: each key with its saved text. */
+let sent = new Map<string, string | null>();
+
+/** Comparing the texts costs far less than packing them all up again. */
+function changed(storage: Storage): Map<string, string | null> | null {
+  const now = new Map(Object.keys(storage).filter(inCopy).map((k) => [k, storage.getItem(k)]));
+  return now.size === sent.size && [...now].every(([k, v]) => sent.get(k) === v) ? null : now;
+}
+
 async function send() {
-  const now = snapshot(window.localStorage);
-  if (!now || now === sent) return;
+  const seen = changed(window.localStorage);
+  const now = seen && snapshot(window.localStorage);
+  if (!seen || !now) return;
   try {
     const res = await fetch(ADDRESS, { method: "POST", headers: { "Content-Type": "application/json" }, body: now });
     if (res.ok) {
-      sent = now;
+      sent = seen;
       kept = true;
     }
   } catch {

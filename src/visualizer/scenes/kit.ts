@@ -160,6 +160,11 @@ export function feed(gl: WebGLRenderingContext, from: WebGLBuffer, sizes: number
   }
 }
 
+const PLAIN: [Vec3, Vec3] = [
+  [1, 1, 1],
+  [1, 1, 1],
+];
+
 /** The uniforms every scene has. */
 export function shared(gl: WebGLRenderingContext, p: Program, frame: Frame) {
   gl.useProgram(p.linked);
@@ -171,10 +176,7 @@ export function shared(gl: WebGLRenderingContext, p: Program, frame: Frame) {
   gl.uniform1f(p.at("uBeat"), frame.beat);
   gl.uniform1fv(p.at("uBands[0]"), frame.bands);
   gl.uniform2f(p.at("uRes"), frame.width, frame.height);
-  const [a, b] = frame.tint ?? [
-    [1, 1, 1],
-    [1, 1, 1],
-  ];
+  const [a, b] = frame.tint ?? PLAIN;
   gl.uniform1f(p.at("uTint"), frame.tint ? 1 : 0);
   gl.uniform3f(p.at("uA"), a[0], a[1], a[2]);
   gl.uniform3f(p.at("uB"), b[0], b[1], b[2]);

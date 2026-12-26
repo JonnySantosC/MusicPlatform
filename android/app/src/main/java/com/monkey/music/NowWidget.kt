@@ -12,7 +12,7 @@ import android.widget.RemoteViews
 /** The home screen widget: what is playing, with previous, play and next. */
 class NowWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        refresh(context, null)
+        refresh(context, PlaybackService.cover)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -45,8 +45,13 @@ class NowWidget : AppWidgetProvider() {
                 if (state.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
             )
             if (cover != null && running) {
-                // Widgets have a small size limit for pictures.
-                views.setImageViewBitmap(R.id.widget_cover, Bitmap.createScaledBitmap(cover, 128, 128, true))
+                // Widgets have a small size limit for pictures. Its shape is kept:
+                // the widget trims what does not fit.
+                val longest = maxOf(cover.width, cover.height)
+                views.setImageViewBitmap(
+                    R.id.widget_cover,
+                    Bitmap.createScaledBitmap(cover, maxOf(1, cover.width * 128 / longest), maxOf(1, cover.height * 128 / longest), true),
+                )
             } else {
                 views.setImageViewResource(R.id.widget_cover, R.mipmap.ic_launcher)
             }

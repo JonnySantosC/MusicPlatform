@@ -74,7 +74,8 @@ function Feed() {
     if (busy.current) return;
     busy.current = true;
     setAsking(true);
-    const more = await moreSongs(shown, round.current++);
+    let more: Track[] = [];
+    for (let tries = 0; tries < 3 && !more.length; tries++) more = await moreSongs(shown, round.current++);
     // Only a real addition changes the list: an empty answer must not ask again.
     if (more.length) setSongs((now) => [...now, ...more.filter((t) => !now.some((n) => n.id === t.id))]);
     setAsking(false);
@@ -113,7 +114,8 @@ function Feed() {
 
   useEffect(() => {
     if (!url) return;
-    const ready = ahead.current?.dataset.url === url ? ahead.current : null;
+    // One that failed while waiting has had its error event already: a new one is asked for.
+    const ready = ahead.current?.dataset.url === url && !ahead.current.error ? ahead.current : null;
     const el = ready ?? new Audio(url);
     // Swiped somewhere else: what was fetched ahead is not wanted now.
     if (!ready) release(ahead.current);

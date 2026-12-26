@@ -23,12 +23,15 @@ let timer: number | null = null;
 const fromGuests = new Set<string>();
 /** The last guest song received, so the server can let it go. */
 let got = 0;
+/** Counts Jams, so an answer on its way for an ended one is let go. */
+let session = 0;
 
 function clear() {
   if (timer !== null) window.clearTimeout(timer);
   timer = null;
   fromGuests.clear();
   got = 0;
+  session++;
   window.sessionStorage.removeItem(HOST_FLAG);
   useUiStore.getState().setJam(null);
 }
@@ -56,6 +59,7 @@ async function sync() {
   const state = usePlayerStore.getState();
   const current = state.tracks[state.currentIndex];
   const brief = (t: Track) => ({ title: t.title, artist: t.artist });
+  const mine = session;
   try {
     const res = await fetch("/api/jam/sync", {
       method: "POST",
@@ -67,7 +71,7 @@ async function sync() {
       }),
     });
     const data = await res.json();
-    if (!useUiStore.getState().jam) return; // ended while waiting
+    if (mine !== session || !useUiStore.getState().jam) return; // ended while waiting
     if (data.active === false) {
       clear();
       pushToast(tr("The Jam ended because the server restarted."), "warn");
@@ -81,7 +85,7 @@ async function sync() {
   } catch {
     // The server is briefly away: try again on the next turn.
   }
-  if (useUiStore.getState().jam) {
+  if (mine === session && useUiStore.getState().jam) {
     if (timer !== null) window.clearTimeout(timer);
     timer = window.setTimeout(sync, 2000);
   }
@@ -90,6 +94,7 @@ async function sync() {
 function begin(url: string) {
   window.sessionStorage.setItem(HOST_FLAG, "1");
   got = 0;
+  session++;
   useUiStore.getState().setJam({ url, added: [] });
   void sync();
 }

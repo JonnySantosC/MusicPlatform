@@ -128,6 +128,8 @@ class ServerTest {
                 assertTrue(String(first).startsWith("HTTP/1.1 200"))
             }
         }
+        // Open files can only be counted this way on Linux.
+        org.junit.Assume.assumeTrue(java.io.File("/proc/self/fd").isDirectory)
         fun held() = java.io.File("/proc/self/fd").listFiles().orEmpty().count {
             runCatching { java.nio.file.Files.readSymbolicLink(it.toPath()).toString() == song.canonicalPath }.getOrDefault(false)
         }

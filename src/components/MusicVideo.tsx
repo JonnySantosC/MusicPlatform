@@ -8,6 +8,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
 import { pushToast } from "../utils/toast";
+import { onMobileData } from "../dataSaver";
 import { tr } from "../i18n";
 
 export function MusicVideo({ id, title }: { id: string; title: string }) {
@@ -60,7 +61,8 @@ export function MusicVideo({ id, title }: { id: string; title: string }) {
         muted
         playsInline
         disablePictureInPicture
-        preload="auto"
+        // On mobile data only what is being watched is fetched.
+        preload={onMobileData() ? "metadata" : "auto"}
         onLoadedData={() => setReady(true)}
         onError={() => {
           useUiStore.getState().setVideoOn(false);

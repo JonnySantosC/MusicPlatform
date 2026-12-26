@@ -40,6 +40,14 @@ async function health() {
   }
 }
 
+/** Could the server take the port itself? */
+const canListen = () =>
+  new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen({ port: PORT, host: "127.0.0.1", exclusive: true }, () => probe.close(() => resolve(true)));
+  });
+
 const portBusy = () =>
   new Promise((resolve) => {
     const socket = net.connect({ host: "127.0.0.1", port: PORT });
@@ -47,7 +55,9 @@ const portBusy = () =>
       socket.destroy();
       resolve(busy);
     };
-    socket.setTimeout(800, () => done(false));
+    // No answer either way: Windows is slow to refuse, and a full queue never
+    // answers. Trying to take the port tells them apart.
+    socket.setTimeout(800, () => void canListen().then((free) => done(!free)));
     socket.once("connect", () => done(true));
     socket.once("error", () => done(false));
   });
@@ -95,7 +105,10 @@ async function startServer() {
   });
   server.unref();
   fs.closeSync(log);
-  for (let i = 0; i < 80; i++) {
+  // A first start can be slow while a virus scanner looks at it: it is given a
+  // minute, unless it has already given up by itself.
+  const until = Date.now() + 60_000;
+  while (Date.now() < until && server.exitCode === null) {
     if (await health()) return;
     await sleep(250);
   }
@@ -136,6 +149,15 @@ function openWindow() {
 
 const running = await health();
 if (args.has("--stop")) {
+  if (running && !running.pid) {
+    explain(
+      say(
+        "This copy of Monkey Music could not be stopped. Restarting the computer stops it.",
+        "No se pudo detener esta copia de Monkey Music. Reiniciar la computadora la detiene."
+      )
+    );
+    process.exit(1);
+  }
   if (running?.pid) {
     try {
       killServer(running.pid);

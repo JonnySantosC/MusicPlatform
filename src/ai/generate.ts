@@ -63,8 +63,18 @@ export function pickGeminiModel(models: { name: string; supportedGenerationMetho
     usable.find((n) => n === "gemini-flash-latest") ??
     usable
       .filter((n) => /^gemini-[\d.]+-flash(-lite)?$/.test(n))
-      .sort((a, b) => parseFloat(b.slice(7)) - parseFloat(a.slice(7)) || a.length - b.length)[0]
+      .sort((a, b) => newer(b, a) || a.length - b.length)[0]
   );
+}
+
+/** Compares versions number by number: 2.10 comes after 2.5. */
+function newer(a: string, b: string): number {
+  const [x, y] = [a, b].map((name) => name.split("-")[1].split(".").map(Number));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const gap = (x[i] || 0) - (y[i] || 0);
+    if (gap) return gap;
+  }
+  return 0;
 }
 
 async function fromGemini(key: string, text: string, signal?: AbortSignal): Promise<Suggestion[]> {
@@ -112,7 +122,7 @@ async function fromDevice(text: string): Promise<Suggestion[]> {
 async function search(query: string, signal?: AbortSignal): Promise<Track[]> {
   const res = await fetchWithin(60_000, `/api/search?q=${encodeURIComponent(query)}`, { signal });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || tr("Search failed."));
+  if (!res.ok || !Array.isArray(data?.results)) throw new Error(data?.error || tr("Search failed."));
   // Single songs only: searches also return hour-long mixes.
   return (data.results as Track[]).filter((t) => !t.duration || (t.duration >= 60 && t.duration <= 720));
 }

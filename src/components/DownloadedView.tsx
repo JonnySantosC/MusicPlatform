@@ -131,19 +131,21 @@ export function DownloadedView() {
 
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
-  const found = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
   const [order, setOrder] = useState<"saved" | "title" | "artist" | "size">("saved");
   // Books stay together at the end, in chapter order.
-  const shown = [
-    ...found
-      .filter((r) => !isChapter(r.track))
-      .sort((a, b) =>
-        order === "saved" ? (b.file.modified ?? 0) - (a.file.modified ?? 0)
-        : order === "size" ? b.file.size - a.file.size
-        : a.track[order].localeCompare(b.track[order])
-      ),
-    ...found.filter((r) => isChapter(r.track)),
-  ];
+  const shown = useMemo(() => {
+    const found = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
+    return [
+      ...found
+        .filter((r) => !isChapter(r.track))
+        .sort((a, b) =>
+          order === "saved" ? (b.file.modified ?? 0) - (a.file.modified ?? 0)
+          : order === "size" ? b.file.size - a.file.size
+          : a.track[order].localeCompare(b.track[order])
+        ),
+      ...found.filter((r) => isChapter(r.track)),
+    ];
+  }, [rows, typed, order]);
   const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
   const chapters = rows.filter((r) => isChapter(r.track)).length;
   const songCount = rows.length - chapters;

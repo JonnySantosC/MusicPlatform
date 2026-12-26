@@ -28,13 +28,15 @@ LangString OpenIt ${LANG_ENGLISH} "Open Monkey Music"
 LangString OpenIt ${LANG_SPANISH} "Abrir Monkey Music"
 LangString StopIt ${LANG_ENGLISH} "Stop Monkey Music"
 LangString StopIt ${LANG_SPANISH} "Detener Monkey Music"
+LangString StillOpen ${LANG_ENGLISH} "Monkey Music is still running. Close it (or restart the computer), then press Retry."
+LangString StillOpen ${LANG_SPANISH} "Monkey Music sigue abierto. Ciérralo (o reinicia la computadora) y pulsa Reintentar."
 
 ; Removes the program installed under the app's earlier name, so the two never
 ; fight over the same port. Its downloads folder is left alone.
 !macro RemoveOldName
   StrCpy $0 "$LOCALAPPDATA\Programs\AuraMusic"
   IfFileExists "$0\app\start.mjs" 0 +2
-    nsExec::Exec '"$0\runtime\node.exe" "$0\app\start.mjs" --stop'
+    nsExec::Exec /TIMEOUT=20000 '"$0\runtime\node.exe" "$0\app\start.mjs" --stop'
   RMDir /r "$0\app"
   RMDir /r "$0\runtime"
   RMDir /r "$0\bin"
@@ -46,9 +48,26 @@ LangString StopIt ${LANG_SPANISH} "Detener Monkey Music"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\AuraMusic"
 !macroend
 
-!macro StopServer
-  IfFileExists "$INSTDIR\app\start.mjs" 0 +2
-    nsExec::Exec '"$INSTDIR\runtime\node.exe" "$INSTDIR\app\start.mjs" --stop'
+; Stops the server, then makes sure nothing still holds the program: otherwise
+; half of it would be replaced. WHEN is only there to name the labels apart.
+!macro StopServer WHEN
+  StrCpy $2 0
+  IfFileExists "$INSTDIR\app\start.mjs" 0 check_${WHEN}
+    nsExec::Exec /TIMEOUT=20000 '"$INSTDIR\runtime\node.exe" "$INSTDIR\app\start.mjs" --stop'
+    Pop $1
+  check_${WHEN}:
+  ClearErrors
+  Delete "$INSTDIR\runtime\node.exe"
+  IfErrors 0 free_${WHEN}
+    ; A program takes a moment to let go after being ended: ten seconds are allowed.
+    IntOp $2 $2 + 1
+    IntCmp $2 20 ask_${WHEN} 0 ask_${WHEN}
+    Sleep 500
+    Goto check_${WHEN}
+  ask_${WHEN}:
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(StillOpen)" /SD IDCANCEL IDRETRY check_${WHEN}
+    Abort
+  free_${WHEN}:
 !macroend
 
 Function OpenApp
@@ -57,7 +76,7 @@ FunctionEnd
 
 Section
   ; A running copy would keep its files locked.
-  !insertmacro StopServer
+  !insertmacro StopServer install
   !insertmacro RemoveOldName
   RMDir /r "$INSTDIR\app"
   SetOutPath "$INSTDIR"
@@ -80,12 +99,17 @@ Section
 SectionEnd
 
 Section "Uninstall"
-  !insertmacro StopServer
+  !insertmacro StopServer uninstall
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\runtime"
   RMDir /r "$INSTDIR\bin"
   ; The quicker copy of yt-dlp the app fetched for itself.
   RMDir /r "$LOCALAPPDATA\MonkeyMusic\.yt-dlp-fast"
+  ; Notes the app made about itself. browser.txt stays: your library is kept by
+  ; that browser, and a reinstall must open the same one.
+  Delete "$LOCALAPPDATA\MonkeyMusic\server.log"
+  Delete "$LOCALAPPDATA\MonkeyMusic\yt-dlp-checked.txt"
+  Delete "$LOCALAPPDATA\MonkeyMusic\problem.html"
   Delete "$INSTDIR\monkey.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

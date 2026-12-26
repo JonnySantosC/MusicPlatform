@@ -33,6 +33,7 @@ export function pushToast(
   emit();
   // Leave time to reach an Undo button.
   window.setTimeout(() => dismissToast(item.id), action ? 6000 : 2600);
+  return item.id;
 }
 
 export const pushUndo = (text: string, undo: () => void) =>

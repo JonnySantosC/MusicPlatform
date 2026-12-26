@@ -11,6 +11,9 @@ import { pushUndo } from "../utils/toast";
 import { tr, trn } from "../i18n";
 import { warmFirst } from "../warm";
 
+const NONE_PLAYED: Record<string, { count: number }> = {};
+const NO_HISTORY: { id: string; at: number }[] = [];
+
 export function LikedView() {
   const {
     favoriteTracks,
@@ -42,8 +45,10 @@ export function LikedView() {
   const [sort, setSort] = useState<SongSort>("custom");
   // What is on screen is also what plays.
   const typed = useDeferredValue(query);
-  const playCounts = usePlayerStore((s) => s.playCounts);
-  const history = usePlayerStore((s) => s.playHistory);
+  // Followed only while the order comes from them: otherwise every counted play
+  // would redraw the whole list.
+  const playCounts = usePlayerStore((s) => (sort === "plays" ? s.playCounts : NONE_PLAYED));
+  const history = usePlayerStore((s) => (sort === "recent" ? s.playHistory : NO_HISTORY));
   const likedTracks = useMemo(
     () => arrange(allLiked, typed, sort, songScores(sort, playCounts, history)),
     [allLiked, typed, sort, playCounts, history]

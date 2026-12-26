@@ -66,6 +66,7 @@ export function ArtistView() {
       .then(async (res) => {
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error(data?.error || tr("Search failed."));
+        if (controller.signal.aborted) return;
         const all: Track[] = data?.results ?? [];
         const own = all.filter((t) => {
           const other = artistKey(t.artist);
@@ -86,14 +87,15 @@ export function ArtistView() {
 
   // Results for the previous artist are ignored while the new ones load.
   const current = found?.key === key ? found : null;
-  const mine = new Set(yours.map((t) => t.id));
-  const others = (current?.tracks ?? []).filter((t) => !mine.has(t.id));
+  const others = useMemo(() => {
+    const mine = new Set(yours.map((t) => t.id));
+    return (current?.tracks ?? []).filter((t) => !mine.has(t.id));
+  }, [yours, current]);
   // The artist's picture does not change with the order of the songs.
   const face = (yours[0] ?? others[0])?.coverUrl;
   const sort = useSorting("artist", SORTS);
-  const inOrder = (tracks: Track[]) => turned(arrange(tracks, "", sort.by), sort.reverse);
-  const own = inOrder(yours);
-  const more = inOrder(others);
+  const own = useMemo(() => turned(arrange(yours, "", sort.by), sort.reverse), [yours, sort.by, sort.reverse]);
+  const more = useMemo(() => turned(arrange(others, "", sort.by), sort.reverse), [others, sort.by, sort.reverse]);
   const everything = [...own, ...more];
 
   const play = (list: Track[], start = 0) => {

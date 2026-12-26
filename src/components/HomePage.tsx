@@ -158,7 +158,20 @@ export function HomePage({ isMobile }: { isMobile: boolean }) {
 
       {currentTrack ? (
         <section className={`home-now ${panel}`}>
-          <img src={currentTrack.coverUrl} alt={currentTrack.title} onClick={() => setNowPlayingOpen(true)} />
+          <img
+            src={currentTrack.coverUrl}
+            alt={currentTrack.title}
+            role="button"
+            tabIndex={0}
+            onClick={() => setNowPlayingOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              // Not also play or pause.
+              e.stopPropagation();
+              setNowPlayingOpen(true);
+            }}
+          />
           <div className="home-now-text">
             <div className="home-now-state">{isPlaying ? tr("PLAYING NOW") : tr("PAUSED")}</div>
             <h2>{currentTrack.title}</h2>

@@ -8,6 +8,7 @@ import { audioEngine } from "./audio/audioEngine";
 import { rateOf } from "./speed";
 import { isAndroidApp } from "./android";
 import { pushToast } from "./utils/toast";
+import { fetchWithin } from "./utils/apiFetch";
 import { tr } from "./i18n";
 
 export type Order =
@@ -21,8 +22,11 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =
 
 const wait = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
 
+// A computer that has gone quiet must not leave a button waiting for minutes.
+const ANSWER_WITHIN = 10_000;
+
 const post = (action: string, body: unknown) =>
-  fetch(`/api/connect/${action}`, {
+  fetchWithin(ANSWER_WITHIN, `/api/connect/${action}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -220,7 +224,7 @@ const heard = (player: RemotePlayer | null) => player && { ...player, heard: Dat
 
 async function look() {
   // The queue is only worth its data while the window is showing it.
-  const res = await fetch(`/api/connect/state${useUiStore.getState().remoteOpen ? "?full=1" : ""}`);
+  const res = await fetchWithin(ANSWER_WITHIN, `/api/connect/state${useUiStore.getState().remoteOpen ? "?full=1" : ""}`);
   const data: { player: RemotePlayer | null } = await res.json();
   if (res.ok) useUiStore.getState().setRemote({ player: heard(data.player) });
 }

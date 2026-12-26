@@ -5,6 +5,8 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -61,9 +63,25 @@ class PhoneMusic(private val context: Context) : DeviceMusic {
         }.getOrNull()
     }
 
+    private fun embedded(source: Uri): ByteArray? = runCatching {
+        val reader = MediaMetadataRetriever()
+        try {
+            reader.setDataSource(context, source)
+            val data = reader.embeddedPicture ?: return@runCatching null
+            val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, size)
+            var step = 1
+            while (maxOf(size.outWidth, size.outHeight) / (step * 2) >= 300) step *= 2
+            val picture = BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = step }) ?: return@runCatching null
+            ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+        } finally {
+            reader.release()
+        }
+    }.getOrNull()
+
     override fun cover(id: String): ByteArray? {
         val source = uri(id)?.takeIf { allowed() } ?: return null
-        if (Build.VERSION.SDK_INT < 29) return null
+        if (Build.VERSION.SDK_INT < 29) return embedded(source)
         return runCatching {
             val picture = context.contentResolver.loadThumbnail(source, Size(300, 300), null)
             ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()

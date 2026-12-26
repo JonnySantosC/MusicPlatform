@@ -28,7 +28,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
     "externalBin": ["binaries/monkey-server"],
     "resources": {
       "binaries/yt-dlp.exe": "yt-dlp.exe",

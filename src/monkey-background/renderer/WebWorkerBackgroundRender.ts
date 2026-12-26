@@ -36,6 +36,8 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
   private unlisten: (() => void) | null = null;
   private beat = false;
   private playing = false;
+  /** The cover last asked for, so that asking again does not fetch it again. */
+  private cover: string | null = null;
 
   /** Called once if the worker cannot draw, so something else can. */
   private readonly onFailure: () => void;
@@ -92,6 +94,7 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
     this.request++;
     this.controller?.abort();
     this.controller = null;
+    this.cover = null;
     this.unlisten?.();
     this.unlisten = null;
     if (!worker) return;
@@ -148,8 +151,9 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
     const enabled = this.beat && this.playing && !this.isPaused && !!this.worker;
     if (enabled === !!this.unlisten) return;
     this.unlisten?.();
-    this.unlisten = enabled ? subscribeAudioLevel((value) => {
-      this.worker?.postMessage({ type: "audio", ...value });
+    // Only what the worker reads: the spectrum would be copied for nothing.
+    this.unlisten = enabled ? subscribeAudioLevel(({ level, bass, onset }) => {
+      this.worker?.postMessage({ type: "audio", level, bass, onset });
     }) : null;
   }
 
@@ -165,7 +169,8 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
    */
   async setCoverImage(url: string) {
     const worker = this.worker;
-    if (!worker) return;
+    if (!worker || url === this.cover) return;
+    this.cover = url;
     const request = ++this.request;
     this.controller?.abort();
     this.controller = new AbortController();
@@ -193,6 +198,7 @@ export class WebWorkerBackgroundRender extends BaseBackgroundRender {
       if (error instanceof DOMException && error.name === "AbortError") return;
       console.warn("Failed to load cover image for worker renderer", error);
       if (this.worker === worker && this.request === request) {
+        this.cover = null; // may be asked for again
         worker.postMessage({ type: "clearCover" });
       }
     }

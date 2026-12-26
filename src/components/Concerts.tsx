@@ -34,7 +34,7 @@ export function Concerts({ artist }: { artist: string }) {
       .then(async (res) => {
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error(data?.error || tr("Concert listings are unavailable."));
-        setResult({ artist, events: data.events });
+        if (!controller.signal.aborted) setResult({ artist, events: data.events });
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
