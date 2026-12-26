@@ -647,6 +647,19 @@ html:has(.now-playing-shell) {
   font-weight: 800;
   color: #ffffff;
 }
+/* Words of the line still to be sung. */
+.lyric-word {
+  opacity: 0.45;
+  transition: opacity 180ms linear;
+}
+.lyric-word.lit {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyric-word {
+    transition: none;
+  }
+}
 
 @media (max-width: 1180px) {
   .now-playing-center,

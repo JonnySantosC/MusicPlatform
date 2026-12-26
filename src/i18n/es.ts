@@ -1143,6 +1143,8 @@ export const es = {
   "Internet Archive search failed.": "La búsqueda en Internet Archive falló.",
   "Invalid chapter": "Capítulo no válido",
   "Invalid episode": "Episodio no válido",
+  "Word-by-word lyrics": "Letra palabra por palabra",
+  "Words light up as the line is sung": "Las palabras se iluminan mientras se cantan",
   "Invalid cover id": "Identificador de portada no válido",
   "Invalid id": "Identificador no válido",
   "Invalid offline id": "Identificador de descarga no válido",

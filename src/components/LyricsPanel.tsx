@@ -8,6 +8,7 @@ import { audioEngine } from "../audio/audioEngine";
 import { offsetFor, useActiveLyric, type LyricLine, type Lyrics } from "../lyrics";
 import { translateLyrics } from "../translate";
 import { drawLyricCard } from "../utils/lyricImage";
+import { sungFor, wordsLit } from "../lyricWords";
 import { saveCanvas } from "../utils/recapImage";
 import { artistName } from "../store/blocking";
 import { pushToast } from "../utils/toast";
@@ -17,6 +18,7 @@ import { tr } from "../i18n";
 export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics }) {
   const { lines, timed, trusted, offset, versionId } = lyrics;
   const setOffset = usePlayerStore((s) => s.setLyricOffset);
+  const byWord = usePlayerStore((s) => s.wordLyrics);
   const active = useActiveLyric(lyrics, track.id);
   // The next line tapped is the one being sung now.
   const [syncing, setSyncing] = useState(false);
@@ -119,7 +121,7 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
             {...(line.time === null ? {} : { role: "button", tabIndex: i === tabStop ? 0 : -1, onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => onLineKey(e, line) })}
             title={line.time === null ? undefined : tapToSync ? tr("I am hearing this line") : tr("Jump to {value}", { value: formatTime(line.time) })}
           >
-            {line.text}
+            {byWord && i === active && line.time !== null ? <Words lines={lines} at={i} offset={offset} /> : line.text}
             {translated?.[i] && translated[i] !== line.text && <div className="lyric-translation">{translated[i]}</div>}
           </div>
           )
@@ -182,6 +184,29 @@ export function LyricsPanel({ track, lyrics }: { track: Track; lyrics: Lyrics })
         </button>
       </div>
     </div>
+  );
+}
+
+/** The line being sung, its words lit as it goes. */
+function Words({ lines, at, offset }: { lines: LyricLine[]; at: number; offset: number }) {
+  const { text, time } = lines[at];
+  // Words with the spaces between them, so the line wraps as before.
+  const parts = text.split(/(\s+)/);
+  const words = parts.filter((part) => part.trim());
+  const length = sungFor(lines, at);
+  const lit = usePlayerStore((s) => wordsLit(words, s.progress + 0.15 + offset - (time ?? 0), length));
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (!part.trim()) return part;
+        const nth = parts.slice(0, i).filter((p) => p.trim()).length;
+        return (
+          <span key={i} className={`lyric-word ${nth < lit ? "lit" : ""}`}>
+            {part}
+          </span>
+        );
+      })}
+    </>
   );
 }
 

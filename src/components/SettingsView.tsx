@@ -39,6 +39,7 @@ export function SettingsView() {
   const {
     showSpectrum,
     showLyrics,
+    wordLyrics,
     lyricSize,
     setLyricSize,
     iosLiquidGlass,
@@ -72,6 +73,7 @@ export function SettingsView() {
     toggleMonoAudio,
     toggleShowSpectrum,
     toggleShowLyrics,
+    toggleWordLyrics,
     toggleIosLiquidGlass,
     setGlassClarity,
     toggleCompactMode,
@@ -87,6 +89,7 @@ export function SettingsView() {
     useShallow((s) => ({
       showSpectrum: s.showSpectrum,
       showLyrics: s.showLyrics,
+      wordLyrics: s.wordLyrics,
       lyricSize: s.lyricSize,
       setLyricSize: s.setLyricSize,
       iosLiquidGlass: s.iosLiquidGlass,
@@ -120,6 +123,7 @@ export function SettingsView() {
       toggleMonoAudio: s.toggleMonoAudio,
       toggleShowSpectrum: s.toggleShowSpectrum,
       toggleShowLyrics: s.toggleShowLyrics,
+      toggleWordLyrics: s.toggleWordLyrics,
       toggleIosLiquidGlass: s.toggleIosLiquidGlass,
       setGlassClarity: s.setGlassClarity,
       toggleCompactMode: s.toggleCompactMode,
@@ -393,6 +397,15 @@ export function SettingsView() {
             active={showLyrics}
             onClick={toggleShowLyrics}
           />
+          {showLyrics && (
+            <SettingToggle
+              icon={<Mic2 size={16} />}
+              label={tr("Word-by-word lyrics")}
+              sub={tr("Words light up as the line is sung")}
+              active={wordLyrics}
+              onClick={toggleWordLyrics}
+            />
+          )}
         </div>
       </section>
 

@@ -177,6 +177,8 @@ export interface PlayerState {
   offlineOnly: boolean;
   showSpectrum: boolean;
   showLyrics: boolean;
+  /** The words of the line being sung light up one by one. */
+  wordLyrics: boolean;
   lyricSize: LyricSize;
   /** How much of the animation shows behind the app. */
   visualBackdrop: Backdrop;
@@ -347,6 +349,7 @@ export interface PlayerState {
   importData: (json: string) => boolean;
   toggleShowSpectrum: () => void;
   toggleShowLyrics: () => void;
+  toggleWordLyrics: () => void;
   setLyricSize: (lyricSize: LyricSize) => void;
   toggleGlassBlur: () => void;
   toggleIosLiquidGlass: () => void;
@@ -634,6 +637,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   offlineOnly: persisted.offlineOnly ?? false,
   showSpectrum: persisted.showSpectrum ?? true,
   showLyrics: persisted.showLyrics ?? true,
+  wordLyrics: persisted.wordLyrics ?? true,
   lyricSize: persisted.lyricSize ?? "normal",
   visualBackdrop: persisted.visualBackdrop ?? "soft",
   iosLiquidGlass: persisted.iosLiquidGlass ?? true,
@@ -1327,6 +1331,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   toggleShowSpectrum: () => set((s) => ({ showSpectrum: !s.showSpectrum })),
   toggleShowLyrics: () => set((s) => ({ showLyrics: !s.showLyrics })),
+  toggleWordLyrics: () => set((s) => ({ wordLyrics: !s.wordLyrics })),
   setLyricSize: (lyricSize) => set({ lyricSize }),
   toggleIosLiquidGlass: () => set((s) => ({ iosLiquidGlass: !s.iosLiquidGlass })),
   toggleGlassBlur: () => set((s) => ({ glassBlur: !s.glassBlur })),

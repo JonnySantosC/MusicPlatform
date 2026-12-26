@@ -360,6 +360,7 @@ export function sanitizePersisted(data: unknown) {
     offlineOnly: bool(data.offlineOnly),
     showSpectrum: bool(data.showSpectrum),
     showLyrics: bool(data.showLyrics),
+    wordLyrics: bool(data.wordLyrics),
     lyricSize: oneOf(data.lyricSize, LYRIC_SIZES.map(([id]) => id)),
     visualBackdrop: oneOf(data.visualBackdrop, BACKDROP_CHOICES.map(([id]) => id)),
     iosLiquidGlass: bool(data.iosLiquidGlass),

@@ -17,7 +17,7 @@ const PERSIST_KEYS: (keyof PlayerState)[] = [
   "normalizeAudio", "crossfadeSeconds", "autoplayRadio", "shuffle",
   "smartShuffle", "repeat", "favorites", "favoriteTracks", "playlists",
   "playCounts", "playHistory", "recentlyPlayed", "eqBands", "eqPreset",
-  "localFolder", "offlineOnly", "showSpectrum", "showLyrics", "lyricSize", "visualBackdrop",
+  "localFolder", "offlineOnly", "showSpectrum", "showLyrics", "wordLyrics", "lyricSize", "visualBackdrop",
   "iosLiquidGlass", "glassBlur", "glassClarity", "compactMode", "sidebarCollapsed", "showTimeLeft",
   "playbackRate", "pitchFollows", "reverbMix", "stereoPan", "preloadNext", "skipSilence", "sleepFadeSeconds",
   "offlineTracks", "autoOfflineLikes", "customEqPresets", "lyricOffsets", "lyricVersions", "showSpeeds",
