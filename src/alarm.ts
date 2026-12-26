@@ -1,5 +1,6 @@
 // A wake-up alarm: at the set time the music fades in. Monkey Music must stay open.
 import { usePlayerStore } from "./store/player";
+import { isSpoken } from "./spoken";
 import { useUiStore } from "./store/ui";
 import { audioEngine } from "./audio/audioEngine";
 import { playFlow } from "./flow";
@@ -67,7 +68,7 @@ function ringOnPress(rang: string | null) {
 /** With nothing queued and no signal, your own downloads still wake you. */
 function playSaved() {
   const state = usePlayerStore.getState();
-  const saved = Object.values(state.offlineTracks).filter((t) => !t.id.startsWith("book-"));
+  const saved = Object.values(state.offlineTracks).filter((t) => !isSpoken(t));
   const songs = [...saved, ...state.localTracks].filter((t) => !isBlocked(t, state));
   if (songs.length) state.replaceQueueAndPlay(shuffled(songs), 0);
 }

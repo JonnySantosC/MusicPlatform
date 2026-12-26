@@ -13,7 +13,8 @@ import { useShallow } from "zustand/react/shallow";
 import { shuffleForPlay, usePlayerStore, type Track } from "../store/player";
 import { knownTracks, youtubeTrack } from "../store/library";
 import { audioEngine } from "../audio/audioEngine";
-import { isChapter, removeOffline } from "../offline";
+import { removeOffline } from "../offline";
+import { isChapter, isEpisode, isSpoken } from "../spoken";
 import { arrange, ROWS } from "../utils/list";
 import { MoreRows } from "./MoreRows";
 import { readRegistry } from "../profiles";
@@ -106,9 +107,9 @@ export function DownloadedView() {
     }));
     const byBook = new Intl.Collator(undefined, { numeric: true });
     return [
-      ...all.filter((r) => !isChapter(r.track)),
+      ...all.filter((r) => !isSpoken(r.track)),
       ...all
-        .filter((r) => isChapter(r.track))
+        .filter((r) => isSpoken(r.track))
         .sort((a, b) => byBook.compare(a.track.artist, b.track.artist) || byBook.compare(a.track.title, b.track.title)),
     ];
   }, [files, library, phone.songs]);
@@ -135,28 +136,29 @@ export function DownloadedView() {
   const [order, setOrder] = useState<"saved" | "title" | "artist" | "size">("saved");
   // Only this many are drawn at once; all of them still play.
   const [limit, setLimit] = useState(ROWS);
-  // Books stay together at the end, in chapter order.
+  // Books and podcasts stay together at the end, in order.
   const shown = useMemo(() => {
     const found = typed.trim() ? rows.filter((r) => arrange([r.track], typed, "custom").length) : rows;
     return [
       ...found
-        .filter((r) => !isChapter(r.track))
+        .filter((r) => !isSpoken(r.track))
         .sort((a, b) =>
           order === "saved" ? (b.file.modified ?? 0) - (a.file.modified ?? 0)
           : order === "size" ? b.file.size - a.file.size
           : a.track[order].localeCompare(b.track[order])
         ),
-      ...found.filter((r) => isChapter(r.track)),
+      ...found.filter((r) => isSpoken(r.track)),
     ];
   }, [rows, typed, order]);
-  const songs = shown.map((r) => r.track).filter((t) => !isChapter(t));
+  const songs = shown.map((r) => r.track).filter((t) => !isSpoken(t));
   const chapters = rows.filter((r) => isChapter(r.track)).length;
-  const songCount = rows.length - chapters;
+  const episodes = rows.filter((r) => isEpisode(r.track)).length;
+  const songCount = rows.length - chapters - episodes;
 
-  /** A chapter plays on through its book; songs play among songs. */
+  /** A chapter plays on through its book, an episode through its show; songs play among songs. */
   function playRow(track: Track) {
-    const list = isChapter(track)
-      ? rows.map((r) => r.track).filter((t) => isChapter(t) && t.artist === track.artist)
+    const list = isSpoken(track)
+      ? rows.map((r) => r.track).filter((t) => isSpoken(t) && t.artist === track.artist)
       : songs;
     void audioEngine.unlock();
     usePlayerStore.getState().replaceQueueAndPlay(list, list.findIndex((t) => t.id === track.id));
@@ -197,7 +199,7 @@ export function DownloadedView() {
           </h1>
           <p style={{ opacity: 0.72, fontSize: "0.9rem" }}>
             {tr("{what} ({size}) ready to play without internet.", {
-              what: [trn(songCount, "{n} song", "{n} songs"), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : ""].filter(Boolean).join(tr(" and ")),
+              what: [trn(songCount, "{n} song", "{n} songs"), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : "", episodes ? trn(episodes, "{n} episode", "{n} episodes") : ""].filter(Boolean).join(tr(" and ")),
               size: formatSize(totalBytes),
             })}
           </p>

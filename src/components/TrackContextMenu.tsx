@@ -223,7 +223,7 @@ function MenuPanel({ menu }: { menu: TrackMenu }) {
       {isPlayingThis &&
         track.source !== "radio" &&
         entry(<Bookmark size={14} />, tr("Bookmark This Moment"), () => bookmarkNow(track.id))}
-      {track.source === "youtube" &&
+      {(track.source === "youtube" || track.source === "podcast") &&
         entry(
           <Download size={14} />,
           isDownloaded ? tr("Remove Offline") : tr("Download Offline"),

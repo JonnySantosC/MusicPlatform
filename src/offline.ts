@@ -11,8 +11,9 @@ import { keepLyrics } from "./lyrics";
 import { songAudioOf } from "./songAudio";
 import { tr, trn } from "./i18n";
 import { dropFromPhone, keepOnPhone, keepsPhoneCopies } from "./phoneStore";
+import { isChapter, isEpisode, isSpoken } from "./spoken";
 
-export const isChapter = (track: { id: string }) => track.id.startsWith("book-");
+export { isChapter, isEpisode, isSpoken };
 
 // One song's words at a time, behind the downloading.
 let words: Promise<void> = Promise.resolve();
@@ -94,7 +95,7 @@ export function forgetQueued() {
  * off or the app left. Books are fetched one request at a time, as before.
  */
 function keepSaving(tracks: Track[]) {
-  const songs = tracks.filter((t) => !isChapter(t));
+  const songs = tracks.filter((t) => !isSpoken(t));
   if (songs.length) void tellQueue({ add: songs.map((t) => ({ id: t.id, audio: songAudioOf(t) || undefined })) });
 }
 
@@ -115,25 +116,58 @@ export async function finishPendingDownloads() {
   }
 }
 
-export async function downloadOffline(track: Track): Promise<boolean> {
+/** An episode kept from before it carried its own name in its address. */
+function named(track: Track): Track {
+  if (!isEpisode(track) || /[?&]as=/.test(track.audioUrl)) return track;
+  return { ...track, audioUrl: `${track.audioUrl}&as=${track.id}` };
+}
+
+/** Where the computer is asked to save this. */
+function saveAddress(track: Track) {
+  if (isSpoken(track)) return track.audioUrl.replace("/book/play?", "/book/save?").replace("/podcast/play?", "/podcast/save?");
+  // Playing the song in place of its video, that is what is saved.
+  const audio = songAudioOf(track);
+  return `/api/offline/download/${track.id}${audio ? `?audio=${audio}` : ""}`;
+}
+
+// What is being saved now, so that a second press joins the first.
+const saving = new Map<string, Promise<boolean>>();
+const watchers = new Set<() => void>();
+const changed = () => watchers.forEach((tell) => tell());
+
+export const isSaving = (id: string) => saving.has(id);
+export function watchSaving(tell: () => void) {
+  watchers.add(tell);
+  return () => void watchers.delete(tell);
+}
+
+export function downloadOffline(track: Track): Promise<boolean> {
+  let job = saving.get(track.id);
+  if (!job) {
+    job = saveOne(named(track)).finally(() => {
+      saving.delete(track.id);
+      changed();
+    });
+    saving.set(track.id, job);
+    changed();
+  }
+  return job;
+}
+
+async function saveOne(track: Track): Promise<boolean> {
   try {
-    const chapter = isChapter(track);
-    const res = await fetchThroughSleep(
-      chapter
-        ? track.audioUrl.replace("/book/play?", "/book/save?")
-        : // Playing the song in place of its video, that is what is saved.
-          `/api/offline/download/${track.id}${songAudioOf(track) ? `?audio=${songAudioOf(track)}` : ""}`
-    );
+    const spoken = isSpoken(track);
+    const res = await fetchThroughSleep(saveAddress(track));
     if (!res.ok) return false;
-    // The book's picture is kept with each chapter. Should keeping it have
-    // failed, the address it had is better than one with no picture behind it.
-    const picture = chapter && (await fetch(`/api/cover/${track.id}`).then((r) => r.ok, () => false));
+    // The picture of a book or a show is kept with each part. Should keeping it
+    // have failed, the address it had is better than one with no picture behind it.
+    const picture = spoken && (await fetch(`/api/cover/${track.id}`).then((r) => r.ok, () => false));
     usePlayerStore.getState().markDownloaded({
       ...track,
       ...(picture && { coverUrl: `/api/cover/${track.id}` }),
       cached: true,
     });
-    if (!chapter) words = words.then(() => keepLyrics(track));
+    if (!spoken) words = words.then(() => keepLyrics(track));
     // An iPhone takes its own copy too, and it is not saved until it has it.
     return keepsPhoneCopies() ? await keepOnPhone(track) : true;
   } catch {
@@ -369,7 +403,7 @@ export async function downloadMany(key: string, tracks: Track[]) {
     return;
   }
   const saved = usePlayerStore.getState().offlineTracks;
-  const todo = tracks.filter((t) => (t.source === "youtube" || isChapter(t)) && !saved[t.id]);
+  const todo = tracks.filter((t) => (t.source === "youtube" || isSpoken(t)) && !saved[t.id]);
   if (!todo.length) {
     pushToast(tr("Everything here is already downloaded."), "success");
     return;
@@ -380,8 +414,8 @@ export async function downloadMany(key: string, tracks: Track[]) {
   let next = 0;
   const show = () => useUiStore.getState().setDownloadJob({ key, done, total: todo.length, failed });
   show();
-  jobSongs = todo.filter((t) => !isChapter(t)).map((t) => t.id);
-  setPending([...pending().filter((t) => !jobSongs.includes(t.id)), ...todo.filter((t) => !isChapter(t))]);
+  jobSongs = todo.filter((t) => !isSpoken(t)).map((t) => t.id);
+  setPending([...pending().filter((t) => !jobSongs.includes(t.id)), ...todo.filter((t) => !isSpoken(t))]);
   keepSaving(todo);
   // A few side by side: most of the wait for each is not the download itself.
   // A phone fetches fewer, so playing something never waits behind them.

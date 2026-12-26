@@ -3,6 +3,7 @@
 // The computer fetches a song, this takes a copy, and the service worker hands
 // that copy to the player. Android has no need: it saves on the phone already.
 import { useSyncExternalStore } from "react";
+import { isSpoken } from "./spoken";
 import { songAddress, usePlayerStore, type Track } from "./store/player";
 import { songAudioOf } from "./songAudio";
 import { onMobileData } from "./dataSaver";
@@ -118,7 +119,7 @@ async function store(cache: Cache, key: string, url: string): Promise<Response |
 /** The cover and the words: nice to have, so never a reason to fail. */
 async function keepExtras(cache: Cache, track: Track) {
   await store(cache, coverKey(track.id), coverKey(track.id));
-  if (track.id.startsWith("book-")) return;
+  if (isSpoken(track)) return;
   const asked = new URLSearchParams({ title: track.title, artist: track.artist, duration: String(Math.round(track.duration || 0)) });
   const found = await store(cache, wordsKey(track), `/api/lyrics?${asked}`);
   const words = await found?.json().catch(() => null);

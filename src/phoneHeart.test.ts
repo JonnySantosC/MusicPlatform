@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sent: Record<string, unknown>[] = [];
+// No sound is made here: only what the phone is told matters.
+vi.mock("./audio/audioEngine", () => ({ audioEngine: { unlock: () => Promise.resolve(), seek: () => {}, skip: () => {} } }));
 
 beforeEach(() => {
   vi.resetModules();
@@ -15,8 +17,6 @@ beforeEach(() => {
   vi.stubGlobal("localStorage", storage);
   vi.stubGlobal("window", { localStorage: storage, MonkeyAndroid: phone, addEventListener: () => {}, removeEventListener: () => {}, setTimeout, clearTimeout });
   vi.stubGlobal("document", { addEventListener: () => {}, removeEventListener: () => {}, visibilityState: "visible" });
-  // The player elements the engine makes: silent ones.
-  vi.stubGlobal("Audio", class { addEventListener() {} removeEventListener() {} pause() {} load() {} play() { return Promise.resolve(); } removeAttribute() {} getAttribute() { return ""; } });
 });
 afterEach(() => vi.unstubAllGlobals());
 

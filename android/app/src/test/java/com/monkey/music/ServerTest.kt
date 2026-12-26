@@ -179,6 +179,25 @@ class ServerTest {
     }
 
     @Test
+    fun keepsAPodcastEpisodeForNoSignal() {
+        // The same name the app and the computer give it.
+        val name = com.monkey.music.server.episodeId("9", "g 1")
+        assertEquals("pod-9-1074rq1", name)
+        assertEquals("m4a", com.monkey.music.server.episodeExtension("https://cdn.example/1.m4a?x=1"))
+        assertEquals("mp3", com.monkey.music.server.episodeExtension("https://cdn.example/listen"))
+        assertEquals(400, get("/api/discover/podcast/save?id=9&guid=g%201&as=pod-9-zzz").status)
+        assertEquals(200, get("/api/discover/podcast/save?id=9&guid=g%201&as=$name").status)
+        val kept = get("/api/offline/list").json().getJSONArray("files")
+        assertEquals(name, kept.getJSONObject(0).getString("id"))
+        // Served from the phone even for an episode the feed no longer lists.
+        val part = get("/api/discover/podcast/play?id=9&guid=gone&as=$name", range = "bytes=0-2")
+        assertEquals(206, part.status)
+        assertEquals("aud", String(part.body))
+        assertEquals(200, get("/api/offline/delete/$name").status)
+        assertEquals(404, get("/api/discover/podcast/play?id=9&guid=gone&as=$name").status)
+    }
+
+    @Test
     fun keepsABookChapterForNoSignal() {
         val address = "id=tale_1&file=ch2_64kb.mp3&as=book-abc123"
         assertEquals(400, get("/api/discover/book/save?id=tale_1&file=ch2_64kb.mp3&as=..%2Fbad").status)

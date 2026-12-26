@@ -504,7 +504,8 @@ export function straightThrough(address: string): string {
   const [path, query = ""] = address.split("?");
   const asked = new URLSearchParams(query);
   const as = asked.get("as");
-  const id = path.startsWith("/api/stream/") ? path.slice("/api/stream/".length) : path === "/api/discover/book/play" ? as : null;
+  const saved = path === "/api/discover/book/play" || path === "/api/discover/podcast/play";
+  const id = path.startsWith("/api/stream/") ? path.slice("/api/stream/".length) : saved ? as : null;
   if (!id || id === "cleanup") return address;
   if (!surelyNotHere(decodeURIComponent(id)) || (as && !surelyNotHere(as))) return address;
   return `${address}${query ? "&" : "?"}live=1`;

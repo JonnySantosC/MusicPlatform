@@ -23,6 +23,8 @@ private const val SEARCH_MOST = 100
 private const val ARCHIVE_PAGES = 6
 /** The largest copy of the users that is accepted. */
 private const val DEVICE_COPY_MOST = 12 * 1024 * 1024
+/** The largest book chapter or podcast episode kept. */
+private const val KEPT_MOST = 500L * 1024 * 1024
 
 /** What the web view may do with Monkey Music's pages (the same as server/headers.mjs). */
 private val PAGE_HEADERS = mapOf(
@@ -316,11 +318,28 @@ class MonkeyServer(
                 json(JSONObject().put("shows", discover.podcasts(q)))
             }
             what == "podcast" && validId -> json(discover.feed(id, streams).first)
-            what == "podcast/play" && validId -> {
+            (what == "podcast/play" || what == "podcast/save") && validId -> {
                 val guid = session.parameters["guid"]?.firstOrNull().orEmpty()
-                val episode = discover.feed(id, streams).second.episodes.firstOrNull { it.guid == guid }
-                    ?: throw ApiError(404, "Episode not found")
-                relay(session, episode.url)
+                val name = param("as")
+                val named = name.startsWith("pod-") && SAFE_ID.matches(name)
+                val saved = if (named) youtube.find(youtube.offlineDir, name) else null
+                // A downloaded episode needs no signal, so nothing is looked up first.
+                if (what == "podcast/play" && saved != null) return serveFile(session, fileSource(saved))
+                // The name must be this very episode's, so none can be saved over another.
+                if (what == "podcast/save" && (!named || name != episodeId(id, guid))) throw ApiError(400, "Invalid episode")
+                if (saved != null) return json(JSONObject().put("id", name).put("size", saved.length()))
+                val (show, feed) = discover.feed(id, streams)
+                val episode = feed.episodes.firstOrNull { it.guid == guid } ?: throw ApiError(404, "Episode not found")
+                if (what == "podcast/play") relay(session, episode.url)
+                else {
+                    youtube.offlineDir.mkdirs()
+                    // The cover first: an episode on disk counts as complete.
+                    val artwork = show.optString("artwork")
+                    if (artwork.isNotEmpty()) runCatching { keepFile(artwork, coverFile(name)) }
+                    val target = File(youtube.offlineDir, "$name.${episodeExtension(episode.url)}")
+                    keepFile(episode.url, target)
+                    json(JSONObject().put("id", name).put("size", target.length()))
+                }
             }
             else -> throw ApiError(404, "Not found")
         }
@@ -349,13 +368,26 @@ class MonkeyServer(
         return response
     }
 
+    /** Copies all of it, and gives up on a file that never ends. */
+    private fun copyAtMost(input: java.io.InputStream, out: java.io.OutputStream, most: Long): Long {
+        val buffer = ByteArray(65536)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return total
+            total += read
+            check(total <= most) { "file too large" }
+            out.write(buffer, 0, read)
+        }
+    }
+
     /** Downloads a file from outside: all of it, or nothing. */
     private fun keepFile(address: String, target: File) {
         val upstream = streams.open(address, emptyMap())
         check(upstream.status == 200) { "download ${upstream.status}" }
         val part = File.createTempFile("saving", ".part", target.parentFile)
         try {
-            val copied = upstream.body.use { input -> part.outputStream().use { input.copyTo(it) } }
+            val copied = upstream.body.use { input -> part.outputStream().use { copyAtMost(input, it, KEPT_MOST) } }
             val expected = upstream.headers["content-length"]?.toLongOrNull()
             check(expected == null || copied == expected) { "download cut off" }
             check(part.renameTo(target)) { "could not keep the file" }

@@ -105,6 +105,18 @@ class SafeStreams(
     }
 }
 
+/** An episode's name among the downloads: the same as the app gives it (src/discover.ts). */
+fun episodeId(show: String, guid: String): String {
+    var h = 2166136261u.toInt()
+    for (c in guid) h = (h xor c.code) * 16777619
+    return "pod-$show-${h.toUInt().toString(36)}"
+}
+
+/** The ending an episode's file is kept under, from its address. */
+fun episodeExtension(address: String): String =
+    Regex("\\.(mp3|m4a|mp4|opus)$", RegexOption.IGNORE_CASE).find(address.substringBefore('#').substringBefore('?'))
+        ?.groupValues?.get(1)?.lowercase() ?: "mp3"
+
 class Episode(val guid: String, val title: String, val date: String?, val seconds: Long, val description: String, val url: String)
 
 class Feed(val title: String, val description: String, val episodes: List<Episode>)

@@ -16,7 +16,7 @@ import { createMusicBrainz } from "./credits.mjs";
 import { QuotaError, translateLines } from "./translate.mjs";
 import { findConcerts } from "./concerts.mjs";
 import { captionsToLrc, captionTrack, choose, lookups, songFrom } from "./lyrics.mjs";
-import { createDiscover } from "./discover.mjs";
+import { createDiscover, episodeExtension, episodeId } from "./discover.mjs";
 import { createDeviceSave } from "./device-save.mjs";
 import { BOOK_ID, createBooks } from "./books.mjs";
 import { createSegments } from "./segments.mjs";
@@ -1591,7 +1591,33 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
             const show = await discover.feed(id);
             // Stream addresses stay on the server.
             sendJson(res, 200, { ...show, episodes: show.episodes.map((e) => ({ ...e, url: undefined })) });
+          } else if (what === "podcast/save" && validId) {
+            const guid = url.searchParams.get("guid") || "";
+            const episode = url.searchParams.get("as") || "";
+            // The name must be this very episode's, so none can be saved over another.
+            if (!SAFE_ID_RE.test(episode) || episode !== episodeId(id, guid)) { sendError(res, 400, "Invalid episode"); return; }
+            let saved = await findInDirAsync(OFFLINE_DIR, episode);
+            if (!saved) {
+              const address = await discover.episodeAddress(id, guid);
+              if (!address) { sendError(res, 404, "Episode not found"); return; }
+              const disk = await fsp.statfs(path.dirname(OFFLINE_DIR)).catch(() => null);
+              if (!isLoopback(req) && disk && disk.bavail * disk.bsize < 2 * 1024 ** 3) {
+                sendError(res, 507, "This computer is low on space.");
+                return;
+              }
+              await ensureDir(OFFLINE_DIR);
+              // The cover first: an episode on disk counts as complete.
+              const { artwork } = await discover.feed(id);
+              if (artwork) await discover.save(artwork, coverPath(episode), 5 * 1024 * 1024).catch(() => {});
+              saved = path.join(OFFLINE_DIR, `${episode}${episodeExtension(address)}`);
+              await discover.save(address, saved);
+            }
+            sendJson(res, 200, { id: episode, size: (await fsp.stat(saved)).size });
           } else if (what === "podcast/play" && validId) {
+            // A downloaded episode needs no signal, so nothing is looked up first.
+            const episode = url.searchParams.get("as") || "";
+            const saved = /^pod-/.test(episode) && SAFE_ID_RE.test(episode) ? await findInDirAsync(OFFLINE_DIR, episode) : null;
+            if (saved) { await serveAudioFile(saved, getMime(path.extname(saved)), req, res); return; }
             const address = await discover.episodeAddress(id, url.searchParams.get("guid") || "");
             if (!address) { sendError(res, 404, "Episode not found"); return; }
             await discover.pipe(address, req, res);

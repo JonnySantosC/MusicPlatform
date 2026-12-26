@@ -62,15 +62,19 @@ function hash(text: string) {
   return (h >>> 0).toString(36);
 }
 
-export const episodeTrack = (show: Show, e: Episode): Track => ({
-  id: `pod-${show.id}-${hash(e.guid)}`,
-  title: e.title,
-  artist: show.title,
-  coverUrl: show.artwork,
-  audioUrl: `/api/discover/podcast/play?id=${show.id}&guid=${encodeURIComponent(e.guid)}`,
-  duration: e.duration || undefined,
-  source: "podcast",
-});
+export const episodeTrack = (show: Show, e: Episode): Track => {
+  const id = `pod-${show.id}-${hash(e.guid)}`;
+  return {
+    id,
+    title: e.title,
+    artist: show.title,
+    coverUrl: show.artwork,
+    // "as": its name among the downloads, so a saved copy is found.
+    audioUrl: `/api/discover/podcast/play?id=${show.id}&guid=${encodeURIComponent(e.guid)}&as=${id}`,
+    duration: e.duration || undefined,
+    source: "podcast",
+  };
+};
 
 /** Where you stopped in each episode. Kept apart from the library. */
 const KEY = scoped("monkey-podcast-progress");

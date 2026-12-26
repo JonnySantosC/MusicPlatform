@@ -8,6 +8,7 @@ import { usePlayerStore, type Track } from "../store/player";
 import { audioEngine } from "../audio/audioEngine";
 import { tr, locale } from "../i18n";
 import { useNow } from "../useNow";
+import { EpisodeDownload } from "./EpisodeDownload";
 
 export function NewEpisodes({ shows }: { shows: Show[] }) {
   const asked = shows.slice(-SHOWS_ASKED);
@@ -42,8 +43,8 @@ export function NewEpisodes({ shows }: { shows: Show[] }) {
       ) : (
         <ul className="song-list">
           {list.map(({ track, date, at }) => (
-            <li key={track.id}>
-              <button className={`btn-glass song-row name-row ${playing === track.id ? "song-row-playing" : ""}`} onClick={() => play(track)}>
+            <li key={track.id} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <button className={`btn-glass song-row name-row ${playing === track.id ? "song-row-playing" : ""}`} style={{ flex: 1, minWidth: 0 }} onClick={() => play(track)}>
                 <img src={track.coverUrl} alt="" loading="lazy" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} />
                 <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
                   <span className="ellipsis" style={{ display: "block", fontWeight: 700 }}>{track.title}</span>
@@ -55,6 +56,7 @@ export function NewEpisodes({ shows }: { shows: Show[] }) {
                 </span>
                 <Play size={15} />
               </button>
+              <EpisodeDownload track={track} />
             </li>
           ))}
         </ul>

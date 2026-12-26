@@ -90,6 +90,19 @@ const plain = (value, max) =>
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@", processEntities: true });
 
+/** An episode's name among the downloads: the same as the app gives it (src/discover.ts). */
+export function episodeId(show, guid) {
+  let h = 2166136261;
+  for (let i = 0; i < guid.length; i++) h = Math.imul(h ^ guid.charCodeAt(i), 16777619);
+  return `pod-${show}-${(h >>> 0).toString(36)}`;
+}
+
+/** The ending an episode's file is kept under, from its address. */
+export function episodeExtension(address) {
+  const found = /\.(mp3|m4a|mp4|opus)$/i.exec(new URL(address).pathname);
+  return found ? `.${found[1].toLowerCase()}` : ".mp3";
+}
+
 export function parseFeed(xml) {
   const channel = parser.parse(xml)?.rss?.channel;
   if (!channel) throw new Error("Not a podcast feed");

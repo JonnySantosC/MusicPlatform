@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Download, Heart, ListMusic, Plus } from "lucide-react";
 import { usePlayerStore } from "../store/player";
 import { useUiStore } from "../store/ui";
-import { isChapter } from "../offline";
+import { isChapter, isEpisode, isSpoken } from "../spoken";
 import { PlaylistFolders } from "./PlaylistFolders";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { Collection } from "./Collection";
@@ -19,8 +19,9 @@ export function PlaylistsView() {
     const ids = new Set(s.favorites);
     return s.favoriteTracks.filter((t) => ids.has(t.id)).length;
   });
-  const downloaded = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => !isChapter({ id })).length);
+  const downloaded = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => !isSpoken({ id })).length);
   const chapters = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => isChapter({ id })).length);
+  const episodes = usePlayerStore((s) => Object.keys(s.offlineTracks).filter((id) => isEpisode({ id })).length);
   const [name, setName] = useState("");
   const sort = useSorting("playlists", PLAYLIST_SORTS);
 
@@ -77,7 +78,7 @@ export function PlaylistsView() {
 
       <div className="playlist-rows">
         {row("liked", tr("Liked Music"), songs(liked), <Heart size={18} />, () => useUiStore.getState().go("liked"))}
-        {row("downloaded", tr("Downloaded"), [songs(downloaded), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : ""].filter(Boolean).join(tr(" and ")), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
+        {row("downloaded", tr("Downloaded"), [songs(downloaded), chapters ? trn(chapters, "{n} chapter", "{n} chapters") : "", episodes ? trn(episodes, "{n} episode", "{n} episodes") : ""].filter(Boolean).join(tr(" and ")), <Download size={18} />, () => useUiStore.getState().go("downloaded"))}
         <PlaylistFolders
           playlists={arrangePlaylists(playlists, sort.by, sort.reverse)}
           item={(p) => {

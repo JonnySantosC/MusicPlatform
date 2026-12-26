@@ -154,7 +154,7 @@ function fromPhone(request, url) {
   if (path.startsWith("/api/stream/") && path !== "/api/stream/cleanup") {
     return song(request, url, path.slice("/api/stream/".length));
   }
-  if (path === "/api/discover/book/play") {
+  if (path === "/api/discover/book/play" || (path === "/api/discover/podcast/play" && url.searchParams.get("as"))) {
     return song(request, url, url.searchParams.get("as"));
   }
   if (path.startsWith("/api/cover/")) {

@@ -10,6 +10,7 @@ import { shuffled } from "../utils/list";
 import { audioEngine } from "../audio/audioEngine";
 import { episodeTrack, loadProgress, stationTrack, type Album, type Episode, type Show, type Station } from "../discover";
 import { LoadState } from "./LoadState";
+import { EpisodeDownload } from "./EpisodeDownload";
 import { AlbumGrid } from "./AlbumGrid";
 import { Books } from "./Books";
 import { NewEpisodes } from "./NewEpisodes";
@@ -331,10 +332,10 @@ function Episodes({ id }: { id: string }) {
               const minutes = Math.round(episode.duration / 60);
               const state = at < 0 ? tr("Played") : at > 5 ? (episode.duration ? tr("{n} min left", { n: Math.max(1, Math.round((episode.duration - at) / 60)) }) : tr("Started")) : minutes ? tr("{n} min", { n: minutes }) : "";
               return (
-                <li key={episode.guid}>
+                <li key={episode.guid} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                   <button
                     className={`btn-glass song-row name-row ${playing === track.id ? "song-row-playing" : ""}`}
-                    style={{ opacity: at < 0 ? 0.55 : 1 }}
+                    style={{ flex: 1, minWidth: 0, opacity: at < 0 ? 0.55 : 1 }}
                     onClick={() => play([track])}
                   >
                     <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
@@ -347,6 +348,7 @@ function Episodes({ id }: { id: string }) {
                     </span>
                     <Play size={15} />
                   </button>
+                  <EpisodeDownload track={track} />
                 </li>
               );
             })}

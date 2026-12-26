@@ -21,6 +21,7 @@ import { jumpFrom, loadSegments, segmentsOf } from "../segments";
 import { trimJump } from "../trim";
 import { songAudioOf } from "../songAudio";
 import { warm } from "../warm";
+import { isSpoken } from "../spoken";
 import { tr } from "../i18n";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -781,8 +782,8 @@ class AudioEngine {
     if (next !== null && saved(state.tracks[next])) {
       usePlayerStore.setState({ currentIndex: next, progress: 0, isPlaying: true, buffering: true, bufferingText: tr("Loading...") });
     } else {
-      // Music only: a downloaded book's chapters are not shuffled into it.
-      const downloads = Object.values(state.offlineTracks).filter((t) => !t.id.startsWith("book-") && !isBlocked(t, state));
+      // Music only: downloaded chapters and episodes are not shuffled into it.
+      const downloads = Object.values(state.offlineTracks).filter((t) => !isSpoken(t) && !isBlocked(t, state));
       if (!downloads.length) return false;
       state.replaceQueueAndPlay(shuffleForPlay(downloads), 0, true);
     }
