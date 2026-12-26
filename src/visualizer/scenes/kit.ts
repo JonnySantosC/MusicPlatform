@@ -5,6 +5,10 @@ import type { Color } from "../colors";
 export interface Frame {
   /** Seconds, running faster while the music is loud. */
   time: number;
+  /** Seconds at an even pace. */
+  clock: number;
+  /** The loudness taken slowly, 0 to 1. */
+  mood: number;
   /** 0 to 1. */
   level: number;
   bass: number;
@@ -160,6 +164,8 @@ export function feed(gl: WebGLRenderingContext, from: WebGLBuffer, sizes: number
 export function shared(gl: WebGLRenderingContext, p: Program, frame: Frame) {
   gl.useProgram(p.linked);
   gl.uniform1f(p.at("uTime"), frame.time);
+  gl.uniform1f(p.at("uClock"), frame.clock);
+  gl.uniform1f(p.at("uMood"), frame.mood);
   gl.uniform1f(p.at("uLevel"), frame.level);
   gl.uniform1f(p.at("uBass"), frame.bass);
   gl.uniform1f(p.at("uBeat"), frame.beat);

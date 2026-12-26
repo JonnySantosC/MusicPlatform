@@ -1,6 +1,6 @@
 // What shows on top of the animation in "Visuals Only": the song's name for a
 // moment, the line being sung, and controls that appear when you move or tap.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore, type Track } from "../store/player";
@@ -33,6 +33,7 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
   const { lines } = lyrics;
 
   // Moving or tapping brings the controls back for a few seconds.
+  const wakeRef = useRef(() => {});
   useEffect(() => {
     let timer = window.setTimeout(() => setControls(false), HIDE_AFTER);
     const wake = () => {
@@ -40,12 +41,12 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setControls(false), HIDE_AFTER);
     };
-    window.addEventListener("pointermove", wake);
-    window.addEventListener("pointerdown", wake);
+    wakeRef.current = wake;
+    const events = ["pointermove", "pointerdown", "wheel", "touchmove"] as const;
+    events.forEach((name) => window.addEventListener(name, wake));
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("pointermove", wake);
-      window.removeEventListener("pointerdown", wake);
+      events.forEach((name) => window.removeEventListener(name, wake));
     };
   }, []);
 
@@ -64,7 +65,8 @@ export function VisualsOverlay({ track, lyrics, onExit }: { track: Track; lyrics
         </div>
       )}
 
-      <div className="visuals-controls" inert={!controls}>
+      {/* Scrolling through the buttons keeps them up. Only theirs: the lyrics behind scroll by themselves. */}
+      <div className="visuals-controls" inert={!controls} onScroll={() => wakeRef.current()}>
         <div className="pill-row" style={{ justifyContent: "center" }}>
           <button className="btn-glass visuals-round" aria-label={tr("Previous track")} onClick={prevTrack}>
             <SkipBack size={16} />

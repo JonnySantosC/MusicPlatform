@@ -142,6 +142,8 @@ export function Visualizer(props: Props) {
       const small = Math.min(window.innerWidth, window.innerHeight) < 600;
       drawer.draw({
         time: motion.time,
+        clock: motion.clock,
+        mood: motion.mood,
         level: motion.level,
         bass: motion.bass,
         beat: motion.beat,

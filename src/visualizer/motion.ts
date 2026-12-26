@@ -7,6 +7,10 @@ export interface Audio {
 
 export interface Motion {
   time: number;
+  /** Like time, but the music does not hurry it: for movement that must stay even. */
+  clock: number;
+  /** The loudness taken slowly, for changes that glide rather than flash. */
+  mood: number;
   level: number;
   bass: number;
   beat: number;
@@ -14,7 +18,7 @@ export interface Motion {
 }
 
 export const startMotion = (full: boolean): Motion => ({
-  time: 0, level: 0, bass: 0, beat: 0, full: full ? 1 : 0,
+  time: 0, clock: 0, mood: 0, level: 0, bass: 0, beat: 0, full: full ? 1 : 0,
 });
 
 /** Rises quickly with the music and falls back gently. */
@@ -32,12 +36,15 @@ export function step(
   const level = follow(m.level, clamp(audio.level) * strength, dt, 0.06, 0.4);
   const bass = follow(m.bass, clamp(audio.bass) * strength, dt, 0.04, 0.3);
   const beat = follow(m.beat, clamp(audio.onset) * strength, dt, 0.015, 0.25);
+  const mood = follow(m.mood, clamp(audio.level) * strength, dt, 0.45, 1.1);
   // About a second to move between the two looks.
   const blended = m.full + ((full ? 1 : 0) - m.full) * (1 - Math.exp(-dt / 0.38));
 
   const pace = (calm ? 0.2 : 1) * (playing ? 1 : 0.45) * (0.65 + 0.55 * blended) * (0.55 + 0.45 * chosen);
   return {
     time: m.time + dt * pace * (0.8 + level * 0.9),
+    clock: m.clock + dt * pace,
+    mood: calm ? mood * 0.3 : mood,
     level: calm ? level * 0.3 : level,
     bass: calm ? 0 : bass,
     beat: calm ? 0 : beat,

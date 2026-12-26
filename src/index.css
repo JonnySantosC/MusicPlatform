@@ -2666,13 +2666,14 @@ body.immersive .now-playing-shell.visuals-only {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  gap: 18px;
-  padding: 24px clamp(16px, 4vw, 48px) 28px;
+  gap: 14px;
+  /* The top is left for the song's name. */
+  padding: calc(env(safe-area-inset-top, 0px) + 84px) clamp(12px, 4vw, 48px) calc(env(safe-area-inset-bottom, 0px) + 22px);
   text-align: center;
 }
 .visuals-title {
   position: absolute;
-  top: 24px;
+  top: calc(env(safe-area-inset-top, 0px) + 20px);
   left: 16px;
   right: 16px;
   display: flex;
@@ -2688,6 +2689,12 @@ body.immersive .now-playing-shell.visuals-only {
 .visuals-title span {
   opacity: 0.75;
 }
+.visuals-title strong,
+.visuals-title span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .visuals-overlay.with-controls .visuals-title {
   animation: none;
   opacity: 1;
@@ -2698,11 +2705,15 @@ body.immersive .now-playing-shell.visuals-only {
   100% { opacity: 0; }
 }
 .visuals-lyrics {
+  flex: 0 1 auto;
+  min-height: 0;
   max-width: 1100px;
+  overflow: hidden;
   pointer-events: none;
 }
 .visuals-line {
-  font-size: calc(clamp(1.4rem, 3.6vw, 3rem) * var(--lyric-scale, 1));
+  /* Smaller on a short screen, so that the words still fit above the buttons. */
+  font-size: calc(clamp(1.15rem, min(3.6vw, 7vh), 3rem) * var(--lyric-scale, 1));
   font-weight: 800;
   line-height: 1.25;
   animation: visuals-line 0.35s ease;
@@ -2720,6 +2731,7 @@ body.immersive .now-playing-shell.visuals-only {
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex: none;
   gap: 10px;
   max-width: 100%;
   max-height: 0;
@@ -2730,14 +2742,73 @@ body.immersive .now-playing-shell.visuals-only {
 .visuals-controls .pill-row {
   justify-content: center;
 }
+/* When they do not all fit, they scroll. */
 .visuals-overlay.with-controls .visuals-controls {
-  max-height: 320px;
+  max-height: min(360px, 52dvh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
   opacity: 1;
+}
+.visuals-controls > * {
+  flex: none;
 }
 .visuals-round {
   width: 38px;
   height: 38px;
   border-radius: 50%;
+}
+/* Phones and short windows: smaller buttons, so that more of them show at once. */
+@media (max-width: 600px), (max-height: 600px) {
+  .visuals-overlay {
+    gap: 10px;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 68px);
+  }
+  .visuals-controls {
+    gap: 7px;
+  }
+  .visuals-controls .pill-row {
+    gap: 5px;
+    font-size: 0.74rem !important;
+  }
+  .visuals-controls .pill {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+  .visuals-round {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-height: 460px) {
+  .visuals-next {
+    display: none;
+  }
+  .visuals-title strong {
+    font-size: 1rem;
+  }
+  .visuals-title span {
+    font-size: 0.78rem;
+  }
+  .visuals-overlay {
+    gap: 6px;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 58px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  }
+  .visuals-title {
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+  }
+}
+/* The smallest phones held sideways. */
+@media (max-height: 360px) {
+  .visuals-line {
+    font-size: calc(0.95rem * var(--lyric-scale, 1));
+  }
+  .visuals-overlay.with-controls .visuals-controls {
+    max-height: 46dvh;
+  }
 }
 
 /* Words that are not being followed stay easy to read. */

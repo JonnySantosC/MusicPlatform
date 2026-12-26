@@ -28,28 +28,29 @@ function ball(rows: number, columns: number) {
 }
 
 const front = facing([0, 0, 5], [0, 0, 0]);
+const near = facing([0, 0, 3.4], [0, 0, 0]);
 
 // ---- the bristling ball ----
 
 const SURFACE = `
 uniform float uTime;
+uniform float uClock;
 uniform float uLevel;
+uniform float uMood;
 uniform float uBass;
 uniform float uBeat;
 uniform mat4 uView;
+// It faces the same way all along: nothing turns it about an axis.
 vec3 turn(vec3 p) {
-  float a = uTime * 0.11;
-  float c = cos(a);
-  float s = sin(a);
-  p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
-  float b = 0.25 * sin(uTime * 0.07);
-  return vec3(p.x, p.y * cos(b) - p.z * sin(b), p.y * sin(b) + p.z * cos(b));
+  const float c = 0.9801;
+  const float s = 0.1987;
+  return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
 }
-// How far out the skin is in this direction: lumps that slowly change.
+// How far out the skin is in this direction: lumps that slowly change where they are.
 float skin(vec3 dir) {
-  float big = noise(dir * 4.6 + vec3(0.0, uTime * 0.37, 0.0));
-  float fine = noise(dir * 9.2 - vec3(uTime * 0.29, 0.0, 0.0));
-  return 0.83 + big * big * (0.34 + 0.18 * uBass + 0.08 * uBeat) + fine * 0.1;
+  float big = noise(dir * 4.6 + vec3(0.0, uClock * 0.3, 0.0));
+  float fine = noise(dir * 9.2 - vec3(uClock * 0.23, 0.0, 0.0));
+  return 0.8 + big * big * (0.3 + 0.2 * uBass + 0.1 * uBeat) + fine * 0.1 + 0.04 * uMood;
 }
 // Green at the crown, blue in the middle, violet at the sides, warm underneath.
 vec3 shade(vec3 n) {
@@ -76,7 +77,9 @@ void main() {
   gl_Position = uView * vec4(dir * r, 1.0);
   float limb = 1.0 - abs(dir.z);
   float ridge = smoothstep(0.86, 1.1, r);
-  vColor = tinted(shade(dir), dir.y * 0.5 + 0.5) * (0.08 + 0.42 * ridge + 0.3 * limb * limb) * (0.9 + 1.1 * uLevel);
+  // Mostly dark between the spikes, more so when the music is quiet.
+  float loud = smoothstep(0.05, 0.6, uLevel);
+  vColor = tinted(shade(dir), dir.y * 0.5 + 0.5) * (0.04 + 0.2 * ridge + 0.2 * limb * limb) * (0.55 + 1.5 * loud);
 }
 `;
 
@@ -96,8 +99,12 @@ void main() {
   float r = skin(base);
   float own = hash(base * 57.0);
   float heard = band(own * 16.0);
-  float reach = 0.04 + 0.12 * smoothstep(0.85, 1.1, r) + 0.19 * own * own + 0.11 * uLevel * (0.4 + own) + 0.16 * heard * heard * own + 0.07 * uBeat * step(0.8, own);
+  float loud = smoothstep(0.05, 0.62, uLevel);
+  // Short in the quiet; the music drives them out, towards the viewer above all.
+  float reach = 0.02 + 0.06 * smoothstep(0.85, 1.1, r) + 0.07 * own * own
+    + loud * (0.04 + 0.13 * own * own) + 0.12 * heard * heard * own + 0.05 * uBeat * step(0.75, own);
   vec3 dir = turn(base);
+  reach *= 1.0 + 0.3 * max(dir.z, 0.0) * loud;
   vec3 at = dir * (r - 0.015 + reach * tip);
   vec4 p = uView * vec4(at, 1.0);
   // Widen the root across the spike as it looks on screen.
@@ -109,10 +116,13 @@ void main() {
   p.xy += across * aSpike.w * uWide * p.w;
   gl_Position = p;
   float ridge = smoothstep(0.86, 1.1, r);
-  float facingUs = 0.55 + 0.45 * (1.0 - abs(dir.z));
-  vec3 root = shade(dir) * (0.22 + 0.55 * ridge);
-  vec3 end = mix(shade(dir), vec3(1.0), 0.5 + 0.35 * uLevel) * (0.75 + 0.5 * ridge + 0.4 * own);
-  vColor = tinted(mix(root, end, tip), dir.y * 0.5 + 0.5) * facingUs * (1.05 + 0.9 * uLevel);
+  float facingUs = 0.6 + 0.4 * (1.0 - abs(dir.z));
+  vec3 hue = shade(dir);
+  vec3 root = hue * (0.14 + 0.4 * ridge);
+  // Brighter tones of its own colour with the music, never a white shell.
+  vec3 bright = hue / max(max(hue.r, max(hue.g, hue.b)), 0.001);
+  vec3 end = mix(mix(hue, bright, loud), vec3(1.0), 0.14 + 0.34 * loud * (0.4 + 0.6 * own)) * (0.75 + 0.4 * ridge + 0.3 * own);
+  vColor = tinted(mix(root, end, tip), dir.y * 0.5 + 0.5) * facingUs * (0.34 + 0.98 * loud);
 }
 `;
 
@@ -152,9 +162,9 @@ export const urchin: Build = (gl) => {
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      const tan = lens(2 * Math.atan(1 / (5 * 0.71)) * (180 / Math.PI), frame, 1.0);
+      const tan = lens(2 * Math.atan(1 / (near.eye[2] * 0.66)) * (180 / Math.PI), frame, 1.0);
       const aspect = frame.width / frame.height;
-      const matrix = view(tan, aspect, front.eye, front.right, front.up, front.back);
+      const matrix = view(tan, aspect, near.eye, near.right, near.up, near.back);
 
       shared(gl, core, frame);
       gl.uniformMatrix4fv(core.at("uView"), false, matrix);
@@ -176,6 +186,8 @@ export const urchin: Build = (gl) => {
 
 // ---- the marbled globe ----
 
+// A see-through ball of fine mesh. Circles of colour, one of them the dark of
+// the background, open from a point and swallow the ball, or close in on one.
 const GLOBE =
   COMMON +
   NOISE +
@@ -183,20 +195,23 @@ const GLOBE =
 attribute vec3 aDir;
 uniform mat4 uView;
 uniform float uTime;
+uniform float uClock;
 uniform float uLevel;
 uniform float uBeat;
 varying vec3 vObject;
 varying vec3 vNormal;
 varying float vBump;
 void main() {
-  // A few lumps push out of the skin when the music is strong.
-  float lump = smoothstep(0.66, 0.86, noise(aDir * 2.3 + vec3(uTime * 0.21, -uTime * 0.16, uTime * 0.12)));
-  float bump = lump * smoothstep(0.12, 0.6, uLevel + uBeat * 0.4);
+  // A few round caps push out of the skin when the music is strong.
+  float lump = smoothstep(0.68, 0.74, noise(aDir * 2.1 + vec3(uClock * 0.16, -uClock * 0.12, uClock * 0.09)));
+  float bump = lump * smoothstep(0.1, 0.55, uLevel + uBeat * 0.3);
   vBump = bump;
-  float r = 1.0 + 0.012 * noise(aDir * 3.0 + uTime * 0.1) + 0.09 * bump + 0.02 * uBeat;
+  float r = 1.0 + 0.085 * bump + 0.012 * uBeat;
+  float a = uClock * 0.12;
+  vec3 dir = vec3(aDir.x * cos(a) + aDir.z * sin(a), aDir.y, -aDir.x * sin(a) + aDir.z * cos(a));
   vObject = aDir;
-  vNormal = aDir;
-  gl_Position = uView * vec4(aDir * r, 1.0);
+  vNormal = dir;
+  gl_Position = uView * vec4(dir * r, 1.0);
 }
 `;
 
@@ -210,27 +225,65 @@ varying vec3 vNormal;
 varying float vBump;
 uniform float uTime;
 uniform float uLevel;
-uniform float uBass;
+uniform float uMood;
+uniform float uFace;
+uniform float uFine;
+
+const vec3 DARK = vec3(0.03, 0.0, 0.17);
+
+// The colours take turns; the background's dark is one of them.
+vec3 turnOf(float n) {
+  float k = mod(n, 7.0);
+  if (k < 0.5) return vec3(0.78, 0.1, 0.62);
+  if (k < 1.5) return vec3(0.1, 0.92, 0.95);
+  if (k < 2.5) return DARK;
+  if (k < 3.5) return vec3(1.0, 0.25, 0.82);
+  if (k < 4.5) return vec3(1.0, 0.93, 0.5);
+  if (k < 5.5) return DARK;
+  return vec3(0.5, 0.16, 0.85);
+}
+
 void main() {
-  float a = uTime * 0.09;
-  vec3 p = vec3(vObject.x * cos(a) + vObject.z * sin(a), vObject.y, -vObject.x * sin(a) + vObject.z * cos(a));
-  float t = uTime * 0.1;
-  vec3 warp = vec3(noise(p * 1.4 + t), noise(p * 1.4 + vec3(5.2, 1.3, 2.8) - t), noise(p * 1.4 + vec3(9.1) + t * 0.7));
-  float f = noise(p * 1.3 + warp * (2.2 + 1.2 * uBass) + t);
-  // Fine lines that follow the swirl.
-  float lines = 0.5 + 0.5 * sin(f * 95.0);
-  float loud = smoothstep(0.1, 0.55, uLevel);
-  vec3 quiet = mix(vec3(0.26, 0.04, 0.3), vec3(0.6, 0.1, 0.52), f) * (0.82 + 0.3 * lines);
-  vec3 bright = mix(vec3(0.2, 0.95, 1.0), vec3(1.0, 0.62, 0.93), smoothstep(0.54, 0.82, f));
-  bright = mix(bright, vec3(1.0), smoothstep(0.55, 1.0, lines) * 0.45 * smoothstep(0.35, 0.6, warp.x));
-  vec3 color = mix(quiet, bright, loud);
-  color = mix(color, mix(vec3(1.0, 0.93, 0.55), vec3(1.0), 0.3 * lines), smoothstep(0.15, 0.7, vBump));
-  // The top stays in shadow when it is quiet; the lower rim catches the light.
-  float high = vNormal.y;
-  float edge = 1.0 - abs(vNormal.z);
-  color *= mix(1.0 - 0.75 * smoothstep(0.1, 0.95, high), 1.0, loud);
-  color += vec3(0.25, 0.05, 0.3) * edge * edge * edge * smoothstep(0.2, -0.8, high);
-  gl_FragColor = vec4(tinted(color, f), 1.0);
+  vec3 p = normalize(vObject);
+  // A slight waver keeps the circles from looking drawn with a compass.
+  float waver = (noise(p * 2.6 + uTime * 0.12) - 0.5) * 0.3;
+  float now = uTime * 0.34;
+  float first = floor(now);
+  vec3 color = turnOf(first - 4.0);
+  float rim = 0.0;
+  for (int i = 3; i >= 0; i--) {
+    float born = first - float(i);
+    float age = clamp((now - born) / 4.0, 0.0, 1.0);
+    vec3 centre = normalize(vec3(sin(born * 12.9) , sin(born * 4.1 + 1.0) * 0.8, cos(born * 7.7)));
+    float away = acos(clamp(dot(p, centre), -1.0, 1.0)) + waver;
+    // Every other circle closes in on its centre instead of opening from it.
+    float shrinks = mod(born, 2.0);
+    float reach = shrinks < 0.5 ? age * 3.45 : (1.0 - age) * 3.45 - 0.2;
+    float inside = shrinks < 0.5 ? smoothstep(0.015, -0.015, away - reach) : smoothstep(-0.015, 0.015, away - reach);
+    color = mix(color, turnOf(born), inside);
+    // Thin rings of light ride the edge of each circle.
+    float edge = away - reach;
+    rim = mix(rim, 0.0, inside * 0.7) + (exp(-edge * edge * 900.0) + 0.6 * exp(-(edge + 0.11) * (edge + 0.11) * 1800.0)) * step(0.02, age) * step(age, 0.98);
+  }
+  float loud = smoothstep(0.06, 0.55, uMood);
+  float dark = 1.0 - smoothstep(0.2, 0.4, max(color.r, max(color.g, color.b)));
+  color = mix(color, DARK, (1.0 - loud) * 0.45);
+  color *= mix(0.5 + 0.2 * (1.0 - dark), 1.08, loud);
+  color += vec3(0.55, 0.95, 1.0) * rim * (0.2 + 0.55 * loud);
+  color = mix(color, vec3(1.0, 0.9, 0.55), smoothstep(0.35, 0.9, vBump));
+
+  // The weave: fine threads round and down the ball, with small gaps between.
+  float across = atan(p.z, p.x) * uFine / 6.2831853;
+  float along = asin(clamp(p.y, -1.0, 1.0)) * uFine / 6.2831853;
+  float thread = max(smoothstep(0.24, 0.4, abs(fract(across) - 0.5)), smoothstep(0.24, 0.4, abs(fract(along) - 0.5)));
+  float alpha = mix(0.56, 0.97, thread);
+  alpha = max(alpha, smoothstep(0.35, 0.9, vBump));
+  // The far side shows faintly through the near one.
+  float limb = 1.0 - abs(vNormal.z);
+  color *= mix(1.0 - 0.3 * limb * limb, 1.0, loud);
+  color += vec3(0.3, 0.06, 0.34) * limb * limb * limb * (0.5 + 0.5 * uLevel);
+  if (uFace < 0.5) alpha *= 0.55;
+  gl_FragColor = vec4(tinted(color, fract(first * 0.31)) * alpha, alpha);
 }
 `;
 
@@ -243,16 +296,23 @@ export const globe: Build = (gl) => {
   return {
     draw(frame: Frame) {
       clear(gl, [0.02, 0, 0.157]);
-      gl.disable(gl.BLEND);
-      gl.enable(gl.DEPTH_TEST);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
       const tan = lens(2 * Math.atan(1 / (5 * 0.68)) * (180 / Math.PI), frame, 0.75);
       shared(gl, made, frame);
       gl.uniformMatrix4fv(made.at("uView"), false, view(tan, frame.width / frame.height, front.eye, front.right, front.up, front.back));
+      // Fewer threads on a small screen, so that they stay a mesh and not a blur.
+      gl.uniform1f(made.at("uFine"), Math.round(Math.min(420, Math.max(180, frame.height * 0.52))));
       feed(gl, points, [3]);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, order);
-      gl.drawElements(gl.TRIANGLES, shell.order.length, gl.UNSIGNED_SHORT, 0);
-      gl.disable(gl.DEPTH_TEST);
+      // The far half first and the near half over it, each seen through its gaps.
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.CULL_FACE);
+      for (const near of [false, true]) {
+        gl.cullFace(near ? gl.BACK : gl.FRONT);
+        gl.uniform1f(made.at("uFace"), near ? 1 : 0);
+        gl.drawElements(gl.TRIANGLES, shell.order.length, gl.UNSIGNED_SHORT, 0);
+      }
+      gl.disable(gl.CULL_FACE);
     },
   };
 };

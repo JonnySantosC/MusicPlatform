@@ -6,6 +6,12 @@ import {
 import { stars } from "./stars";
 
 interface Style {
+  /**
+   * "funnel" keeps yellow in the middle, greens between and blues and purples
+   * outside, shaking mostly at the edges. "bloom" flows, and its outer rings
+   * break into dots with the music.
+   */
+  kind: "funnel" | "bloom";
   rings: number;
   dots: number;
   /** World units between one ring and the next. */
@@ -19,7 +25,6 @@ interface Style {
   wave: number;
   ripple: number;
   twist: number;
-  white: number;
   /** How hard the lens bows the picture. */
   bow: number;
   back: Vec3;
@@ -32,10 +37,12 @@ const VERTEX =
   `
 attribute vec3 aDot; // ring, place round it, a random number
 uniform mat4 uView;
-uniform float uTime;
+uniform float uClock;
 uniform float uLevel;
+uniform float uMood;
 uniform float uBass;
 uniform float uBeat;
+uniform float uBloom;
 uniform float uCount;
 uniform float uSpacing;
 uniform float uHue;
@@ -44,33 +51,49 @@ uniform float uSize;
 uniform float uWave;
 uniform float uRipple;
 uniform float uTwist;
-uniform float uWhite;
 uniform float uBow;
 uniform float uPx;
 uniform float uMax;
 uniform float uAspect;
 varying vec3 vColor;
 varying float vAlpha;
+
+// Yellow in the middle, then green, teal, blue, and purple at the edge.
+float fromMiddle(float out01) {
+  if (out01 < 0.2) return mix(0.14, 0.3, smoothstep(0.06, 0.2, out01));
+  if (out01 < 0.34) return mix(0.3, 0.49, (out01 - 0.2) / 0.14);
+  if (out01 < 0.5) return mix(0.49, 0.64, (out01 - 0.34) / 0.16);
+  return mix(0.64, 0.78, clamp((out01 - 0.5) / 0.2, 0.0, 1.0));
+}
+
 void main() {
   float i = aDot.x;
   float out01 = i / uCount;
   float angle = aDot.y * 6.2831853;
   float radius = (i + 1.0) * uSpacing;
+  float t = uClock * 1.15;
 
-  // The sound, written round the ring: low notes bend it slowly, high ones finely.
+  // The funnel's heart turns on itself: a tumbling oval.
+  float heart = (1.0 - uBloom) * (1.0 - smoothstep(0.03, 0.28, out01));
+  radius *= 1.0 + heart * 0.4 * cos(2.0 * (angle - uClock * 1.1 - i * 0.22));
+
+  // The sound, written round the ring. In the funnel the middle barely shakes,
+  // the rings between a little, and the outer ones the most.
   float heard = band(out01 * 15.0);
-  float fine = sin(angle * 23.0 + uTime * 3.1 + i * 1.7) * heard
-    + 0.6 * sin(angle * 41.0 - uTime * 4.3 + i * 0.9) * band(out01 * 15.0 + 5.0);
-  float y = uRipple * (0.12 * sin(angle * 9.0 + uTime + i) + fine * (0.6 + 2.4 * uLevel)) * (0.35 + out01);
+  float fine = sin(angle * 13.0 + t * 1.9 + i * 1.7) * heard
+    + 0.5 * sin(angle * 21.0 - t * 2.3 + i * 0.9) * band(out01 * 15.0 + 5.0);
+  float shake = mix(smoothstep(0.05, 0.85, out01) * smoothstep(0.05, 0.85, out01) * 1.25, 0.35 + out01, uBloom);
+  float y = uRipple * (0.07 * sin(angle * 9.0 + t + i) + fine * (0.35 + 1.1 * uMood)) * shake;
+  y += heart * radius * 0.5 * sin(angle - uClock * 1.5 - i * 0.3);
   // The deeper twist: long waves that grow ring by ring and turn as they go.
-  float slow = 0.65 * sin(angle * 2.0 + i * uTwist * 0.5 + uTime * 0.6)
-    + 0.35 * sin(angle * 3.0 - i * uTwist * 0.28 - uTime * 0.85 + uBass * 2.0);
+  float slow = 0.65 * sin(angle * 2.0 + i * uTwist * 0.5 + t * 0.6)
+    + 0.35 * sin(angle * 3.0 - i * uTwist * 0.28 - t * 0.85);
   // Mostly away from the eye, so the outer rings crowd together and only the lobes reach out.
-  float swell = 0.45 + 0.9 * uLevel + 0.7 * uBass + 0.3 * uBeat;
+  float swell = 0.5 + 1.35 * uMood + 0.25 * uBass;
   y += uWave * (slow + 0.75) * i * out01 * swell;
-  // On strong notes a narrow tongue shoots out towards the eye.
-  float tongue = pow(max(0.0, cos(angle - uTime * 0.37 - i * 0.012)), 30.0);
-  y -= uWave * tongue * i * out01 * out01 * (1.5 + 3.5 * uLevel + uBeat);
+  // On strong notes a narrow tongue reaches out towards the eye.
+  float tongue = pow(max(0.0, cos(angle - t * 0.37 - i * 0.012)), 30.0);
+  y -= uWave * tongue * i * out01 * out01 * (1.5 + 3.8 * uMood);
 
   vec3 at = vec3(cos(angle) * radius, y, sin(angle) * radius);
   vec4 p = uView * vec4(at, 1.0);
@@ -81,13 +104,21 @@ void main() {
   p.xy *= 1.0 + uBow * min(dot(q, q), 1.2);
   gl_Position = p;
 
-  float size = uSize * (1.0 + 1.1 * uLevel + 0.5 * uBeat) * uPx / depth;
+  // With the music the outer rings of the bloom come apart into dots.
+  float dots = uBloom * smoothstep(0.4, 0.85, out01) * smoothstep(0.05, 0.4, uMood);
+  float keep = step(fract(aDot.y * 170.0), 0.3);
+
+  float size = uSize * (1.0 + 0.95 * uMood + 0.55 * uBeat * (1.0 - uBloom)) * (1.0 + 1.3 * dots) * uPx / depth;
   gl_PointSize = clamp(size, 1.0, uMax);
-  float hue = uHue + i * uStep + uLevel * 0.3;
-  vec3 color = hsl(fract(hue), 1.0, 0.56 + 0.1 * heard);
-  color = mix(color, vec3(1.0), uWhite * smoothstep(0.22, 0.62, uLevel));
+  float hue = mix(fromMiddle(out01), uHue + i * uStep + 0.12 * uMood, uBloom);
+  // Louder is a brighter tone of the same colour, never white.
+  // Deep blues and purples look dim, so they are lifted a little.
+  float light = 0.5 + 0.1 * uMood + 0.06 * heard + 0.12 * (1.0 - uBloom) * smoothstep(0.34, 0.6, out01);
+  vec3 color = hsl(fract(hue), 1.0, light);
   vColor = tinted(color, fract(out01 * 2.0));
-  vAlpha = clamp(size, 0.55, 1.0) * (0.72 + 0.28 * uLevel + 0.2 * uBeat) * smoothstep(1.0, 6.0, depth);
+  // The funnel pulses with each beat, by light and size: its dots do not move for it.
+  float glow = mix(0.52 + 0.3 * smoothstep(0.0, 0.45, uMood) + 0.4 * uBeat, 0.62 + 0.55 * smoothstep(0.0, 0.4, uMood), uBloom);
+  vAlpha = clamp(size, 0.55, 1.0) * glow * smoothstep(1.0, 6.0, depth) * mix(1.0, keep, dots);
 }
 `;
 
@@ -138,7 +169,7 @@ export function rings(style: Style, camera: Camera): Build {
         gl.uniform1f(made.at("uWave"), style.wave);
         gl.uniform1f(made.at("uRipple"), style.ripple);
         gl.uniform1f(made.at("uTwist"), style.twist);
-        gl.uniform1f(made.at("uWhite"), style.white);
+        gl.uniform1f(made.at("uBloom"), style.kind === "bloom" ? 1 : 0);
         gl.uniform1f(made.at("uBow"), style.bow);
         gl.uniform1f(made.at("uPx"), frame.height / (2 * tan));
         gl.uniform1f(made.at("uMax"), most);
@@ -159,7 +190,8 @@ const SOFT_VERTEX =
   `
 attribute vec3 aDot;
 uniform mat4 uView;
-uniform float uTime;
+uniform float uClock;
+uniform float uMood;
 uniform float uLevel;
 uniform float uBass;
 uniform float uBeat;
@@ -175,20 +207,17 @@ varying float vLong;
 void main() {
   float i = aDot.x;
   float out01 = i / uCount;
-  float angle = aDot.y * 6.2831853 + i * 0.13 + uTime * 0.05;
-  float radius = (i + 1.0) * 2.3 * pow(1.045, i) * (1.0 + 0.2 * uBass + 0.1 * uLevel);
+  float angle = aDot.y * 6.2831853 + i * 0.13 + uClock * 0.06;
+  float radius = (i + 1.0) * 2.3 * pow(1.045, i) * (1.0 + 0.1 * uMood + 0.08 * uBass);
+  // The outer rings reach out towards the viewer as the music grows.
+  radius *= 1.0 + out01 * out01 * (0.3 * uMood + 0.12 * uBass);
   float heard = band(aDot.y * 16.0);
-  float y = 9.0 * out01 * sin(angle * 2.0 + uTime * 0.7 + i * 0.22) * (0.25 + uBass)
-    + 16.0 * heard * heard * sin(angle * 5.0 - uTime * 2.0 + i * 0.6) * out01;
-  float big = 1.0;
-  // Now and then a bead is thrown up towards the eye on a beat.
-  if (aDot.z > 0.99) {
-    // Mostly the loudness, which rises smoothly; a beat alone would make them jerk.
-    float leap = clamp(uBeat * 0.2 + uLevel * 1.1, 0.0, 1.0);
-    y += 55.0 * leap * fract(aDot.z * 97.0);
-    radius *= 1.0 + 0.6 * leap * fract(aDot.z * 31.0);
-    big = 1.0 + 8.0 * leap * (0.3 + 0.7 * fract(aDot.z * 53.0));
-  }
+  float y = 9.0 * out01 * sin(angle * 2.0 + uClock * 0.7 + i * 0.22) * (0.25 + uBass)
+    + 14.0 * heard * heard * sin(angle * 5.0 - uClock * 2.0 + i * 0.6) * out01;
+  // A wave running outwards through the spiral lifts the dots and drops them.
+  float ring = band(out01 * 15.0);
+  y += (9.0 * ring + 6.0 * uBass) * sin(i * 0.62 - uClock * 3.4) * (0.2 + out01);
+  y += 30.0 * out01 * out01 * out01 * uMood;
   vec3 at = vec3(cos(angle) * radius, y, sin(angle) * radius);
   vec4 p = uView * vec4(at, 1.0);
   gl_Position = p;
@@ -198,16 +227,14 @@ void main() {
   away.x *= uAspect;
   vOut = away / (length(away) + 0.0001);
   float blur = clamp(abs(depth - uFocus) / uFocus * 1.7 - 0.05, 0.0, 2.0);
-  vLong = 1.0 + (2.2 + 3.0 * uLevel) * smoothstep(0.1, 0.75, out01) * step(big, 1.0);
-  float size = 1.15 * pow(1.012, i) * big * (1.0 + 0.5 * uLevel) * uPx / depth;
+  vLong = 1.0 + (2.2 + 3.0 * uLevel) * smoothstep(0.1, 0.75, out01);
+  float size = 1.15 * pow(1.012, i) * (1.0 + 0.5 * uLevel) * uPx / depth;
   float spread = size * vLong + blur * size * 1.2 + blur * uPx * 0.006;
   gl_PointSize = clamp(spread, 1.0, uMax);
-  vColor = tinted(hsl(fract(0.52 + i * 0.043 + uLevel * 0.12 + aDot.y * 0.12), 0.75, 0.72), out01);
-  vAlpha = (0.24 + 0.8 * uLevel + 0.3 * uBeat) / (1.0 + blur * blur * 0.9) * smoothstep(2.0, 14.0, depth);
-  if (big > 1.0) {
-    vAlpha = min(1.0, vAlpha * 2.4);
-    vColor = tinted(mix(vec3(1.0, 0.5, 0.9), vec3(0.78, 0.58, 1.0), fract(aDot.z * 13.0)), out01);
-  }
+  float loud = smoothstep(0.05, 0.55, uLevel);
+  float hue = fract(0.52 + i * 0.043 + uMood * 0.12 + aDot.y * 0.12);
+  vColor = tinted(hsl(hue, 0.7 + 0.3 * loud, 0.66 + 0.1 * loud), out01);
+  vAlpha = (0.22 + 0.85 * uLevel + 0.2 * uBeat) / (1.0 + blur * blur * 0.9) * smoothstep(2.0, 14.0, depth);
 }
 `;
 

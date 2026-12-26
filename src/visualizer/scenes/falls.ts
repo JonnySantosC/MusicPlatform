@@ -16,8 +16,12 @@ export interface Fall {
   /** Width of a streak in world units, and the size of its head (0 for none). */
   thick: number;
   head: number;
-  /** 0 blue to magenta, 1 dim blue that flares warm, 2 red that turns yellow. */
-  colours: 0 | 1 | 2;
+  /**
+   * 0 calm blues that brighten with the music, the outer lanes most of all;
+   * 1 dim blue that breaks into a quick rainbow; 2 red, with teal in the middle
+   * and orange at the sides when loud; 3 blues that glide between tones.
+   */
+  colours: 0 | 1 | 2 | 3;
   /** The camera leans over by this much (radians) and stands to one side. */
   roll: number;
   aside: number;
@@ -37,6 +41,8 @@ const PATH =
 attribute vec4 aTrail; // lane (0 to 1), head start, two random numbers
 uniform mat4 uView;
 uniform float uTime;
+uniform float uClock;
+uniform float uMood;
 uniform float uLevel;
 uniform float uBass;
 uniform float uBeat;
@@ -50,6 +56,12 @@ uniform float uRoll;
 uniform float uAspect;
 uniform float uShift;
 uniform float uFan;
+
+// Calm styles pour at an even pace; the lively ones hurry with the music.
+float travel(float own) {
+  float t = uColours > 0.5 && uColours < 2.5 ? uTime : uClock;
+  return t * uSpeed * (0.7 + 0.6 * own);
+}
 
 float whole() { return ${HEIGHT}.0 - uBend + uBend * 1.5707963 + (uWall - uBend - 30.0); }
 
@@ -83,25 +95,62 @@ vec4 seen(vec3 at) {
   return vec4(n.x / uAspect, n.y, 0.0, p.w < 1.0 ? -1.0 : 1.0);
 }
 
+// How far a lane is towards the sides: 0 in the middle, 1 at the very edge.
+float outer(float lane) { return clamp(abs(lane - 0.5) * 2.0, 0.0, 1.0); }
+
 vec3 colour(float lane, float one, float two) {
-  float heard = band(abs(lane - 0.5) * 30.0);
+  float side = outer(lane);
+  float heard = band(side * 15.0);
   vec3 color;
   if (uColours < 0.5) {
-    float hue = 0.52 + one * one * 0.3 + step(0.72, two) * 0.08 - uLevel * 0.03;
-    float light = 0.3 + 0.3 * two + 0.35 * step(0.93, one) + 0.18 * heard + 0.1 * uLevel;
-    color = hsl(fract(hue), 1.0, light);
+    // Calm: dull blues and violets in quiet; the music lights them, the sides most.
+    float lit = smoothstep(0.04, 0.5, uMood) * (0.55 + 0.45 * heard);
+    float hue = two > 0.84 ? 0.83 : one > 0.5 ? 0.505 + 0.04 * two : 0.62 + one * 0.22;
+    float dull = 0.17 + 0.17 * two + 0.14 * step(0.93, one);
+    float gain = lit * (0.16 + 0.42 * smoothstep(0.15, 0.85, side));
+    color = hsl(hue, 1.0, min(dull + gain, 0.86));
   } else if (uColours < 1.5) {
-    // Quiet: deep blue. Loud: yellows, greens and reds.
-    float warm = smoothstep(0.08, 0.42, uLevel);
-    float hot = fract(0.93 + one * one * 0.36 + 0.07 * sin(uTime * 0.23) + 0.2 * step(0.9, two));
-    float light = mix(0.1 + 0.14 * two, 0.3 + 0.32 * two + 0.25 * step(0.95, two) + 0.2 * heard, warm);
-    color = hsl(mix(0.66, hot, smoothstep(0.1, 0.3, uLevel)), 1.0, light);
+    // Quiet: faint deep blue. Music: a rainbow whose strands flip on the beat.
+    float loud = smoothstep(0.05, 0.3, uLevel);
+    float hue = side < 0.14 ? 0.49
+      : side < 0.4 ? 0.15
+      : fract(0.3 + one * 0.55 + side * 0.35);
+    hue += 0.05 * sin(uTime * 1.7 + lane * 23.0);
+    // Some strands jump to another colour as the beat lands, others with their own note.
+    float kick = smoothstep(0.22, 0.6, uBeat * (0.55 + two));
+    float note = smoothstep(0.42, 0.66, band(lane * 15.0 + one * 3.0));
+    if (side < 0.14) hue = mix(hue, 0.9, kick * step(0.55, one));
+    else if (side < 0.4) hue = mix(hue, two > 0.5 ? 0.78 : 0.92, max(kick * step(0.45, one), note * step(0.6, two)));
+    else hue += 0.34 * kick * step(0.6, one) + 0.18 * note;
+    float light = 0.4 + 0.16 * two + 0.1 * uBeat + 0.22 * step(0.95, two);
+    color = mix(hsl(0.66, 1.0, 0.09 + 0.1 * two), hsl(fract(hue), 1.0, light), loud);
+  } else if (uColours < 2.5) {
+    // Red. With the music a few teal strands run down the middle, then yellow,
+    // and the sides turn orange and red.
+    // An upright screen shows only the middle lanes, so the bands draw in to fit it.
+    side = clamp(side / clamp(uAspect / 1.4, 0.4, 1.0), 0.0, 1.0);
+    float loud = smoothstep(0.05, 0.42, uLevel);
+    float teal = smoothstep(0.015, -0.015, side - (0.05 + 0.1 * band(3.0 + one * 4.0)) - 0.03 * one);
+    float orange = smoothstep(0.34, 0.6, side + 0.16 * (two - 0.5) - 0.2 * (heard - 0.3));
+    // Red is counted just below nought, so that warming to orange and yellow takes the short way round.
+    float hot = mix(0.14 - 0.03 * one, two > 0.55 ? -0.005 : 0.065, orange);
+    hot = mix(hot, 0.48, teal);
+    float hue = mix(one * 0.025 - 0.008, hot, loud);
+    color = hsl(fract(hue), 1.0, 0.16 + 0.3 * two + 0.08 * loud + 0.12 * heard + 0.14 * teal * loud);
   } else {
-    // Red, warming to yellow; the middle lanes run greener still.
-    float warm = smoothstep(0.05, 0.5, uLevel);
-    float middle = smoothstep(0.05, 0.0, abs(lane - 0.5));
-    float hue = fract(0.992 + one * 0.03 + warm * (0.16 + 0.22 * middle));
-    color = hsl(hue, 1.0, 0.16 + 0.34 * two + 0.14 * heard + 0.08 * uLevel);
+    // Blues that never flash: the middle swells brighter and dims again, the
+    // sides drift to a neighbouring tone, both gliding with the music.
+    float middle = 1.0 - smoothstep(0.1, 0.55, side);
+    float wave = 0.5 + 0.5 * sin(uClock * 1.1 + one * 21.0 + lane * 9.0);
+    float hue = two > 0.84 ? 0.8 : one > 0.66 ? 0.53 : 0.63 + one * 0.08;
+    float shift = smoothstep(0.03, 0.45, uMood) * smoothstep(0.25, 0.85, side)
+      * (0.55 + 0.45 * sin(uClock * 0.6 + two * 6.28 + lane * 4.0));
+    // Blue turns purple and no further.
+    hue = min(hue + 0.16 * shift, 0.8);
+    float light = 0.27 + 0.2 * two + 0.1 * step(0.93, one)
+      + middle * wave * (0.08 + 0.42 * smoothstep(0.03, 0.5, uMood))
+      + (1.0 - middle) * 0.1 * wave * uMood;
+    color = hsl(fract(hue), 1.0, min(light, 0.84));
   }
   return tinted(color, one);
 }
@@ -123,7 +172,7 @@ void main() {
   float lane = aTrail.x;
   float total = whole();
   float len = total * (0.16 + 0.34 * two);
-  float head = fract(aTrail.y + uTime * uSpeed * (0.7 + 0.6 * one)) * (total + len);
+  float head = fract(aTrail.y + travel(one)) * (total + len);
   float d = clamp(head - aPart.x * len, 0.0, total);
   vec3 at = along(d, lane);
   vec4 p = seen(at);
@@ -131,13 +180,17 @@ void main() {
   vec2 ahead = (q.xy - p.xy) * uRes;
   vec2 across = vec2(-ahead.y, ahead.x) / (length(ahead) + 0.00001);
   float depth = max((uView * vec4(at, 1.0)).w, 1.0);
-  float half_ = uThick * (0.5 + two) * (1.0 + 0.45 * uLevel + 0.3 * uBeat * step(0.8, one)) * uPx / depth * 0.5;
+  float flash = uColours > 0.5 && uColours < 2.5 ? 1.0 : 0.0;
+  float swell = mix(0.3 * uMood, 0.45 * uLevel + 0.3 * uBeat * step(0.8, one), flash);
+  float half_ = uThick * (0.5 + two) * (1.0 + swell) * uPx / depth * 0.5;
   float drawn = max(half_, 0.62);
   p.xy += across * aPart.y * drawn * 2.0 / uRes;
   gl_Position = p;
   vColor = colour(lane, one, two);
   // Thinner than a pixel: fainter instead.
-  vAlpha = clamp(half_ / 0.62, 0.3, 1.0) * pow(1.0 - aPart.x, 0.7) * (0.75 + 0.25 * uLevel);
+  // Calm: the outer lanes start dull and come up with the music.
+  float dim = uColours < 0.5 ? mix(1.0 - 0.45 * smoothstep(0.15, 0.85, outer(lane)), 1.0, smoothstep(0.04, 0.45, uMood)) : 1.0;
+  vAlpha = clamp(half_ / 0.62, 0.3, 1.0) * pow(1.0 - aPart.x, 0.7) * (0.75 + 0.25 * mix(uMood, uLevel, flash)) * dim;
   vSide = aPart.y;
 }
 `;
@@ -164,7 +217,7 @@ varying float vAlpha;
 void main() {
   float total = whole();
   float len = total * (0.16 + 0.34 * aTrail.w);
-  float d = fract(aTrail.y + uTime * uSpeed * (0.7 + 0.6 * aTrail.z)) * (total + len);
+  float d = fract(aTrail.y + travel(aTrail.z)) * (total + len);
   vec3 at = along(min(d, total), aTrail.x);
   gl_Position = seen(at);
   float depth = max((uView * vec4(at, 1.0)).w, 1.0);

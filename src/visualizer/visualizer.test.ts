@@ -94,6 +94,33 @@ describe("movement", () => {
   });
 });
 
+describe("even pace and slow loudness", () => {
+  const frame = { dt: 1 / 60, full: true, playing: true, react: true, calm: false };
+  const after = (frames: number, level: number, options: { calm?: boolean } = {}) => {
+    let m = startMotion(true);
+    for (let i = 0; i < frames; i++) m = step(m, { level, bass: level, onset: 0 }, { ...frame, ...options });
+    return m;
+  };
+
+  it("keeps the clock steady however loud it gets, while time hurries", () => {
+    expect(after(120, 1).clock).toBeCloseTo(after(120, 0).clock, 6);
+    expect(after(120, 1).time).toBeGreaterThan(after(120, 0).time * 1.4);
+  });
+
+  it("lets the mood rise and fall more slowly than the level", () => {
+    const rising = after(12, 1);
+    expect(rising.mood).toBeGreaterThan(0);
+    expect(rising.mood).toBeLessThan(rising.level * 0.6);
+    let falling = after(600, 1);
+    for (let i = 0; i < 30; i++) falling = step(falling, { level: 0, bass: 0, onset: 0 }, frame);
+    expect(falling.mood).toBeGreaterThan(falling.level * 1.5);
+  });
+
+  it("holds the mood down for reduced motion", () => {
+    expect(after(600, 1, { calm: true }).mood).toBeLessThan(0.35);
+  });
+});
+
 describe("the sound in slices", () => {
   const moving = { time: 2, level: 0.6, bass: 0.5, beat: 0.2 };
 
