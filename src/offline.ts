@@ -8,6 +8,7 @@ import { onMobileData } from "./dataSaver";
 import { mostPlayed } from "./smartDownloads";
 import { isBlocked } from "./store/blocking";
 import { keepLyrics } from "./lyrics";
+import { chaptersAddress, loadChapters } from "./chapters";
 import { songAudioOf } from "./songAudio";
 import { tr, trn } from "./i18n";
 import { dropFromPhone, keepOnPhone, keepsPhoneCopies } from "./phoneStore";
@@ -168,6 +169,8 @@ async function saveOne(track: Track): Promise<boolean> {
       cached: true,
     });
     if (!spoken) words = words.then(() => keepLyrics(track));
+    const parts = chaptersAddress(track, track.duration ?? 0);
+    if (parts) void loadChapters(parts);
     // An iPhone takes its own copy too, and it is not saved until it has it.
     return keepsPhoneCopies() ? await keepOnPhone(track) : true;
   } catch {

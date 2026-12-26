@@ -119,7 +119,7 @@ export async function startOver() {
     drop: [
       "monkey-discover-weekly", "monkey-music-resume", "monkey-podcast-progress", "monkey-folders-shut",
       "monkey-blend-name", "monkey-blend-id", "monkey-blend-lists", "monkey-quiz-best", "monkey-books", "monkey-books-kept",
-    ].map((key) => scoped(key)),
+    ].map((key) => scoped(key)).concat("monkey-chapters"),
   });
   await reload();
 }

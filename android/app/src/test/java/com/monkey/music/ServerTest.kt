@@ -226,6 +226,19 @@ class ServerTest {
     }
 
     @Test
+    fun knowsTheChaptersOfAVideoAndAnEpisode() {
+        val parts = get("/api/chapters/abcdefghijk").json().getJSONArray("chapters")
+        assertEquals("Intro", parts.getJSONObject(0).getString("title"))
+        assertEquals(600.5, parts.getJSONObject(1).getDouble("time"), 0.01)
+        assertEquals(200, get("/api/chapters/abcdefghijk").status)
+        assertEquals(1, downloader.calls.count { "%(.{chapters})j" in it })
+        assertEquals(0, get("/api/chapters/none0000000").json().getJSONArray("chapters").length())
+        assertEquals(400, get("/api/chapters/short").status)
+        assertEquals(404, get("/api/discover/podcast/chapters?id=9&guid=nope").status)
+        assertEquals(0, get("/api/discover/podcast/chapters?id=9&guid=g%201").json().getJSONArray("chapters").length())
+    }
+
+    @Test
     fun knowsTheTalkingPartsOfAVideo() {
         val answer = get("/api/segments/dQw4w9WgXcQ").json()
         assertEquals(213.0, answer.getDouble("duration"), 0.01)

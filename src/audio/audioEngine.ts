@@ -1,4 +1,4 @@
-import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type Track } from "../store/player";
+import { noSignal, pickNextIndex, savedHere, shuffleForPlay, songAddress, upNextIndex, usePlayerStore, type PlayerState, type Track } from "../store/player";
 import { keepsPitch, rateOf } from "../speed";
 import { fetchSongRadio } from "../station";
 import { isBlocked } from "../store/blocking";
@@ -22,6 +22,7 @@ import { trimJump } from "../trim";
 import { songAudioOf } from "../songAudio";
 import { warm } from "../warm";
 import { isSpoken } from "../spoken";
+import { playSound } from "../ambient";
 import { tr } from "../i18n";
 
 const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -346,6 +347,7 @@ class AudioEngine {
       }
 
       // Checked here, not in the animation loop, so it also works in the background.
+      if (isActive) this.sleepAtChapterEnd(state, cur);
       if (isActive) this.keepToTimes(el, cur, dur);
       if (isActive) this.skipSilentEnding(el, cur, dur);
       if (isActive) this.skipTalking(el, cur, dur);
@@ -386,11 +388,8 @@ class AudioEngine {
       const state = usePlayerStore.getState();
       if (state.sleepAtTrackEnd && state.sleepSongsLeft > 1) {
         usePlayerStore.setState({ sleepSongsLeft: state.sleepSongsLeft - 1 });
-      } else if (state.sleepAtTrackEnd) {
-        state.clearSleepTimer();
-        state.setIsPlaying(false);
-        publishAudioLevel(0, 0, 0);
-        pushToast(tr("Sleep timer ended — playback paused"), "info");
+      } else if (state.sleepAtTrackEnd || state.sleepChapter) {
+        this.sleepNow(state);
         return;
       }
       if (state.repeat === "one") {
@@ -1304,6 +1303,25 @@ class AudioEngine {
     }
   }
 
+  /** The sleep timer's end of a song or chapter: the sounds under it end too. */
+  private sleepNow(state: PlayerState) {
+    state.clearSleepTimer();
+    state.setIsPlaying(false);
+    playSound(null);
+    publishAudioLevel(0, 0, 0);
+    pushToast(tr("Sleep timer ended — playback paused"), "info");
+  }
+
+  private sleepAtChapterEnd(state: PlayerState, at: number) {
+    const chapter = state.sleepChapter;
+    if (!chapter) return;
+    // Another song was put on: the wish was about the one before.
+    if (state.tracks[state.currentIndex]?.id !== chapter.id) return state.clearSleepTimer();
+    if (at < chapter.at - 0.2 || this.isSeeking || this.pendingSeek !== null) return;
+    this.sleepNow(state);
+    this.pauseAllDecks();
+  }
+
   public seek(seconds: number) {
     if (!Number.isFinite(seconds) || seconds < 0) return;
     const state = usePlayerStore.getState();
@@ -1311,6 +1329,7 @@ class AudioEngine {
     if (state.tracks[state.currentIndex]?.source === "radio" && seconds > 0) return;
     const max = state.duration > 0 ? state.duration : seconds;
     const clamped = Math.max(0, Math.min(max, seconds));
+    state.moveSleepChapter(clamped);
     state.setProgress(clamped);
     this.pendingSeek = clamped;
     if (this.broken !== null) this.broken = clamped;

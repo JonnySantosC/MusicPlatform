@@ -230,6 +230,12 @@ export interface PlayerState {
   sleepAtTrackEnd: boolean;
   /** With the above: how many songs are still to finish before pausing. */
   sleepSongsLeft: number;
+  /** Sleep timer option: pause when the chapter being heard ends. */
+  sleepChapter: { id: string; starts: number[]; at: number } | null;
+  /** `starts` are where the song's chapters begin. */
+  sleepAfterChapter: (id: string, starts: number[]) => void;
+  /** After a jump: the end of the chapter now being heard. */
+  moveSleepChapter: (time: number) => void;
   /** The queue you had before this one, until the app closes. */
   lastQueue: LastQueue | null;
   restoreLastQueue: () => void;
@@ -701,7 +707,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   toggleSkipTalking: () => set((s) => ({ skipTalking: !s.skipTalking })),
   songForVideos: persisted.songForVideos ?? true,
   toggleSongForVideos: () => set((s) => ({ songForVideos: !s.songForVideos })),
-  sleepAfterTrack: (songs = 1) => set({ sleepAtTrackEnd: true, sleepSongsLeft: Math.max(1, Math.round(songs) || 1), sleepEndsAt: null }),
+  sleepAfterTrack: (songs = 1) => set({ sleepAtTrackEnd: true, sleepSongsLeft: Math.max(1, Math.round(songs) || 1), sleepEndsAt: null, sleepChapter: null }),
+  sleepChapter: null,
+  sleepAfterChapter: (id, starts) =>
+    set((s) => {
+      const at = starts.find((start) => start > s.progress + 1);
+      // The last chapter ends with the song.
+      return at === undefined
+        ? { sleepAtTrackEnd: true, sleepSongsLeft: 1, sleepEndsAt: null, sleepChapter: null }
+        : { sleepChapter: { id, starts, at }, sleepAtTrackEnd: false, sleepSongsLeft: 0, sleepEndsAt: null };
+    }),
+  moveSleepChapter: (time) =>
+    set((s) => {
+      if (!s.sleepChapter) return {};
+      const at = s.sleepChapter.starts.find((start) => start > time + 1);
+      return at === undefined ? { sleepChapter: null, sleepAtTrackEnd: true, sleepSongsLeft: 1 } : { sleepChapter: { ...s.sleepChapter, at } };
+    }),
 
   setCurrentIndex: (index) => {
     const tracks = get().tracks;
@@ -1271,9 +1292,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }),
 
   startSleepTimer: (minutes) =>
-    set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false, sleepSongsLeft: 0 }),
+    set({ sleepEndsAt: Date.now() + minutes * 60000, sleepAtTrackEnd: false, sleepSongsLeft: 0, sleepChapter: null }),
   extendSleepTimer: (minutes) => set((s) => (s.sleepEndsAt ? { sleepEndsAt: Math.max(Date.now(), s.sleepEndsAt) + minutes * 60000 } : {})),
-  clearSleepTimer: () => set({ sleepEndsAt: null, sleepAtTrackEnd: false, sleepSongsLeft: 0 }),
+  clearSleepTimer: () => set({ sleepEndsAt: null, sleepAtTrackEnd: false, sleepSongsLeft: 0, sleepChapter: null }),
   setSleepFadeSeconds: (sec) => set({ sleepFadeSeconds: Math.max(0, Math.min(20, sec)) }),
   setLocalFolder: (localFolder) => set({ localFolder }),
 

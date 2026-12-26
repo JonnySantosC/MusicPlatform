@@ -17,6 +17,7 @@ import { QuotaError, translateLines } from "./translate.mjs";
 import { findConcerts } from "./concerts.mjs";
 import { captionsToLrc, captionTrack, choose, lookups, songFrom } from "./lyrics.mjs";
 import { createDiscover, episodeExtension, episodeId } from "./discover.mjs";
+import { videoChapters } from "./chapters.mjs";
 import { createDeviceSave } from "./device-save.mjs";
 import { BOOK_ID, createBooks } from "./books.mjs";
 import { createSegments } from "./segments.mjs";
@@ -77,6 +78,8 @@ const activeChildren = new Set();
 
 // yt-dlp is heavy, so cap how many run at once.
 const searchLimit = createLimiter(3);
+// Chapters are worth having, never worth holding up a search or a song for.
+const chapterLimit = createLimiter(1, { newestFirst: true, maxQueue: 10 });
 const streamLimit = createLimiter(3, { newestFirst: true });
 const offlineLimit = createLimiter(3);
 const searchCache = createTtlCache({ ttlMs: 5 * 60 * 1000, max: 100 });
@@ -1026,6 +1029,19 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
   const segments = createSegments();
   const savedLyrics = createSavedLyrics(LYRICS_DIR);
   const creditsCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 200 });
+  const chapterCache = createTtlCache({ ttlMs: 24 * 60 * 60 * 1000, max: 300 });
+  const chaptersOfVideo = (id) =>
+    chapterCache(id, () =>
+      chapterLimit(async () =>
+        videoChapters(
+          await runYtDlpJson(
+            [`https://www.youtube.com/watch?v=${id}`, "--skip-download", "--no-playlist", "--no-warnings", "--print", "%(.{chapters})j"],
+            40_000,
+            1_000_000
+          )
+        )
+      )
+    );
 
   return async function monkeyApi(req, res, next) {
     try {
@@ -1521,6 +1537,17 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
         return;
       }
 
+      if (url.pathname.startsWith("/api/chapters/")) {
+        const id = url.pathname.slice("/api/chapters/".length);
+        if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { sendError(res, 400, "Invalid video id"); return; }
+        try {
+          sendJson(res, 200, { chapters: await chaptersOfVideo(id) });
+        } catch (err) {
+          sendError(res, err instanceof BusyError ? 503 : 502, "Could not look that up.", err);
+        }
+        return;
+      }
+
       if (url.pathname.startsWith("/api/discover/")) {
         const what = url.pathname.slice("/api/discover/".length);
         const param = (name, max = 100) => (url.searchParams.get(name) || "").trim().slice(0, max);
@@ -1590,7 +1617,11 @@ export function createMonkeyApiMiddleware({ lan = process.env.MONKEY_LAN === "1"
           } else if (what === "podcast" && validId) {
             const show = await discover.feed(id);
             // Stream addresses stay on the server.
-            sendJson(res, 200, { ...show, episodes: show.episodes.map((e) => ({ ...e, url: undefined })) });
+            sendJson(res, 200, { ...show, episodes: show.episodes.map((e) => ({ ...e, url: undefined, chapters: undefined, chaptersUrl: undefined })) });
+          } else if (what === "podcast/chapters" && validId) {
+            const chapters = await discover.chapters(id, url.searchParams.get("guid") || "");
+            if (!chapters) { sendError(res, 404, "Episode not found"); return; }
+            sendJson(res, 200, { chapters });
           } else if (what === "podcast/save" && validId) {
             const guid = url.searchParams.get("guid") || "";
             const episode = url.searchParams.get("as") || "";

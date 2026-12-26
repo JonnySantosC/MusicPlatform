@@ -6,6 +6,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { readText, safeFetch } from "./safe-fetch.mjs";
+import { fileChapters, listedChapters, textLines, writtenChapters } from "./chapters.mjs";
 
 const ITUNES = "https://itunes.apple.com";
 const RADIO = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info"];
@@ -103,6 +104,17 @@ export function episodeExtension(address) {
   return found ? `.${found[1].toLowerCase()}` : ".mp3";
 }
 
+/** The parts of an episode as the feed lists them, or as its notes do. */
+function chaptersOf(item) {
+  const listed = listedChapters(item);
+  if (listed.length) return listed;
+  const written = [item["content:encoded"], item.description]
+    .map((notes) => writtenChapters(textLines(notes?.["#text"] ?? notes ?? "")));
+  return written[0].length >= written[1].length ? written[0] : written[1];
+}
+
+const web = (address) => (/^https?:\/\//i.test(address ?? "") ? address : undefined);
+
 export function parseFeed(xml) {
   const channel = parser.parse(xml)?.rss?.channel;
   if (!channel) throw new Error("Not a podcast feed");
@@ -117,6 +129,9 @@ export function parseFeed(xml) {
         date: Number.isNaN(Date.parse(item.pubDate)) ? null : new Date(item.pubDate).toISOString(),
         duration: seconds(item["itunes:duration"]),
         description: plain(item.description ?? item["itunes:summary"], 600),
+        chapters: chaptersOf(item),
+        // Asked for only when the episode is played.
+        chaptersUrl: web(item["podcast:chapters"]?.["@url"]),
         url,
       };
     })
@@ -275,6 +290,21 @@ export function createDiscover({ fetchImpl = (...a) => fetch(...a), external = s
 
     async episodeAddress(id, guid) {
       return (await feed(id)).episodes.find((e) => e.guid === guid)?.url ?? null;
+    },
+
+    /** The publisher's chapter file if there is one, else what the feed says. */
+    async chapters(id, guid) {
+      const episode = (await feed(id)).episodes.find((e) => e.guid === guid);
+      if (!episode) return null;
+      if (episode.chaptersUrl) {
+        const listed = await cache(`chapters:${episode.chaptersUrl}`, async () => {
+          const res = await external(episode.chaptersUrl, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
+          if (!res.ok) throw new Error(`chapters ${res.status}`);
+          return fileChapters(JSON.parse(await readText(res, 1_000_000)));
+        }).catch(() => []);
+        if (listed.length) return listed;
+      }
+      return episode.chapters;
     },
 
     /** Downloads a file from outside to `target`: all of it, or nothing. */

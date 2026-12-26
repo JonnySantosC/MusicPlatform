@@ -6,9 +6,13 @@ import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "../store/player";
 import { pushToast } from "../utils/toast";
 import { miniPillBtn } from "./miniPill";
+import { useChapters } from "../chapters";
 import { tr } from "../i18n";
 
 export function SleepTimer() {
+  const track = usePlayerStore((s) => s.tracks[s.currentIndex]);
+  const chapters = useChapters(track);
+  const sleepChapter = usePlayerStore((s) => s.sleepChapter !== null);
   const { sleepEndsAt, sleepAtTrackEnd, sleepSongsLeft, sleepAfterTrack, startSleepTimer, extendSleepTimer, clearSleepTimer } = usePlayerStore(
     useShallow((s) => ({
       sleepEndsAt: s.sleepEndsAt,
@@ -60,6 +64,7 @@ export function SleepTimer() {
         <Moon size={14} /> {tr("Sleep Timer")}{" "}
         {remainingMinutes !== null ? tr("({remainingMinutes}m left)", { remainingMinutes }) : ""}
         {sleepAtTrackEnd ? (sleepSongsLeft > 1 ? tr("(after {n} songs)", { n: sleepSongsLeft }) : tr("(end of song)")) : ""}
+        {sleepChapter ? tr("(end of chapter)") : ""}
       </div>
       <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
         {[15, 30, 60].map((m) => (
@@ -85,6 +90,18 @@ export function SleepTimer() {
         >
           {tr("End of song")}
         </button>
+        {track && chapters.length > 1 && (
+          <button
+            onClick={() => {
+              usePlayerStore.getState().sleepAfterChapter(track.id, chapters.map((c) => c.time));
+              pushToast(tr("Pausing when this chapter ends"), "info");
+            }}
+            className={`btn-glass ${sleepChapter ? "btn-glass-active" : ""}`}
+            style={miniPillBtn}
+          >
+            {tr("End of chapter")}
+          </button>
+        )}
         <button
           onClick={() => {
             sleepAfterTrack(3);
@@ -126,7 +143,7 @@ export function SleepTimer() {
             {tr("+15 min")}
           </button>
         )}
-        {(sleepEndsAt || sleepAtTrackEnd) && (
+        {(sleepEndsAt || sleepAtTrackEnd || sleepChapter) && (
           <button
             onClick={clearSleepTimer}
             className="btn-glass"

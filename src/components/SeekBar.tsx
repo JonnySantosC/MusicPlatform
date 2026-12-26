@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { usePlayerStore, type Track } from "../store/player";
 import { lyricIndexAt, type Lyrics } from "../lyrics";
+import { chapterAt, useChapters } from "../chapters";
 import { audioEngine } from "../audio/audioEngine";
 import { formatTime } from "../utils/time";
 import { tr } from "../i18n";
@@ -100,16 +101,18 @@ export function BarSeek({ track }: { track: Track | undefined }) {
 }
 
 /** The one in the full screen player. */
-export function FullSeek({ lyrics }: { lyrics?: Lyrics }) {
+export function FullSeek({ lyrics, track }: { lyrics?: Lyrics; track?: Track }) {
   const progress = usePlayerStore((s) => s.progress);
   const duration = useDuration();
   const live = usePlayerStore((s) => s.tracks[s.currentIndex]?.source === "radio");
   const drag = useSeekDrag(progress);
   const shown = drag.dragTime ?? (progress || 0);
-  // While dragging: the words being sung where the finger is.
+  const chapters = useChapters(track);
+  // While dragging: the words being sung where the finger is, else the chapter there.
   const words =
-    drag.dragTime !== null && lyrics?.trusted
-      ? lyrics.lines[lyricIndexAt(lyrics.lines, drag.dragTime, lyrics.offset)]?.text
+    drag.dragTime !== null
+      ? (lyrics?.trusted && lyrics.lines[lyricIndexAt(lyrics.lines, drag.dragTime, lyrics.offset)]?.text) ||
+        chapters[chapterAt(chapters, drag.dragTime)]?.title
       : "";
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "6px", position: "relative" }}>

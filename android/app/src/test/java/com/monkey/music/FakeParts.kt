@@ -39,6 +39,10 @@ class FakeDownloader(private val tone: ByteArray = ByteArray(4000) { (it % 251).
     override fun run(args: List<String>): String {
         calls.add(args)
         val linked = args.firstOrNull { it.contains("watch?v=") }
+        if ("%(.{chapters})j" in args) {
+            return if (linked!!.endsWith("none0000000")) "{}" else
+                """{"chapters": [{"start_time": 600.5, "end_time": 900, "title": "Song two"}, {"start_time": 0, "title": "Intro"}]}""" + "\n"
+        }
         if (args.contains("--dump-single-json") && linked != null) {
             return JSONObject().put("id", linked.substringAfter("v=")).put("title", "Linked Song").put("uploader", "Fake Artist 1").toString()
         }

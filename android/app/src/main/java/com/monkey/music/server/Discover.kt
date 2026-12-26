@@ -117,7 +117,10 @@ fun episodeExtension(address: String): String =
     Regex("\\.(mp3|m4a|mp4|opus)$", RegexOption.IGNORE_CASE).find(address.substringBefore('#').substringBefore('?'))
         ?.groupValues?.get(1)?.lowercase() ?: "mp3"
 
-class Episode(val guid: String, val title: String, val date: String?, val seconds: Long, val description: String, val url: String)
+class Episode(
+    val guid: String, val title: String, val date: String?, val seconds: Long, val description: String, val url: String,
+    val parts: List<Part> = emptyList(), val partsUrl: String = "",
+)
 
 class Feed(val title: String, val description: String, val episodes: List<Episode>)
 
@@ -170,6 +173,17 @@ fun albumOfSong(results: List<JSONObject>, title: String, artist: String): Strin
         .firstOrNull()?.optLong("collectionId")?.toString() ?: ""
 }
 
+/** The parts of an episode as the feed lists them, or as its notes do. */
+private fun partsOf(item: Element): List<Part> {
+    val list = item.child("psc:chapters")?.getElementsByTagName("psc:chapter")
+    val listed = tidyParts((0 until (list?.length ?: 0)).map { list!!.item(it) as Element }
+        .map { Part(clock(it.getAttribute("start")), it.getAttribute("title")) })
+    if (listed.isNotEmpty()) return listed
+    val encoded = writtenParts(textLines(item.childText("content:encoded").orEmpty()))
+    val plain = writtenParts(textLines(item.childText("description").orEmpty()))
+    return if (encoded.size >= plain.size) encoded else plain
+}
+
 fun parseFeed(data: ByteArray): Feed {
     val factory = DocumentBuilderFactory.newInstance()
     // A feed must not be able to read files on the phone.
@@ -194,6 +208,10 @@ fun parseFeed(data: ByteArray): Feed {
             seconds = durationSeconds(item.childText("itunes:duration").orEmpty()),
             description = plain(item.childText("description") ?: item.childText("itunes:summary"), 600),
             url = url,
+            parts = partsOf(item),
+            // Asked for only when the episode is played.
+            partsUrl = item.child("podcast:chapters")?.getAttribute("url").orEmpty()
+                .takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }.orEmpty(),
         )
     }.sortedByDescending { it.date.orEmpty() }.take(200)
     return Feed(plain(channel.childText("title"), 200), plain(channel.childText("description"), 800), episodes)
@@ -343,6 +361,35 @@ class Discover(private val web: Web) {
         )
     }
 
+    private fun readAtMost(input: java.io.InputStream, most: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(65536)
+        while (out.size() < most) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    /** The publisher's chapter file if there is one, else what the feed says. Null for an unknown episode. */
+    fun chapters(id: String, guid: String, streams: Streams): List<Part>? {
+        val episode = feed(id, streams).second.episodes.firstOrNull { it.guid == guid } ?: return null
+        if (episode.partsUrl.isNotEmpty()) {
+            val listed = runCatching {
+                cached("chapters:${episode.partsUrl}") {
+                    val upstream = streams.open(episode.partsUrl, emptyMap())
+                    upstream.body.use { input ->
+                        check(upstream.status == 200) { "chapters ${upstream.status}" }
+                        fileParts(JSONObject(String(readAtMost(input, 1_000_000), Charsets.UTF_8)))
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (listed.isNotEmpty()) return listed
+        }
+        return episode.parts
+    }
+
     /** The show's details and episodes; streams reads the feed safely. */
     fun feed(id: String, streams: Streams): Pair<JSONObject, Feed> = cached("feed:$id") {
         val show = JSONObject(text("$itunes/lookup?id=${encode(id)}&entity=podcast")).optJSONArray("results").objects().firstOrNull()
@@ -350,16 +397,7 @@ class Discover(private val web: Web) {
         check(address.isNotEmpty()) { "Unknown podcast" }
         val upstream = streams.open(address, emptyMap())
         check(upstream.status == 200) { "feed ${upstream.status}" }
-        val data = upstream.body.use { input ->
-            val out = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(65536)
-            while (out.size() < 15_000_000) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
-        }
+        val data = upstream.body.use { readAtMost(it, 15_000_000) }
         val parsed = parseFeed(data)
         val info = JSONObject()
             .put("id", id)

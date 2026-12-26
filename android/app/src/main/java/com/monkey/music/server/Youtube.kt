@@ -186,6 +186,9 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
     val videoDir = File(streamDir, "video")
 
     private val searches = ConcurrentHashMap<String, Pair<Long, List<JSONObject>>>()
+    private val videoChapters = ConcurrentHashMap<String, Pair<Long, List<Part>>>()
+    // One at a time: chapters never hold up a search or a song.
+    private val chapterSlot = Semaphore(1)
     private val searchSlots = Semaphore(3)
     private val downloadSlots = NewestFirst(3)
     private val locks = Gates()
@@ -212,6 +215,20 @@ class Youtube(private val downloader: Downloader, private val dataDir: File) {
             "https://www.youtube.com/watch?v=$id",
         )))
         entries(JSONObject().put("entries", JSONArray().put(json)))
+    }
+
+    /** Where the parts of a video begin, as its uploader marked them. */
+    fun chapters(id: String): List<Part> = videoChapters[id]?.second ?: slot(chapterSlot) {
+        videoChapters[id]?.second ?: run {
+            val printed = downloader.run(listOf(
+                "--skip-download", "--no-playlist", "--no-warnings", "--print", "%(.{chapters})j",
+                "https://www.youtube.com/watch?v=$id",
+            ))
+            val found = videoParts(JSONObject(printed.lineSequence().lastOrNull { it.startsWith("{") } ?: "{}"))
+            videoChapters[id] = System.currentTimeMillis() to found
+            videoChapters.dropOldest(100)
+            found
+        }
     }
 
     /** A playlist's name, its first 500 songs, and whether it goes on. */

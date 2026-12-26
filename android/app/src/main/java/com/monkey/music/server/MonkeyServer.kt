@@ -104,6 +104,11 @@ class MonkeyServer(
             route == "info" -> json(JSONObject().put("lanUrl", JSONObject.NULL))
             route == "device/save" -> deviceSave(session)
             route.startsWith("discover/") -> discover(session, route.removePrefix("discover/"))
+            route.startsWith("chapters/") -> {
+                val video = id("chapters/")
+                if (video.length != 11) throw ApiError(400, "Invalid video id")
+                json(JSONObject().put("chapters", partsJson(youtube.chapters(video))))
+            }
             route.startsWith("segments/") -> {
                 val video = id("segments/")
                 if (video.length != 11) throw ApiError(400, "Invalid video id")
@@ -318,6 +323,11 @@ class MonkeyServer(
                 json(JSONObject().put("shows", discover.podcasts(q)))
             }
             what == "podcast" && validId -> json(discover.feed(id, streams).first)
+            what == "podcast/chapters" && validId -> {
+                val guid = session.parameters["guid"]?.firstOrNull().orEmpty()
+                val parts = discover.chapters(id, guid, streams) ?: throw ApiError(404, "Episode not found")
+                json(JSONObject().put("chapters", partsJson(parts)))
+            }
             (what == "podcast/play" || what == "podcast/save") && validId -> {
                 val guid = session.parameters["guid"]?.firstOrNull().orEmpty()
                 val name = param("as")

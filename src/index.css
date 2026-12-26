@@ -839,6 +839,43 @@ html:has(.now-playing-shell) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The chapter being heard, under the song's name in full screen. */
+.chapter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.chapter-pill .ellipsis {
+  min-width: 0;
+}
+.chapter-count {
+  flex: none;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.chapter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chapter-time {
+  flex: none;
+  min-width: 4em;
+  text-align: left;
+  font-size: 0.8rem;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.chapter-name {
+  min-width: 0;
+  text-align: left;
+}
 .artist-link {
   background: none;
   border: none;

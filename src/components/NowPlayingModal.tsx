@@ -29,6 +29,7 @@ import { SkipBy } from "./SkipBy";
 import { LyricsPanel } from "./LyricsPanel";
 import { FullSeek } from "./SeekBar";
 import { PlaybackExtras } from "./PlaybackExtras";
+import { ChapterPill } from "./Chapters";
 import { FluidSlider, VolumePill } from "./PlayerSliders";
 import { VisualsOverlay } from "./VisualsOverlay";
 import { useVisualsOnly } from "../useVisualsOnly";
@@ -406,9 +407,10 @@ export function NowPlayingModal({
                   </span>
                 )}
               </div>
+              {currentTrack && <ChapterPill key={currentTrack.id} track={currentTrack} />}
             </div>
 
-            <FullSeek lyrics={lyrics} />
+            <FullSeek lyrics={lyrics} track={currentTrack} />
 
             {/* Live 16-band analyser (Settings toggle, desktop only) */}
             {spectrumBarsOn && <SpectrumVisualizer isMobile={isMobile} />}
