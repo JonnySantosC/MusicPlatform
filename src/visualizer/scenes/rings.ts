@@ -8,8 +8,8 @@ import { stars } from "./stars";
 interface Style {
   /**
    * "funnel" keeps yellow in the middle, greens between and blues and purples
-   * outside; its dots shake to the beat, more the further out. "bloom" flows, and its outer rings
-   * break into dots with the music.
+   * outside; its rings are an equalizer, rising more the further out. "bloom"
+   * flows, and its outer rings break into dots with the music.
    */
   kind: "funnel" | "bloom";
   rings: number;
@@ -77,15 +77,28 @@ void main() {
   float heart = (1.0 - uBloom) * (1.0 - smoothstep(0.03, 0.28, out01));
   radius *= 1.0 + heart * 0.4 * cos(2.0 * (angle - uClock * 0.3 - i * 0.22));
 
-  // The sound, written round the ring. In the funnel the middle barely shakes,
-  // the rings between a little, and the outer ones the most.
+  // The sound, written round the ring.
   float heard = band(out01 * 15.0);
   float fine = sin(angle * 13.0 + t * 1.9 + i * 1.7) * heard
     + 0.5 * sin(angle * 21.0 - t * 2.3 + i * 0.9) * band(out01 * 15.0 + 5.0);
-  float shake = mix(smoothstep(0.05, 0.85, out01) * smoothstep(0.05, 0.85, out01) * 1.25, 0.35 + out01, uBloom);
-  float y = uRipple * (0.07 * sin(angle * 9.0 + t + i) + fine * (0.35 + 1.1 * uMood)) * shake;
+  float bloomY = uRipple * (0.07 * sin(angle * 9.0 + t + i) + fine * (0.35 + 1.1 * uMood)) * (0.35 + out01);
+
+  // The funnel is an equalizer bent into rings: each stretch of a ring stands
+  // for a slice of the sound, and rises and falls with it. Neighbours move
+  // together, so a ring stays a ring: hardly moving in the middle, most outside.
+  float reach = 0.1 + 0.9 * smoothstep(0.04, 0.62, out01);
+  float loud = clamp(uLevel * 0.7 + uBass * 0.5, 0.0, 1.0);
+  // The slices run there and back, twice round the ring.
+  float eq = band(abs(fract(aDot.y * 2.0 + i * 0.037) * 2.0 - 1.0) * 15.0);
+  float scallop = abs(sin(angle * 31.0 + i * 1.9 + uClock * 2.7)) - 0.64;
+  float tremor = sin(angle * 67.0 - i * 2.7 - uClock * 6.5) * sin(angle * 11.0 + i + uClock * 1.6);
+  // On a beat a few short stretches jump higher than the rest.
+  float jump = pow(max(0.0, sin(angle * 7.0 + i * 2.4 + uClock * 2.1)), 8.0) * uBeat;
+  float funnelY = reach * ((0.2 + 0.9 * loud) * (0.35 + eq) * (1.2 * scallop + 0.6 * tremor) + 1.1 * jump);
+
+  float y = mix(funnelY * uRipple * 0.82, bloomY, uBloom);
   y += heart * radius * 0.5 * sin(angle - uClock * 0.4 - i * 0.3);
-  // The deeper twist: long waves that grow ring by ring and turn as they go.
+  // The bloom's deeper twist: long waves that grow ring by ring and turn as they go.
   float slow = 0.65 * sin(angle * 2.0 + i * uTwist * 0.5 + t * 0.6)
     + 0.35 * sin(angle * 3.0 - i * uTwist * 0.28 - t * 0.85);
   // Mostly away from the eye, so the outer rings crowd together and only the lobes reach out.
@@ -96,13 +109,6 @@ void main() {
   y -= uWave * tongue * i * out01 * out01 * (1.5 + 3.8 * uMood);
 
   vec3 at = vec3(cos(angle) * radius, y, sin(angle) * radius);
-  // Every dot of the funnel trembles with the music, each in its own way:
-  // hardly at all in the middle, more in the rings between, most at the edge.
-  float reach = (1.0 - uBloom) * (0.1 + 0.9 * smoothstep(0.05, 0.75, out01));
-  float jolt = reach * (0.75 * uBeat + 0.3 * uBass + 0.15 * uLevel);
-  float own = aDot.z * 6.2831853;
-  float quick = uClock * 40.0;
-  at += jolt * vec3(3.6 * sin(quick + own * 7.0), 5.0 * sin(quick * 1.17 + own * 13.0), 3.6 * sin(quick * 0.91 + own * 3.0));
   vec4 p = uView * vec4(at, 1.0);
   float depth = max(p.w, 0.001);
   // The bowed lens: what is off centre is pushed further out.
