@@ -62,6 +62,11 @@ export function handleMedia(command: string) {
     state.setIsPlaying(command === "play");
   } else if (command === "next") state.nextTrack();
   else if (command === "prev") state.prevTrack();
+  else if (command === "like") {
+    // The heart on the lock screen and in the notification.
+    const track = state.tracks[state.currentIndex];
+    if (track) state.toggleFavorite(track);
+  }
   else if (command.startsWith("seek:")) audioEngine.seek(Number(command.slice(5)));
   else if (command.startsWith("skip:")) audioEngine.skip(Number(command.slice(5)));
 }
@@ -155,6 +160,9 @@ function report() {
       duration: state.duration || track.duration || 0,
       // Podcasts and books get 15 and 30 second buttons on the lock screen.
       spoken: track.source === "podcast",
+      // Songs get a heart there too.
+      likable: track.source !== "podcast" && track.source !== "radio",
+      liked: state.favorites.includes(track.id),
     })
   );
 }
@@ -221,7 +229,7 @@ export function startAndroidBridge() {
   let seen = 0;
   const unsubscribe = usePlayerStore.subscribe((state) => {
     const track = state.tracks[state.currentIndex];
-    const key = `${track?.id}|${state.isPlaying}|${state.duration > 0}`;
+    const key = `${track?.id}|${state.isPlaying}|${state.duration > 0}|${state.favorites.includes(track?.id ?? "")}`;
     // Also refresh the position now and then, and at once after a jump either way.
     const jumped = state.progress < seen - 0.5 || state.progress > seen + 2;
     seen = state.progress;

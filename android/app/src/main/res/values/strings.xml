@@ -8,6 +8,8 @@
     <string name="pause">Pause</string>
     <string name="play_pause">Play or pause</string>
     <string name="next">Next</string>
+    <string name="like">Like</string>
+    <string name="unlike">Remove like</string>
     <string name="back_15">Back 15 seconds</string>
     <string name="forward_30">Forward 30 seconds</string>
     <string name="tap_to_open">Tap to open</string>

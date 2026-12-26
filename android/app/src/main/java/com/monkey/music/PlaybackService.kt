@@ -118,7 +118,12 @@ class PlaybackService : Service() {
             )
         // In the language the app is showing.
         val words = Words.of(this)
+        val heart = if (state.liked) R.drawable.ic_heart else R.drawable.ic_heart_outline
+        val heartWords = words.getString(if (state.liked) R.string.unlike else R.string.like)
         // Android 13 and later draws its buttons from these.
+        if (state.likable) {
+            playback.addCustomAction(PlaybackState.CustomAction.Builder(LIKE, heartWords, heart).build())
+        }
         if (state.spoken) {
             playback
                 .addCustomAction(PlaybackState.CustomAction.Builder(BACK, words.getString(R.string.back_15), android.R.drawable.ic_media_rew).build())
@@ -126,7 +131,7 @@ class PlaybackService : Service() {
         }
         session.setPlaybackState(playback.build())
 
-        val look = listOf(state.title, state.artist, state.playing, state.spoken, picture, words.resources.configuration.locales[0])
+        val look = listOf(state.title, state.artist, state.playing, state.spoken, state.likable, state.liked, picture, words.resources.configuration.locales[0])
         if (look == drawn) return
         drawn = look
 
@@ -145,6 +150,7 @@ class PlaybackService : Service() {
             buttons.add(1, action(android.R.drawable.ic_media_rew, words.getString(R.string.back_15), BACK, 5))
             buttons.add(3, action(android.R.drawable.ic_media_ff, words.getString(R.string.forward_30), FORWARD, 6))
         }
+        if (state.likable) buttons.add(action(heart, heartWords, LIKE, 7))
         // The small view has room for three: for spoken words, the seconds.
         val small = if (state.spoken) intArrayOf(1, 2, 3) else intArrayOf(0, 1, 2)
 
@@ -236,6 +242,9 @@ class PlaybackService : Service() {
         val duration: Double = 0.0,
         /** A podcast or audiobook. */
         val spoken: Boolean = false,
+        /** A song, which can be given a heart. */
+        val likable: Boolean = false,
+        val liked: Boolean = false,
     )
 
     companion object {
@@ -244,6 +253,7 @@ class PlaybackService : Service() {
         private const val ID = 1
         private const val BACK = "skip:-15"
         private const val FORWARD = "skip:30"
+        private const val LIKE = "like"
         private const val ART_SIZE = 512
 
         /** Whether the service is up, however many screens have come and gone. */

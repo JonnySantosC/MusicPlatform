@@ -144,6 +144,10 @@ class AudioEngine {
     };
     document.addEventListener("touchend", bless, true);
     document.addEventListener("click", bless, true);
+    // Back from a call or another app: wake the mixer if it was left asleep.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && usePlayerStore.getState().isPlaying && this.asleep()) void this.ctx!.resume().catch(() => {});
+    });
     // With effects on: keep sounding when the silent switch is on.
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     if (session) {
@@ -177,7 +181,7 @@ class AudioEngine {
    * would not start, or a mixer that stays asleep until a tap.
    */
   public heldBack(since: number): boolean {
-    return this.refusedAt >= since || (!this.direct && this.ctx?.state === "suspended");
+    return this.refusedAt >= since || (!this.direct && this.asleep());
   }
 
   /** The browser wants a tap before it will make sound: not a broken song. */
@@ -264,6 +268,7 @@ class AudioEngine {
         }
         // The lock screen shows what the player is really doing.
         this.lockScreen.playing(!el.paused);
+        if (this.asleep()) void this.ctx!.resume().catch(() => {});
         this.clearWatchdog();
         this.broken = null;
         if (!this.failedAt) this.retryCount = 0;
@@ -831,7 +836,16 @@ class AudioEngine {
 
   public async unlock() {
     this.ensureGraph();
-    if (this.ctx?.state === "suspended") await this.ctx.resume();
+    if (this.asleep()) await this.ctx!.resume();
+  }
+
+  /**
+   * Whether the mixer has stopped. An iPhone calls it "interrupted", not
+   * "suspended", after a phone call or another app took the sound.
+   */
+  private asleep() {
+    const state = this.ctx?.state as string | undefined;
+    return state === "suspended" || state === "interrupted";
   }
 
   /**
@@ -1116,7 +1130,7 @@ class AudioEngine {
     }
 
     this.ensureGraph();
-    if (state.isPlaying && this.ctx?.state === "suspended") void this.ctx.resume().catch(() => {});
+    if (state.isPlaying && this.asleep()) void this.ctx!.resume().catch(() => {});
     const token = ++this.playToken;
     const deck = this.activeDeck;
     // Picked again after the queue was emptied, it starts from the top. (Undo

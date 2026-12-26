@@ -1,6 +1,7 @@
 // Swipe sideways on touch screens: left for the next song, right to go back.
 import { useCallback, useRef } from "react";
 import { usePlayerStore } from "./store/player";
+import { tick } from "./utils/haptic";
 
 export function useSongSwipe() {
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -14,6 +15,7 @@ export function useSongSwipe() {
       if (!from) return;
       const dx = e.clientX - from.x;
       if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(e.clientY - from.y) * 1.5) return;
+      tick();
       if (dx < 0) usePlayerStore.getState().nextTrack();
       else usePlayerStore.getState().prevTrack();
     },

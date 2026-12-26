@@ -56,6 +56,8 @@ class Bridge(private val activity: MainActivity) {
             position = data.optDouble("position", 0.0),
             duration = data.optDouble("duration", 0.0),
             spoken = data.optBoolean("spoken"),
+            likable = data.optBoolean("likable"),
+            liked = data.optBoolean("liked"),
         )
         activity.runOnUiThread {
             val intent = Intent(activity, PlaybackService::class.java)

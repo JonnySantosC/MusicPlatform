@@ -1,6 +1,8 @@
 // iPhone and iPad have no right-click, and Safari does not send one for a long
 // press as other phones do. This sends it, on songs.
 
+import { tick } from "./utils/haptic";
+
 const HOLD_MS = 450;
 const SLACK = 10;
 
@@ -28,6 +30,7 @@ export function startLongPress() {
     timer = window.setTimeout(() => {
       timer = null;
       opened = Date.now();
+      tick();
       target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: from.x, clientY: from.y }));
     }, HOLD_MS);
   };
